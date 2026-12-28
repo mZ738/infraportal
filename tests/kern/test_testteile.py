@@ -29,5 +29,7 @@ def test_every_test_file_is_in_exactly_one_part() -> None:
 
 def test_ci_runs_every_part() -> None:
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert re.findall(r"teil: \[(.+)\]", ci) == ["1, 2, 3, 4", "1, 2, 3, 4"]
-    assert ci.count("testteile.py ${{ matrix.teil }}/4") == 2
+    listed = [part.split(", ") for part in re.findall(r"teil: \[(.+)\]", ci)]
+    used = [int(total) for total in re.findall(r"testteile\.py \$\{\{ matrix\.teil \}\}/(\d+)", ci)]
+    assert len(used) == 2  # Linux und Windows
+    assert listed == [[str(number + 1) for number in range(total)] for total in used]

@@ -5,7 +5,8 @@ name: CI
 #   - Release: als Aufruf aus release.yml. Dort gehen genau das hier geprüfte Image und das hier
 #     geprüfte Windows-Paket hinaus.
 #   - Von Hand: Actions → CI → Run workflow, `gh workflow run ci.yml --ref main`.
-# Die Tests laufen in vier Teilen nebeneinander (deploy/testteile.py).
+# Die Tests laufen in Teilen nebeneinander (deploy/testteile.py), unter Windows in mehr, weil sie
+# dort länger brauchen.
 on:
   pull_request:
   workflow_call:
@@ -223,15 +224,15 @@ jobs:
           if-no-files-found: error
 
   windows-tests:
-    name: Tests unter Windows (Teil ${{ matrix.teil }} von 4)
+    name: Tests unter Windows (Teil ${{ matrix.teil }} von 6)
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        teil: [1, 2, 3, 4]
+        teil: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         shell: pwsh
@@ -253,10 +254,13 @@ jobs:
       # powershell.exe findet dann eigene Befehle wie Get-FileHash nicht.
       - name: Tests unter Windows
         shell: powershell
+        env:   # Arbeitsordner der Tests auf das schnellere Laufwerk
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: |
           python -m pip install --disable-pip-version-check -r requirements.txt
           python -m pip install --disable-pip-version-check -e ".[dev]"
-          python deploy/testteile.py ${{ matrix.teil }}/4 | Set-Content teil.txt -Encoding Ascii
+          python deploy/testteile.py ${{ matrix.teil }}/6 | Set-Content teil.txt -Encoding Ascii
           if ($LASTEXITCODE -ne 0) { exit 1 }
           pytest -W error -n auto "@teil.txt"
           exit $LASTEXITCODE
