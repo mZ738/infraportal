@@ -249,13 +249,17 @@ jobs:
             requirements.txt
             pyproject.toml
 
+      # Aus Windows PowerShell 5.1: Aus PowerShell 7 gestartet, erben die Tests deren Modulpfad, und
+      # powershell.exe findet dann eigene Befehle wie Get-FileHash nicht.
       - name: Tests unter Windows
+        shell: powershell
         run: |
           python -m pip install --disable-pip-version-check -r requirements.txt
           python -m pip install --disable-pip-version-check -e ".[dev]"
-          python deploy/testteile.py ${{ matrix.teil }}/4 | Set-Content teil.txt -Encoding utf8NoBOM
+          python deploy/testteile.py ${{ matrix.teil }}/4 | Set-Content teil.txt -Encoding Ascii
           if ($LASTEXITCODE -ne 0) { exit 1 }
           pytest -W error -n auto "@teil.txt"
+          exit $LASTEXITCODE
 
   windows:
     name: Windows-Paket & IIS-Test
