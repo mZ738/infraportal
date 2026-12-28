@@ -191,9 +191,8 @@ Image.
 2. **Voller Testlauf** auf dem Stand von `main` vor dem Release: `pytest -W error -n auto`
    (parallel, seit 3.40.1). Das ist der eine volle lokale Lauf des Releases.
    Dazu die **volle CI samt Windows** auf `main`: `gh workflow run ci.yml --ref main`, alle Jobs
-   grün. Im Pull Request laufen die beiden Windows-Jobs nur mit dem Label
-   `windows`; das Label setzt, wer
-   `deploy/windows-iis/`, `install.ps1` oder anderes Windows-Spezifisches ändert.
+   grün. Im Pull Request laufen dieselben Jobs; nur bei reinen Doku-Änderungen entfallen Docker und
+   Windows. Das Release veröffentlicht genau das Image und das Paket aus diesen Prüfungen.
    `pip-audit` (bekannte Lücken in den Abhängigkeiten, auch der abwählbaren Texterkennung)
    und `gitleaks` (Secrets in der Historie) ruft `release-local.ps1` selbst
    auf, auch mit `-SkipTests`. `pip-audit` gehört zu `.[dev]`; `gitleaks` ist ein Programm nur
