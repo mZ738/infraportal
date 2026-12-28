@@ -50,6 +50,8 @@ Erste öffentliche Fassung. Bestehende Installationen behalten ihr Verhalten: Wo
 
 - **Aufgaben:** Die Auswahl „Status“ war auf breiten Bildschirmen zu schmal und schnitt den Text ab.
 - **Alarme:** Auf schmalen Bildschirmen war „Als geklärt markieren“ abgeschnitten.
+- **Lizenzen und Zugänge:** Nach einem Neustart des Rechners kürzte das Portal den Verlauf der
+  Nutzung erst, wenn der Rechner eine Stunde lief.
 - **AD-Berechtigungen, Verwaltung:** Die Felder „Team“ an den Applikationen waren überbreit und
   standen nicht neben ihrer Beschriftung.
 

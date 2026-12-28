@@ -185,6 +185,7 @@ def test_without_setting_and_search_path_the_windows_package_location_counts(
     assert find(str(tmp_path / "anderswo.exe")) is None
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="pathlib legt Windows-Pfade nur dort an")
 def test_the_windows_location_is_below_program_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
