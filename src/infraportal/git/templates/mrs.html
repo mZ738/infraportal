@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% block title %}Merge Requests · {{ repo.name }}{% endblock %}
+{% block content %}
+{% set labels = {"open": "offen", "merged": "gemergt", "closed": "geschlossen"} %}
+<section class="card">
+  {% call gx.head(repo, "mrs") %}
+  {% if may_write and candidates %}<a class="button primary" href="{{ repo_href(repo, "merge_requests/new") }}">Neuer Merge Request</a>{% endif %}
+  {% endcall %}
+  <nav class="git-tabs git-subtabs" aria-label="Zustand">
+    <a href="{{ repo_href(repo, "merge_requests") }}"{% if state == "open" %} aria-current="page"{% endif %}>Offen <span class="git-tab-count">{{ counts.open }}</span></a>
+    <a href="{{ repo_href(repo, "merge_requests") }}?state=merged"{% if state == "merged" %} aria-current="page"{% endif %}>Gemergt <span class="git-tab-count">{{ counts.merged }}</span></a>
+    <a href="{{ repo_href(repo, "merge_requests") }}?state=closed"{% if state == "closed" %} aria-current="page"{% endif %}>Geschlossen <span class="git-tab-count">{{ counts.closed }}</span></a>
+    <a href="{{ repo_href(repo, "merge_requests") }}?state=all"{% if state == "all" %} aria-current="page"{% endif %}>Alle</a>
+  </nav>
+  {% if mrs %}
+  <ul class="git-branches git-mrs">
+    {% for mr in mrs %}
+    <li>
+      <span class="git-branch-text">
+        <a class="git-mr-title" href="{{ repo_href(repo, "merge_requests/" ~ mr.number) }}">{{ mr.title }}</a>
+        <span class="muted small">!{{ mr.number }} · <span class="mono">{{ mr.source }}</span> → <span class="mono">main</span> · {{ mr.author|person }} · {{ gx.when(mr.created_at) }}</span>
+      </span>
+      <span class="git-branch-end">
+        <span class="pill git-mr-{{ mr.state }}">{{ labels[mr.state] }}</span>
+        <span class="muted small">aktualisiert {{ gx.when(mr.updated_at) }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">{% if state == "open" %}Es gibt keinen offenen Merge Request.{% else %}Hier gibt es keinen Merge Request.{% endif %}</p>
+  {% endif %}
+  <p class="muted small">Ein Merge Request bittet darum, einen Branch nach <span class="mono">main</span> zu übernehmen. Branches entstehen per git (push); gemergt wird im Portal, solange main und der Branch nicht dieselben Dateien geändert haben.</p>
+</section>
+{% endblock %}

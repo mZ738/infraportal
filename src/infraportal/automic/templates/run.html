@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "_run.html" as rx with context %}
+{% block title %}{{ run.name }} – Lauf {{ run.run_id }}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/runs">← Läufe</a></p>
+{% if new_run and new_run.isdigit() %}<p class="muted">Neuer Lauf: <span class="mono">{{ new_run }}</span></p>{% endif %}
+<section class="card">
+  <h1 class="mono">{{ run.name }}</h1>
+  <dl class="facts">
+    <dt>Lauf</dt><dd class="mono">{{ run.run_id }}</dd>
+    <dt>Typ</dt><dd>{{ run.type }}</dd>
+    <dt>Zustand</dt><dd>{{ rx.state_pill(run) }} <span class="muted small">{{ run.status }}{% if run.status_text %} · {{ run.status_text }}{% endif %}</span></dd>
+    <dt>Start</dt><dd>{{ (run.start_time or run.activation_time)|localdt }}</dd>
+    <dt>Ende</dt><dd>{% if run.end_time %}{{ run.end_time|localdt }}{% else %}läuft noch{% endif %}</dd>
+    <dt>Laufzeit</dt><dd>{% if run.end_time %}{{ run.runtime|duration }}{% else %}{{ (now - (run.start_time or run.activation_time))|duration }}{% endif %}</dd>
+    <dt>Agent</dt><dd>{{ rx.agent_cell(run.agent) }}</dd>
+    {% if team_of %}<dt>{{ TERM.one }}</dt><dd>{{ team_of(run.name) or "fehlt" }}</dd>{% endif %}
+    <dt>Sonst</dt><dd>{% if stats %}Median {{ stats.median|duration }}, die Hälfte zwischen {{ stats.q1|duration }} und {{ stats.q3|duration }} <span class="muted small">({{ stats.runs }} gelungene Läufe)</span>{% else %}<span class="muted">noch keine Statistik (ab 10 gelungenen Läufen)</span>{% endif %}</dd>
+  </dl>
+  {% if can_write and configured %}
+  <div class="actions">
+    {% if "cancel" in actions %}<a class="button" href="{{ prefix }}/runs/{{ run.run_id }}/aktion?was=cancel">Abbrechen …</a>{% endif %}
+    {% if "restart" in actions %}<a class="button" href="{{ prefix }}/runs/{{ run.run_id }}/aktion?was=restart">Neu starten …</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+<section class="card" aria-labelledby="output">
+  <h2 id="output">Ausgabe</h2>
+  {% if not configured %}<p class="empty">Die Anbindung an Automic ist nicht eingerichtet.</p>
+  {% else %}
+  <p class="muted small">Die Ausgabe wird beim Öffnen aus Automic gelesen und nicht gespeichert.</p>
+  {% if problem %}<p class="flash error" role="alert">{{ problem }}</p>{% endif %}
+  {% if kinds %}
+  <nav class="actions" aria-label="Reports dieses Laufs">
+    {% for kind in kinds %}{% if kind.stored %}<a class="button{% if kind.type == wanted %} primary{% endif %}" href="{{ prefix }}/runs/{{ run.run_id }}?report={{ kind.type }}#output"{% if kind.type == wanted %} aria-current="true"{% endif %}>{{ kind.type }}</a>{% else %}<span class="button disabled" title="Nicht in der Datenbank von Automic; nur in der AWI">{{ kind.type }}</span>{% endif %}{% endfor %}
+  </nav>
+  {% elif not problem %}<p class="empty">Automic nennt für diesen Lauf keinen Report.</p>{% endif %}
+  {% if content %}
+  {% if content.truncated %}<p class="flash info" role="status">Gezeigt ist nur der Anfang ({{ content.pages|length }} Seiten); den ganzen Report zeigt die AWI.</p>{% endif %}
+  {% if content.text %}<pre class="report" tabindex="0" aria-label="Report {{ wanted }}">{{ content.text }}</pre>
+  {% else %}<p class="empty">Der Report {{ wanted }} ist leer.</p>{% endif %}
+  {% elif kinds and not wanted %}<p class="muted">Einen Report wählen.</p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% block title %}Zeitstrahl{% if team %} {{ team }}{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Zeitstrahl{% if team %} {{ team }}{% endif %}</h1>
+{{ tx.plan_toolbar("timeline") }}
+{% if team %}
+<p class="muted small">Zwölf Monate ab {{ win.start|day }}, nicht erledigte Aufgaben je verantwortlicher Person. Balken: vom Beginn bis zur Fälligkeit; Punkt: nur eine Fälligkeit. Beginn ist das Feld „Beginn“ der Aufgabe, sonst der Tag, an dem sie nicht mehr „Offen“ war. Die senkrechte Linie ist heute.</p>
+<p class="plan-legend small" aria-hidden="true"><span class="key tone-normal"></span>offen oder in Arbeit <span class="key tone-wait"></span>wartet oder blockiert <span class="key tone-late"></span>überfällig</p>
+{% if timeline.lanes %}
+<div class="table-wrap">
+<table class="data timeline"><caption class="visually-hidden">Zeitstrahl der Aufgaben im {{ TERM.one }} {{ team }}</caption>
+  <thead><tr><th scope="col">Aufgabe</th><th scope="col" class="tl-scale"><span class="visually-hidden">Zeitraum</span><span class="tl-months" aria-hidden="true">{% for label in months %}<span>{{ label }}</span>{% endfor %}</span></th></tr></thead>
+  {% for lane in timeline.lanes %}
+  <tbody>
+    <tr class="tl-group"><th colspan="2" scope="rowgroup">{% if lane.person_id is none %}<span class="flag-warn">{{ tx.warn_icon() }}{{ lane.label }}</span>{% else %}{{ lane.label }}{% endif %} <span class="muted small">· {{ lane.bars|length }} {{ "Aufgabe" if lane.bars|length == 1 else "Aufgaben" }}</span></th></tr>
+    {% for bar in lane.bars %}
+    {%- set task = bar.task %}
+    <tr>
+      <td class="tl-name"><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }}{% if task.high %} <span class="pill prio">Priorität hoch</span>{% endif %}
+        <br><span class="muted small">
+          {%- if bar.begin %}{{ bar.begin|day }} – {% endif %}{% if task.due_on %}{% if not bar.begin %}fällig {% endif %}{{ task.due_on|day }}{% else %}ohne Fälligkeit{% endif %} · {{ task.status_title }}
+          {%- if bar.tone == "late" %} · <strong class="tone-text-late">überfällig</strong>{% elif bar.tone == "wait" %}{% if task.status == "wartet" and task.waiting_for %} auf: {{ task.waiting_for }}{% endif %}{% endif %}
+          {%- if task.blocked %} · <strong>blockiert</strong>: {{ ref_plain(task.blocked_reason) }}{% endif %}
+          {%- if bar.before %} · Fälligkeit vor dem gezeigten Zeitraum{% elif bar.after %} · Fälligkeit nach dem gezeigten Zeitraum{% endif -%}
+        </span></td>
+      <td class="tl-cell">
+        <svg class="tl-lane" width="100%" height="34" aria-hidden="true" focusable="false">
+          {% for index in range(1, 12) %}<line class="tl-grid" x1="{{ "%.3f"|format(index * 100 / 12) }}%" x2="{{ "%.3f"|format(index * 100 / 12) }}%" y1="0" y2="34"/>{% endfor %}
+          {% if bar.kind == "dot" %}
+          {% if bar.before %}<path class="tl-arrow tone-{{ bar.tone }}" d="M 0 17 l 11 -8 v 5 h 9 v 6 h -9 v 5 z"/>
+          {% else %}<circle class="tl-mark tone-{{ bar.tone }}" cx="{{ bar.left }}%" cy="17" r="7"/>{% endif %}
+          {% else %}
+          <rect class="tl-mark tone-{{ bar.tone }}{% if bar.kind == "open" %} open{% endif %}" x="{{ bar.left }}%" y="9" width="{{ bar.width }}%" height="16" rx="8"/>
+          {% endif %}
+          <line class="tl-today" x1="{{ timeline.today_position }}%" x2="{{ timeline.today_position }}%" y1="0" y2="34"/>
+        </svg>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<section class="card"><p class="muted">Keine nicht erledigte Aufgabe mit Beginn oder Fälligkeit im gezeigten Zeitraum.</p></section>
+{% endif %}
+{% if timeline.undated %}
+<section class="card">
+  <h2>Ohne Beginn und ohne Fälligkeit <span class="muted">({{ timeline.undated|length }})</span></h2>
+  <ul class="plan-list">{% for task in timeline.undated %}<li><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }} <span class="muted small">{{ task.status_title }} · {{ task.assignee_name or "ohne Verantwortlichen" }}</span>{{ tx.blocked_line(task, "span") }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if timeline.later %}
+<section class="card">
+  <h2>Erst nach dem gezeigten Zeitraum <span class="muted">({{ timeline.later|length }})</span></h2>
+  <ul class="plan-list">{% for task in timeline.later %}<li><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }} <span class="muted small">{% if task.due_on %}fällig {{ task.due_on|day }} · {% endif %}{{ task.assignee_name or "ohne Verantwortlichen" }}</span>{{ tx.blocked_line(task, "span") }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

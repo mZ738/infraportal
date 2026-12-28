@@ -1,0 +1,4 @@
+# Einzelne geprüfte Treffer außerhalb von tests/ (Format: Datei:Regel:Zeile).
+# Zwei Namen von Einstellungen in SettingDefinition(...), der Wert daneben ist leer.
+src/infraportal/runtime_settings.py:generic-api-key:472
+src/infraportal/runtime_settings.py:generic-api-key:485

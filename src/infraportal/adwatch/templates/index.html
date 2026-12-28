@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_bell.html" import bell with context %}
+{% block main_class %} class="wide"{% endblock %}
+{% macro delta(added, removed) -%}
+  {%- if added or removed -%}
+    {%- if added %}<span class="aw-plus">+{{ added }}</span>{% endif %}{% if added and removed %} {% endif %}{% if removed %}<span class="aw-minus">−{{ removed }}</span>{% endif -%}
+  {%- else %}<span class="aw-none">keine</span>{% endif -%}
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <div class="aw-head">
+    <h1>Änderungen an AD-Gruppen</h1>
+    {% if can_write and configured and has_groups %}
+    <form method="post" action="{{ prefix }}/pruefen"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button"{% if running %} disabled{% endif %}>Jetzt prüfen</button></form>
+    {% endif %}
+  </div>
+  <p class="muted small" role="status">
+    {% if last_run %}Letzte Prüfung: {{ last_run.finished_at | localdt }} · {{ last_run.summary }}.{% else %}Noch keine Prüfung.{% endif %}
+    {% if running %}<strong>Gerade läuft eine Prüfung.</strong>{% endif %}
+    {% if interval_minutes %}Prüfung im Hintergrund alle {{ interval_minutes }} Minuten.{% else %}Die Prüfung im Hintergrund ist ausgeschaltet.{% endif %}
+    {% if nested %}Gezählt werden auch Mitglieder über verschachtelte Gruppen.{% else %}Gezählt werden nur direkte Mitglieder.{% endif %}
+  </p>
+  <div class="aw-days" role="group" aria-label="Zeitraum">
+    {% for choice in day_choices %}<a class="button" href="{{ prefix }}/?days={{ choice }}"{% if choice == days %} aria-current="true"{% endif %}>{{ choice }} Tage</a>{% endfor %}
+  </div>
+  {% if groups %}
+  <div class="table-wrap">
+  <table class="data aw-groups"><caption class="visually-hidden">Beobachtete Gruppen</caption>
+    <thead><tr><th scope="col">Gruppe</th><th scope="col">Domäne</th><th scope="col">{{ TERM.one }}</th><th scope="col" class="aw-num">Mitglieder</th><th scope="col">Änderungen in {{ days }} Tagen</th><th scope="col">Zuletzt geprüft</th><th scope="col">Zustand</th>{% if alert %}<th scope="col">Warnung</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for group in groups %}{% set c = counts.get(group.id, (0, 0)) %}
+      <tr>
+        <th scope="row" class="mono">{% if can_write %}<a href="{{ prefix }}/gruppen/{{ group.id }}">{{ group.name }}</a>{% else %}{{ group.name }}{% endif %}{{ bell("ad", "gruppe", group.domain ~ "\\" ~ group.name, group.name) }}</th>
+        <td data-label="Domäne" class="mono small">{{ group.domain }}</td>
+        <td data-label="{{ TERM.one }}">{% if group.team %}{{ group.team }}{% else %}<span class="muted">fehlt</span>{% endif %}</td>
+        <td data-label="Mitglieder" class="aw-num">{% if group.baseline_at %}{{ group.members }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td data-label="Änderungen">{{ delta(c[0], c[1]) }}</td>
+        <td data-label="Zuletzt geprüft" class="nowrap">{% if group.checked_at %}{{ group.checked_at | localdt }}{% else %}<span class="muted">noch nicht</span>{% endif %}</td>
+        <td data-label="Zustand">{% if not group.checked_at %}<span class="muted">wartet auf die erste Prüfung</span>{% elif group.ok %}in Ordnung{% else %}<span class="pill late">nicht prüfbar</span> <span class="small">{{ group.error }}</span>{% endif %}</td>
+        {% if alert %}<td data-label="Warnung">
+          {% if group.id in open_changes %}
+          <span class="pill late">{{ open_changes[group.id][0] }} offen</span> <span class="muted small">zuletzt {{ open_changes[group.id][1] | localdt }}</span>
+          {% if can_write %}
+          <form method="post" action="{{ prefix }}/geklaert" class="clear-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="domain" value="{{ group.domain }}"><input type="hidden" name="group" value="{{ group.name }}">
+            <label class="visually-hidden" for="clear-{{ group.id }}">Grund (optional)</label>
+            <input type="text" id="clear-{{ group.id }}" name="reason" maxlength="300" placeholder="Grund (optional)">
+            <button type="submit" class="button small">Als geklärt markieren<span class="visually-hidden">: {{ group.name }}</span></button>
+          </form>
+          {% endif %}
+          {% elif group.id in marks %}{% set mark = marks[group.id] %}
+          <span class="muted small">geklärt von {{ mark.by|person }} am {{ mark.at | localdt }}{% if mark.reason %}: {{ mark.reason }}{% endif %}</span>
+          {% if can_write %}<form method="post" action="{{ prefix }}/geklaert" class="clear-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="domain" value="{{ group.domain }}"><input type="hidden" name="group" value="{{ group.name }}"><input type="hidden" name="reopen" value="1"><button type="submit" class="button small">Wieder öffnen<span class="visually-hidden">: {{ group.name }}</span></button></form>{% endif %}
+          {% else %}<span class="muted">keine</span>{% endif %}
+        </td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Die erste gelungene Prüfung einer Gruppe ist ihr Ausgangsstand; Änderungen zählt der Wächter ab der zweiten. Scheitert eine Prüfung, bleibt der letzte Stand stehen.{% if alert %} „Warnung“: Änderungen der letzten {{ alert_hours }} Stunden, die das Monitoring meldet. „Als geklärt markieren“ beendet die Warnung bis zur nächsten Änderung; die Listen hier zeigen weiter alles.{% endif %}</p>
+  {% else %}<p class="empty">Keine Gruppe wird beobachtet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <div class="aw-head">
+    <h2>Änderungen der letzten {{ days }} Tage</h2>
+    {% if can_write and changes %}<a class="button" href="{{ prefix }}/changes.csv?days={{ days }}">CSV exportieren</a>{% endif %}
+  </div>
+  <p class="aw-tools" role="status">
+    <span class="pill aw-added">{{ total_added }} hinzugekommen</span>
+    <span class="pill late">{{ total_removed }} entfernt</span>
+  </p>
+  {% if not can_write %}
+  <p class="muted">Wer dazukam oder wegfiel, sieht die Rolle „Benutzer“ in dieser Anwendung. Mit „Nur-Lesen“ stehen hier die Zahlen je Gruppe.</p>
+  {% elif changes %}
+  {% if more_changes %}<p class="flash info" role="status">Die Seite zeigt die jüngsten {{ changes | length }} Änderungen; alle stehen im CSV-Export.</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data aw-changes"><caption class="visually-hidden">Änderungen, die jüngsten zuerst</caption>
+    <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Gruppe</th><th scope="col">Änderung</th><th scope="col">Konto</th><th scope="col">Name</th></tr></thead>
+    <tbody>
+    {% for change in changes %}
+      <tr>
+        <td data-label="Zeitpunkt" class="nowrap">{{ change.at | localdt }}</td>
+        <td data-label="Gruppe"><a class="mono" href="{{ prefix }}/gruppen/{{ change.group_id }}">{{ change.group }}</a> <span class="muted mono small">{{ change.domain }}</span></td>
+        <td data-label="Änderung">{% if change.kind == kinds.added %}<span class="pill aw-added">+ hinzugekommen</span>{% else %}<span class="pill late">− entfernt</span>{% endif %}</td>
+        <td data-label="Konto" class="mono">{{ change.sam }}</td>
+        <td data-label="Name">{{ change.display_name }}{% if change.via %} <span class="tag" title="geerbt über {{ change.via }}">indirekt</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Keine Änderung in diesem Zeitraum.</p>{% endif %}
+</section>
+{% endblock %}

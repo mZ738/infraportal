@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_create.html" import create_fold %}
+{% block title %}Kalender {{ month_title }}{% endblock %}
+{% block content %}
+
+<section class="card" aria-labelledby="cal-strip-title">
+  <h1 id="cal-strip-title">Abläufe in den nächsten zwölf Monaten</h1>
+  <p class="muted small">Je Monat die Zahl der Zertifikate, die dann ablaufen, ohne archivierte. Ein Klick auf einen Monat zeigt ihn unten im Raster.</p>
+  {#- Das Kalender-Abo stand als Kasten unter dem
+      Monatsraster und ist jetzt ein Knopf oben. Hier gibt es keine Liste, die leer sein kann,
+      und kein Formular, das mit einem Fehler zurückkommt: zu, außer die Seite kommt gerade
+      von „Abo beenden“ zurück (feed_open) – dann zeigt sie, was sich geändert hat. -#}
+  {% call create_fold("Kalender-Abo verwalten" if feed else "Im eigenen Kalender abonnieren", open=feed_open, id="kalender-abo", primary=false) %}
+  <p class="muted">Outlook, Thunderbird und Kalender auf dem Telefon können die Abläufe als Abo laden (ICS). Der Link ist persönlich: Er zeigt genau die Zertifikate, die du hier siehst, und funktioniert ohne Anmeldung. Gib ihn deshalb nicht weiter. Erzeugst du einen neuen, wird der alte ungültig.</p>
+  {% if feed %}
+  <p>Abo eingerichtet am {{ feed.created_at|localdt }}{% if feed.used_at %}, zuletzt abgerufen {{ feed.used_at|localdt }}{% else %}, noch nicht abgerufen{% endif %}.</p>
+  {% else %}
+  <p>Noch kein Abo eingerichtet.</p>
+  {% endif %}
+  <div class="actions">
+    <form method="post" action="{{ feed_form }}" class="keep-writable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="button{{ '' if feed else ' primary' }}">{{ 'Neuen Link erzeugen' if feed else 'Abo-Link erzeugen' }}</button>
+    </form>
+    {% if feed %}
+    <form method="post" action="{{ feed_form }}/loeschen" class="keep-writable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="button">Abo beenden</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endcall %}
+  <div class="cal-strip-wrap">
+  <svg class="cal-strip" viewBox="0 0 {{ strip_width }} {{ strip_height }}" role="img" aria-label="Abläufe je Monat: {% for bar in strip %}{{ bar.title }} {{ bar.count }}{{ ', ' if not loop.last }}{% endfor %}">
+    <line class="cal-axis" x1="0" x2="{{ strip_width }}" y1="{{ strip_base }}" y2="{{ strip_base }}"/>
+    {% for bar in strip %}
+    <a href="{{ prefix }}/kalender?monat={{ bar.key }}"{% if bar.selected %} aria-current="date"{% endif %}>
+      <title>{{ bar.title }}: {{ bar.count }} {{ 'Ablauf' if bar.count == 1 else 'Abläufe' }}</title>
+      <rect class="cal-hit" x="{{ bar.x - 8 }}" y="0" width="52" height="{{ strip_height }}"/>
+      {% if bar.path %}<path class="cal-bar{{ ' cal-bar-selected' if bar.selected }}" d="{{ bar.path }}"/>{% endif %}
+      <text class="cal-count{{ ' cal-zero' if not bar.count }}" x="{{ bar.x + 18 }}" y="{{ '%.1f'|format(bar.label_y) }}" text-anchor="middle">{{ bar.count }}</text>
+      <text class="cal-month{{ ' cal-month-selected' if bar.selected }}" x="{{ bar.x + 18 }}" y="{{ strip_height - 6 }}" text-anchor="middle">{{ bar.short }}</text>
+    </a>
+    {% endfor %}
+  </svg>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="cal-month-title">
+  <div class="cal-head">
+    <h2 id="cal-month-title">{{ month_title }}</h2>
+    <nav class="cal-nav" aria-label="Monat wechseln">
+      <a class="button" href="{{ prefix }}/kalender?monat={{ previous }}" rel="prev">← Vormonat</a>
+      {% if not is_current %}<a class="button" href="{{ prefix }}/kalender?monat={{ today_key }}">Heute</a>{% endif %}
+      <a class="button" href="{{ prefix }}/kalender?monat={{ following }}" rel="next">Folgemonat →</a>
+    </nav>
+  </div>
+  {% set ns = namespace(any=false) %}
+  <table class="cal-grid"><caption class="visually-hidden">Abläufe im {{ month_title }}, Wochen von Montag bis Sonntag</caption>
+    <thead><tr>{% for name in weekdays %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for week in weeks %}
+      <tr>
+      {% for cell in week %}
+        {% if cell.certificates %}{% set ns.any = true %}{% endif %}
+        <td class="{{ 'cal-out' if not cell.in_month }}{{ ' cal-today' if cell.today }}{{ ' cal-empty' if not cell.certificates }}"{% if cell.today %} aria-current="date"{% endif %}>
+          {% if cell.in_month %}
+          <div class="cal-day"><span class="visually-hidden">{{ weekdays[cell.day.weekday()] }}, </span>{{ cell.day.day }}<span class="cal-day-long">. {{ month_title }}</span></div>
+          {% if cell.certificates %}
+          <ul class="cal-items">
+            {% for cert in cell.certificates %}
+            {% set state = status_of(cert.not_after) %}
+            <li><a class="cal-item cal-{{ state }}" href="{{ prefix }}/certificates/{{ cert.id }}"><span class="visually-hidden">{{ {'expired': 'abgelaufen', 'critical': 'kritisch', 'warning': 'bald', 'ok': 'später'}[state] }}: </span>{{ cert.display_name }}</a></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% endif %}
+        </td>
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not ns.any %}<p class="muted">In diesem Monat läuft kein Zertifikat ab.</p>{% endif %}
+  <p class="muted small cal-legend"><span class="cal-key cal-expired"></span> abgelaufen <span class="cal-key cal-critical"></span> höchstens 7 Tage <span class="cal-key cal-warning"></span> innerhalb der Warnfrist <span class="cal-key cal-ok"></span> später</p>
+</section>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{# Portprüfung (seit 3.68.0): alle Regeln nach Stand der Prüfung. #}
+{% from "_macros.html" import port_check with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}Portprüfung{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Portprüfung</h1>
+  <p class="muted">Das Portal prüft von der Quelle einer Regel aus, ob eine TCP-Verbindung zum Ziel zustande kommt: auf dem Quellserver mit dem Konto der Inventarisierung (WinRM bzw. SSH). {% if nightly %}Automatisch nachts zwischen {{ "%02d:00"|format(night[0]) }} und {{ "%02d:00"|format(night[1]) }} Uhr, je Regel höchstens alle {{ recheck_hours }} Stunden, und nur so lange, bis die Regel einmal als offen bestätigt ist.{% else %}Die nächtliche Prüfung ist ausgeschaltet (Verwaltung &gt; Firewall-Management, „Regeln nachts automatisch prüfen“); geprüft wird nur auf „Jetzt prüfen“.{% endif %} Ändern sich Quelle, Ziel oder Ports, gilt die Regel wieder als unbestätigt. „Jetzt prüfen“ geht immer.</p>
+  {% if not enabled %}
+  <p class="flash warning" role="status">Die Inventarisierung ist aus oder ohne Konto (Verwaltung → Anbindungen): Es wird nichts geprüft.</p>
+  {% endif %}
+  <ul class="port-summary">
+    {% for status in order %}
+    <li><a href="#status-{{ status }}"><span class="tag port-status {{ status }}">{{ titles[status] }}</span></a> {{ groups[status]|length }}</li>
+    {% endfor %}
+  </ul>
+  <details>
+    <summary>Was die Ergebnisse bedeuten</summary>
+    <dl class="details">
+      <dt>offen</dt><dd>Verbindung aufgebaut. Bestätigt ist die Regel, wenn alle geprüften Ports offen sind; bei Bereichen zählt der erste Port, je Regel höchstens {{ max_ports }} Ports.</dd>
+      <dt>abgewiesen</dt><dd>Die Gegenstelle hat die Verbindung abgelehnt. Meist lässt die Firewall durch und auf dem Port hört kein Dienst; manche Firewalls weisen aber auch so ab.</dd>
+      <dt>keine Antwort</dt><dd>Die Verbindung kam in 3 Sekunden nicht zustande: verworfen oder Ziel nicht erreichbar.</dd>
+      <dt>Prüfung gescheitert</dt><dd>Das Portal kam nicht auf den Quellserver; der Grund steht dabei.</dd>
+    </dl>
+  </details>
+</section>
+
+{#- Ein Reiter je Stand der Prüfung, mit Zähler
+    (tabs.js; ohne Skript stehen die Bereiche untereinander). Die Kennungen sind die bisherigen
+    Sprungmarken (#status-closed …); #rule-N öffnet den Reiter, in dem die Regel steht. Vorn
+    steht der erste Reiter mit Einträgen in der Reihenfolge „was Aufmerksamkeit braucht“. -#}
+{%- set tabs = [] %}{% set counts = {} %}
+{%- for status in order %}{% set _ = tabs.append(("status-" ~ status, titles[status]|capitalize)) %}{% set _ = counts.update({"status-" ~ status: groups[status]|length}) %}{% endfor %}
+{%- set front = namespace(key="") %}
+{%- for key in tabs|map(attribute=0) %}{% if not front.key and counts[key] %}{% set front.key = key %}{% endif %}{% endfor %}
+{{ tab_nav(tabs, "Regeln nach Stand der Prüfung", active=front.key, counts=counts) }}
+{% for status in order if status not in ("untestable",) %}
+{% set items = groups[status] %}
+{% call tab_panel("status-" ~ status) %}
+<section class="card">
+  <h2>{{ titles[status]|capitalize }} <span class="muted">({{ items|length }})</span></h2>
+  {% if items %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Regeln: {{ titles[status] }}</caption>
+    <thead><tr><th>Server</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th><th>Portprüfung</th></tr></thead>
+    <tbody>
+    {% for match, check in items %}
+      {% set rule = match.rule %}
+      <tr id="rule-{{ rule.id }}">
+        <td data-label="Server"><a href="{{ prefix }}/servers/{{ match.server.id }}#rule-{{ rule.id }}">{{ match.server.name }}</a></td>
+        <td data-label="Quelle" class="mono">{{ check.plan.host if check.plan else rule.source(match.server.own_label) }}</td>
+        <td data-label="Ziel" class="mono">{{ check.plan.target if check.plan else rule.destination(match.server.own_label) }}</td>
+        <td data-label="Ports" class="mono">{{ rule.protocol.title }} {{ rule.ports }}</td>
+        <td data-label="Zweck">{{ rule.description or '—' }}</td>
+        <td data-label="Portprüfung" class="port-cell">{{ port_check(check, match.server.id, rule.id, "ports", net_locked(match.server)) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Keine.</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% endfor %}
+{% call tab_panel("status-untestable") %}
+<section class="card">
+  <h2>Nicht prüfbar <span class="muted">({{ groups["untestable"]|length }})</span></h2>
+  {% if reasons %}
+  <table class="data"><caption class="visually-hidden">Gründe, warum Regeln nicht prüfbar sind</caption>
+    <thead><tr><th>Grund</th><th>Regeln</th></tr></thead>
+    <tbody>
+    {% for reason, count in reasons %}
+      <tr><td data-label="Grund">{{ reason }}</td><td data-label="Regeln">{{ count }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Prüfbar ist eine TCP-Regel mit einer einzelnen Zieladresse, deren Quelle ein Server mit verknüpftem System auf Inventarisierung „automatisch“ ist.</p>
+  {% else %}
+  <p class="muted">Keine.</p>
+  {% endif %}
+</section>
+{% endcall %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

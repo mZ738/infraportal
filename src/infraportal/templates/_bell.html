@@ -1,0 +1,22 @@
+{#- Glocke an einem Eintrag (seit 3.44.0): Umriss = nicht
+    abonniert, gefüllt = abonniert. Ein Klick abonniert an das Standardziel (Warnung, sofort), ein
+    zweiter meldet ab. Trifft schon ein Abonnement des ganzen Bereichs, steht die Glocke gefüllt
+    ohne Knopf da. Aufruf: {{ bell("lizenzen", "lizenz", item.id, item.product) }} -#}
+{%- from "_icons.html" import ui_icon -%}
+{% macro bell(area, kind, key, label) -%}
+{%- if portal_nav and portal_nav.notifications -%}
+{%- set entry = area ~ ":" ~ kind ~ ":" ~ key -%}
+{%- if entry not in portal_nav.bells and (area in portal_nav.bell_areas or entry in portal_nav.bell_covered) -%}
+{%- set how = "den ganzen Bereich" if area in portal_nav.bell_areas else "ein Abonnement mit mehreren Einträgen" -%}
+<span class="bell covered" title="Abonniert über {{ how }}; ändern unter Mein Konto → Benachrichtigungen">{{ ui_icon("bell-fill") }}<span class="visually-hidden">{{ label }}: abonniert über {{ how }}</span></span>
+{%- else -%}
+{%- set on = entry in portal_nav.bells -%}
+<form method="post" action="{{ portal_nav.notifications }}/bell" class="bell-form keep-writable">
+<input type="hidden" name="csrf_token" value="{{ portal_nav.csrf_token }}">
+<input type="hidden" name="area" value="{{ area }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+<button type="submit" class="bell{% if on %} on{% endif %}" aria-pressed="{{ 'true' if on else 'false' }}" title="{{ 'Abonniert, Klick meldet ab' if on else 'Benachrichtigungen dazu abonnieren' }}: {{ label }}">{{ ui_icon("bell-fill" if on else "bell") }}<span class="visually-hidden">Benachrichtigungen zu {{ label }}</span></button>
+</form>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}

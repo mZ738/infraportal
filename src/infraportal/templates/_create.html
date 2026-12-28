@@ -1,0 +1,21 @@
+{# „Anlegen klappt auf“: ein Knopf über der Liste, das Formular klappt an Ort und Stelle auf.
+   Ein <details>, dessen <summary> wie ein Knopf aussieht; kommt ohne JavaScript aus. Stile in
+   base.css (details.create-fold).
+
+     {% from "_create.html" import create_fold %}
+     {% call create_fold("Ziel anlegen", open=not receivers or error, id="ziel-neu") %}
+     <form method="post" …>…</form>
+     {% endcall %}
+
+   label    Beschriftung des Knopfs
+   open     wahr, wenn die Liste leer ist oder das Formular mit einem Fehler zurückkommt
+   id       Sprungmarke (optional); tabs.js klappt das Formular auf, wenn die Adresse darauf zeigt
+   primary  false für einen Knopf ohne Hervorhebung #}
+{% macro create_fold(label, open=false, id="", primary=true) -%}
+<details class="create-fold"{% if id %} id="{{ id }}"{% endif %}{% if open %} open{% endif %}>
+  <summary class="button{% if primary %} primary{% endif %}">{{ label }}</summary>
+  <div class="create-fold-body">
+{{ caller() }}
+  </div>
+</details>
+{%- endmacro %}

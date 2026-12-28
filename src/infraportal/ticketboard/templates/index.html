@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% macro hidden_filter(with_person=false) -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {%- for name, value in chosen.query().items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor -%}
+  {%- if tab != "tickets" %}<input type="hidden" name="tab" value="{{ tab }}">{% endif -%}
+  {%- if with_person and chosen.person %}<input type="hidden" name="person" value="{{ chosen.person }}">{% endif -%}
+  {%- if with_person and chosen.no_mail %}<input type="hidden" name="no_mail" value="1">{% endif -%}
+  {%- if with_person and everyone %}<input type="hidden" name="all" value="1">{% endif -%}
+{%- endmacro %}
+{% macro stat(value, label, show, tone="") -%}
+  <a class="tb-stat{% if tone and value %} {{ tone }}{% endif %}{% if chosen.show == show %} current{% endif %}" href="{{ prefix }}/{{ link("tickets", show="" if show == "alle" else show) }}"{% if chosen.show == show %} aria-current="true"{% endif %}><span class="tb-stat-value">{{ value }}</span><span class="tb-stat-label">{{ label }}</span></a>
+{%- endmacro %}
+{% macro ticket_list() -%}
+<section class="card" id="tickets">
+  <h2>{{ "Tickets mit Personen" if people is not none else "Tickets" }}</h2>
+  {% if rows %}
+  {% if people is none %}<p class="muted small" role="status">{{ range_text(page, "Tickets") }}</p>
+  {% elif hidden_rows %}<p class="flash info" role="status">Mit Personen zeigt die Seite die ersten {{ rows | length }} Tickets; {{ hidden_rows }} weitere stehen im „CSV mit Personen“. Ein Filter grenzt ein.</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data tb-tickets"><caption class="visually-hidden">Tickets, die längsten unveränderten zuerst</caption>
+    <thead><tr><th scope="col">Nummer</th><th scope="col">Titel</th><th scope="col">Projekt</th><th scope="col">Typ</th><th scope="col">Priorität</th><th scope="col">Zustand</th><th scope="col">Geändert</th><th scope="col">Ohne Änderung</th>{% if due_known %}<th scope="col">Termin</th>{% endif %}{% if people is not none %}<th scope="col">Person</th>{% else %}<th scope="col">Zugewiesen</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for rated in rows %}{% set t = rated.ticket %}
+      <tr>
+        <td data-label="Nummer"><a class="mono" href="{{ work_item_url(t.project, t.id) }}" target="_blank" rel="noopener noreferrer" title="Ticket {{ t.id }} in Azure DevOps öffnen (neuer Tab)">{{ t.id }}</a></td>
+        <td data-label="Titel" class="tb-title">{{ t.title }}</td>
+        <td data-label="Projekt">{{ t.project }}</td>
+        <td data-label="Typ">{{ t.type }}</td>
+        <td data-label="Priorität">{{ t.priority or "–" }}</td>
+        <td data-label="Zustand">{{ t.state }}</td>
+        <td data-label="Geändert" class="nowrap" title="{{ t.changed | localdt }}">{{ (t.changed | localdt)[:10] }}</td>
+        <td data-label="Ohne Änderung" class="nowrap">{% if rated.stale %}<span class="pill tb-warn">{{ rated.days_inactive }} Tage</span>{% else %}{{ rated.days_inactive }} Tage{% endif %} <span class="muted small">Frist {{ rated.threshold }}</span></td>
+        {% if due_known %}<td data-label="Termin" class="nowrap">{% if rated.due_passed %}<span class="pill late">{{ t.due.strftime("%d.%m.%Y") }}</span> <span class="muted small">seit {{ rated.days_overdue }} {{ "Tag" if rated.days_overdue == 1 else "Tagen" }}</span>{% elif t.due %}{{ t.due.strftime("%d.%m.%Y") }}{% else %}<span class="muted">fehlt</span>{% endif %}</td>{% endif %}
+        {% if people is not none %}{% set person = people.get(t.id) %}
+        <td data-label="Person" class="tb-person">{% if person %}{{ person.name }}{% if person.account %} <span class="muted mono small">{{ person.account }}</span>{% endif %}{% if person.mail %}<br><a class="small" href="mailto:{{ person.mail }}">{{ person.mail }}</a>{% elif not note %}<br><span class="pill tb-warn">keine E-Mail-Adresse</span>{% endif %}{% else %}<span class="pill tb-warn">nicht zugewiesen</span>{% endif %}</td>
+        {% else %}
+        <td data-label="Zugewiesen">{% if t.assigned %}ja{% else %}<span class="pill tb-warn">nein</span>{% endif %}</td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if people is none %}{{ pager(page, page_url, "Seiten der Tickets", prefix ~ "/") }}{% endif %}
+  {% else %}<p class="empty">{% if last_run %}Kein Ticket passt auf den Filter.{% else %}Noch kein Stand. {% if configured %}Der erste Abruf läuft kurz nach dem Start des Portals{% if can_write %} oder über „Jetzt abrufen“{% endif %}.{% endif %}{% endif %}</p>{% endif %}
+</section>
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <div class="tb-head">
+    <h1>Liegengebliebene Tickets</h1>
+    {% if can_write and configured %}
+    <form method="post" action="{{ prefix }}/abrufen">{{ hidden_filter() }}<button type="submit" class="button"{% if running %} disabled{% endif %}>Jetzt abrufen</button></form>
+    {% endif %}
+  </div>
+  <p class="muted small" role="status">
+    {% if last_run %}Stand: {{ last_run.finished_at | localdt }}{% if last_run.ok %} · {{ last_run.summary }}{% endif %}.{% else %}Noch kein Abruf.{% endif %}
+    {% if running %}<strong>Gerade läuft ein Abruf.</strong>{% endif %}
+    {% if interval_minutes %}Abruf im Hintergrund alle {{ interval_minutes }} Minuten.{% else %}Der Abruf im Hintergrund ist ausgeschaltet.{% endif %}
+    Ein Ticket gilt als liegengeblieben, wenn es länger unverändert ist als die Frist seiner Priorität.
+  </p>
+  {% if last_run and not last_run.ok %}<p class="flash error" role="alert">Letzter Abruf gescheitert: {{ last_run.summary }}</p>{% endif %}
+  <div class="tb-stats">
+    {{ stat(total.total, "Tickets", "alle") }}
+    {{ stat(total.stale, "liegengeblieben", "liegengeblieben", "warn") }}
+    {% if due_known %}
+    {{ stat(total.due_passed, "Termin überschritten", "termin", "crit") }}
+    {{ stat(total.due_missing, "ohne Termin", "ohne-termin") }}
+    {% endif %}
+    {{ stat(total.unassigned, "nicht zugewiesen", "nicht-zugewiesen", "warn") }}
+    <span class="tb-stat"><span class="tb-stat-value">{{ total.oldest }}</span><span class="tb-stat-label">Tage: am längsten unverändert</span></span>
+  </div>
+  <nav class="tabs" aria-label="Bereiche der Ticket-Übersicht">
+    {% for key, title in tabs %}<a href="{{ prefix }}/{{ link(key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}
+  </nav>
+</section>
+
+{% set narrow = tab in ("status", "verlauf") %}
+<section class="card">
+  <h2>Filter</h2>
+  <form method="get" action="{{ prefix }}/" class="tb-filter">
+    {% if tab != "tickets" %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
+    <label for="f-project">Projekt
+      <select id="f-project" name="project">
+        <option value="">alle Projekte</option>
+        {% for name in project_names %}<option value="{{ name }}"{% if chosen.project == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        {% if chosen.project and chosen.project not in project_names %}<option value="{{ chosen.project }}" selected>{{ chosen.project }}</option>{% endif %}
+      </select>
+    </label>
+    {% if narrow %}
+    {#- Status und Verlauf kennen nur das Projekt; die übrigen Filter wandern unsichtbar mit. -#}
+    {% for name in ("show", "priority", "q") %}{% if chosen.query().get(name) %}<input type="hidden" name="{{ name }}" value="{{ chosen.query()[name] }}">{% endif %}{% endfor %}
+    {% else %}
+    <label for="f-show">Anzeigen
+      <select id="f-show" name="show">
+        {% for value, title in show_titles.items() %}{% if due_known or value not in ("termin", "ohne-termin") %}<option value="{{ value }}"{% if chosen.show == value %} selected{% endif %}>{{ title }}</option>{% endif %}{% endfor %}
+      </select>
+    </label>
+    <label for="f-priority">Priorität
+      <select id="f-priority" name="priority">
+        <option value="">alle</option>
+        {% for name in priorities %}<option value="{{ name }}"{% if chosen.priority == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="f-q">Titel oder Nummer
+      <input type="text" id="f-q" name="q" value="{{ chosen.term }}" maxlength="100" autocomplete="off">
+    </label>
+    {% endif %}
+    <div class="tb-filter-actions">
+      <button type="submit" class="button primary">Filtern</button>
+      <a class="button" href="{{ prefix }}/{{ "?tab=" ~ tab if tab != "tickets" else "" }}">Zurücksetzen</a>
+      {% if not narrow %}<a class="button" href="{{ prefix }}/export.csv{% if query %}?{{ query }}{% endif %}">CSV exportieren</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+{% if tab == "projekte" %}
+<section class="card">
+  <h2>Je Projekt</h2>
+  {% if projects %}
+  <p class="muted small">Ein Klick auf ein Projekt zeigt seine Tickets.</p>
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Kennzahlen je Projekt</caption>
+    <thead><tr><th scope="col">Projekt</th><th scope="col">Tickets</th><th scope="col">liegengeblieben</th>{% if due_known %}<th scope="col">Termin überschritten</th><th scope="col">ohne Termin</th>{% endif %}<th scope="col">nicht zugewiesen</th><th scope="col">am längsten (Tage)</th></tr></thead>
+    <tbody>
+    {% for item in projects %}
+      <tr{% if chosen.project == item.name %} class="tb-current"{% endif %}>
+        <th scope="row"><a href="{{ prefix }}/{{ link("tickets", project=item.name) }}">{{ item.name }}</a></th>
+        <td data-label="Tickets">{{ item.total }}</td>
+        <td data-label="liegengeblieben">{{ item.stale }}</td>
+        {% if due_known %}<td data-label="Termin überschritten">{{ item.due_passed }}</td><td data-label="ohne Termin">{{ item.due_missing }}</td>{% endif %}
+        <td data-label="nicht zugewiesen">{{ item.unassigned }}</td>
+        <td data-label="am längsten (Tage)">{{ item.oldest }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">{% if last_run %}Kein Ticket passt auf den Filter.{% else %}Noch kein Stand.{% endif %}</p>{% endif %}
+</section>
+
+{% elif tab == "status" %}
+{% if state_day %}
+<section class="card">
+  <div class="tb-head">
+    <h2>Tickets je Status{% if chosen.project %} in {{ chosen.project }}{% endif %}</h2>
+    <a class="button" href="/reports/tickets">Ticketbericht</a>
+  </div>
+  <p class="muted small">Stand vom {{ state_day.strftime("%d.%m.%Y") }}. Die Status stammen je Projekt aus Azure DevOps; gezählt werden dieselben Typen wie auf dem Reiter Tickets, hier aber alle Tickets, nicht nur die liegengebliebenen.</p>
+  {% if state_rows %}
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Tickets je Status in {{ chosen.project }}</caption>
+    <thead><tr><th scope="col">Status</th><th scope="col" class="tb-left">Kategorie</th><th scope="col">heute</th><th scope="col">vor 7 Tagen</th><th scope="col">vor 30 Tagen</th><th scope="col" class="tb-left">Verlauf 30 Tage</th></tr></thead>
+    <tbody>
+    {% for row in state_rows %}
+      <tr>
+        <th scope="row">{{ row.now.state }}</th>
+        <td data-label="Kategorie" class="tb-left muted">{{ row.category_title }}</td>
+        <td data-label="heute"><strong>{{ row.now.text }}</strong></td>
+        <td data-label="vor 7 Tagen">{% if row.week_ago is none %}<span class="muted">–</span>{% else %}{{ row.week_ago }}{% endif %}</td>
+        <td data-label="vor 30 Tagen">{% if row.month_ago is none %}<span class="muted">–</span>{% else %}{{ row.month_ago }}{% endif %}</td>
+        <td data-label="Verlauf" class="tb-left">{% if row.points %}<svg class="tb-spark" viewBox="0 0 {{ state_spark[0] }} {{ state_spark[1] }}" role="img" aria-label="{{ row.now.state }}: {{ row.days }} Tage, zwischen {{ row.low }} und {{ row.high }}"><polyline class="tb-line" points="{{ row.points }}"/></svg> <span class="muted small">{{ row.low }} bis {{ row.high }}</span>{% else %}<span class="muted small">noch kein Verlauf</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif state_projects %}
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Tickets je Projekt und Kategorie des Status</caption>
+    <thead><tr><th scope="col">Projekt</th>{% for key, title in state_categories %}<th scope="col">{{ title }}</th>{% endfor %}<th scope="col">offen</th></tr></thead>
+    <tbody>
+    {% for row in state_projects %}
+      <tr>
+        <th scope="row"><a href="{{ prefix }}/{{ link("status", project=row.project) }}">{{ row.project }}</a></th>
+        {% for key, title in state_categories %}<td data-label="{{ title }}">{{ row.by_category.get(key, 0) }}</td>{% endfor %}
+        <td data-label="offen"><strong>{{ row.open }}</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Ein Projekt wählen, um seine einzelnen Status mit Verlauf zu sehen. „Offen“ sind alle Kategorien außer abgeschlossen und entfernt.</p>
+  {% else %}<p class="empty">Für {{ chosen.project }} gibt es keinen Stand je Status.</p>{% endif %}
+</section>
+{% else %}
+<section class="card"><h2>Tickets je Status</h2><p class="empty">Noch kein Stand je Status.</p></section>
+{% endif %}
+
+{% elif tab == "verlauf" %}
+{% if history and history.rows %}
+<section class="card">
+  <h2>Verlauf: liegengebliebene Tickets{% if chosen.project %} in {{ chosen.project }}{% endif %}</h2>
+  <p class="muted small">Ein Wert je Tag mit Abruf, höchstens die letzten 90 Tage. Der Verlauf enthält nur Zahlen je Projekt, keine Personen.</p>
+  {% if history.drawable %}
+  <figure class="tb-chart">
+    <svg viewBox="0 0 {{ history.WIDTH }} {{ history.HEIGHT }}" role="img" aria-label="Liegengebliebene Tickets je Tag, von {{ history.points[0].value }} am {{ history.points[0].day.strftime("%d.%m.%Y") }} bis {{ history.points[-1].value }} am {{ history.points[-1].day.strftime("%d.%m.%Y") }}; die Werte stehen in der Tabelle darunter.">
+      <line class="tb-grid" x1="{{ history.LEFT }}" x2="{{ history.WIDTH - history.RIGHT }}" y1="{{ history.TOP }}" y2="{{ history.TOP }}"/>
+      <line class="tb-axis" x1="{{ history.LEFT }}" x2="{{ history.WIDTH - history.RIGHT }}" y1="{{ history.HEIGHT - history.BOTTOM }}" y2="{{ history.HEIGHT - history.BOTTOM }}"/>
+      <text class="tb-tick" x="{{ history.LEFT - 6 }}" y="{{ history.TOP + 4 }}" text-anchor="end">{{ history.top }}</text>
+      <text class="tb-tick" x="{{ history.LEFT - 6 }}" y="{{ history.HEIGHT - history.BOTTOM + 4 }}" text-anchor="end">0</text>
+      <text class="tb-tick" x="{{ history.LEFT }}" y="{{ history.HEIGHT - 6 }}">{{ history.points[0].day.strftime("%d.%m.%Y") }}</text>
+      <text class="tb-tick" x="{{ history.WIDTH - history.RIGHT }}" y="{{ history.HEIGHT - 6 }}" text-anchor="end">{{ history.points[-1].day.strftime("%d.%m.%Y") }}</text>
+      <polyline class="tb-line" points="{{ history.path }}"/>
+      {% for point in history.points %}<g class="tb-point"><circle class="tb-hit" cx="{{ "%.1f"|format(point.x) }}" cy="{{ "%.1f"|format(point.y) }}" r="10"/><circle class="tb-dot" cx="{{ "%.1f"|format(point.x) }}" cy="{{ "%.1f"|format(point.y) }}" r="{{ 4 if loop.last else 2.5 }}"/><title>{{ point.day.strftime("%d.%m.%Y") }}: {{ point.value }}</title></g>{% endfor %}
+      <text class="tb-value" x="{{ "%.1f"|format(history.points[-1].x - 8) }}" y="{{ "%.1f"|format([history.points[-1].y - 8, 12] | max) }}" text-anchor="end">{{ history.points[-1].value }}</text>
+    </svg>
+  </figure>
+  {% else %}<p class="muted">Für eine Linie braucht es Werte von mindestens zwei Tagen.</p>{% endif %}
+  <details class="tb-history">
+    <summary>Werte als Tabelle</summary>
+    <div class="table-wrap">
+    <table class="data tb-numbers"><caption class="visually-hidden">Verlauf je Tag</caption>
+      <thead><tr><th scope="col">Tag</th><th scope="col">liegengeblieben</th><th scope="col">Termin überschritten</th><th scope="col">nicht zugewiesen</th></tr></thead>
+      <tbody>{% for day, stale, due, unassigned in history.rows %}<tr><th scope="row">{{ day.strftime("%d.%m.%Y") }}</th><td>{{ stale }}</td><td>{{ due }}</td><td>{{ unassigned }}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+  </details>
+</section>
+{% else %}
+<section class="card"><h2>Verlauf: liegengebliebene Tickets{% if chosen.project %} in {{ chosen.project }}{% endif %}</h2><p class="empty">Noch kein Verlauf.</p></section>
+{% endif %}
+
+{% elif tab == "personen" %}
+<section class="card">
+  <h2>Personen</h2>
+  {% if people is none %}
+  <p class="muted">Name, Konto und Mailadresse der Zugewiesenen speichert das Portal nicht. Der Abruf liest sie für die gefilterten Tickets aus Azure DevOps und steht im Änderungsprotokoll.</p>
+  {% endif %}
+  {% if note %}<p class="flash warning" role="alert">{{ note }}</p>{% endif %}
+  <form method="post" action="{{ prefix }}/personen" class="tb-people-form">
+    {{ hidden_filter() }}
+    <label for="f-person">Nur Person<span class="hint">Teil von Name, Konto oder Mailadresse; leer = alle</span>
+      <input type="text" id="f-person" name="person" value="{{ chosen.person }}" maxlength="100" autocomplete="off">
+    </label>
+    <label class="checkbox"><input type="checkbox" name="no_mail" value="1"{% if chosen.no_mail %} checked{% endif %}> Nur ohne E-Mail-Adresse</label>
+    <button type="submit" class="button primary">{{ "Personen neu abrufen" if people is not none and not everyone else "Personen anzeigen" }}</button>
+    {% if ask_everyone %}<button type="submit" name="all" value="1" class="button" title="Personen aller Tickets dieser Übersicht lesen, unabhängig vom Filter oben">Alle Personen abfragen</button>{% endif %}
+  </form>
+  {% if people is not none %}{% set named = person_tallies|selectattr("person")|list %}
+  {# Mit Hinweis ließen sich die Adressen nicht lesen; dann heißt leer nicht „keine“. #}
+  <p class="muted small" role="status">{{ "Alle Tickets der Übersicht" if everyone else "Die gefilterten Tickets" }}: {{ named|length }} {{ "Person" if named|length == 1 else "Personen" }}{% if not note %}{% if chosen.no_mail %} ohne E-Mail-Adresse{% else %}, davon {{ named|rejectattr("mail")|list|length }} ohne E-Mail-Adresse{% endif %}{% endif %}.</p>
+  {% endif %}
+  {% if people is not none and person_tallies %}
+  <form method="post" action="{{ prefix }}/export.csv" class="tb-people-export">{{ hidden_filter(true) }}<button type="submit" class="button">CSV mit Personen exportieren</button></form>
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Kennzahlen je Person</caption>
+    <thead><tr><th scope="col">Person</th><th scope="col" class="tb-left">Mailadresse</th><th scope="col">Tickets</th><th scope="col">liegengeblieben</th>{% if due_known %}<th scope="col">Termin überschritten</th>{% endif %}<th scope="col">am längsten (Tage)</th></tr></thead>
+    <tbody>
+    {% for item in person_tallies %}
+      <tr><th scope="row">{{ item.name }}</th><td data-label="Mailadresse" class="tb-left">{% if item.mail %}<a href="mailto:{{ item.mail }}">{{ item.mail }}</a>{% elif item.person and not note %}<span class="pill tb-warn">keine</span>{% else %}<span class="muted">–</span>{% endif %}</td><td data-label="Tickets">{{ item.total }}</td><td data-label="liegengeblieben">{{ item.stale }}</td>{% if due_known %}<td data-label="Termin überschritten">{{ item.due_passed }}</td>{% endif %}<td data-label="am längsten (Tage)">{{ item.oldest }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+
+{% if people is not none %}{{ ticket_list() }}{% endif %}
+{% else %}
+{{ ticket_list() }}
+{% endif %}
+{% endblock %}

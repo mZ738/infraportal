@@ -1,0 +1,13 @@
+{# Stufe eines Eintrags als Pille; „due“ mit Tagen bis zum Ablauf. #}
+{% macro level_pill(level) -%}
+<span class="pill level-{{ level }}">{{ level_titles[level] }}</span>
+{%- endmacro %}
+{% macro days(due) -%}
+{%- if due.days is none %}<span class="muted">kein Ablauf</span>
+{%- elif due.days < 0 %}seit {{ -due.days }} {{ "Tag" if due.days == -1 else "Tagen" }} abgelaufen
+{%- elif due.days == 0 %}läuft heute ab
+{%- else %}in {{ due.days }} {{ "Tag" if due.days == 1 else "Tagen" }}{% endif -%}
+{%- endmacro %}
+{% macro servers(item) -%}
+{%- if item.systems %}{% for ref in item.systems %}{% if systems_link %}<a href="/systems/systems/{{ ref.id }}">{{ ref.name }}</a>{% else %}{{ ref.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="muted">—</span>{% endif -%}
+{%- endmacro %}

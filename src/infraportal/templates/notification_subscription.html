@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if item %}Abonnement ändern{% else %}Abonnement anlegen{% endif %}{% endblock %}
+{% macro preview_table(rows, min_severity) %}
+{% if rows %}
+<table class="api cards"><caption class="visually-hidden">Meldungen des Bereichs</caption>
+  <thead><tr><th scope="col">Stufe</th><th scope="col">Meldung</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr{% if min_severity and not row.reaches(min_severity) %} class="muted"{% endif %}>
+    <td data-label="Stufe">{% for severity in row.severities %}<span class="tag {% if severity == "critical" %}danger{% else %}warn{% endif %}">{{ severity_short[severity] }}</span> {% endfor %}</td>
+    <td data-label="Meldung">{{ row.text }}{% if min_severity and not row.reaches(min_severity) %} <span class="muted">(kommt mit „nur kritisch“ nicht)</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">In dieser Installation erzeugt der Bereich derzeit keine Meldung (Anwendung oder Alarm ausgeschaltet).</p>
+{% endif %}
+{% endmacro %}
+{% block content %}
+{% if owner.admin %}<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+{% endif %}
+<p><a href="{{ owner.base }}">Zurück zu {{ owner.title }}</a></p>
+<section class="card">
+  <h2>{% if item %}Abonnement ändern{% else %}Abonnement anlegen{% endif %}{% if area %}: {{ area.title }}{% endif %}</h2>
+  {{ error_summary(error) }}
+  {% if not area %}
+  <form method="get" action="{{ owner.base }}/subscriptions/new" class="stack form-narrow keep-writable">
+    <label for="field-area">Bereich{{ field_error(error, "area") }}
+      <select id="field-area" name="area">
+        {% for choice in area_choices %}<option value="{{ choice.key }}">{{ choice.title }}</option>{% endfor %}
+      </select></label>
+    <button type="submit" class="button">Weiter</button>
+  </form>
+  <h3>Was die Bereiche melden</h3>
+  <p class="muted">Je Bereich die Meldungen, die diese Installation gerade erzeugen kann.</p>
+  {% for choice in area_choices %}
+  <details class="fold">
+    <summary>{{ choice.title }} <span class="muted">({{ previews.get(choice.key, [])|length }})</span></summary>
+    {{ preview_table(previews.get(choice.key, []), "") }}
+  </details>
+  {% endfor %}
+  {% else %}
+  <form method="post" action="{{ owner.base }}/subscriptions/{% if item %}{{ item.id }}{% else %}new{% endif %}" class="stack form-narrow keep-writable" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="area" value="{{ area.key }}">
+    {% if area.selections %}
+    <fieldset class="choices">
+      <legend>Auswahl<span class="hint">nichts gewählt = alle Einträge des Bereichs; Strg bzw. Umschalt wählt mehrere</span></legend>
+      {{ field_error(error, "objects") }}
+      {% for selection in area.selections %}
+      {% set rows = choices.get(selection.kind, []) %}
+      <label for="field-obj-{{ selection.kind }}">{{ selection.title }}{% if not rows %}<span class="hint">keine vorhanden</span>{% endif %}
+        <select id="field-obj-{{ selection.kind }}" name="obj" multiple size="{{ [[rows|length, 3]|max, 10]|min }}"{% if not rows %} disabled{% endif %}{{ invalid(error, "objects") }}>
+          {% for key, label in rows %}{% set value = selection.kind ~ ":" ~ key %}<option value="{{ value }}"{% if value in chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if area.tenants %}
+    <label for="field-tenants">Mandanten<span class="hint">optional, mit Komma getrennt; trifft Einträge mit einem dieser Mandanten</span>{{ field_error(error, "tenants") }}
+      <input type="text" id="field-tenants" name="tenants" value="{{ values.tenants }}" maxlength="2000" list="tenant-suggestions" autocomplete="off"{{ invalid(error, "tenants") }}>
+      <datalist id="tenant-suggestions">{% for option in tenant_choices %}<option value="{{ option }}"></option>{% endfor %}</datalist></label>
+    {% endif %}
+    <label for="field-team">{{ TERM.one }}<span class="hint">optional; nur {% if area.event %}Funde auf Servern{% else %}Einträge{% endif %} dieses {{ TERM.genitive }}{% if item and item.owner_teams is not none %}. Ohne Angabe: alle von {{ item.owner_teams | join(", ") }}{% endif %}</span>{{ field_error(error, "team") }}
+      <input type="text" id="field-team" name="team" value="{{ values.team }}" maxlength="200" list="team-suggestions" autocomplete="off"{{ invalid(error, "team") }}>
+      <datalist id="team-suggestions">{% for option in team_choices %}<option value="{{ option }}"></option>{% endfor %}</datalist></label>
+    {% if area.event %}
+    {# Seit 3.72.0: Ein Ereignis kommt immer sofort und als „kritisch“; zu wählen gibt es nichts. #}
+    <input type="hidden" name="min_severity" value="critical">
+    <input type="hidden" name="mode" value="sofort">
+    {{ field_error(error, "mode") }}
+    {% else %}
+    <fieldset class="choices">
+      <legend>Stufe{{ field_error(error, "min_severity") }}</legend>
+      {% for value, title in severity_titles.items() %}<label class="checkbox"><input type="radio" name="min_severity" value="{{ value }}"{% if values.min_severity == value %} checked{% endif %}> {{ title }}</label>{% endfor %}
+    </fieldset>
+    <fieldset class="choices">
+      <legend>Art{{ field_error(error, "mode") }}</legend>
+      {% for value, title in mode_titles.items() %}<label class="checkbox"><input type="radio" name="mode" value="{{ value }}"{% if values.mode == value %} checked{% endif %}> {{ title }}{% if value == "woechentlich" %} <span class="muted">(Wochenübersicht statt einzelner Alarme)</span>{% endif %}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if not owner.is_target %}
+    <label for="field-receiver">Ziel{{ field_error(error, "receiver") }}
+      <select id="field-receiver" name="receiver"{{ invalid(error, "receiver") }}>
+        {% for receiver in own_receivers %}<option value="{{ receiver.id }}"{% if values.receiver == receiver.id|string %} selected{% endif %}>{{ receiver.name }} ({{ receiver.kind_title }}){% if not receiver.enabled %}, aus{% endif %}</option>{% endfor %}
+      </select></label>
+    {% if not own_receivers %}<p class="flash warning" role="status">Es gibt noch kein eigenes Ziel. Bitte zuerst <a href="{{ owner.base }}#ziel-neu">ein Ziel anlegen</a>.</p>{% endif %}
+    {% endif %}
+    <label class="checkbox"><input type="checkbox" name="enabled" value="1"{% if values.enabled %} checked{% endif %}> Aktiv</label>
+    <div class="actions">
+      <button type="submit" class="button primary">{% if item %}Speichern{% else %}Abonnieren{% endif %}</button>
+      <a class="button" href="{{ owner.base }}">Abbrechen</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% if area %}
+<section class="card" id="vorschau">
+  <h2>Das kommt als Benachrichtigung</h2>
+  {% if area.event %}
+  <p>Der Bereich „{{ area.title }}“ meldet ein Ereignis. Das Portal verschickt die Nachricht selbst, sobald es eintritt.</p>
+  {{ preview_table(previews.get(area.key, []), "") }}
+  <ul>
+    <li><strong>Eine Nachricht je Abruf und {{ TERM.one }}</strong> mit der Zahl der neuen kritischen Funde, den ersten zehn davon (Server und Schwachstelle) und einem Link zur Liste der kritischen Funde.</li>
+    <li><strong>Neu</strong> ist ein offener kritischer Fund, den der vorige gelungene Abruf nicht als kritisch führte. Der allererste Abruf meldet nichts.</li>
+    <li>Keine Erinnerung, keine Entwarnung und keine Wochenübersicht: Bringt ein Abruf nichts Neues oder scheitert er, kommt nichts.</li>
+    <li>Mit einem {{ TERM.one }} oben kommen nur Funde auf Servern dieses {{ TERM.genitive }}. Funde ohne {{ TERM.one }} (auch auf Rechnern, die das Portal nicht kennt) kommen nur ohne diese Angabe.</li>
+  </ul>
+  {% else %}
+  <p>Meldungen, die diese Installation im Bereich „{{ area.title }}“ gerade erzeugen kann. Jede Nachricht nennt den betroffenen Eintrag, was zu tun ist und einen Link ins Portal.</p>
+  {{ preview_table(previews.get(area.key, []), values.min_severity) }}
+  <ul>
+    <li><strong>Sofort:</strong> jede Meldung einzeln, danach Erinnerungen, solange sie besteht, und „Behoben“, wenn sie endet.</li>
+    <li><strong>Wöchentlich:</strong> statt einzelner Nachrichten einmal je Woche eine Übersicht dessen, was offen ist.</li>
+    <li><strong>Hinweise (nur bei „sofort“):</strong> wenn jemand eine Meldung annimmt („In Arbeit“), quittiert (mit Grund und Dauer) oder als geklärt markiert (mit Grund).</li>
+    <li>Auswahl, Mandanten und {{ TERM.one }} oben grenzen ein, <em>für welche Einträge</em> die Meldungen kommen, nicht welche Arten.</li>
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% if owner.admin %}</div></div>{% endif %}
+{% endblock %}

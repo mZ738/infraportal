@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}Info{% endblock %}
+{% block content %}
+<h1>Info</h1>
+{#- Einheitlicher Seitenaufbau: vier Reiter (tabs.js; ohne Skript stehen die
+    Bereiche untereinander). Die Seite zeigt nur an; vorn steht immer „Version“. -#}
+{%- set tabs = [("version", "Version"), ("laufzeit", "Laufzeit und Datenbank"), ("anbindungen", "Anbindungen"), ("laeufe", "Letzte Läufe")] %}
+{{ tab_nav(tabs, "Bereiche der Seite Info") }}
+{% call tab_panel("version") %}
+<section class="card">
+  <h2>Version</h2>
+  <table class="api"><caption class="visually-hidden">Version</caption>
+    <tbody>
+      <tr><th scope="row">Version</th><td><span class="mono">{{ info.version }}</span> · <a href="{{ info.release_url }}">Release-Notizen</a></td></tr>
+      {%- if info.handbook_url %}
+      <tr><th scope="row">Betriebshandbuch</th><td><a href="{{ info.handbook_url }}">Betriebshandbuch zu {{ info.version }} (PDF)</a></td></tr>
+      {%- endif %}
+      <tr><th scope="row">Commit</th><td class="mono">{{ info.commit or "unbekannt" }}</td></tr>
+      <tr><th scope="row">Gebaut</th><td class="mono">{{ info.build_date or "unbekannt" }}</td></tr>
+      <tr><th scope="row">Läuft seit</th><td>{{ info.uptime }}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endcall %}
+{% call tab_panel("laufzeit") %}
+<section class="card">
+  <h2>Laufzeit und Datenbank</h2>
+  <table class="api"><caption class="visually-hidden">Laufzeit und Datenbank</caption>
+    <tbody>
+      <tr><th scope="row">Python</th><td class="mono">{{ info.python }}</td></tr>
+      <tr><th scope="row">SQLite</th><td><span class="mono">{{ info.sqlite }}</span>{% if not info.sqlite_current %} <strong>veraltet, das Paket aktualisieren</strong>{% endif %}</td></tr>
+      <tr><th scope="row">Schema</th><td class="mono">{{ info.schema }} von {{ info.schema_latest }}</td></tr>
+      <tr><th scope="row">Größe der Datenbank</th><td class="mono">{{ "%.1f"|format(info.database_bytes / 1048576) }} MB</td></tr>
+      <tr><th scope="row">Anwendungen</th><td>{{ info.apps|join(", ") }}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endcall %}
+{% call tab_panel("anbindungen") %}
+<section class="card">
+  <h2>Anbindungen</h2>
+  <table class="api"><caption class="visually-hidden">Anbindungen</caption>
+    <tbody>
+    {% for item in info.integrations %}
+      <tr><th scope="row">{{ item.title }}</th><td{% if not item.active %} class="muted"{% endif %}>{{ item.state }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endcall %}
+{% call tab_panel("laeufe") %}
+<section class="card">
+  <h2>Letzte Läufe</h2>
+  <table class="api"><caption class="visually-hidden">Letzte Läufe</caption>
+    <thead><tr><th>Aufgabe</th><th>Zeitpunkt</th><th>Ergebnis</th></tr></thead>
+    <tbody>
+    {% for line in info.jobs %}
+      <tr>
+        <td>{{ line.title }}</td>
+        {% if line.run %}
+        <td>{{ local_time(line.run.finished_at) }}</td>
+        <td>{% if line.run.ok %}{{ line.run.summary }}{% else %}<strong>{{ line.run.summary }}</strong>{% endif %}</td>
+        {% else %}
+        <td class="muted">noch nicht gelaufen</td><td></td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endcall %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

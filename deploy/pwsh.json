@@ -1,0 +1,7 @@
+{
+  "hinweis": "PowerShell für das Docker-Image (seit 3.64.0): nur der Parser für die Syntaxprüfung im Editor der Anwendung Git. LTS-Linie 7.6. Renovate hebt version; sha256 zieht deploy/pwsh_pins.py aus hashes.sha256 des Releases auf GitHub nach. Die Adresse setzt deploy/fetch_pwsh.py aus der Version zusammen.",
+  "version": "7.6.11",
+  "sha256": {
+    "linux-x64": "8c0150127a24e1d2058b725d205fde9c64217934f9ff7bb1b5e14ccc68a2d798"
+  }
+}

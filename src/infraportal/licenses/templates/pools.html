@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_bell.html" import bell with context %}
+{% block title %}Lizenzpools{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% import "_level.html" as lx with context %}
+{% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% block head_extra %}{% if can_write and rows %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+<h1>Lizenzpools <span class="muted">({{ rows|length }})</span></h1>
+<p class="muted">Mehrere Lizenzen teilen sich einen Bestand: Gekauft gilt für alle gemeinsam, genutzt wird zusammengezählt. Warnschwelle und Überbuchung gelten für den Pool, nicht für die einzelnen Lizenzen; deren Ablauf meldet weiter.</p>
+<div class="toolbar">
+  <a class="button" href="{{ prefix }}/pools.csv">CSV</a>
+  {% if can_write %}<a class="button primary" href="{{ prefix }}/pools/new">Pool anlegen</a>{% endif %}
+</div>
+{% if rows %}
+{% if can_write %}{{ bulk_bar(prefix ~ "/pools/bulk", bulk_fields_of("pools"), bulk_modes, {}, rows|length) }}{% endif %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Lizenzpools, sortiert nach Name</caption>
+  <thead><tr>{% if can_write %}{{ select_head() }}{% endif %}<th>Pool</th><th class="num">Gekauft</th><th class="num">Genutzt</th><th>Stufe</th><th>Lizenzen</th><th class="hide-lt-1050">Zuständig</th><th class="hide-lt-1250">{{ TERM.one }}</th></tr></thead>
+  <tbody>
+  {% for view in rows %}
+    <tr>
+      {% if can_write %}{{ select_cell(view.item.id, view.item.name) }}{% endif %}
+      <td data-label="Pool"><div><a href="{{ prefix }}/pools/{{ view.item.id }}">{{ view.item.name }}</a>{{ bell("lizenzen", "pool", view.item.id, view.item.name) }}</div></td>
+      <td data-label="Gekauft" class="num">{{ view.purchased if view.purchased is not none else "—" }}</td>
+      <td data-label="Genutzt" class="num"><div>{{ view.used if view.used is not none else "—" }}{% if view.usage.percent is not none %} <span class="muted small">({{ view.usage.percent }} %)</span>{% endif %}</div></td>
+      <td data-label="Stufe"><div>{{ lx.level_pill(view.level) }}{% if view.usage.level == "critical" %} <span class="small">überbucht</span>{% endif %}{% if view.mismatch %} <span class="small">gekauft uneinheitlich</span>{% endif %}</div></td>
+      <td data-label="Lizenzen"><div>{{ view.members|length }}{% if view.members %} <span class="muted small">{{ view.members|map(attribute="item.label")|join(", ")|truncate(80) }}</span>{% endif %}</div></td>
+      <td data-label="Zuständig" class="hide-lt-1050">{{ view.item.responsible or "—" }}</td>
+      <td data-label="{{ TERM.one }}" class="hide-lt-1250">{{ view.item.team or "—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Noch kein Pool angelegt.{% if can_write %} Ein Pool fasst Lizenzen zusammen, die sich einen gekauften Bestand teilen.{% endif %}</p></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if problem %}Fehler: {% endif %}Dokument anlegen{% endblock %}
+{% block content %}
+<p><a href="{% if folder %}{{ doc_href(folder) }}{% else %}{{ prefix }}/{% endif %}">← Zurück</a></p>
+<section class="card form-card">
+  <h1>Dokument anlegen</h1>
+  {% if problem %}<p class="flash error" role="alert">{{ problem }}</p>{% endif %}
+  {% if folders %}
+  <form method="post" action="{{ prefix }}/new" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-folder"><span>Ordner</span></label>
+    <select id="field-folder" name="folder" required>
+      {% for item in folders %}<option value="{{ item }}"{% if item == folder %} selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+    <span class="hint">Der oberste Ordner ist das {{ TERM.one }} und bestimmt, wer das Dokument sieht.</span>
+    <label for="field-name"><span>Name</span></label>
+    <input type="text" id="field-name" name="name" value="{{ doc_name }}" maxlength="120" required autocomplete="off" autofocus>
+    <span class="hint">Wird der Dateiname; die Endung <span class="mono">.md</span> kommt von selbst dazu.</span>
+    {% if templates %}
+    <label for="field-template"><span>Vorlage</span></label>
+    <select id="field-template" name="template">
+      <option value=""{% if not template %} selected{% endif %}>Vorgabe des Ordners</option>
+      <option value="-"{% if template == "-" %} selected{% endif %}>Ohne Vorlage</option>
+      {% for rel, label in templates %}<option value="{{ rel }}"{% if rel == template %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <span class="hint">Vorlagen sind die Dokumente im Ordner <span class="mono">_Vorlagen</span> des {{ TERM.genitive }}. <span class="mono">{{ "{{Titel}}" }}</span>, <span class="mono">{{ "{{Datum}}" }}</span> und <span class="mono">{{ "{{Benutzer}}" }}</span> in der Vorlage werden ersetzt.</span>
+    {% endif %}
+    <div class="actions"><button type="submit" class="button primary">Anlegen und bearbeiten</button></div>
+  </form>
+  {% else %}
+  <p class="empty">Es gibt noch keinen Ordner, in dem du ein Dokument anlegen kannst.</p>
+  {% endif %}
+</section>
+{% endblock %}

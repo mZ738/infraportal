@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% from "_form.html" import day_input, error_summary, field_error, invalid %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}{% if error %}Fehler: {% endif %}Konto{% endblock %}
+{% block content %}
+{#- Einheitlicher Seitenaufbau: Kopf, darunter Reiter (_tabs.html), ein Kasten je Reiter. Einen
+    Reiter gibt es nur, wenn es den Abschnitt für dieses Konto gibt: kein „Passwort“ mit
+    AD-Anmeldung, kein „Azure DevOps“ ohne Anbindung, nur „Passwort“ bis zur verlangten
+    Änderung. Die Kennungen sind die bisherigen Sprungmarken (#start, #devops). Seit 4.10.0 heißt der Reiter
+    #start „Startseite“ und trägt zwei Kästen: die Standardseite und die Bausteine. -#}
+{% set tabs = [] %}
+{% if not via_ad %}{% set _ = tabs.append(("passwort", "Passwort")) %}{% endif %}
+{% if not must_change_password %}
+{% set _ = tabs.extend([("darstellung", "Darstellung"), ("start", "Startseite"), ("team", TERM.one)]) %}
+{% if devops_enabled %}{% set _ = tabs.append(("devops", "Azure DevOps")) %}{% endif %}
+{% set _ = tabs.append(("sitzungen", "Sitzung")) %}
+{% endif %}
+{% set tabbed = tabs|length > 1 %}
+{#- Seit 4.10.0: Den Einrichtungs-Dialog (account_setup.html) startet man hier erneut. -#}
+<div class="page-head">
+  <h1>Konto</h1>
+  {% if not must_change_password %}
+  <form method="post" action="/account/setup/restart" class="inline keep-writable page-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Einrichtung erneut starten</button>
+  </form>
+  {% endif %}
+</div>
+<p class="page-lead">Angemeldet als <strong>{{ user.label }}</strong>{% if user.display_name %} (Konto {{ user.username }}){% endif %}, Rolle {{ role_title }}.{% if via_ad %} Angemeldet mit dem AD-Konto. Das Passwort ändert man in Windows, nicht hier.{% endif %}</p>
+{{ tab_nav(tabs, "Bereiche des Kontos") }}
+{% if not via_ad %}
+{% call tab_panel("passwort", tabbed=tabbed) %}
+<section class="card">
+  <h2>Passwort ändern</h2>
+  {% if must_change_password %}<p class="flash warning" role="alert">Ein Admin hat verlangt, dass du dein Passwort änderst. Bis dahin sind die übrigen Seiten gesperrt.</p>{% endif %}
+  {{ error_summary(error) }}
+  <form method="post" action="/account/password" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-current">Aktuelles Passwort{{ field_error(error, "current") }}
+      <input type="password" id="field-current"{{ invalid(error, "current") }} name="current" autocomplete="current-password" required maxlength="1024">
+    </label>
+    <label for="field-new">Neues Passwort<span class="hint">Mindestens {{ min_password_length }} Zeichen</span>{{ field_error(error, "new") }}
+      <input type="password" id="field-new"{{ invalid(error, "new") }} name="new" autocomplete="new-password" required minlength="{{ min_password_length }}" maxlength="1024">
+    </label>
+    <label for="field-repeat">Neues Passwort wiederholen{{ field_error(error, "repeat") }}
+      <input type="password" id="field-repeat"{{ invalid(error, "repeat") }} name="repeat" autocomplete="new-password" required minlength="{{ min_password_length }}" maxlength="1024">
+    </label>
+    <button type="submit" class="button primary">Passwort ändern</button>
+  </form>
+  <p class="muted small">Danach sind alle anderen Sitzungen dieses Kontos beendet.</p>
+</section>
+{% endcall %}
+{% endif %}
+{% if not must_change_password %}
+{#- Darstellung (seit 4.10.0, vorher „Design“): ein Formular, alles wirkt nach „Speichern“.
+    Die alte Sprungmarke #design trifft weiter: Sie steht am Kasten in diesem Reiter. -#}
+{% call tab_panel("darstellung", tabbed=tabbed) %}
+<section class="card form-wide" id="design">
+  <h2>Darstellung</h2>
+  <form method="post" action="/account/theme" class="form-grid keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% include "_design_fields.html" %}
+    <div class="form-bar form-full pick-bar"><button type="submit" class="button primary">Darstellung speichern</button>
+      <span class="muted small">Wirkt nach dem Speichern, für dieses Konto auf jedem Gerät.</span></div>
+  </form>
+</section>
+{% endcall %}
+{% call tab_panel("start", tabbed=tabbed) %}
+<section class="card">
+  <h2>Standardseite</h2>
+  <form method="post" action="/account/start-page" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {#- Seit 4.7.0 zwei Felder statt einer langen Liste. start-page.js zeigt im zweiten nur die
+        Unterseiten der gewählten Anwendung; ohne JavaScript stehen dort alle, nach Anwendung
+        gruppiert, und der Server prüft, dass beide zusammengehören (start_page.py). #}
+    <label for="field-start_app">Anwendung<span class="hint" id="field-start_app-hint">öffnet sich nach der Anmeldung. Zur Auswahl steht, was du öffnen darfst.</span>
+      <select id="field-start_app" name="start_app" aria-describedby="field-start_app-hint" data-start-app>
+        <option value="">Startseite</option>
+        {% for group in start_groups %}<option value="{{ group.path }}"{% if group.choices | selectattr("path", "equalto", start_page) | list %} selected{% endif %}>{{ group.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="field-start_sub">Unterseite<span class="hint" id="field-start_sub-hint">eine Unterseite der gewählten Anwendung; ohne Wahl öffnet sich deren Übersicht.</span>
+      <select id="field-start_sub" name="start_sub" aria-describedby="field-start_sub-hint" data-start-sub>
+        <option value="">Übersicht der Anwendung</option>
+        {% for group in start_groups %}{% if group.pages %}
+        <optgroup label="{{ group.title }}" data-app="{{ group.path }}">
+          {% for choice in group.pages %}<option value="{{ choice.path }}"{% if choice.path == start_page %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
+
+        </optgroup>
+        {% endif %}{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="button">Standardseite speichern</button>
+  </form>
+  <p class="muted small">Gilt für dieses Konto auf jedem Gerät, wenn du das Portal ohne bestimmtes Ziel öffnest und dich anmeldest. Die Startseite erreichst du weiter über „Portal“ oben links. Darfst du die gewählte Seite später nicht mehr öffnen, führt die Anmeldung wieder zur Startseite.</p>
+</section>
+<section class="card" id="bausteine">
+  <h2>Bausteine der Startseite</h2>
+  {#- Seit 4.10.0 (web/home_page.py). Ohne JavaScript: jeder Knopf ist ein eigenes Formular. Die
+      Weiterleitung nennt die Zeile des Bausteins als Sprungmarke, damit man nach „Hoch“ dort
+      weitermacht. Zur Wahl steht nur, was das Konto öffnen darf; geprüft wird bei jedem Aufruf. #}
+  {% if not home_order.any %}
+  <p class="muted">Für dein Konto gibt es noch keinen Baustein. Bausteine erscheinen, sobald du Aufgaben, das Zertifikatsinventar, Lizenzen und Zugänge oder das Monitoring öffnen darfst.</p>
+  {% else %}
+  <p>Die Startseite zeigt über den Anwendungen den Block „Für mich“. Hier legst du fest, welche Bausteine dort stehen, in welcher Reihenfolge und wie breit.</p>
+  {% if home_order.rows %}
+  <ol class="hw-order">
+    {% for row in home_order.rows %}
+    {% set w = row.widget %}
+    <li id="baustein-{{ w.key }}">
+      <span class="hw-order-name"><span class="hw-order-pos">{{ loop.index }}.</span> <strong>{{ w.title }}</strong></span>
+      <form method="post" action="/account/startseite/optionen" class="keep-writable">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="widget" value="{{ w.key }}">
+        <label for="field-width-{{ w.key }}">Breite<span class="visually-hidden"> von „{{ w.title }}“</span>
+          <select id="field-width-{{ w.key }}" name="width">
+            {% for key, label in home_widths.items() %}<option value="{{ key }}"{% if row.placement.width == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+
+          </select>
+        </label>
+        {% if w.has_days %}
+        <label for="field-days-{{ w.key }}">Zeitraum<span class="visually-hidden"> von „{{ w.title }}“</span>
+          <select id="field-days-{{ w.key }}" name="days">
+            {% for days in home_days %}<option value="{{ days }}"{% if row.placement.days == days %} selected{% endif %}>{{ days }} Tage</option>{% endfor %}
+
+          </select>
+        </label>
+        {% endif %}
+        <button type="submit" class="button">Speichern<span class="visually-hidden">: Einstellungen von „{{ w.title }}“</span></button>
+      </form>
+      <span class="hw-order-actions">
+        <form method="post" action="/account/startseite/hoch" class="keep-writable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="widget" value="{{ w.key }}">
+          <button type="submit" class="button"{% if row.first %} disabled{% endif %}><span aria-hidden="true">↑ </span>Hoch<span class="visually-hidden">: „{{ w.title }}“ nach oben</span></button>
+        </form>
+        <form method="post" action="/account/startseite/runter" class="keep-writable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="widget" value="{{ w.key }}">
+          <button type="submit" class="button"{% if row.last %} disabled{% endif %}><span aria-hidden="true">↓ </span>Runter<span class="visually-hidden">: „{{ w.title }}“ nach unten</span></button>
+        </form>
+        <form method="post" action="/account/startseite/entfernen" class="keep-writable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="widget" value="{{ w.key }}">
+          <button type="submit" class="button">Entfernen<span class="visually-hidden">: „{{ w.title }}“ von der Startseite</span></button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">Auf deiner Startseite steht gerade kein Baustein.</p>
+  {% endif %}
+  {% if home_order.addable %}
+  <form method="post" action="/account/startseite/hinzufuegen" class="hw-add keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-home-add">Baustein hinzufügen
+      <select id="field-home-add" name="widget">
+        {% for w in home_order.addable %}<option value="{{ w.key }}">{{ w.title }}</option>{% endfor %}
+
+      </select>
+    </label>
+    <button type="submit" class="button">Hinzufügen</button>
+  </form>
+  {% endif %}
+  {% if home_order.customized %}
+  <form method="post" action="/account/startseite/vorgabe" class="hw-add keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Auf Vorgabe zurücksetzen</button>
+  </form>
+  {% endif %}
+  <p class="muted small">Gilt für dieses Konto auf jedem Gerät. Die Vorgabe zeigt alle Bausteine, die dein Konto haben darf. Ein Baustein zeigt nur, was du in der Anwendung selbst siehst; verlierst du das Recht an einer Anwendung, verschwindet ihr Baustein von selbst. <a href="/">Zur Startseite</a></p>
+  {% endif %}
+</section>
+{% endcall %}
+{#- Sachgebiet (web/team_requests.py): die eigenen Sachgebiete, sonst der Stand der Anfrage
+    und das Formular dafür. Zur Wahl steht nur, was es gibt; entscheiden andere. -#}
+{% call tab_panel("team", tabbed=tabbed) %}
+<span id="sachgebiet"></span>{#- Sprungmarke bis 4.x, z. B. in Lesezeichen -#}
+<section class="card">
+  <h2>{{ TERM.one }}</h2>
+  {% if member_teams %}
+  <p>Du gehörst zu: <strong>{{ member_teams | join(", ") }}</strong>.{% if user.teams is not none %} Du siehst nur Einträge dieser {{ TERM.many }}.{% endif %}</p>
+  <p class="muted small">Die Zuordnung ändert ein Admin unter Verwaltung → Benutzer.</p>
+  {% if team_request %}
+  {#- Ein Admin hat inzwischen zugeordnet, die eigene Anfrage ist noch offen. -#}
+  <p>Deine Anfrage für <strong>{{ team_request.team }}</strong> wartet noch auf Genehmigung (gestellt am {{ local_time(team_request.created_at) }}).</p>
+  <form method="post" action="/account/team/zurueckziehen" class="inline keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Anfrage zurückziehen</button>
+  </form>
+  {% endif %}
+  {% elif user.is_admin %}
+  <p class="muted">Du gehörst keinem {{ TERM.one }} an. Als Admin siehst du alle {{ TERM.many }}.</p>
+  {% elif team_request %}
+  <p class="flash info" role="status">Deine Anfrage für <strong>{{ team_request.team }}</strong> wartet auf Genehmigung (gestellt am {{ local_time(team_request.created_at) }}).</p>
+  <p>Ein Mitglied des {{ TERM.genitive }} oder ein Admin entscheidet darüber. Das Ergebnis zeigt dir das Portal, sobald entschieden ist.</p>
+  <form method="post" action="/account/team/zurueckziehen" class="inline keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Anfrage zurückziehen</button>
+  </form>
+  <p class="muted small">Danach kannst du ein anderes {{ TERM.one }} anfragen.</p>
+  {% else %}
+  <p>Du gehörst noch keinem {{ TERM.one }} an.</p>
+  {% if team_last and team_last.status != "approved" %}
+  <p class="muted">Deine letzte Anfrage für <strong>{{ team_last.team }}</strong>: {{ team_last.status_title }}{% if team_last.decided_at %} am {{ local_time(team_last.decided_at) }}{% endif %}{% if team_last.reason %}. Grund: {{ team_last.reason }}{% endif %}.</p>
+  {% endif %}
+  {% if team_choices %}
+  <form method="post" action="/account/team/anfragen" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-team">{{ TERM.one }}<span class="hint" id="field-team-hint">Ein Mitglied des {{ TERM.genitive }} oder ein Admin genehmigt die Anfrage.</span>
+      <select id="field-team" name="team" required aria-describedby="field-team-hint">
+        <option value="">Bitte wählen</option>
+        {% for name in team_choices %}<option value="{{ name }}">{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="button primary">Anfragen</button>
+  </form>
+  <p class="muted small">Nach der Genehmigung gehörst du zum {{ TERM.one }} und bekommst dessen Berechtigungen.</p>
+  {% else %}
+  <p class="muted">Es gibt noch kein {{ TERM.one }}, das du anfragen könntest. Ein Admin ordnet dich unter Verwaltung → Benutzer zu.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endcall %}
+{% if devops_enabled %}
+{% call tab_panel("devops", tabbed=tabbed) %}
+<section class="card">
+  <h2>Azure DevOps</h2>
+  {% if devops %}
+  <p>Eigenes Zugriffstoken hinterlegt am {{ local_time(devops.since) }}{% if devops.expires_on %}, gültig bis {{ devops.expires_on.strftime("%d.%m.%Y") }}{% else %}, ohne Ablaufdatum{% endif %}. Tickets, die du im Portal anlegst, entstehen unter deinem Namen.</p>
+  {% else %}
+  <p class="flash warning" role="status"><strong>Kein eigenes Zugriffstoken hinterlegt.</strong> Ohne eigenes Token legst du im Portal kein Ticket in Azure DevOps an. Lesen kannst du weiter.</p>
+  {% endif %}
+  {# Das Konto für „Zugewiesen an“ liest das Portal mit dem Token; von Hand trägt es niemand ein. #}
+  <h3>Dein Konto in Azure DevOps</h3>
+  <p id="azdo-name">{% if azdo_name %}<span class="mono">{{ azdo_name }}</span>{% else %}<span class="muted">Noch kein Konto eingetragen.</span>{% endif %}</p>
+  {% if devops %}
+  {% if not azdo_qualified %}<p class="flash warning" role="status">{% if azdo_name %}Deinem Konto fehlt die Domäne (DOMÄNE\konto oder E-Mail-Adresse).{% else %}Zu deinem Token ist noch kein Konto eingetragen.{% endif %} Bitte „Aus Azure DevOps lesen“ drücken.</p>{% endif %}
+  <form method="post" action="/account/devops-name" class="inline keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="read" value="1">
+    <button type="submit" class="button">Aus Azure DevOps lesen</button>
+  </form>
+  <p class="muted small">Mit diesem Konto stehst du in „Tickets“ in der Auswahl „Zugewiesen an“. Das Portal liest es beim Speichern deines Zugriffstokens; „Aus Azure DevOps lesen“ fragt erneut ab, wem das Token gehört. Von Hand lässt es sich nicht eintragen.</p>
+  {% else %}
+  <p class="muted small">Mit diesem Konto stehst du in „Tickets“ in der Auswahl „Zugewiesen an“. Das Portal liest es beim Speichern deines Zugriffstokens aus Azure DevOps; von Hand lässt es sich nicht eintragen.</p>
+  {% endif %}
+  <h3>Zugriffstoken</h3>
+  {% if devops %}
+  <form method="post" action="/account/devops" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="day_only" value="1">
+    <label for="field-current_expires_on">Hinterlegtes Token läuft ab am
+      {{ day_input("field-current_expires_on", "expires_on", devops.expires_on.strftime("%d.%m.%Y") if devops.expires_on else "") }}
+    </label>
+    <button type="submit" class="button">Datum speichern</button>
+  </form>
+  <h3>Token ersetzen oder entfernen</h3>
+  {% endif %}
+  <form method="post" action="/account/devops" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-pat">{{ "Neues Zugriffstoken (PAT)" if devops else "Zugriffstoken (PAT)" }}<span class="hint">Recht „Arbeitselemente: Lesen und Schreiben“; für die Domäne deines Kontos zusätzlich „Identität: Lesen“</span>
+      <input type="password" id="field-pat" name="pat" autocomplete="off" spellcheck="false" required maxlength="200">
+    </label>
+    <label for="field-expires_on">{{ "Neues Token läuft ab am" if devops else "Läuft ab am" }}<span class="hint">wie in Azure DevOps angezeigt; freiwillig, für die Erinnerung nötig</span>
+      {{ day_input("field-expires_on", "expires_on", "") }}
+    </label>
+    <button type="submit" class="button">{{ "Token ersetzen" if devops else "Token speichern" }}</button>
+  </form>
+  {% if devops %}
+  <form method="post" action="/account/devops" class="inline keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="remove" value="1">
+    <button type="submit" class="button">Token entfernen</button>
+  </form>
+  {% endif %}
+  <p class="muted small">Das Token erstellst du in Azure DevOps: oben rechts auf dein Profil, dann „Sicherheit“ → „Persönliche Zugriffstoken“. Dort ein neues Token mit „Arbeitselemente: Lesen und Schreiben“ anlegen, am besten zusätzlich mit „Identität: Lesen“. Das Portal prüft es beim Speichern und liest dabei dein Konto in Azure DevOps: Gespeichert wird das Token nur, wenn Azure DevOps das Konto mit Domäne nennt. Das Portal legt es verschlüsselt ab und zeigt es nie wieder an. Läuft es ab, lehnt Azure DevOps neue Tickets ab, bis du es ersetzt. Ohne eigenes Token legst du im Portal kein Ticket an. Mit Ablaufdatum steht ab 14 Tagen vorher ein Hinweis im Portal{% if portal_nav.notifications %}; 14 und 3 Tage vorher und am Ablauftag geht außerdem eine Nachricht an dein <a href="{{ portal_nav.notifications }}">Standardziel</a>, falls du eins hast{% endif %}. Automatische Tickets nutzen immer das technische Konto.</p>
+</section>
+{% endcall %}
+{% endif %}
+{% call tab_panel("sitzungen", tabbed=tabbed) %}
+<section class="card">
+  <h2>Angemeldet</h2>
+  <p>Wo dieses Konto gerade angemeldet ist. Eine fremde Sitzung beenden und das Passwort ändern.</p>
+  {% set end_action = "/account/sessions/end" %}{% set target = None %}
+  {% include "_sessions_table.html" %}
+  {% if sessions|length > 1 %}
+  <form method="post" action="/account/sessions/end" class="inline keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Alle anderen beenden</button>
+  </form>
+  {% endif %}
+</section>
+{% endcall %}
+<script src="/-/static/start-page.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endif %}
+{% endblock %}

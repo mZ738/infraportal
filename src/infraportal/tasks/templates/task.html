@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_refs.html" import ref_help with context %}
+{% from "_icons.html" import ui_icon %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}{{ ref_plain(task.title) }}{% endblock %}
+{% block content %}
+{#- Aufbau: oben der Kopf mit
+    Titel, Marken, Aktionen sowie Status und Zuweisung; darunter Reiter. Vorn steht der
+    Arbeitsfall (Beschreibung, Checkliste, Kommentare), dahinter „Angaben“, „Verweise“ und
+    „Verlauf“. Jede frühere Sprungmarke ist die Kennung eines Reiters oder liegt in einem:
+    #checkliste, #kommentare (Aufgabe), #mitwirkende, #wiederholung, #herkunft, #blockiert
+    (Angaben), #tickets, #dokument-verweise (Verweise); #fortschritt steht im Kopf. -#}
+{%- set msg = request.query_params.get("msg", "") -%}
+{%- set helpers = contributors_of(task) -%}
+{%- set links = task_backlinks(request, "tasks", task.id, "", ()) if task_backlinks else none -%}
+{%- set link_count = (links.docs|length + links.others|length) if links else 0 -%}
+{%- set ticket_count = tickets|length + noted_tickets|length -%}
+{%- set with_tickets = tickets or noted_tickets or ticket_form or may_work -%}
+{%- set tabs = [("aufgabe", "Aufgabe"), ("angaben", "Angaben")] -%}
+{%- set counts = {"verlauf": events|length} -%}
+{%- if with_tickets or link_count %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": ticket_count + link_count}) %}{% endif -%}
+{%- set _ = tabs.append(("verlauf", "Verlauf")) -%}
+{#- Nach dem Speichern nennt die Weiterleitung den Reiter des Formulars (?tab=, ohne
+    Sprungziel: die Seite bleibt oben bei der Meldung). tab_nav nimmt nur Kennungen aus
+    tabs an; alles andere lässt den ersten Reiter vorn. -#}
+{%- set front = request.query_params.get("tab", "") -%}
+<p><a href="{{ prefix }}/board?team={{ task.team|urlencode }}">← Zum {{ TERM.one }} {{ task.team }}</a></p>
+<section class="card task-head">
+  <div class="page-head">
+    <h1>{{ ref_html(task.title) }} {{ tx.number(task.id) }}{{ tx.auto_mark(task) }}</h1>
+    {% if can_write or can_delete %}
+    <div class="page-action action-bar">
+      {% if can_write %}<a class="button" href="{{ prefix }}/{{ task.id }}/edit">Bearbeiten</a>{% endif %}
+      {% if can_write %}<a class="button" href="{{ prefix }}/{{ task.id }}/template">Als Vorlage speichern</a>{% endif %}
+      {% if can_delete %}<a class="button danger" href="{{ prefix }}/{{ task.id }}/delete">Löschen</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <p class="task-marks">
+    {#- Was ein Formular gleich darunter zeigt (Status, verantwortliche Person), steht nicht
+        zusätzlich als Marke. -#}
+    {% if not may_status %}<span class="pill">{{ task.status_title }}</span>{% if task.status == "wartet" and task.waiting_for %}<span>wartet auf: {{ task.waiting_for }}</span>{% endif %}{% endif %}
+    {% if task.done_at %}<span class="muted">erledigt {{ task.done_at|localdt }}</span>{% endif %}
+    <span class="pill{% if task.high %} prio{% endif %}">Priorität {{ priority_titles[task.priority]|lower }}</span>
+    {% if task.due_on %}{{ tx.due(task) }}{% else %}<span class="muted">ohne Fälligkeit</span>{% endif %}
+    {% if not can_write %}<span>Verantwortlich: {{ tx.lead(task) }}</span>{% endif %}
+    <span id="fortschritt">{{ tx.progress(task) }} <span class="muted small">
+      {%- if task.is_done %}erledigt zählt als 100 %
+      {%- elif task.progress_computed %}aus der Checkliste
+      {%- else %}von Hand gesetzt{% endif -%}
+    </span></span>
+  </p>
+  {% if task.blocked %}
+  {#- Seit 3.65.0: gelber Hinweis, mit Wort und Symbol. -#}
+  <div class="flash warning blocked-notice">
+    <p class="task-blocked">{{ tx.warn_icon() }}<span><strong>Blockiert:</strong> {{ ref_html(task.blocked_reason) }}{% if may_status %} <span class="blocked-by">· <a href="#blockiert">ändern oder aufheben</a></span>{% endif %}</span></p>
+    {% if blockers or hidden_blockers %}
+    <p>Abhängig von{% if blockers|length + hidden_blockers > 1 %} diesen Aufgaben{% else %} dieser Aufgabe{% endif %}; sind alle erledigt, hebt das Portal die Blockade selbst auf:</p>
+    <ul>
+      {% for blocker in blockers %}<li><a href="{{ prefix }}/{{ blocker.id }}">{{ ref_plain(blocker.title) }}</a> {{ tx.number(blocker.id) }} <span class="muted small">({{ blocker.status_title }}{% if blocker.assignee_name %}, {{ blocker.assignee_name }}{% endif %})</span></li>{% endfor %}
+      {% if hidden_blockers %}<li class="muted">{{ hidden_blockers }} {{ "weitere Aufgabe" if hidden_blockers == 1 else "weitere Aufgaben" }}, die du nicht sehen darfst</li>{% endif %}
+    </ul>
+    {% endif %}
+    {#- Seit 3.70.0: Die Blockade kann auf ein Ticket in Azure DevOps warten. -#}
+    {% if task.blocked_ticket %}{% set wait_facts = ticket_facts.get(task.blocked_ticket) %}{% set wait_url = ticket_url(task.blocked_ticket) %}
+    <p class="blocked-ticket">Wartet auf Ticket {% if wait_url %}<a href="{{ wait_url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen (neuer Tab)">#{{ task.blocked_ticket }}</a>{% else %}#{{ task.blocked_ticket }}{% endif %}{% if wait_facts %} „{{ wait_facts.title }}“ <span class="muted small">({{ wait_facts.state }}{% if wait_facts.assigned_to %}, {{ wait_facts.assigned_to }}{% endif %})</span>{% endif %}. Ist es erledigt oder geschlossen, hebt das Portal die Blockade auf{% if blockers or hidden_blockers %}, sobald auch die Aufgaben erledigt sind{% endif %}.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if may_work %}
+  {% if can_write and task.assignee_id is none %}<p class="flash warning"><strong>Ohne Verantwortlichen:</strong> Jede Aufgabe braucht eine verantwortliche Person. Bitte hier zuweisen.</p>{% endif %}
+  {% if not can_write %}<p class="muted small">{% if may_status %}Du bist für die Aufgabe verantwortlich: Status, Fortschritt, Checkliste und Kommentare kannst du ändern.{% else %}Du wirkst an der Aufgabe mit: Fortschritt, Checkliste und Kommentare kannst du ändern; den Status ändert die verantwortliche Person.{% endif %}</p>{% endif %}
+  {% set progress_form = not task.is_done and not task.progress_computed %}
+  {% if may_status or can_write or progress_form %}
+  {#- Status, Zuweisung und Fortschritt: drei Formulare mit eigenem Ziel und eigenem Recht
+      (Status: verantwortliche Person; Zuweisung: wer schreiben darf; Fortschritt: auch
+      Mitwirkende). Jeder Knopf nennt, was er speichert. -#}
+  <div class="task-quick">
+    {% if may_status %}
+    <form method="post" action="{{ prefix }}/{{ task.id }}/status" class="quick-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ prefix }}/{{ task.id }}">
+      <div class="field">
+        <label for="field-status">Status</label>
+        <select id="field-status" name="status" aria-describedby="status-hint">
+          {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if key == task.status %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field quick-wide">
+        <label for="field-waiting_for">Wartet auf <span class="optional">(nur bei „Wartet“)</span></label>
+        <input type="text" id="field-waiting_for" name="waiting_for" value="{{ task.waiting_for }}" maxlength="200" autocomplete="off">
+      </div>
+      <button type="submit" class="button primary">Status speichern</button>
+    </form>
+    {% endif %}
+    {% if can_write %}
+    <div class="field" id="verantwortlich">
+      <span class="quick-label"><span aria-hidden="true">Verantwortlich</span>{{ tx.locked(task.assignee_id) }}{{ tx.no_channel(task.assignee_id) }}</span>
+      {{ tx.assign_form(task, prefix ~ "/" ~ task.id, people) }}
+    </div>
+    {% endif %}
+    {% if progress_form %}
+    <form method="post" action="{{ prefix }}/{{ task.id }}/progress" class="quick-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ prefix }}/{{ task.id }}">
+      <div class="field">
+        <label for="field-progress">Fortschritt <span class="optional">(ohne Checkliste)</span></label>
+        <select id="field-progress" name="progress" class="short-select">
+          {% for value in progress_choices %}<option value="{{ value }}"{% if value == task.progress %} selected{% endif %}>{{ value }} %</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="button">Fortschritt speichern</button>
+    </form>
+    {% endif %}
+    {% if may_status %}
+    <details class="ref-help quick-help">
+      <summary>Was die Status bedeuten</summary>
+      {{ tx.status_hint(true) }}
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+
+{{ tab_nav(tabs, "Bereiche der Aufgabe", active=front, counts=counts) }}
+
+{% call tab_panel("aufgabe") %}
+<div class="task-cols">
+<section class="card">
+  {% if task.description %}<h2>Beschreibung</h2><div class="task-text">{{ ref_html(task.description) }}</div>{% endif %}
+  <div id="checkliste" class="task-part">
+  <h2 id="checklist-title">Checkliste <span class="muted">({{ task.items_done }}/{{ task.items_total }})</span></h2>
+  {% if checklist %}
+  <ul class="checklist">
+    {% for item in checklist %}
+    <li class="{{ 'done' if item.done }}">
+      {% if can_write and item.id == editing %}
+      {#- Seit 4.14.0: Text des Punkts ändern (?edit=<Punkt>); Haken, Platz und Ticket bleiben. -#}
+      <span class="box" aria-hidden="true">{{ "✓" if item.done else "" }}</span><span class="visually-hidden">{{ "Erledigt" if item.done else "Offen" }}: </span>
+      <form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/edit" class="add-row item-edit">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="field-item-edit" class="visually-hidden">Text des Punkts</label>
+        <input type="text" id="field-item-edit" name="text" value="{{ item.text }}" maxlength="200" required autocomplete="off" autofocus>
+        <button type="submit" class="button">Speichern</button>
+        <a class="button" href="{{ prefix }}/{{ task.id }}#checkliste">Abbrechen</a>
+      </form>
+      {% elif item.ticket %}
+      {#- Seit 3.59.0: an ein Ticket gebunden; das Portal hakt ab, von Hand geht es nicht. -#}
+      {% set f = ticket_facts.get(item.ticket) %}{% set url = ticket_url(item.ticket) %}
+      <span class="ticket-item"><span class="box" aria-hidden="true">{{ "✓" if item.done else "" }}</span><span class="visually-hidden">{{ "Erledigt" if item.done else "Offen" }}: </span>{{ item.text }} <span class="muted small">· {% if url %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen (neuer Tab)">Ticket</a>{% else %}Ticket{% endif %}{% if f and f.state %}, Zustand {{ f.state }}{% elif facts_on %}, Zustand nicht lesbar{% endif %} · hakt sich mit dem Ticket ab</span></span>
+      {% elif may_work %}
+      <form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/toggle" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="check-toggle" aria-pressed="{{ 'true' if item.done else 'false' }}" title="{{ 'Haken entfernen' if item.done else 'Abhaken' }}"><span class="box" aria-hidden="true">{{ "✓" if item.done else "" }}</span><span class="visually-hidden">{{ "Erledigt" if item.done else "Offen" }}: </span>{{ item.text }}</button>
+      </form>
+      {% else %}
+      <span class="box" aria-hidden="true">{{ "✓" if item.done else "" }}</span><span class="visually-hidden">{{ "Erledigt" if item.done else "Offen" }}: </span>{{ item.text }}
+      {% endif %}
+      {% if can_write and item.id != editing %}
+      <span class="item-tools">
+        <a href="{{ prefix }}/{{ task.id }}?edit={{ item.id }}" aria-label="„{{ item.text }}“ bearbeiten">bearbeiten</a>
+        {% if not loop.first %}<form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/move" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="direction" value="up"><button type="submit" class="link" aria-label="„{{ item.text }}“ nach oben">nach oben</button></form>{% endif %}
+        {% if not loop.last %}<form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/move" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="direction" value="down"><button type="submit" class="link" aria-label="„{{ item.text }}“ nach unten">nach unten</button></form>{% endif %}
+        <form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link danger" aria-label="„{{ item.text }}“ löschen">löschen</button></form>
+      </span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Keine Punkte.</p>
+  {% endif %}
+  {% if task.ticket_items or task.after_tickets %}
+  {% if task.in_review %}<p class="flash info" role="status"><strong>Zur Prüfung:</strong> Alle Punkte sind abgehakt, der Fortschritt steht bei 90 %. Bitte prüfen und die Aufgabe erledigen.</p>{% endif %}
+  {% if can_write %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/after-tickets" class="stack narrow-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-after">Wenn ein Ticket den letzten offenen Punkt abhakt <span class="hint" id="after-hint">Gilt für die ganze Aufgabe. Punkte von Hand zählen mit: Solange einer offen ist, geschieht nichts. Abgleich beim Öffnen der Aufgabe und alle fünf Minuten.</span></label>
+    <div class="mini-form">
+      <select id="field-after" name="after" aria-describedby="after-hint">
+        {% for value, title in after_titles.items() %}<option value="{{ value }}"{% if value == task.after_tickets %} selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="button">Speichern</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted small">Wenn ein Ticket den letzten offenen Punkt abhakt: {{ task.after_title }}.</p>
+  {% endif %}
+  {% endif %}
+  {% if can_write %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/checklist" class="add-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-item" class="visually-hidden">Neuer Punkt</label>
+    <input type="text" id="field-item" name="text" maxlength="200" required autocomplete="off" placeholder="Neuer Punkt">
+    <button type="submit" class="button">Hinzufügen</button>
+  </form>
+  {#- Seit 3.63.0: Punkte aus einer Checklisten-Vorlage des Sachgebiets anhängen. -#}
+  {% if checklist_presets %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/checklist/from-template" class="add-row preset-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-preset">Aus Vorlage einfügen <span class="hint">ans Ende, ohne Haken</span></label>
+    <select id="field-preset" name="preset" required>
+      {% for item in checklist_presets %}<option value="{{ item.id }}">{{ item.name }} – {{ item.items|length }} {{ "Punkt" if item.items|length == 1 else "Punkte" }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Einfügen</button>
+  </form>
+  {% endif %}
+  <p class="small">{% if checklist %}<a href="{{ prefix }}/{{ task.id }}/checklist/template">Checkliste als Vorlage speichern</a> · {% endif %}<a href="{{ prefix }}/templates?team={{ task.team|urlencode }}#checklisten">Checklisten-Vorlagen</a></p>
+  {% endif %}
+  </div>
+</section>
+
+<section class="card" id="kommentare" aria-labelledby="comments-title">
+  <h2 id="comments-title">Kommentare <span class="muted">({{ comments|length }})</span></h2>
+  {% for comment in comments %}
+  <article class="comment">
+    <div class="comment-head"><strong>{{ comment.author_name or "unbekannt" }}</strong> <span class="muted small">{{ comment.created_at|localdt }}</span>
+    {% if may_work and user and comment.author_id == user.id %}
+    <form method="post" action="{{ prefix }}/{{ task.id }}/comments/{{ comment.id }}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link danger small" aria-label="Eigenen Kommentar vom {{ comment.created_at|localdt }} löschen">löschen</button></form>
+    {% endif %}</div>
+    <div class="task-text">{{ ref_html(comment.text) }}</div>
+  </article>
+  {% else %}
+  <p class="muted">Noch kein Kommentar.</p>
+  {% endfor %}
+  {% if may_work %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/comments" class="stack comment-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-comment">Kommentar <span class="hint">nicht änderbar; löschen kann nur, wer ihn geschrieben hat{% if ref_targets %}; „#“ verweist auf Einträge anderer Anwendungen{% endif %}</span></label>
+    <textarea id="field-comment" name="text" rows="3" maxlength="4000" required{% if ref_targets %} data-refs{% endif %}></textarea>
+    <div class="actions"><button type="submit" class="button">Kommentieren</button></div>
+    {{ ref_help(ref_targets) }}
+  </form>
+  {% endif %}
+</section>
+</div>
+{% endcall %}
+
+{% call tab_panel("angaben") %}
+<div class="task-cols">
+<section class="card">
+  <h2>Angaben</h2>
+  <dl class="details">
+    {#- Seit 3.51.0: Beginn für den Zeitstrahl, von Hand oder seit dem ersten Wechsel weg von „Offen“. -#}
+    <dt>Beginn</dt><dd>{% if task.start_on %}{{ task.start_on|day }}{% elif task.started_at %}{{ task.started_at|localdt }} <span class="muted small">(seit dem ersten Wechsel weg von „Offen“)</span>{% else %}—{% endif %}</dd>
+    {% if task.recurrence or previous or successor or task.recurred_at %}
+    <dt>Wiederholung</dt><dd id="wiederholung">
+      {%- if task.recurrence %}<span class="recurs">{{ ui_icon("repeat") }}{{ task.recurrence_title }}</span>{% else %}keine{% endif %}
+      {%- if task.recurred_at %}
+      <span class="recur-note">Folgeaufgabe: {% if successor %}<a href="{{ prefix }}/{{ successor.id }}">{{ ref_plain(successor.title) }}</a> {{ tx.number(successor.id) }}{% if successor.due_on %} (fällig {{ successor.due_on|day }}){% endif %}{% else %}angelegt am {{ task.recurred_at|localdt }}, nicht mehr vorhanden oder für dich nicht sichtbar{% endif %}. Erneutes Erledigen legt keine weitere an.</span>
+      {%- elif task.recurrence and not task.due_on %}
+      <span class="recur-note">Ohne Fälligkeit entsteht keine Folgeaufgabe.</span>
+      {%- elif task.recurrence %}
+      <span class="recur-note">Beim Erledigen entsteht die Folgeaufgabe mit der nächsten Fälligkeit.</span>
+      {%- endif %}
+      {%- if previous %}<span class="recur-note">Folgt auf <a href="{{ prefix }}/{{ previous.id }}">{{ ref_plain(previous.title) }}</a> {{ tx.number(previous.id) }}{% if previous.due_on %} (fällig {{ previous.due_on|day }}){% endif %}.</span>{% endif %}
+      {% if can_write and task.recurs and not task.is_done %}<form method="post" action="{{ prefix }}/{{ task.id }}/recurrence/stop" class="recur-stop"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Wiederholung beenden</button></form>{% endif %}
+    </dd>
+    {% endif %}
+    <dt>{{ TERM.one }}</dt><dd>{{ task.team }}</dd>
+    <dt>Mandant</dt><dd>{{ task.tenants or "—" }}</dd>
+    <dt>Angelegt</dt><dd>{{ task.created_at|localdt }}{% if task.created_by %} von {{ task.created_by|person }}{% endif %}</dd>
+    {#- Aufgabe aus einem Ablauf (tasks/expiry.py): Herkunft als Wort, nicht nur als Marke. -#}
+    {% if task.automatic %}<dt>Herkunft</dt><dd id="herkunft">Automatisch angelegt: {{ auto_titles.get(task.auto_kind, "Eintrag") }} läuft ab. <span class="muted small">Das Portal erledigt die Aufgabe selbst, sobald der Eintrag verlängert, ersetzt oder gelöscht ist; für dasselbe Ablaufdatum legt es keine zweite an.</span></dd>{% endif %}
+  </dl>
+  <h3 id="mitwirkende">Mitwirkende</h3>
+  {% if helpers %}
+  <ul class="helper-list">
+    {% for person in helpers %}
+    <li><span class="helper">{{ person.label }}{{ tx.locked(person.id) }}{{ tx.no_channel(person.id) }}</span>
+      {% if can_write %}<form method="post" action="{{ prefix }}/{{ task.id }}/contributors/{{ person.id }}/remove" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link danger" aria-label="{{ person.label }} als Mitwirkende entfernen">entfernen</button></form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Bisher wirkt keine weitere Person mit.</p>
+  {% endif %}
+  {% if can_write %}
+  {% set choices = people|rejectattr("id", "in", task.contributor_ids)|rejectattr("id", "equalto", task.assignee_id)|list %}
+  {% if choices %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/contributors" class="stack narrow-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-contributor">Person hinzufügen <span class="hint">Mitwirkende sehen die Aufgabe unter „Ich wirke mit“, haken Punkte ab, kommentieren und setzen den Fortschritt.</span></label>
+    <div class="mini-form">
+      <select id="field-contributor" name="user" required>
+        <option value="">Bitte wählen</option>
+        {% for person in choices %}<option value="{{ person.id }}">{{ person.label }}{{ tx.no_channel_text(person.id) }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="button">Hinzufügen</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted small">Im {{ TERM.one }} {{ task.team }} ist keine weitere Person wählbar.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% if may_status %}
+<section class="card" id="blockiert" aria-labelledby="blocked-title">
+  <h2 id="blocked-title">Blockiert</h2>
+  {% if task.status in blockable %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/blocked" class="stack narrow-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="back" value="{{ prefix }}/{{ task.id }}">
+    {#- Ist die Aufgabe blockiert, steht im Kopf schon, wann sich die Blockade aufhebt. -#}
+    <p id="blocked-hint" class="hint">{% if task.blocked %}Grund und Abhängigkeiten ändern oder die Blockade aufheben; „Erledigt“ hebt sie ebenfalls auf.{% else %}Die Karte wird gelb und zeigt den Grund. Sind alle genannten Aufgaben erledigt{% if facts_on %} und ist das Ticket in Azure DevOps erledigt oder geschlossen (Abgleich alle fünf Minuten){% endif %}, hebt das Portal die Blockade auf; „Erledigt“ ebenfalls.{% endif %}</p>
+    <label for="field-blocked-reason">Grund <span class="optional">(Pflicht zum Blockieren)</span></label>
+    <textarea id="field-blocked-reason" name="reason" rows="2" maxlength="{{ max_blocked_reason }}" aria-describedby="blocked-hint">{{ task.blocked_reason }}</textarea>
+    <label for="field-blockers">Abhängig von Aufgaben <span class="optional">(optional, Nummern, höchstens {{ max_blockers }})</span></label>
+    {#- Seit 3.70.0 mit Suche und Vorschau (blockers.js); ohne JavaScript bleiben die Nummern. -#}
+    <input type="text" id="field-blockers" name="blockers" value="{{ task.blocker_ids|join(", ") }}" maxlength="200" autocomplete="off" inputmode="numeric" placeholder="z. B. 12, 15" aria-describedby="blocked-hint" data-blocker-picker="/refs?target=tasks" data-self="{{ task.id }}" data-max="{{ max_blockers }}">
+    <ul hidden data-blocker-known>{% for blocker in blockers %}<li data-id="{{ blocker.id }}" data-detail="{{ blocker.status_title }}{% if blocker.assignee_name %}, {{ blocker.assignee_name }}{% endif %}">{{ ref_plain(blocker.title) }}</li>{% endfor %}</ul>
+    {% if facts_on or task.blocked_ticket %}
+    <label for="field-blocked-ticket">Wartet auf Ticket <span class="optional">(optional, nur die Nummer aus Azure DevOps)</span></label>
+    <input type="text" id="field-blocked-ticket" name="ticket" class="short-input" value="{{ task.blocked_ticket or "" }}" maxlength="11" autocomplete="off" inputmode="numeric" placeholder="z. B. 123456" aria-describedby="blocked-hint">
+    {% endif %}
+    <div class="actions">
+      <button type="submit" class="button primary">{% if task.blocked %}Blockade speichern{% else %}Blockieren{% endif %}</button>
+      {% if task.blocked %}<button type="submit" class="button" name="action" value="unblock">Blockade aufheben</button>{% endif %}
+    </div>
+  </form>
+  {% else %}
+  <p class="muted small">Eine erledigte Aufgabe ist nicht blockiert.</p>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endcall %}
+
+{% if with_tickets or link_count %}
+{% call tab_panel("verweise") %}
+{% if with_tickets %}
+<section class="card" id="tickets" aria-labelledby="tickets-title">
+  <div class="page-head">
+    <h2 id="tickets-title">Tickets <span class="muted">({{ ticket_count }})</span></h2>
+    {% if ticket_form %}<a class="button page-action" href="{{ ticket_form }}">Ticket anlegen</a>{% endif %}
+  </div>
+  {% if tickets or noted_tickets %}
+  {#- Seit 3.55.0: Typ, Status, Mandant und Zuweisung wie in der Anwendung Tickets, beim Öffnen aus Azure DevOps gelesen. -#}
+  {% macro ticket_cells(number) -%}
+    {%- if facts_on %}{% set f = ticket_facts.get(number) %}
+    <td data-label="Typ">{{ f.type if f and f.type else "—" }}</td>
+    <td data-label="Status">{{ f.state if f and f.state else "—" }}</td>
+    <td data-label="Mandant">{{ f.tenants|join(", ") if f and f.tenants else "—" }}</td>
+    <td data-label="Zugewiesen an">{{ f.assigned_to if f and f.assigned_to else ("niemand" if f else "—") }}</td>
+    {%- endif %}
+  {%- endmacro %}
+  {% macro ticket_title(number) -%}
+    {%- if facts_on %}{% set f = ticket_facts.get(number) %}{% if f and f.title %}<br><span class="muted small">{{ f.title }}</span>{% endif %}{% endif -%}
+  {%- endmacro %}
+  {% if facts_failed %}<p class="flash warning small" role="status">Typ, Status, Mandant und Zuweisung sind gerade nicht lesbar: Azure DevOps antwortet nicht. Das Portal versucht es beim nächsten Öffnen nach einer Minute erneut.</p>
+  {% elif facts_on %}<p class="muted small">Typ, Status, Mandant und Zuweisung liest das Portal beim Öffnen aus Azure DevOps (Stand höchstens zwei Minuten alt). „—“: Azure DevOps liefert das Ticket nicht, es gibt es nicht oder das Token sieht es nicht. Als Mandant gilt ein Tag aus der Vorschlagsliste „Mandant“.</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data">
+    <caption class="visually-hidden">Tickets zu dieser Aufgabe: aus der Aufgabe heraus in Azure DevOps angelegt oder von Hand vermerkt</caption>
+    <thead><tr><th>Ticket</th>{% if facts_on %}<th>Typ</th><th>Status</th><th>Mandant</th><th>Zugewiesen an</th>{% endif %}<th>Herkunft</th><th>Seit</th><th>Von</th>{% if may_work and noted_tickets %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for ticket in tickets %}
+      <tr><td data-label="Ticket">{% if ticket.url %}<a href="{{ ticket.url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen (neuer Tab)">#{{ ticket.work_item_id }}</a>{% else %}#{{ ticket.work_item_id }}{% endif %}{{ ticket_title(ticket.work_item_id) }}</td>{{ ticket_cells(ticket.work_item_id) }}<td data-label="Herkunft">aus der Aufgabe angelegt</td><td data-label="Seit">{{ ticket.created_at|localdt }}</td><td data-label="Von">{{ ticket.username|person }}</td>{% if may_work and noted_tickets %}<td></td>{% endif %}</tr>
+    {% endfor %}
+    {% for ticket in noted_tickets %}
+      {% set url = ticket_url(ticket.number) %}
+      <tr><td data-label="Ticket">{% if url %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen (neuer Tab)">#{{ ticket.number }}</a>{% else %}#{{ ticket.number }}{% endif %}{{ ticket_title(ticket.number) }}</td>{{ ticket_cells(ticket.number) }}<td data-label="Herkunft">von Hand vermerkt</td><td data-label="Seit">{{ ticket.added_at|localdt }}</td><td data-label="Von">{{ ticket.added_by|person }}</td>{% if may_work %}<td data-label="Aktion"><form method="post" action="{{ prefix }}/{{ task.id }}/tickets/{{ ticket.number }}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link danger" aria-label="Vermerk des Tickets {{ ticket.number }} entfernen">entfernen</button></form></td>{% endif %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Noch kein Ticket an dieser Aufgabe.</p>
+  {% endif %}
+  {% if ticket_form %}<p class="muted small">„Ticket anlegen“ öffnet die Anwendung Tickets ohne Vorausfüllung; nach dem Anlegen steht das Ticket hier und lässt sich dort auch als Punkt in die Checkliste aufnehmen.</p>{% endif %}
+  {% if may_work %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/tickets" class="stack narrow-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-ticket-number">Ticketnummer vermerken <span class="hint" id="ticket-number-hint">Nummer mit {{ ticket_digits.text }}, für ein Ticket, das nicht über das Portal angelegt wurde. Das Portal legt dabei nichts an und ändert das Ticket nicht.</span></label>
+    <div class="mini-form">
+      <input type="text" id="field-ticket-number" name="number" class="ticket-number" inputmode="numeric" pattern="{{ ticket_digits.pattern }}" maxlength="{{ ticket_digits.maximum + 1 }}" required autocomplete="off" aria-describedby="ticket-number-hint">
+      <button type="submit" class="button">Vermerken</button>
+    </div>
+    <label class="checkbox"><input type="checkbox" name="checklist" value="1"> Als Punkt in die Checkliste <span class="hint">Der Punkt hakt sich ab, sobald das Ticket erledigt oder geschlossen ist.</span></label>
+    <label for="field-ticket-after">Wenn ein Ticket den letzten offenen Punkt abhakt <span class="optional">(gilt für die ganze Aufgabe)</span></label>
+    <select id="field-ticket-after" name="after">
+      <option value="">wie eingestellt: {{ task.after_title }}</option>
+      {% for value, title in after_choices %}<option value="{{ value }}">{{ title }}</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{{ task_backlinks_section("tasks", task.id, only_docs=true) }}
+{% endcall %}
+{% endif %}
+
+{% call tab_panel("verlauf") %}
+{#- Ohne Skript stehen alle Bereiche untereinander; dann bleibt der Verlauf zugeklappt wie
+    vor den Reitern. task.js klappt ihn auf und nimmt die Zeile zum Aufklappen weg, denn
+    mit Skript ist er ein eigener Reiter. -#}
+<section class="card" aria-labelledby="history-title">
+  <h2 id="history-title">Verlauf <span class="muted">({{ events|length }})</span></h2>
+  {% if events %}
+  <details class="history-fold" data-open-as-tab>
+  <summary>Verlauf anzeigen</summary>
+  <div class="table-wrap">
+  <table class="data">
+    <caption class="visually-hidden">Verlauf: wer hat wann Status, verantwortliche Person, Mitwirkende, Fortschritt, Fälligkeit oder Wiederholung geändert</caption>
+    <thead><tr><th>Zeit</th><th>Wer</th><th>Was</th><th>Vorher</th><th>Nachher</th></tr></thead>
+    <tbody>
+    {% for event in events %}
+      <tr><td data-label="Zeit">{{ event.at|localdt }}</td><td data-label="Wer">{{ event.actor|person }}</td><td data-label="Was">{{ event.title }}</td><td data-label="Vorher">{{ event.old_value or "—" }}</td><td data-label="Nachher">{{ event.new_value or "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </details>
+  {% else %}
+  <p class="muted">Noch kein Eintrag.</p>
+  {% endif %}
+</section>
+{% endcall %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<script src="{{ prefix }}/static/task.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% if may_work and ref_targets %}<script src="/-/static/refs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{% if may_status and task.status in blockable %}<script src="{{ prefix }}/static/blockers.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{% endblock %}

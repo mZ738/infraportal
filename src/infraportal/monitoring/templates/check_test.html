@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}HTTP(S)-Prüfung testen – {{ system.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ systems_prefix }}/systems/{{ system.id }}#erreichbarkeit">← {{ system.name }}</a></p>
+<h1 class="break">HTTP(S)-Prüfung testen</h1>
+{% if error %}
+<p class="flash error" role="alert">Nicht getestet: {{ error }}</p>
+{% else %}
+{% if result.alarms %}
+<div class="flash error" role="alert">
+  <p><strong>Würde alarmieren.</strong> Die Prüfung gälte als gescheitert; nach 3 Minuten meldet HttpPruefungScheitert einen kritischen Alarm.</p>
+  <ul>{% for reason in result.reasons %}<li class="break">{{ reason }}</li>{% endfor %}</ul>
+</div>
+{% else %}
+<p class="flash success" role="status"><strong>Würde nicht alarmieren.</strong> Die Prüfung gälte so als erfolgreich.</p>
+{% endif %}
+{% for note in result.notes %}<p class="flash warning" role="status">{{ note }}</p>{% endfor %}
+{% endif %}
+<h2>Geprüft</h2>
+<dl class="details">
+  <dt>Server</dt><dd>{{ system.name }}</dd>
+  <dt>Adresse</dt><dd class="break">{{ target or "—" }}</dd>
+  <dt>Erwartete Statuscodes</dt><dd>{{ (options.status_codes or "2xx").replace(",", ", ") }}</dd>
+  <dt>Muss vorkommen</dt><dd class="break">{% if keyword %}„{{ keyword }}“{% else %}—{% endif %}</dd>
+  <dt>Darf nicht vorkommen</dt><dd class="break">{% if options.absent %}„{{ options.absent }}“{% else %}—{% endif %}</dd>
+  <dt>Weiterleitungen</dt><dd>{{ "folgen" if options.follow_redirects else "nicht folgen" }}</dd>
+  <dt>Zertifikat</dt><dd>{{ "prüfen" if options.verify_tls else "nicht prüfen" }}</dd>
+</dl>
+{% if result %}
+<h2>Antwort</h2>
+<dl class="details">
+  <dt>Status</dt><dd>{{ result.status if result.status is not none else "—" }}</dd>
+  <dt>Dauer</dt><dd>{{ "%.0f"|format(result.seconds * 1000) }} ms</dd>
+  {% if result.final_url and result.final_url != result.target %}<dt>Weitergeleitet nach</dt><dd class="break">{{ result.final_url }}</dd>{% endif %}
+  {% if result.location %}<dt>Weiterleitung auf</dt><dd class="break">{{ result.location }} <span class="muted small">(nicht gefolgt)</span></dd>{% endif %}
+  {% if result.keyword_found is not none %}<dt>„{{ keyword }}“</dt><dd>{{ "gefunden" if result.keyword_found else "nicht gefunden" }}</dd>{% endif %}
+  {% if result.absent_found is not none %}<dt>„{{ options.absent }}“</dt><dd>{{ "gefunden" if result.absent_found else "nicht gefunden" }}</dd>{% endif %}
+  {% if result.cert %}
+  <dt>Zertifikat</dt>
+  <dd class="break">{% if result.cert.valid %}vertrauenswürdig{% elif result.cert.valid is none %}{{ result.cert.reason }}{% else %}nicht vertrauenswürdig: {{ result.cert.reason }}{% endif %}{% if result.cert.not_after %}<br><span class="muted small">gültig bis {{ result.cert.not_after|localdt }} ({{ result.cert.days_left }} Tage){% if result.cert.subject %} · {{ result.cert.subject }}{% endif %}</span>{% endif %}</dd>
+  {% endif %}
+</dl>
+{% endif %}
+<p class="muted small">Getestet vom Portal aus, ohne Proxy, höchstens 10 Sekunden. Der Blackbox Exporter{% if external %} – bei diesem Server auf „extern“ das Sammelskript seines Zulieferers –{% endif %} kann anderes sehen, etwa wegen Namensauflösung, Firewall oder vertrauenswürdiger Zertifizierungsstellen.</p>
+<div class="toolbar">
+{% if not saved and not error %}
+  <form method="post" action="{{ prefix }}/checks/{{ system.id }}/add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input type="hidden" name="target" value="{{ target }}">
+    <input type="hidden" name="keyword" value="{{ keyword }}">
+    <input type="hidden" name="status_codes" value="{{ options.status_codes }}">
+    <input type="hidden" name="absent" value="{{ options.absent }}">
+    {% if not options.follow_redirects %}<input type="hidden" name="no_redirects" value="1">{% endif %}
+    {% if not options.verify_tls %}<input type="hidden" name="skip_tls" value="1">{% endif %}
+    <button type="submit" class="button primary">So anlegen</button>
+  </form>
+{% endif %}
+  <a class="button" href="{{ systems_prefix }}/systems/{{ system.id }}#erreichbarkeit">Zurück zum Server</a>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ impact.title }} löschen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card confirm">
+  <h2>{{ impact.title }} löschen?</h2>
+  <p><strong>{{ impact.name }}</strong>{% if impact.parent %}<br><span class="muted">{{ impact.parent }}</span>{% endif %}</p>
+  {% if impact.kind == "tenant" %}
+  <p>Mit dem Mandanten werden {{ impact.applications }} Applikation{{ '' if impact.applications == 1 else 'en' }} und {{ impact.groups }} AD-Gruppe{{ '' if impact.groups == 1 else 'n' }} endgültig entfernt.</p>
+  {% elif impact.kind == "application" %}
+  <p>Mit der Applikation werden {{ impact.groups }} AD-Gruppe{{ '' if impact.groups == 1 else 'n' }} endgültig entfernt.</p>
+  {% else %}
+  <p>Die AD-Gruppe wird endgültig aus der Auswahl entfernt.</p>
+  {% endif %}
+  <p class="muted small">Bisherige Aufträge bleiben unverändert in der Liste. Im Active Directory ändert sich nichts.</p>
+  <form method="post" action="/admin/adperm/delete" class="action-bar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="what" value="{{ impact.kind }}">
+    <input type="hidden" name="id" value="{{ item_id }}">
+    <input type="hidden" name="confirm" value="1">
+    <button type="submit" class="button danger solid">Endgültig löschen</button>
+    <a class="button" href="/admin/adperm">Abbrechen</a>
+  </form>
+</section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_followups.html" import followups_notice %}
+{% from "_confirm.html" import delete_actions with context %}
+{% block title %}Löschen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Zertifikat löschen?</h1>
+  <p><strong>{{ cert.display_name }}</strong><br>
+  <span class="muted">gültig bis {{ cert.not_after|localdt }}</span></p>
+  <p>Das Zertifikat, seine Notizen und das Benachrichtigungsprotokoll werden endgültig entfernt.
+  Soll es nur keine Benachrichtigungen mehr auslösen, ist <em>Archivieren</em> die bessere Wahl.</p>
+  {{ followups_notice(followup) }}
+  {{ delete_actions(prefix ~ "/certificates/" ~ cert.id ~ "/delete", prefix ~ "/certificates/" ~ cert.id) }}
+</section>
+{% endblock %}

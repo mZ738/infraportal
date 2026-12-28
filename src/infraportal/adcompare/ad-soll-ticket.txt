@@ -1,0 +1,28 @@
+# Vorlage für Tickets zu fehlenden AD-Gruppen (AD-Vergleich, AD-Sollvorlagen).
+#
+# Zeilen mit # am Dateianfang sind Kommentare. Danach folgt eine Zeile "Titel: ...", alles darunter
+# ist die Beschreibung (HTML). Bearbeitet wird die Vorlage im Portal unter Verwaltung >
+# AD-Vergleich; Änderungen gelten ab dem nächsten Ticket, ohne Neustart.
+#
+# Platzhalter für das ganze Ticket:
+#   {konto}          Konto des Benutzers
+#   {name}           Anzeigename des Benutzers
+#   {domaene}        Domäne des Kontos
+#   {vorlage}        Name der Sollvorlage
+#   {anzahl}         Anzahl der fehlenden Gruppen
+#   {beantragt_von}  Benutzer des Portals, der das Ticket angelegt hat
+#   {link}           Direktlink ins Portal (braucht BASE_URL)
+#
+# Eine Zeile, die mit "Regel:" beginnt, wiederholt sich je fehlender Gruppe. Platzhalter dort:
+#   {gruppe}         Name der Gruppe
+#
+# Die Werte werden in der Beschreibung HTML-maskiert. Ein unbekannter Platzhalter ist ein Fehler.
+
+Titel: AD-Gruppen für {konto}: {anzahl} fehlen laut Vorlage {vorlage}
+
+<div><b>Benutzer:</b> {name} ({konto}@{domaene})</div>
+<div><b>Sollvorlage:</b> {vorlage}</div>
+<div><b>Beantragt von:</b> {beantragt_von}</div>
+<div><b>Portal:</b> {link}</div>
+<div><b>Fehlende Gruppen:</b></div>
+Regel: <div>{gruppe}</div>

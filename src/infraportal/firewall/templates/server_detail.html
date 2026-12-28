@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{# Regeltabellen mit vielen Spalten: nutzt die Breite des Fensters. #}
+{% from "_macros.html" import address, chips, ticket %}
+{% from "_macros.html" import port_check with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}{{ server.name }}{% endblock %}
+{% block content %}
+
+<section class="card">
+  <h1>{{ server.name }}{% if server.is_client_net %} <span class="chip net-chip">Client-Netz</span>{% endif %}</h1>
+  {#- Seit 1.31.0: Abgleich mit den Adressen, die das gleichnamige System selbst gemeldet hat. -#}
+  {% if system and sees_systems and (system.missing or system.extra) %}
+  <p class="flash info" role="status">Der Server meldet andere Adressen als hier eingetragen.{% if system.missing %} Gemeldet, aber nicht eingetragen: <span class="mono">{{ system.missing|join(", ") }}</span>.{% endif %}{% if system.extra %} Eingetragen, aber nicht gemeldet: <span class="mono">{{ system.extra|join(", ") }}</span>.{% endif %} Geändert wird nichts von selbst, weil Regeln an den Adressen hängen. <a href="/{{ systems_app }}/lookup?name={{ server.name|urlencode }}">System anzeigen</a></p>
+  {% endif %}
+  {% if dns_hint %}<p class="flash warning" role="status">{{ dns_hint }} Gespeichert ist der Server trotzdem.</p>{% endif %}
+
+  {# Aktionsleiste wie im Zertifikatsinventar: Hauptaktion links, Löschen rechts abgesetzt. #}
+  {#- Seit 4.7.0: Ein auf Sachgebiete Eingeschränkter liest ein Client-Netz nur. -#}
+  {% set locked = net_locked(server) %}
+  {% if locked %}
+  <p class="muted">Ein Client-Netz gehört keinem {{ TERM.one }}. Sie sehen es mit den Regeln zu Servern Ihrer {{ TERM.many }}; ändern können es nur Benutzer ohne Einschränkung.</p>
+  {% else %}
+  <div class="actions action-bar">
+    <a class="button primary" href="{{ prefix }}/{{ 'networks' if server.is_client_net else 'servers' }}/{{ server.id }}/edit">Bearbeiten</a>
+    <a class="button danger push-right" href="{{ prefix }}/servers/{{ server.id }}/delete">Löschen</a>
+  </div>
+  {% endif %}
+
+  <div class="permalink">
+    <label for="permalink" class="muted small">Direktlink</label>
+    <div class="permalink-row">
+      <input id="permalink" type="text" readonly value="{{ permalink(server.id) }}" data-permalink>
+      <button type="button" class="button" data-copy="permalink" hidden>Link kopieren</button>
+    </div>
+  </div>
+
+  <dl class="details">
+    {#- Seit 3.37.0: Client-Netz, nur im Firewall-Management. -#}
+    {% if server.is_client_net %}
+    <dt>IP oder Netz</dt><dd class="mono">{% if server.net_known %}{{ server.ip_address }}{% else %}<span class="tag warn">unbekannt</span>{% endif %}</dd>
+    <dt>Art des Netzes</dt><dd>{{ server.net_type or '—' }}</dd>
+    <dt>Verantwortlich</dt><dd>{{ server.owner or '—' }}</dd>
+    <dt>Mandant</dt><dd>{{ chips(server.net_tenant_list) }}</dd>
+    <dt>Notizen</dt><dd class="notes">{{ ref_text(request, server.description) if server.description else '—' }}</dd>
+    {% else %}
+    {% if certificates_url and sees_certificates %}
+    <dt>Zertifikate</dt>
+    <dd>
+      {%- if certinv_count == 0 %}<span class="muted">Keine Zertifikate zu diesem Server / System erfasst</span>
+      {%- else %}<a class="cross-link" href="{{ certificates_url(server.name) }}" target="_blank" rel="noopener">Im Zertifikatsinventar anzeigen{% if certinv_count %} ({{ certinv_count }}){% endif %}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% endif -%}
+    </dd>
+    {% endif %}
+    {% if server.addresses|length > 1 %}
+    <dt>Adressen</dt>
+    <dd><ul class="plain mono">{% for a in server.addresses %}<li>{{ a.label }}</li>{% endfor %}</ul></dd>
+    {% else %}
+    <dt>IP-Adresse</dt><dd class="mono">{{ server.ip_address }}</dd>
+    <dt>Netz</dt><dd class="mono">{{ server.network or '—' }}</dd>
+    <dt>VLAN</dt><dd class="mono">{{ server.vlan if server.vlan is not none else '—' }}</dd>
+    {% endif %}
+    {#- Seit 2.6.2 immer: Server / Systeme ist das Inventar aller Server, auch ohne Meldung. -#}
+    {% if sees_systems %}
+    <dt>Server / Systeme</dt><dd><a class="cross-link" href="/{{ systems_app }}/lookup?name={{ server.name|urlencode }}">{% if system %}Betriebssystem und installierte Anwendungen anzeigen{% else %}Im Inventar anzeigen{% endif %}</a>{% if not system %} <span class="muted small">(noch keine Daten gemeldet)</span>{% endif %}</dd>
+    {% endif %}
+    <dt>{{ TERM.one }}</dt><dd>{{ server.team or '—' }}</dd>
+    <dt>Umgebung</dt><dd>{{ server.environment or '—' }}</dd>
+    <dt>Produkte</dt><dd>{{ chips(server.product_list) }}</dd>
+    <dt>Anwendung</dt><dd>{{ chips(server.application_list) }}</dd>
+    <dt>Notizen</dt><dd class="notes">{{ ref_text(request, server.description) if server.description else '—' }}</dd>
+    {% endif %}
+    <dt>Erfasst</dt><dd>{{ server.created_at|localdt }}{% if server.created_by %} von {{ server.created_by|person }}{% endif %}</dd>
+    <dt>Zuletzt geändert</dt><dd>{{ server.updated_at|localdt }} <span class="muted">({{ timezone_name }})</span></dd>
+  </dl>
+
+</section>
+
+{% for pending in pending_tickets %}
+<section class="card" role="alert">
+  <h2>Ticket noch nicht angelegt</h2>
+  <p>Regeln gespeichert am {{ pending.created_at|localdt }}, das Ticket dazu fehlt: {{ pending.payload.rows|length }} Regel(n), neue Ports {% for row in pending.payload.rows %}<span class="mono">{{ row.protokoll }}/{{ row.neue_ports }}</span>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% if can_write and needs_pat(user) %}{% from "_pat.html" import pat_hint %}{{ pat_hint() }}{% endif %}
+  <div class="actions">
+    <form method="post" action="{{ prefix }}/servers/{{ server.id }}/tickets/{{ pending.id }}/retry" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button primary">Ticket erneut anlegen</button></form>
+    <form method="post" action="{{ prefix }}/servers/{{ server.id }}/tickets/{{ pending.id }}/discard" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Verwerfen</button></form>
+  </div>
+</section>
+{% endfor %}
+
+{#- Kopf und offene Tickets bleiben oben, die
+    Kästen darunter sind Reiter mit Zähler (tabs.js; ohne Skript stehen sie untereinander).
+    Die Kennungen sind die bisherigen Sprungmarken (#rules, #referencing, #monitoring); #rule-N
+    öffnet „Firewall-Regeln“. Vorn stehen die Regeln: Ihretwegen wird die Seite geöffnet, und
+    jeder Link und jede Weiterleitung von außen zeigt dorthin. Ein Reiter erscheint nur, wenn
+    es seinen Bereich für den Benutzer gibt. -#}
+{% set direct, via_network = referencing %}
+{%- set backlinks %}{{ task_backlinks_section("firewall/servers", server.id, "firewall/rules", rules|map(attribute="id")|list) }}{% endset %}
+{%- set tabs = [("rules", "Firewall-Regeln"), ("referencing", "Regeln anderer Server")] %}
+{%- set counts = {"rules": rules|length, "referencing": direct|length} %}
+{%- if monitoring is not none %}{% set _ = tabs.append(("monitoring", "Überwachung")) %}{% set _ = counts.update({"monitoring": monitoring|length}) %}{% endif %}
+{%- if backlinks|trim %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% endif %}
+{{ tab_nav(tabs, "Bereiche des Servers", counts=counts) }}
+{% call tab_panel("rules", tabbed=tabs|length > 1) %}
+<section class="card">
+  <div class="section-head">
+    <h2>Firewall-Regeln <span class="muted">({{ rules|length }})</span></h2>
+    <div class="section-actions">
+      {% if not locked %}<a class="button primary" href="{{ prefix }}/servers/{{ server.id }}/rules/edit">Regeln bearbeiten</a>{% endif %}
+      {% if rules %}<a class="button" href="{{ prefix }}/servers/{{ server.id }}/rules.csv">CSV exportieren</a>{% endif %}
+      {% if port_checks is not none %}<a class="button" href="{{ prefix }}/ports">Portprüfung</a>{% endif %}
+    </div>
+  </div>
+  {% if rules %}
+  {% if overlaps %}<p class="flash info" role="status">Hinweis: {{ overlaps|length }} Regeln überschneiden sich in den Ports (gleiche Adresse, Richtung, Gegenstück und gleiches Protokoll). Das ist erlaubt; die Spalte „Port“ nennt jeweils die andere Regel.</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Firewall-Regeln dieses Servers</caption>
+    <thead>
+      <tr>
+        <th>Server ist</th>
+        <th>Quelle</th>
+        <th>Ziel</th>
+        <th>Protokoll</th>
+        <th>Port</th>
+        <th>Mandant</th>
+        <th class="hide-lt-1050">Ticket-Nr. / Formular</th>
+        <th>Zweck</th>
+        {% if port_checks is not none %}<th>Portprüfung</th>{% endif %}
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for rule in rules %}
+      <tr id="rule-{{ rule.id }}">
+        <td data-label="Server ist"><span class="pill {{ rule.server_role.value }}">{{ rule.server_role.title }}</span></td>
+        <td data-label="Quelle"{% if rule.server_role.value == 'source' %} class="self"{% endif %}>{{ address(rule.source(server.own_label), peer_servers, server.id, server.own_label) }}</td>
+        <td data-label="Ziel"{% if rule.server_role.value == 'destination' %} class="self"{% endif %}>{{ address(rule.destination(server.own_label), peer_servers, server.id, server.own_label) }}</td>
+        <td data-label="Protokoll">{{ rule.protocol.title }}</td>
+        <td data-label="Port" class="mono">{{ rule.ports }}{% if overlaps.get(rule.id) %}<span class="hint">überschneidet sich mit {% for other in overlaps[rule.id] %}{{ other.ports }}{% if not loop.last %}; {% endif %}{% endfor %}</span>{% endif %}</td>
+        <td data-label="Mandant">{{ chips(rule.tenant_list) }}</td>
+        <td data-label="Ticket-Nr. / Formular" class="hide-lt-1050">{{ ticket(rule) }}</td>
+        <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
+        {% if port_checks is not none %}<td data-label="Portprüfung" class="port-cell">{{ port_check(port_checks[rule.id], server.id, rule.id, locked=locked) }}</td>{% endif %}
+        <td class="row-actions">
+          {% if not locked %}<a class="danger" href="{{ prefix }}/servers/{{ server.id }}/rules/{{ rule.id }}/delete">Löschen<span class="visually-hidden">: Regel {{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }}</span></a>{% endif %}
+        </td>
+        
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{% if locked %}Keine Regel dieses Client-Netzes nennt einen Server Ihrer {{ TERM.many }}.{% else %}Noch keine Regeln für diesen Server.{% endif %}</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% macro referencing_table(matches) -%}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Regeln anderer Server mit diesem Server als Gegenstück</caption>
+  <thead>
+    <tr>
+      <th>Regel bei</th>
+      <th>{{ server.name }} ist</th>
+      <th>Quelle</th>
+      <th>Ziel</th>
+      <th>Protokoll</th>
+      <th>Port</th>
+      <th>Mandant</th>
+      <th class="hide-lt-1050">Ticket-Nr. / Formular</th>
+      <th>Zweck</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for match in matches %}
+    {% set rule = match.rule %}
+    <tr>
+      <td data-label="Regel bei"><a href="{{ prefix }}/servers/{{ match.server.id }}#rules">{{ match.server.name }}</a></td>
+      <td data-label="{{ server.name }} ist"><span class="pill {{ rule.server_role.opposite.value }}">{{ rule.server_role.opposite.title }}</span></td>
+      <td data-label="Quelle"{% if rule.server_role.value == 'destination' %} class="self"{% endif %}>{{ address(rule.source(match.server.own_label), peer_servers, server.id, match.server.own_label) }}</td>
+      <td data-label="Ziel"{% if rule.server_role.value == 'source' %} class="self"{% endif %}>{{ address(rule.destination(match.server.own_label), peer_servers, server.id, match.server.own_label) }}</td>
+      <td data-label="Protokoll">{{ rule.protocol.title }}</td>
+      <td data-label="Port" class="mono">{{ rule.ports }}</td>
+      <td data-label="Mandant">{{ chips(rule.tenant_list) }}</td>
+      <td data-label="Ticket-Nr. / Formular" class="hide-lt-1050">{{ ticket(rule) }}</td>
+      <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{%- endmacro %}
+
+{% call tab_panel("referencing", tabbed=tabs|length > 1) %}
+<section class="card">
+  <h2>Regeln anderer Server mit {{ server.name }} als Gegenstück <span class="muted">({{ direct|length }})</span></h2>
+  <p class="muted small">Gepflegt beim jeweils anderen Server; dort bearbeiten.</p>
+  {% if direct %}
+  {{ referencing_table(direct) }}
+  {% elif server.is_client_net and not server.net_known %}
+  <p class="muted">Ohne bekannten Bereich findet das Portal keine Regeln anderer Server zu diesem Netz. {% if not locked %}Ist der Bereich bekannt, unter „Bearbeiten“ eintragen.{% endif %}</p>
+  {% else %}
+  <p class="muted">Keine Regel eines anderen Servers nennt {{ server.ip_addresses|join(", ") }} als Gegenstück.</p>
+  {% endif %}
+  {% if via_network %}
+  <details class="referencing-networks">
+    <summary>{% if server.is_client_net %}Weitere Regeln mit Gegenstücken, die sich mit {{ server.ip_address }} überschneiden{% else %}Weitere Regeln über Netze, die {{ server.ip_addresses|join(", ") }} enthalten{% endif %} ({{ via_network|length }})</summary>
+    {{ referencing_table(via_network) }}
+  </details>
+  {% endif %}
+</section>
+{% endcall %}
+{#- Seit 1.28.0: Überwachungsziele des Zertifikatsinventars, die zu diesem Server gehören
+    (gleiche Adresse oder gleicher Name). monitoring ist none, wenn das Inventar nicht läuft,
+    nicht überwacht oder der Benutzer keinen Zugang dazu hat. -#}
+{% if monitoring is not none %}
+{% call tab_panel("monitoring", tabbed=tabs|length > 1) %}
+<section class="card">
+  <h2>Überwachung <span class="muted">({{ monitoring|length }})</span></h2>
+  {% if monitoring %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Überwachungsziele dieses Servers</caption>
+    <thead><tr><th>Status</th><th>Adresse</th><th>Ausgeliefert</th><th>Letzte Prüfung</th><th>Zuordnung über</th></tr></thead>
+    <tbody>
+    {% for view, reason in monitoring %}
+    {% set t = view.target %}
+      <tr>
+        <td data-label="Status">{{ view.label }}</td>
+        {#- Ein Element um beide Zeilen: In der Kartenansicht (schmal) ist die Zelle ein Flex-Container. -#}
+        <td data-label="Adresse" class="mono"><span class="break monitor-address">{{ t.endpoint }}{% if t.address and t.address != t.host %}<br><span class="muted small">{{ t.address }}</span>{% endif %}</span></td>
+        <td data-label="Ausgeliefert">
+          {%- if view.served_id %}<a href="/{{ certificates_app }}/certificates/{{ view.served_id }}">{{ view.served_name or 'Zertifikat ' ~ view.served_id }}</a>
+          {%- elif view.served_name %}{{ view.served_name }}
+          {%- elif t.error %}<span class="muted">{{ t.error }}</span>
+          {%- else %}—{% endif -%}
+        </td>
+        <td data-label="Letzte Prüfung">{% if t.last_check_at %}{{ t.last_check_at|localdt }}{% else %}—{% endif %}</td>
+        <td data-label="Zuordnung über">{{ reason }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small"><a href="/{{ certificates_app }}/monitoring">Alle Überwachungsziele im Zertifikatsinventar</a></p>
+  {% else %}
+  <p class="muted">Kein Überwachungsziel mit einer Adresse oder dem Namen dieses Servers.</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% endif %}
+{#- Aufgaben, Dokumente und weitere Einträge, die auf diesen Server oder seine Regeln verweisen;
+    der Reiter fehlt, wenn es für den Benutzer keinen dieser Abschnitte gibt. -#}
+{% if backlinks|trim %}{% call tab_panel("verweise", tabbed=tabs|length > 1) %}{{ backlinks }}
+{% endcall %}{% endif %}
+<script src="/-/static/permalink.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

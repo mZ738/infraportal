@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Meldungen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Meldungen der Datenbanken <span class="muted">({{ alerts|length }})</span></h1>
+<p class="muted">Offene Meldungen aus dem Statistikdienst der System-Datenbanken, Stand des letzten Berichts.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/alerts">
+  <label class="visually-hidden" for="level">Bewertung</label>
+  <select id="level" name="level">
+    <option value="">Alle Bewertungen</option>
+    <option value="bad"{% if level == "bad" %} selected{% endif %}>Hoch und Fehler</option>
+    <option value="warn"{% if level == "warn" %} selected{% endif %}>Niedrig und Mittel</option>
+  </select>
+  <label class="visually-hidden" for="sid">SAP-System</label>
+  <select id="sid" name="sid">
+    <option value="">Alle Systeme</option>
+    {% for value in sids %}<option value="{{ value }}"{% if value == sid %} selected{% endif %}>{{ value }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button primary">Filtern</button>
+</form>
+{% if alerts %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Offene Meldungen aller Datenbanken</caption>
+  <thead><tr><th>System</th><th>Bewertung</th><th>Zeit</th><th>Meldung</th></tr></thead>
+  <tbody>
+  {% for a in alerts %}
+    <tr>
+      <td data-label="System"><a href="{{ prefix }}/systems/{{ a.sid }}">{{ a.sid }}</a></td>
+      <td data-label="Bewertung"><div><span class="pill lv-{{ a.level }}">{{ a.rating_title }}</span></div></td>
+      <td data-label="Zeit">{{ a.alert_time }}</td>
+      <td data-label="Text" class="wrap"><div><strong>{{ a.name }}</strong>{% if a.host %} <span class="muted">({{ a.host }})</span>{% endif %}<br>{{ a.details }}{% if a.action %}<br><span class="muted small">{{ a.action }}</span>{% endif %}</div></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">Die Zeit steht so da, wie die Datenbank sie liefert.</p>
+{% else %}
+<section class="card"><p>Keine offene Meldung.</p></section>
+{% endif %}
+{% endblock %}

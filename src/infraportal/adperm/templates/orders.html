@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Aufträge{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Aufträge</h1>
+  <p class="muted">Die letzten 200. Umgesetzt werden sie von der Anwendung, die die CSV-Dateien abholt; hier steht nur, was beantragt wurde.</p>
+  {% if orders %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Aufträge</caption>
+    <thead><tr><th>Zeit</th><th>Aktion</th><th>Benutzer</th><th>Mandant</th><th>AD-Gruppe</th><th>Ausgelöst von</th><th>Datei</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td data-label="Zeit" class="nowrap">{{ o.created_at|localdt }}</td>
+        <td data-label="Aktion">{{ 'Hinzufügen' if o.action == 'ADD' else 'Entfernen' }}</td>
+        <td data-label="Benutzer"><span class="mono">{{ o.username }}</span> {{ o.display_name }}</td>
+        <td data-label="Mandant">{{ o.tenant }} ({{ o.tenant_number }})</td>
+        <td data-label="AD-Gruppe" class="mono">{{ o.ad_group }}</td>
+        <td data-label="Ausgelöst von">{{ o.actor|person }} <span class="muted">({{ o.start_user }})</span></td>
+        <td data-label="Datei" class="mono small">{{ o.csv_file }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Noch keine Aufträge.</p>{% endif %}
+</section>
+{% endblock %}

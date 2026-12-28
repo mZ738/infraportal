@@ -1,0 +1,5 @@
+{# Kein Ticket ohne eigenes Zugriffstoken (devopsaccounts.py): Hinweis vor dem Absenden, und
+   mit ``refused`` die Ablehnung danach. #}
+{% macro pat_hint(refused=false) -%}
+<p class="flash {{ "error" if refused else "warning" }}" role="{{ "alert" if refused else "status" }}"><strong>{% if refused %}Nichts angelegt: {% endif %}Kein eigenes Zugriffstoken (PAT) für Azure DevOps hinterlegt.</strong> Ein Ticket legst du im Portal nur mit deinem eigenen Token an. <a href="/account#devops">Token im Konto hinterlegen</a></p>
+{%- endmacro %}

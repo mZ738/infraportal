@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{% if archived %}Archiv{% elif tag %}Schlagwort {{ tag }}{% else %}Schlagwörter{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/">← Zur Übersicht</a></p>
+<section class="card">
+  <h1>{% if archived %}Archiv{% elif tag %}Schlagwort „{{ tag }}“{% else %}Schlagwörter{% endif %}</h1>
+  {% if archived %}
+  <p class="muted">Archivierte Dokumente fehlen in Ordnerbaum, Suche und Listen. Die Dateien liegen weiter an ihrem Ort; auf der Seite des Dokuments holt „Aus dem Archiv holen“ es zurück.</p>
+  {% endif %}
+  {% if not archived %}
+  {% if tags %}
+  <ul class="doc-tags">
+    {% for name, count in tags %}<li><a class="tag" href="{{ prefix }}/list?tag={{ name|urlencode }}"{% if name|lower == tag|lower %} aria-current="true"{% endif %}>{{ name }} <span class="muted">{{ count }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Noch hat kein Dokument ein Schlagwort. Vergeben wird es auf der Seite des Dokuments.</p>
+  {% endif %}
+  {% endif %}
+  {% if items %}
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="visually-hidden">{% if archived %}Archivierte Dokumente{% else %}Dokumente mit dem Schlagwort {{ tag }}{% endif %}</caption>
+      <thead><tr><th scope="col">Dokument</th><th scope="col">{{ TERM.one }}</th><th scope="col">Ordner</th><th scope="col">{{ "Archiviert" if archived else "Geändert" }}</th></tr></thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <th scope="row"><a href="{{ doc_href(item.path) }}">{{ item.title }}</a></th>
+          <td>{{ item.team }}</td>
+          <td>{{ item.parts[1:-1]|join(" / ") }}</td>
+          <td>{% if archived %}{{ item.archived_at|localdt }}{% elif item.modified_at %}{{ item.modified_at|localdt }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif archived %}
+  <p class="empty">Das Archiv ist leer.</p>
+  {% elif tag %}
+  <p class="empty">Kein Dokument trägt dieses Schlagwort.</p>
+  {% endif %}
+</section>
+{% endblock %}

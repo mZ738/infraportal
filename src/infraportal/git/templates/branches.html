@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% block title %}Branches · {{ repo.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "branches") }}
+  {% if rows %}
+  <p class="muted small">Branches entstehen und ändern sich per git (push). Im Browser hochladen geht nur auf <span class="mono">main</span>.</p>
+  <ul class="git-branches">
+    {% for name, info, apart in rows %}
+    <li>
+      <span class="git-branch-text">
+        <a class="mono git-branch-name" href="{{ repo_href(repo, at=none if name == main else name) }}">{{ name }}</a>{% if name == main %} <span class="pill">Standard</span>{% endif %}
+        {% if info %}<span class="muted small"><a class="muted" href="{{ repo_href(repo, "commit/" ~ info.id) }}">{{ info.summary or "Stand ohne Kommentar" }}</a> · {{ info.author|person }} · {{ gx.when(info.at) }}</span>{% endif %}
+      </span>
+      <span class="git-branch-end">
+        {% if name != main %}
+        {% if apart %}<span class="muted small" title="Stände, die nur dieser Branch hat, und Stände, die nur main hat">{{ apart[0] }} vor · {{ apart[1] }} hinter</span>{% elif head %}<span class="muted small">Abstand nicht ermittelt</span>{% endif %}
+        {% if head and (not apart or apart[0]) %}<a class="button" href="{{ repo_href(repo, "compare") }}?a={{ main }}&amp;b={{ name|urlencode }}">Mit main vergleichen</a>
+        {% if name in open_mrs %}<a class="button" href="{{ repo_href(repo, "merge_requests/" ~ open_mrs[name]) }}">Merge Request !{{ open_mrs[name] }}</a>
+        {% elif may_write %}<a class="button" href="{{ repo_href(repo, "merge_requests/new") }}?source={{ name|urlencode }}">Merge Request</a>{% endif %}{% endif %}
+        {% endif %}
+        <a class="button" href="{{ repo_href(repo, "history", at=none if name == main else name) }}">Verlauf</a>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Das Repository ist noch leer; es gibt noch keinen Branch.</p>
+  {% endif %}
+</section>
+{% endblock %}

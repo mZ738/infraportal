@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Server{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Server <span class="muted">({{ hosts|length }})</span></h1>
+<form class="toolbar" method="get" action="{{ prefix }}/hosts" role="search">
+  <label class="visually-hidden" for="q">Suche</label>
+  <input type="search" id="q" name="q" value="{{ query }}" maxlength="200" placeholder="Name oder Adresse">
+  <label class="visually-hidden" for="only">Zuordnung</label>
+  <select id="only" name="only">
+    <option value="">Alle</option>
+    <option value="unknown"{% if only == "unknown" %} selected{% endif %}>Nicht im Portal</option>
+  </select>
+  <button type="submit" class="button primary">Filtern</button>
+</form>
+{% if hosts %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Server mit Funden</caption>
+  <thead><tr><th>Server</th><th class="hide-lt-1050">Adresse</th><th class="hide-lt-1250">Betriebssystem</th>{% for level in severities %}<th class="num">{{ severity_titles[level] }}</th>{% endfor %}<th class="num">Offen</th><th>Im Portal</th></tr></thead>
+  <tbody>
+  {% for h in hosts %}
+    <tr>
+      <td data-label="Server"><a href="{{ prefix }}/hosts/{{ h.id }}">{{ h.name }}</a></td>
+      <td data-label="Adresse" class="hide-lt-1050 mono">{{ h.ip or "—" }}</td>
+      <td data-label="Betriebssystem" class="hide-lt-1250">{{ h.os or "—" }}</td>
+      {% for level in severities %}<td class="num" data-label="{{ severity_titles[level] }}">{{ h.counts.get(level, 0) }}</td>{% endfor %}
+      <td class="num" data-label="Offen">{{ h.total }}</td>
+      <td data-label="Im Portal"><div>{% if h.system_id %}{% if systems_link %}<a class="cross-link" href="{{ systems_prefix }}/systems/{{ h.system_id }}">{{ h.match_title }}</a>{% else %}{{ h.match_title }}{% endif %}{% else %}<span class="muted">{{ h.match_title or "nicht zugeordnet" }}</span>{% endif %}</div></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Keine Server.</p></section>
+{% endif %}
+{% endblock %}

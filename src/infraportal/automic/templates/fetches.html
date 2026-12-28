@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Abrufe{% endblock %}
+{% block content %}
+<h1>Abrufe</h1>
+<p class="muted">{% if interval %}Das Portal liest die Läufe alle {{ interval }} Minuten aus Automic.{% else %}Der Abruf im Hintergrund ist aus; es liest nur „Jetzt abrufen“.{% endif %} Gespeichert sind {{ stored }} Läufe. Scheitert ein Abruf, bleibt der letzte Stand stehen; nach drei gescheiterten in Folge meldet das Monitoring „Automic nicht erreichbar“.{% if running %} <strong>Gerade läuft ein Abruf.</strong>{% endif %}</p>
+{% if check %}<p class="flash {{ "success" if check[0] else "error" }}" role="status">{{ check[1] }}</p>{% endif %}
+{% if can_write %}
+<div class="toolbar">
+  <form method="post" action="{{ prefix }}/fetches/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button primary"{% if not configured or running %} disabled{% endif %}>Jetzt abrufen</button></form>
+  <form method="post" action="{{ prefix }}/fetches/check"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button"{% if not configured %} disabled{% endif %}>Verbindung prüfen</button></form>
+</div>
+{% endif %}
+{% if fetches %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Letzte Abrufe</caption>
+  <thead><tr><th>Beginn</th><th>Ergebnis</th><th class="num">Läufe</th><th>Meldung</th></tr></thead>
+  <tbody>
+  {% for f in fetches %}
+    <tr>
+      <td data-label="Beginn">{{ f.started_at|localdt }}</td>
+      <td data-label="Ergebnis"><div>{% if f.ok %}<span class="pill state-ok">in Ordnung</span>{% elif f.auth_failed %}<span class="pill state-failed">Anmeldung abgelehnt</span>{% else %}<span class="pill state-failed">gescheitert</span>{% endif %}</div></td>
+      <td data-label="Läufe" class="num">{{ f.rows }}</td>
+      <td data-label="Meldung">{{ f.message }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Noch kein Abruf.</p></section>
+{% endif %}
+{% endblock %}

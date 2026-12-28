@@ -1,0 +1,218 @@
+/* Nur was hier abweicht oder dazukommt; die Grundlage steht in /-/static/base.css. */
+
+/* Übersichten mit vielen Spalten nutzen die Fensterbreite. Reicht sie nicht, entfallen zuerst die
+   weniger wichtigen Spalten (Klasse hide-lt-<Breite>); die Angaben stehen weiter auf der Detailseite.
+   Unter 721px gilt die Kartenansicht, dort sind wieder alle Angaben sichtbar. */
+
+@media (min-width: 721px) and (max-width: 1699px) { .hide-lt-1700 { display: none; } }
+
+/* Archiviert: eigener Zeilenhintergrund statt Transparenz (Kontrast bleibt bei 4,5:1). */
+table.data tr.archived td { background: var(--arch-bg); }
+
+@media (max-width: 720px) {
+  
+  
+
+  
+  
+  
+  
+  
+  
+  
+  .notes-preview { max-width: none; }
+}
+
+/* --- Direktlink ------------------------------------------------------------------------- */
+
+/* --- Formulare ------------------------------------------------------------------------------ */
+fieldset { border: 0; margin: 0; padding: 0; }
+
+legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+
+fieldset.role { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+
+fieldset.role legend { width: 100%; }
+
+.stack label.checkbox { flex-direction: row; font-weight: 400; }
+
+.grid-rule { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
+
+/* Seit 1.27.1: Felder nebeneinander unten ausrichten. Beschriftungen mit Hinweiszeile („Mehrere mit
+   Komma trennen“, „CIDR“) sind höher; ohne das stünden die Eingabefelder versetzt. */
+.grid-2, .grid-3, .grid-rule, .grid-rule-row { align-items: end; }
+
+h3 { font-size: 1rem; margin: 24px 0 12px; }
+
+@media (max-width: 720px) {
+  .grid-2, .grid-3, .grid-rule { grid-template-columns: 1fr; }
+}
+
+/* --- Firewall-Regeln ------------------------------------------------------------------------ */
+.pill.source { border-color: var(--warn-fg); color: var(--warn-fg); background: var(--warn-bg); }
+
+.pill.destination { border-color: var(--ok-fg); color: var(--ok-fg); background: var(--ok-bg); }
+
+table.data td.self { font-weight: 700; }
+
+.row-actions { white-space: nowrap; text-align: right; }
+
+.row-actions a + a { margin-left: 12px; }
+
+a.danger { color: var(--danger); }
+
+/* --- Verlinkte Gegenstücke, Abschnittsköpfe -------------------------------------------------- */
+.peer-link { margin-left: 6px; font-size: 0.85rem; white-space: nowrap; }
+
+/* --- Regeln anderer Server mit diesem Server als Gegenstück ------------------------------ */
+.referencing-networks { margin-top: 14px; }
+
+.referencing-networks summary { cursor: pointer; color: var(--muted); margin-bottom: 10px; }
+
+/* --- Auswahlfelder mit Vorschlägen (Combobox) -------------------------------------------- */
+
+/* --- Querverweis Zertifikatsinventar ---------------------------------------------------- */
+
+/* --- Ticket-Nr. und Formular-Link ----------------------------------------------------------- */
+.ticket { display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+
+.form-link { white-space: nowrap; }
+
+/* Auswahlfelder in Formularen: Titel und Hinweis in einer Zeile; Eingabe + Button nebeneinander. */
+.stack .field > label { display: block; }
+
+.toolbar input[type="text"] { flex: 1 1 260px; width: auto; min-width: 0; }
+
+/* Popup "Regeln bearbeiten" (Mechanismus wie im Zertifikatsinventar) */
+.section-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+fieldset.rule-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+fieldset.rule-row[hidden] { display: none; }
+
+fieldset.rule-row.has-error { border-color: var(--exp-fg, #b3261e); }
+
+fieldset.rule-row legend { padding: 0 6px; font-weight: 700; }
+
+.grid-rule-row { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr; gap: 12px; }
+/* Seit 3.33.0: Gegenstück als Freitext, wenn IP oder Netz unbekannt sind. */
+/* Seite „Regeln bearbeiten“: eine Zeile je Regel. Jede Zelle endet
+   mit ihrem Feld, die Zellen schließen unten bündig ab. Der Haken „IP oder Netz unbekannt“ steht
+   im Quelltext direkt nach dem Gegenstück (Tabulatortaste, schmale Ansicht) und breit in einer
+   eigenen Zeile unter den Feldern. Mittelbreit steht der Zweck in einer dritten Zeile, bis
+   720 px stehen alle Felder untereinander. */
+.grid-rule-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: end; }
+.grid-rule-edit > label { min-width: 0; }
+@media (min-width: 721px) {
+  .grid-rule-edit { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .grid-rule-edit.with-address { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .grid-rule-edit > label { grid-row: 1; }
+  .grid-rule-edit > label.peer-unknown { grid-row: 2; grid-column: 1 / -1; }
+  .grid-rule-edit > label.rule-purpose { grid-row: 3; grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) {
+  .grid-rule-edit { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 2.4fr); }
+  .grid-rule-edit.with-address { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 2.4fr); }
+  .grid-rule-edit > label.rule-purpose { grid-row: 1; grid-column: auto; }
+}
+/* „Weitere Angaben“ je Regel: ohne Trennlinie, drei Felder nebeneinander. */
+fieldset.rule-row details.form-more { padding-top: 0; border-top: 0; }
+@media (min-width: 960px) {
+  fieldset.rule-row details.form-more > .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+fieldset.rule-row .rule-mirror { margin: 0; }
+/* Der Formular-Link (type="url") sah anders aus als die Textfelder daneben und stand 2 px tiefer. */
+fieldset.rule-row input[type="url"] {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--field-border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit;
+}
+/* Der Haken zum Ticket in der Speichern-Leiste bricht um, statt die Seite zu verbreitern. */
+.form-bar .rule-ticket { white-space: normal; min-width: 0; }
+label.peer-unknown { margin: 0; font-weight: 400; white-space: normal; align-items: baseline; }
+@media (min-width: 721px) {
+  label.peer-unknown .hint { display: inline; margin-left: 6px; }
+}
+input.peer-as-text { font-family: inherit; }
+
+@media (max-width: 720px) {
+  .grid-rule-row { grid-template-columns: 1fr; }
+}
+
+input[type="url"] {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+/* Nur-Lesen: Schreibwege ausblenden. Durchgesetzt wird das auf dem Server. */
+.read-only main form[method="post"]:not(.keep-writable),
+.read-only main a[href*="/new"],
+.read-only main a[href*="/edit"],
+.read-only main a[href*="/delete"],
+.read-only main a[href*="/replace"],
+.read-only .topbar nav .button { display: none; }
+
+
+.monitor-address { display: inline-block; min-width: 0; }
+
+/* Seit 3.37.1: Kennzeichen „Client-Netz“ bleibt eine Zeile (brach in schmalen Spalten um). */
+.net-chip { white-space: nowrap; }
+
+/* Seit 3.39.0: Vorsilbe in Zellen, deren Spalte bei Client-Netzen ein anderes Feld zeigt. Auf
+   schmalen Bildschirmen nennt data-label das Feld schon, dort entfällt sie. */
+.cell-key { color: var(--muted); font-size: 0.85em; }
+@media (max-width: 700px) { table.data .cell-key { display: none; } }
+
+/* --- Portprüfung (seit 3.68.0) ---------------------------------------------------------------- */
+.port-status { display: inline-block; padding: 1px 8px; border: 1px solid; border-left-width: 4px; border-radius: 4px; }
+.port-status.confirmed, .port-status.open { border-color: var(--ok-fg); color: var(--ok-fg); background: var(--ok-bg); }
+.port-status.closed { border-color: var(--exp-fg); color: var(--exp-fg); font-weight: 600; }
+.port-status.error { border-color: var(--warn-fg); color: var(--warn-fg); background: var(--warn-bg); }
+.port-status.unchecked, .port-status.untestable { border-color: var(--muted); color: var(--muted); }
+.port-cell .hint { max-width: 22rem; }
+.port-check-form { display: block; margin-top: 4px; }
+.port-summary a { text-decoration: none; }
+.port-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 16px; padding: 0; list-style: none; }
+
+/* --- Kommunikationsmatrix (seit 3.68.0) ---------------------------------------------------- */
+.matrix-filter { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; }
+.matrix-filter fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 4px 16px; flex-wrap: wrap; }
+.matrix-filter legend { font-weight: 600; margin-bottom: 4px; }
+.matrix-filter label.checkbox { display: inline-flex; gap: 6px; align-items: center; }
+table.matrix { width: auto; }
+table.matrix th[scope="row"] { white-space: nowrap; text-align: left; vertical-align: middle; }
+table.matrix th.matrix-col { vertical-align: bottom; white-space: nowrap; }
+table.matrix th.matrix-col span { writing-mode: vertical-rl; transform: rotate(180deg); display: inline-block; max-height: 14rem; overflow: hidden; text-overflow: ellipsis; }
+.matrix-cell { text-align: center; min-width: 3rem; padding: 0; vertical-align: middle; }
+.matrix-cell a { display: block; padding: 8px 6px; text-decoration: none; font-variant-numeric: tabular-nums; }
+.matrix-cell a:hover, .matrix-cell a:focus-visible { background: var(--bg); }
+.matrix-cell.empty { background: transparent; }
+.matrix-cell.confirmed { background: var(--ok-bg); }
+.matrix-cell.closed { background: var(--exp-bg); }
+.matrix-cell.partial { background: var(--warn-bg); }
+.matrix-mark { font-weight: 700; }
+.matrix-mark.confirmed { color: var(--ok-fg); }
+.matrix-mark.closed { color: var(--exp-fg); }
+.matrix-mark.partial { color: var(--warn-fg); }
+.graph-wrap { max-width: 860px; }
+svg.netgraph { width: 100%; height: auto; overflow: visible; }
+svg.netgraph .edge { stroke: var(--muted); opacity: 0.75; }
+svg.netgraph .edge.confirmed { stroke: var(--ok-fg); }
+svg.netgraph .edge.closed { stroke: var(--exp-fg); }
+svg.netgraph .edge.partial { stroke: var(--warn-fg); }
+svg.netgraph a:hover .edge, svg.netgraph a:focus .edge { opacity: 1; }
+svg.netgraph .node circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+svg.netgraph .node text { fill: var(--text); font-size: 12px; }

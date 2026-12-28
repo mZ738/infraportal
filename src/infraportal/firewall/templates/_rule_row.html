@@ -1,0 +1,75 @@
+{# Eine Regel auf der Seite "Regeln bearbeiten". Erwartet: row.
+   Aufbau: eine Zeile mit dem, was eine Regel ausmacht
+   (.grid-rule-edit) samt Haken zum Gegenstück, der im Quelltext direkt danach steht; Mandant, Ticket-Nr. und Formular-Link
+   stehen je Regel unter „Weitere Angaben“ und sind offen, sobald eines davon einen Wert oder
+   einen Fehler trägt. #}
+{% from "_combo.html" import combo %}
+{% from "_form.html" import field_error, form_more, invalid %}
+{% set p = "rule-" ~ row.index ~ "-" %}
+{% set f = "field-" ~ p %}
+{% set rule_rare = ["tenants", "ticket_reference", "form_url"] %}
+<fieldset id="rule-{{ row.index }}" class="rule-row{% if row.error %} has-error{% endif %}"{% if row.hidden %} hidden data-extra-row{% endif %}>
+  <legend>{% if row.rule_id %}Regel {{ row.number }}{% else %}Neue Regel{% endif %}</legend>
+  {% if row.error and not field_errors(row.error) %}<p class="flash error">{{ row.error }}</p>{% endif %}
+  {% if row.rule_id %}
+  <input type="hidden" name="{{ p }}id" value="{{ row.rule_id }}">
+  <input type="hidden" name="{{ p }}stamp" value="{{ row.stamp }}">
+  {% endif %}
+  {#- Adresse des Servers (seit 1.27.0); bei nur einer Adresse ohne Auswahl. -#}
+  {% if server.addresses|length == 1 %}
+  <input type="hidden" name="{{ p }}address" value="{{ server.addresses[0].id }}">
+  {% endif %}
+  <div class="grid-rule-edit{% if server.addresses|length > 1 %} with-address{% endif %}">
+    {% if server.addresses|length > 1 %}
+    <label for="{{ f }}address"><span>Adresse des Servers{{ field_error(row.error, "address", f) }}</span>
+      <select id="{{ f }}address" name="{{ p }}address"{{ invalid(row.error, "address", f) }}>
+        {% for a in server.addresses %}
+        <option value="{{ a.id }}"{% if row.values.address == a.id|string or (not row.values.address and loop.first) %} selected{% endif %}>{{ a.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label for="{{ f }}server_role"><span>Der Server ist{{ field_error(row.error, "server_role", f) }}</span>
+      <select id="{{ f }}server_role" name="{{ p }}server_role"{{ invalid(row.error, "server_role", f) }}>
+        {% for role in roles %}
+        <option value="{{ role.value }}"{% if row.values.server_role == role.value %} selected{% endif %}>{{ role.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="{{ f }}peer"><span>Gegenstück<span class="hint">IP oder Netz</span>{{ field_error(row.error, "peer", f) }}</span>
+      <input type="text" id="{{ f }}peer"{{ invalid(row.error, "peer", f) }} name="{{ p }}peer" value="{{ row.values.peer }}" maxlength="100" class="mono" placeholder="z. B. 10.0.20.7 oder 10.0.20.0/24" data-placeholder-text="z. B. Netz Standort Nord" autocomplete="off" spellcheck="false">
+    </label>
+    {#- Seit 3.33.0: Sind IP oder Netz unbekannt, gilt das Gegenstück als Freitext. Ohne JavaScript
+        wirkt der Haken beim Speichern; mit JavaScript wechseln sofort Schrift und Beispiel. -#}
+    <label class="checkbox peer-unknown" for="{{ f }}peer_unknown">
+      <input type="checkbox" id="{{ f }}peer_unknown" name="{{ p }}peer_unknown" value="1" data-peer-unknown{% if row.values.peer_unknown == "1" %} checked{% endif %}>
+      <span>IP oder Netz unbekannt <span class="hint">„Gegenstück“ gilt dann als Freitext, z. B. der Name des Netzes</span></span>
+    </label>
+    <label for="{{ f }}protocol"><span>Protokoll{{ field_error(row.error, "protocol", f) }}</span>
+      <select id="{{ f }}protocol" name="{{ p }}protocol"{{ invalid(row.error, "protocol", f) }}>
+        {% for protocol in protocols %}
+        <option value="{{ protocol.value }}"{% if row.values.protocol == protocol.value %} selected{% endif %}>{{ protocol.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="{{ f }}ports"><span>Ports<span class="hint">Zielports</span>{{ field_error(row.error, "ports", f) }}</span>
+      <input type="text" id="{{ f }}ports"{{ invalid(row.error, "ports", f) }} name="{{ p }}ports" value="{{ row.values.ports }}" maxlength="600" class="mono" placeholder="22, 443, 8000-8100" autocomplete="off">
+    </label>
+    <label for="{{ f }}description" class="rule-purpose"><span>Zweck{{ field_error(row.error, "description", f) }}</span>
+      <input type="text" id="{{ f }}description"{{ invalid(row.error, "description", f) }} name="{{ p }}description" value="{{ row.values.description }}" maxlength="200" placeholder="z. B. HTTPS vom Reverse Proxy" data-refs>
+    </label>
+  </div>
+  {% call form_more(more_open(row.error, row.values, rule_rare), id="rule-" ~ row.index ~ "-weitere-angaben") %}
+    {{ combo(p ~ "tenants", "Mandant", row.values.tenants, tenant_options, "z. B. Mandant A, Mandant B", "mehrere mit Komma trennen", multi=True, form_error=row.error, error_key="tenants") }}
+    <label for="{{ f }}ticket_reference"><span>Ticket-Nr. <span class="optional">(optional)</span><span class="hint">Ticket, falls schon vorhanden</span>{{ field_error(row.error, "ticket_reference", f) }}</span>
+      <input type="text" id="{{ f }}ticket_reference"{{ invalid(row.error, "ticket_reference", f) }} name="{{ p }}ticket_reference" value="{{ row.values.ticket_reference }}" maxlength="50" class="mono" placeholder="z. B. 123456" autocomplete="off">
+    </label>
+    <label for="{{ f }}form_url"><span>Formular-Link <span class="optional">(optional)</span><span class="hint">http/https</span>{{ field_error(row.error, "form_url", f) }}</span>
+      <input type="url" id="{{ f }}form_url"{{ invalid(row.error, "form_url", f) }} name="{{ p }}form_url" value="{{ row.values.form_url }}" maxlength="2000" placeholder="https://…" autocomplete="off" spellcheck="false">
+    </label>
+  {% endcall %}
+  {% if not row.rule_id %}
+  {#- Seit 1.27.0: legt dieselbe Regel mit getauschter Quelle und Ziel als weitere neue Regel an (nur mit JavaScript). -#}
+  <p class="rule-mirror" hidden><button type="button" class="button" data-mirror-rule aria-describedby="{{ f }}mirror-hint">Hin- und Rückweg</button> <span class="hint" id="{{ f }}mirror-hint">Legt darunter dieselbe Regel mit getauschter Quelle und Ziel an.</span></p>
+  {% endif %}
+</fieldset>

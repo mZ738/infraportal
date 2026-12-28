@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
+{% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% from "_bell.html" import bell with context %}
+{% from "_systems.html" import systems_field %}
+{% from "_form.html" import day_input, error_summary, field_error, form_more, invalid %}
+{% from "_deadlines.html" import deadlines %}
+{% from "_team.html" import team_field, team_select with context %}
+{% from "_usage.html" import usage_history with context %}
+{% from "_combo.html" import combo %}
+{% set readonly = not can_write %}
+{#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
+    „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
+{% set form_top = ["product", "vendor", "kind", "team", "purchased", "used", "starts_on", "ends_on", "responsible", "systems", "note"] %}
+{% set form_rare = ["license_number", "contract", "notice", "tenants", "pool", "deadlines", "ref_help"] %}
+{#- Trägt das Feld einen Wert? Nur für Felder, bei denen values das nicht sagt. -#}
+{% set form_filled = {"kind": true, "ref_help": false} %}
+{% set form_groups = {"deadlines": ["warn_days", "critical_days"]} %}
+{% macro cell(name) -%}
+{%- if name == "product" %}
+<label for="field-product"><span>Produkt{% if item and item.locked("product") %}<span class="hint">per API gemeldet, hier nicht änderbar</span>{% endif %}{{ field_error(error, "product") }}</span>
+  <input type="text" id="field-product" name="product" value="{{ values.product }}" maxlength="200" required{% if not item %} autofocus{% endif %}{% if readonly or (item and item.locked("product")) %} readonly{% endif %}{{ invalid(error, "product") }}>
+</label>
+{%- elif name == "vendor" %}
+<label for="field-vendor"><span>Hersteller <span class="optional">(optional)</span>{% if item and item.locked("vendor") %}<span class="hint">per API gemeldet, hier nicht änderbar</span>{% endif %}{{ field_error(error, "vendor") }}</span>
+  <input type="text" id="field-vendor" name="vendor" value="{{ values.vendor }}" maxlength="200"{% if readonly or (item and item.locked("vendor")) %} readonly{% endif %}{{ invalid(error, "vendor") }}>
+</label>
+{%- elif name == "kind" %}
+<label for="field-kind"><span>Art{{ field_error(error, "kind") }}</span>
+  <select id="field-kind" name="kind"{% if readonly %} disabled{% endif %}{{ invalid(error, "kind") }}>
+    {% for key, title in license_kinds.items() %}<option value="{{ key }}"{% if values.kind == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</label>
+{%- elif name == "purchased" %}
+<label for="field-purchased"><span>Anzahl gekauft <span class="optional">(optional)</span>{% if item and item.reported %}<span class="hint">per API gemeldet, hier nicht änderbar</span>{% endif %}{{ field_error(error, "purchased") }}</span>
+  <input type="text" inputmode="numeric" id="field-purchased" name="purchased" value="{{ values.purchased }}" maxlength="12"{% if readonly or (item and item.reported) %} readonly{% endif %}{{ invalid(error, "purchased") }}>
+</label>
+{%- elif name == "used" %}
+<label for="field-used"><span>Anzahl genutzt <span class="optional">(optional)</span><span class="hint">{% if item and item.reported %}per API gemeldet, hier nicht änderbar; {% endif %}mehr als gekauft ist kritisch, ab {{ usage_percent }} % eine Warnung</span>{{ field_error(error, "used") }}</span>
+  <input type="text" inputmode="numeric" id="field-used" name="used" value="{{ values.used }}" maxlength="12"{% if readonly or (item and item.reported) %} readonly{% endif %}{{ invalid(error, "used") }}>
+</label>
+{%- elif name == "starts_on" %}
+<label for="field-starts_on"><span>Beginn <span class="optional">(optional)</span><span class="hint">TT.MM.JJJJ</span>{{ field_error(error, "starts_on") }}</span>
+  {{ day_input("field-starts_on", "starts_on", values.starts_on, error, readonly=readonly) }}
+</label>
+{%- elif name == "ends_on" %}
+<label for="field-ends_on"><span>Ablauf bzw. Ende der Wartung <span class="optional">(optional)</span><span class="hint">{% if item and item.locked("ends_on") %}per API gemeldet, hier nicht änderbar{% else %}TT.MM.JJJJ{% endif %}</span>{{ field_error(error, "ends_on") }}</span>
+  {{ day_input("field-ends_on", "ends_on", values.ends_on, error, readonly=readonly or (item and item.locked("ends_on"))) }}
+</label>
+{%- elif name == "license_number" %}
+<label for="field-license_number"><span>Lizenznummer <span class="optional">(optional)</span>{% if item and item.locked("license_number") %}<span class="hint">per API gemeldet, hier nicht änderbar</span>{% endif %}{{ field_error(error, "license_number") }}</span>
+  <input type="text" id="field-license_number" name="license_number" value="{{ values.license_number }}" maxlength="200"{% if readonly or (item and item.locked("license_number")) %} readonly{% endif %}{{ invalid(error, "license_number") }}>
+</label>
+{%- elif name == "tenants" %}
+{% if readonly %}
+<div class="field"><span class="label">Mandant</span><p>{{ values.tenants or "—" }}</p></div>
+{% else %}
+{{ combo("tenants", "Mandant", values.tenants, tenant_choices(), "z. B. Mandant A, Mandant B", "aus der Vorschlagsliste „Mandant“; mehrere mit Komma trennen", multi=True, form_error=error) }}
+{% endif %}
+{%- elif name == "contract" %}
+<label for="field-contract"><span>Vertragsnummer <span class="optional">(optional)</span>{{ field_error(error, "contract") }}</span>
+  <input type="text" id="field-contract" name="contract" value="{{ values.contract }}" maxlength="200"{% if readonly %} readonly{% endif %}{{ invalid(error, "contract") }}>
+</label>
+{%- elif name == "notice" %}
+<label for="field-notice"><span>Kündigungsfrist <span class="optional">(optional)</span><span class="hint">z. B. „3 Monate zum Laufzeitende“</span>{{ field_error(error, "notice") }}</span>
+  <input type="text" id="field-notice" name="notice" value="{{ values.notice }}" maxlength="200"{% if readonly %} readonly{% endif %}{{ invalid(error, "notice") }}>
+</label>
+{%- elif name == "responsible" %}
+<label for="field-responsible"><span>Zuständig <span class="optional">(optional)</span><span class="hint">Person oder Team; steht im Alarm</span>{{ field_error(error, "responsible") }}</span>
+  <input type="text" id="field-responsible" name="responsible" value="{{ values.responsible }}" maxlength="200"{% if readonly %} readonly{% endif %}{{ invalid(error, "responsible") }}>
+</label>
+{%- elif name == "pool" %}
+<label for="field-pool"><span>Lizenzpool <span class="optional">(optional)</span><span class="hint">teilt sich den gekauften Bestand mit anderen Lizenzen; genutzt wird zusammengezählt</span>{{ field_error(error, "pool") }}</span>
+  <select id="field-pool" name="pool"{% if readonly %} disabled{% endif %}{{ invalid(error, "pool") }}>
+    <option value="">kein Pool</option>
+    {% for choice in pools %}<option value="{{ choice.id }}"{% if values.pool == choice.id|string %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}
+  </select>
+</label>
+{%- elif name == "team" %}
+{{ team_field(values, error, readonly) }}
+{%- elif name == "systems" %}
+{% if readonly %}
+<div class="field"><span class="label">Server/Systeme</span><p>{{ values.systems or "—" }}</p></div>
+{% else %}
+{{ systems_field(values, choices, error, "mehrere mit Komma trennen; nur Server aus dem Inventar") }}
+{% endif %}
+{%- elif name == "deadlines" %}
+{{ deadlines(values, error, readonly) }}
+{%- elif name == "note" %}
+<label for="field-note" class="form-full"><span>Bemerkung <span class="optional">(optional)</span>{{ field_error(error, "note") }}</span>
+  <textarea id="field-note" name="note" rows="4" maxlength="4000"{% if readonly %} readonly{% else %} data-refs{% endif %}{{ invalid(error, "note") }}>{{ values.note }}</textarea>
+</label>
+{{ ref_mentions(values.note) }}
+{%- elif name == "ref_help" %}
+{% if not readonly %}{{ ref_help() }}{% endif %}
+{%- endif %}
+{%- endmacro %}
+{#- Das Formular; beim Anlegen steht es allein, sonst im Reiter „Angaben“. -#}
+{% macro form_body() -%}
+  {{ error_summary(error) }}
+  <form method="post" action="{{ form_action }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      {% for name in form_top %}{{ cell(name) }}
+      {% endfor %}
+    </div>
+    {% if form_rare %}
+    {% call form_more(more_open(error, values, form_rare, form_filled, form_groups)) %}
+    {% for name in form_rare %}{{ cell(name) }}
+    {% endfor %}
+    {% endcall %}
+    {% endif %}
+    {% if not readonly %}{{ ref_script() }}{% endif %}
+    {% if not readonly %}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{% if item %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ prefix }}/licenses">Abbrechen</a>
+      {% if item %}<a class="button danger" href="{{ prefix }}/licenses/{{ item.id }}/delete">Löschen</a>{% endif %}
+    </div>
+    {% endif %}
+  </form>
+{%- endmacro %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if item %}{{ item.product }}{% else %}Lizenz anlegen{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/licenses">← Zu den Lizenzen</a></p>
+{% if item %}
+{#- Kopf mit Namen und Hinweisen, darunter Reiter (tabs.js; ohne Skript
+    stehen sie untereinander). Vorn stehen die Angaben: Die Seite ist das Formular der Lizenz.
+    „Weitere Kennzahlen“ gibt es nur, wenn ein Skript welche meldet. -#}
+<section class="card">
+  <div class="page-head">
+    <h1>{{ item.label }}</h1>
+    {{ bell("lizenzen", "lizenz", item.id, item.label) }}
+  </div>
+  <p class="muted small">Zuletzt geändert {{ item.updated_at|localdt }}.</p>
+  {% if item and item.reported %}
+  <p class="flash {{ "error" if report == "stale" else "info" }}" role="status">Gekauft und genutzt meldet ein Skript per API (Herkunft <strong>{{ item.source }}</strong>, Schlüssel <code>{{ item.source_key }}</code>); hier sind sie gesperrt{% if item.report_fields %}, ebenso die übrigen gemeldeten Felder{% endif %}. Letzte Meldung: {{ item.reported_at|localdt if item.reported_at else "—" }}{% if report == "stale" %} – <strong>veraltet</strong>, seit mehr als {{ stale_minutes }} Minuten keine Meldung{% endif %}. Alles andere wird hier gepflegt.</p>
+  {% endif %}
+  {% if pool %}
+  <p class="flash info" role="status">Gehört zum Lizenzpool <a href="{{ prefix }}/pools/{{ pool.item.id }}">{{ pool.item.name }}</a>: Die Auslastung zählt dort ({{ pool.used if pool.used is not none else "—" }} von {{ pool.purchased if pool.purchased is not none else "—" }} genutzt); diese Lizenz meldet keine eigene. Der Ablauf meldet weiter.</p>
+  {% endif %}
+</section>
+{%- set backlinks %}{{ task_backlinks_section("licenses/licenses", item.id) }}{% endset %}
+{%- set tabs = [("angaben", "Angaben")] %}{% set counts = {} %}
+{%- if figures %}{% set _ = tabs.append(("kennzahlen", "Weitere Kennzahlen")) %}{% set _ = counts.update({"kennzahlen": figures|length}) %}{% endif %}
+{%- set _ = tabs.append(("verlauf", "Nutzung im Verlauf")) %}
+{%- if backlinks|trim %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": backlink_count("licenses/licenses", item.id)|int}) %}{% endif %}
+{{ tab_nav(tabs, "Bereiche der Lizenz", counts=counts) }}
+{% call tab_panel("angaben") %}
+<section class="card">
+  <h2>{% if readonly %}Angaben{% else %}Lizenz bearbeiten{% endif %}</h2>
+{{ form_body() }}
+</section>
+{% endcall %}
+{% if figures %}
+{% call tab_panel("kennzahlen") %}
+<section class="card" aria-labelledby="figures">
+  <h2 id="figures">Weitere Kennzahlen</h2>
+  <p class="muted small">Per API gemeldet (Herkunft {{ item.source }}), nur zum Ansehen: ohne Einfluss auf Auslastung, Pool und Alarme. Ein Punkt im Verlauf entsteht, wenn sich ein Wert ändert.</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Weitere Kennzahlen mit aktuellem Wert</caption>
+    <thead><tr><th>Kennzahl</th><th class="num">Wert</th><th>Unverändert seit</th></tr></thead>
+    <tbody>
+    {% for point in figures %}
+      <tr><td data-label="Kennzahl"><div>{{ point.name }}</div></td><td data-label="Wert" class="num"><div>{{ point.value }}</div></td><td data-label="Unverändert seit"><div>{{ point.at | localdt }}</div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if figure_points|length > figures|length %}
+  <h3>Verlauf</h3>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Verlauf der weiteren Kennzahlen, neueste zuerst</caption>
+    <thead><tr><th>Datum</th><th>Kennzahl</th><th class="num">Wert</th></tr></thead>
+    <tbody>
+    {% for point in figure_points %}
+      <tr><td data-label="Datum"><div>{{ point.at | localdt }}</div></td><td data-label="Kennzahl"><div>{{ point.name }}</div></td><td data-label="Wert" class="num"><div>{{ point.value }}</div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endcall %}
+{% endif %}
+{% call tab_panel("verlauf") %}
+{{ usage_history(charts, history, "Jede Änderung von „Anzahl gekauft“ oder „Anzahl genutzt“; dazwischen gilt der letzte Stand.") }}
+{% endcall %}
+{% if backlinks|trim %}{% call tab_panel("verweise") %}{{ backlinks }}
+{% endcall %}{% endif %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% else %}
+<section class="card">
+  <div class="page-head">
+    <h1>Lizenz anlegen</h1>
+  </div>
+{{ form_body() }}
+</section>
+{% endif %}
+{% if not readonly %}<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{% endblock %}

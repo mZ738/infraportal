@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_icons.html" import app_icon, ui_icon %}
+{% block title %}Suche{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Suche</h1>
+  <form method="get" action="/search" class="user-search" role="search">
+    <label for="search-q">Suchen</label>
+    <input id="search-q" type="search" name="q" value="{{ search_q }}" maxlength="100" placeholder="z. B. Servername, Adresse, Zertifikat, CVE, Ticketnummer" autocomplete="off"{% if not search_q %} autofocus{% endif %}>
+    <button type="submit" class="button primary">Suchen</button>
+  </form>
+  <p class="muted small" role="status">
+    {% if too_short %}Bitte mindestens zwei Zeichen eingeben.
+    {% elif not search_q %}Durchsucht die gespeicherten Daten{% if searched %} von {{ searched | join(", ") }}{% endif %}. Mehrere Wörter müssen alle vorkommen. Das Active Directory selbst durchsucht die Suche nicht.
+    {% elif total == 0 %}Kein Treffer für „{{ search_q }}“{% if searched %} in {{ searched | join(", ") }}{% endif %}.
+    {% else %}{{ total }} Treffer für „{{ search_q }}“.{% endif %}
+  </p>
+</section>
+{% for section in sections %}
+<section class="card">
+  <h2 class="search-app"><span class="tile-icon{% if section.app != "news" %} tone-{{ section.app }}{% endif %}">{% if section.app == "news" %}{{ ui_icon("megaphone") }}{% else %}{{ app_icon(section.app) }}{% endif %}</span><a href="{{ section.href }}">{{ section.title }}</a> <span class="muted small">{{ section.count }}</span></h2>
+  {% for label, hits, more in section.kinds %}
+  <h3 class="search-kind">{{ label }}</h3>
+  <ul class="search-hits">
+    {% for hit in hits %}
+    <li>
+      <a href="{{ hit.href }}"{% if hit.external %} target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen (neuer Tab)"{% endif %}><strong>{{ hit.title }}</strong></a>
+      {% if hit.detail %}<span class="muted small">{{ hit.detail }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if more %}<p class="muted small">Mehr als {{ per_kind }} Treffer dieser Art; ein weiteres Wort grenzt ein.</p>{% endif %}
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

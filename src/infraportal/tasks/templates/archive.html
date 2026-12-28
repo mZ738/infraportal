@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_pager.html" import pager, range_text %}
+{% block title %}Archiv{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Archiv</h1>
+<p class="muted">Aufgaben, die vor mehr als {{ archive_days }} Tagen erledigt wurden.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/archive" role="search">
+  <label class="visually-hidden" for="q">Titel, Beschreibung, {{ TERM.one }} oder Mandant</label>
+  <input type="search" id="q" name="q" value="{{ q }}" maxlength="200" placeholder="Titel, Beschreibung, {{ TERM.one }}, Mandant">
+  <button type="submit" class="button primary">Suchen</button>
+  <a class="button" href="{{ prefix }}/archive">Zurücksetzen</a>
+</form>
+<p role="status" aria-live="polite">{{ range_text(page, "Aufgabe" if page.total == 1 else "Aufgaben") }}</p>
+{% if tasks %}
+<div class="table-wrap">
+<table class="data">
+  <caption class="visually-hidden">Archivierte Aufgaben, zuletzt erledigte zuerst</caption>
+  <thead><tr><th>Aufgabe</th><th>Erledigt</th><th>Verantwortlich</th><th>{{ TERM.one }}</th><th>Mandant</th></tr></thead>
+  <tbody>
+  {% for task in tasks %}
+    <tr>
+      <td data-label="Aufgabe"><div><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }}</div></td>
+      <td data-label="Erledigt">{{ task.done_at|localdt if task.done_at else "—" }}</td>
+      <td data-label="Verantwortlich">{{ tx.lead(task, hint=false) }}</td>
+      <td data-label="{{ TERM.one }}">{{ task.team }}</td>
+      <td data-label="Mandant">{{ task.tenants or "—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ pager(page, page_url, "Seiten des Archivs", prefix ~ "/archive") }}
+{% else %}
+<section class="card"><p>{% if q %}Keine archivierte Aufgabe passt zur Suche.{% else %}Noch keine archivierte Aufgabe.{% endif %}</p></section>
+{% endif %}
+{% endblock %}

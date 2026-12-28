@@ -1,0 +1,186 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":timezone(Europe/Berlin)",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
+  ],
+  "prConcurrentLimit": 5,
+  "labels": [
+    "dependencies"
+  ],
+  "dependencyDashboard": true,
+  "prCreation": "immediate",
+  "dependencyDashboardApproval": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": [
+      "dependencies",
+      "security"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Kleine Updates gesammelt in einem Pull Request",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "matchDepNames": [
+        "!python"
+      ],
+      "groupName": "Abhängigkeiten (minor/patch)"
+    },
+    {
+      "description": "GitHub Actions gemeinsam aktualisieren",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Python-Laufzeit (Docker-Basis-Image, CI, Embeddable-Python für Windows) immer gemeinsam",
+      "matchDepNames": [
+        "python"
+      ],
+      "groupName": "Python-Laufzeit"
+    },
+    {
+      "description": "pyproject.toml enthält nur Mindestversionen; die gepinnten Versionen stehen in requirements.txt",
+      "matchFileNames": [
+        "pyproject.toml"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Eigenes Release-Image nicht verwalten",
+      "matchDepNames": [
+        "ghcr.io/mz738/infraportal"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Monitoring-Bündel: Docker-Images und Windows-Programme gemeinsam. Die Prüfsummen der Windows-Zips zieht .github/workflows/monitoring-pins.yml nach.",
+      "matchPackageNames": [
+        "prom/prometheus",
+        "prometheus/prometheus",
+        "prom/alertmanager",
+        "prometheus/alertmanager",
+        "prom/blackbox-exporter",
+        "prometheus/blackbox_exporter",
+        "grafana/grafana"
+      ],
+      "groupName": "Monitoring-Bündel"
+    },
+    {
+      "description": "SQLite im Docker-Image und im Windows-Paket (deploy/sqlite.json). Kennung, Jahr und Prüfsummen zieht .github/workflows/monitoring-pins.yml nach (von Hand: python deploy/sqlite_pins.py --write).",
+      "matchPackageNames": [
+        "sqlite/sqlite"
+      ],
+      "groupName": "SQLite"
+    },
+    {
+      "description": "Editor der Dokumentation (deploy/editor-vendor.json). integrity, Dateien und Importe zieht .github/workflows/monitoring-pins.yml nach (von Hand: python deploy/editor_vendor.py --pins --write, dann --holen, dann python deploy/software_liste.py).",
+      "matchFileNames": [
+        "deploy/editor-vendor.json"
+      ],
+      "groupName": "Editor der Dokumentation (ProseMirror)"
+    },
+    {
+      "description": "Code-Editor der Anwendung Git (deploy/codeeditor-vendor.json). Nachziehen wie beim Editor der Dokumentation.",
+      "matchFileNames": [
+        "deploy/codeeditor-vendor.json"
+      ],
+      "groupName": "Code-Editor (CodeMirror)"
+    },
+    {
+      "description": "PowerShell im Docker-Image (deploy/pwsh.json), nur die LTS-Linie 7.6. Die Prüfsumme zieht .github/workflows/monitoring-pins.yml nach (von Hand: python deploy/pwsh_pins.py --write).",
+      "matchPackageNames": [
+        "PowerShell/PowerShell"
+      ],
+      "allowedVersions": "/^7\\.6\\./",
+      "groupName": "PowerShell"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Embeddable-Python-Version im Windows-Paket",
+      "managerFilePatterns": [
+        "/^deploy/windows-iis/build-package\\.ps1$/"
+      ],
+      "matchStrings": [
+        "\\[string\\] \\$PythonVersion = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "python",
+      "datasourceTemplate": "python-version"
+    },
+    {
+      "customType": "regex",
+      "description": "Prometheus, Alertmanager, Blackbox Exporter und Grafana im Windows-Paket (deploy/monitoring-bundle.json)",
+      "managerFilePatterns": [
+        "/^deploy/monitoring-bundle\\.json$/"
+      ],
+      "matchStrings": [
+        "\"repo\": \"(?<depName>[^\"]+)\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "SQLite-Version in deploy/sqlite.json; Quelle sind die Tags version-x.y.z des offiziellen Spiegels",
+      "managerFilePatterns": [
+        "/^deploy/sqlite\\.json$/"
+      ],
+      "matchStrings": [
+        "\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "sqlite/sqlite",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^version-(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Fremde JavaScript-Module der Editoren (ProseMirror, markdown-it, CodeMirror) aus der npm-Registry",
+      "managerFilePatterns": [
+        "/^deploy/editor-vendor\\.json$/",
+        "/^deploy/codeeditor-vendor\\.json$/"
+      ],
+      "matchStrings": [
+        "\"name\": \"(?<depName>[^\"]+)\",\\s*(?:\"als\": \"[^\"]+\",\\s*)?\"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "PowerShell für die Syntaxprüfung im Docker-Image (deploy/pwsh.json)",
+      "managerFilePatterns": [
+        "/^deploy/pwsh\\.json$/"
+      ],
+      "matchStrings": [
+        "\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "PowerShell/PowerShell",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "PSScriptAnalyzer für die Hinweise im Docker-Image (deploy/psscriptanalyzer.json); Prüfsumme von Hand nachziehen",
+      "managerFilePatterns": [
+        "/^deploy/psscriptanalyzer\\.json$/"
+      ],
+      "matchStrings": [
+        "\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "PSScriptAnalyzer",
+      "datasourceTemplate": "nuget",
+      "registryUrlTemplate": "https://www.powershellgallery.com/api/v2/"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Schwachstellen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% import "_finding.html" as fx with context %}
+{% block content %}
+<h1>Schwachstellen <span class="muted">({{ plugins|length }})</span></h1>
+<form class="toolbar" method="get" action="{{ prefix }}/plugins" role="search">
+  <label class="visually-hidden" for="q">Suche</label>
+  <input type="search" id="q" name="q" value="{{ query }}" maxlength="200" placeholder="Name oder CVE">
+  <label class="visually-hidden" for="severity">Schweregrad</label>
+  <select id="severity" name="severity">
+    <option value="">Alle Schweregrade</option>
+    {% for l in severities %}<option value="{{ l }}"{% if level == l %} selected{% endif %}>{{ severity_titles[l] }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button primary">Filtern</button>
+</form>
+{% if plugins %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Schwachstellen mit der Zahl offener Funde</caption>
+  <thead><tr><th>Schwachstelle</th><th>Schweregrad</th><th>Behebung</th><th class="hide-lt-1250">Familie</th><th class="num hide-lt-1050">CVSS</th><th class="num hide-lt-1050">VPR</th><th class="num">Offen</th></tr></thead>
+  <tbody>
+  {% for p in plugins %}
+    <tr>
+      <td data-label="Schwachstelle"><div><a href="{{ prefix }}/plugins/{{ p.plugin_id }}">{{ p.name }}</a>{% if p.cve %}<br><span class="muted small">{{ p.cve|replace(",", ", ")|truncate(90) }}</span>{% endif %}</div></td>
+      <td data-label="Schweregrad"><div>{{ fx.severity(p.severity) }}{% if p.exploit %} <span class="pill late">Exploit</span>{% endif %}</div></td>
+      <td data-label="Behebung">{{ "automatisch" if p.automatic else "manuell" }}</td>
+      <td data-label="Familie" class="hide-lt-1250">{{ p.family or "—" }}</td>
+      <td data-label="CVSS" class="num hide-lt-1050">{{ p.cvss if p.cvss is not none else "—" }}</td>
+      <td data-label="VPR" class="num hide-lt-1050">{{ p.vpr if p.vpr is not none else "—" }}</td>
+      <td data-label="Offen" class="num">{{ p.hosts }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Keine Schwachstellen.</p></section>
+{% endif %}
+{% endblock %}

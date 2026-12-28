@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% block title %}Suchen · {{ repo.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "files") }}
+  {{ gx.bar(repo, (), at) }}
+  <form method="get" action="{{ repo_href(repo, "find") }}" class="git-find" role="search">
+    {% if at %}<input type="hidden" name="at" value="{{ at }}">{% endif %}
+    <label for="field-q" class="visually-hidden">Suchbegriff</label>
+    <input type="search" id="field-q" name="q" value="{{ query }}" maxlength="200" placeholder="Dateiname oder Text" autofocus autocomplete="off" spellcheck="false">
+    <label class="checkbox" for="field-text"><input type="checkbox" id="field-text" name="text" value="1"{% if text %} checked{% endif %}> im Inhalt suchen</label>
+    <button type="submit" class="button primary">Suchen</button>
+  </form>
+  {% if query %}
+  {% if hits %}
+  <p class="muted small" role="status">{{ hits|length }} {{ "Treffer" }}{% if cut %}; die Suche hat bei {{ max_hits }} Treffern oder sehr vielen Dateien abgebrochen. Den Begriff genauer fassen{% endif %}.</p>
+  <ul class="git-hits">
+    {% for hit in hits %}
+    <li>
+      <a class="mono" href="{{ repo_href(repo, "blob", hit.parts, at) }}{% if hit.line %}#L{{ hit.line }}{% endif %}">{{ hit.parts|join("/") }}{% if hit.line %}:{{ hit.line }}{% endif %}</a>
+      {% if hit.text %}<span class="mono small git-hit-text">{{ hit.text }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty" role="status">Nichts gefunden{% if not text %}. Mit „im Inhalt suchen“ werden auch Textdateien durchsucht{% endif %}.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

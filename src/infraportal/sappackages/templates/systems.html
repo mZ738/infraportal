@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Systeme{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Systeme</h1>
+  <p>Ein System gehört zu einer Checkliste und steht dann nur dort zur Wahl. Ohne Zuordnung steht es in allen. Hat ein System schon Punkte in einer anderen Checkliste, bleibt es dort wählbar, bis die Punkte gelöscht oder umgezogen sind.</p>
+  {% if rows %}
+  <form method="post" action="{{ prefix }}/systems" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Checkliste je System</caption>
+      <thead><tr><th>System</th><th>Checkliste</th>{% for title in lists.values() %}<th class="num">Punkte {{ title }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for name, current, counts in rows %}
+        <tr>
+          <td data-label="System"><strong>{{ name }}</strong></td>
+          <td data-label="Checkliste">
+            {%- if can_write %}
+            <input type="hidden" name="name" value="{{ name }}">
+            <label for="list-{{ loop.index }}" class="visually-hidden">Checkliste von {{ name }}</label>
+            <select id="list-{{ loop.index }}" name="list">
+              <option value=""{% if not current %} selected{% endif %}>alle</option>
+              {% for key, title in lists.items() %}<option value="{{ key }}"{% if key == current %} selected{% endif %}>{{ title }}</option>{% endfor %}
+            </select>
+            {%- else %}{{ lists[current] if current else "alle" }}{% endif -%}
+          </td>
+          {% for key, title in lists.items() %}<td data-label="Punkte {{ title }}" class="num">{% if counts.get(key) %}<a href="{{ list_url(key, name) }}">{{ counts[key] }}</a>{% else %}—{% endif %}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if can_write %}<div class="actions"><button type="submit" class="button primary">Speichern</button></div>{% endif %}
+  </form>
+  {% else %}
+  <p>Noch kein System bekannt. Trage die Systeme in die Vorschlagsliste „SAP-System“ ein (Mehr → Vorschlagslisten). Systeme aus der Anwendung SAP kommen von selbst dazu.</p>
+  {% endif %}
+</section>
+{% endblock %}

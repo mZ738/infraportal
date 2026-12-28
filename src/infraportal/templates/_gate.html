@@ -1,0 +1,13 @@
+{#- Sperrender Hinweis: static/gate.js macht daraus ein Pop-up über der abgedunkelten Seite
+    (<dialog>, den das Skript anlegt), das sich nicht schließen lässt; hinaus führen nur die
+    Links darin (mit ``more_label`` ein dritter). Ohne Skript bleibt es der Hinweis oben auf
+    der Seite. Einbinden mit
+    ``{% from "_gate.html" import gate with context %}``. -#}
+{% macro gate(ident, title, text, label, href, more_label="", more_href="") -%}
+<section class="flash warning target-gate" id="{{ ident }}" aria-labelledby="{{ ident }}-titel" aria-describedby="{{ ident }}-text" data-target-gate>
+  <h2 id="{{ ident }}-titel">{{ title }}</h2>
+  <p id="{{ ident }}-text">{{ text }}</p>
+  <p class="target-gate-actions"><a class="button primary" href="{{ href }}" data-target-gate-first>{{ label }}</a>{% if more_label %} <a class="button" href="{{ more_href }}">{{ more_label }}</a>{% endif %} <a class="button" href="/">Zur Startseite</a></p>
+</section>
+<script src="/-/static/gate.js{{ ("?v=" ~ portal_nav.asset_version) if portal_nav else "" }}" defer></script>
+{%- endmacro %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Vorlage löschen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{% if kind == "tasks" %}Aufgabenvorlage{% else %}Checklisten-Vorlage{% endif %} löschen?</h1>
+  <p><strong>{{ preset.name }}</strong><br>
+  <span class="muted">{{ TERM.one }} {{ preset.team }}</span></p>
+  {% if kind == "tasks" %}
+  <p>Die Vorlage wird gelöscht. Aufgaben, die aus ihr entstanden sind, bleiben{% if preset.checklist_id %}, ebenso die Checklisten-Vorlage „{{ preset.checklist_name }}“{% endif %}.</p>
+  {% else %}
+  <p>Die Vorlage wird mit ihren {{ preset.items|length }} {{ "Punkt" if preset.items|length == 1 else "Punkten" }} gelöscht. Checklisten von Aufgaben, in die sie eingefügt wurde, bleiben.{% if preset.used_by %} {{ preset.used_by }} {{ "Aufgabenvorlage verweist" if preset.used_by == 1 else "Aufgabenvorlagen verweisen" }} auf sie und {{ "hat" if preset.used_by == 1 else "haben" }} danach keine Checkliste mehr.{% endif %}</p>
+  {% endif %}
+  <p class="muted small">Das Änderungsprotokoll behält den Eintrag.</p>
+  <form method="post" action="{{ prefix }}/templates/{{ kind }}/{{ preset.id }}/delete" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button danger solid">Endgültig löschen</button>
+    <a class="button" href="{{ prefix }}/templates?team={{ preset.team|urlencode }}">Abbrechen</a>
+  </form>
+</section>
+{% endblock %}

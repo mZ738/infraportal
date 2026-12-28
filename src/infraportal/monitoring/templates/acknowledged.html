@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% from "_alert_filter.html" import alert_filter, reload_head, reload_note, filter_script with context %}
+{% block title %}Quittierte Alarme{% endblock %}
+{% block head_extra %}{{ reload_head() }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Quittierte Alarme</h1>
+{% if problem %}<p class="flash error" role="alert">{{ problem }}</p>{% endif %}
+{% if total or filter.active %}{{ alert_filter() }}{% endif %}
+{{ reload_note() }}
+<div id="results">
+{% if rows %}
+<p class="muted small" data-result-count="{{ rows|length }}">{% if filter.active %}{{ rows|length }} von {{ total }}{% else %}{{ total }}{% endif %} quittiert. Die Alarme sind weiter aktiv, werden aber nicht gemeldet.</p>
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Quittierte Alarme</caption>
+  <thead><tr><th>Stufe</th><th>Alarm</th><th>Server</th><th>Seit</th><th>Quittiert von</th><th>Bis</th><th>Grund</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for a, silences in rows %}
+    <tr>
+      <td data-label="Stufe"><span class="pill severity-{{ a.severity }}">{{ severity_labels.get(a.severity, a.severity) }}</span></td>
+      <td data-label="Alarm"><div>{{ a.summary }}{% set runbook = a.annotations.runbook_url if (a.annotations.runbook_url or "").startswith(("https://", "http://", "/")) else "" %}{% if a.annotations.url or runbook %}<br>{% endif %}{% if a.annotations.url %}<a class="small" href="{{ a.annotations.url }}">Öffnen</a>{% endif %}{% if runbook %}{% if a.annotations.url %} · {% endif %}<a class="small" href="{{ runbook }}" title="Anleitung zu diesem Alarm">Runbook</a>{% endif %}{% if a.claimed_by %}<br><span class="small claim">in Arbeit bei <strong>{{ a.claimed_by|person }}</strong> seit {{ a.claimed_at|localdt }}</span>{% endif %}</div></td>
+      <td data-label="Server">{% if a.labels.server_id %}<a href="{{ systems_prefix }}/systems/{{ a.labels.server_id }}">{{ a.labels.server }}</a>{% else %}{{ a.labels.server or a.labels.certificate or a.labels.endpoint or "—" }}{% endif %}</td>
+      <td data-label="Seit">{% if a.since %}{{ a.since|localdt }}{% if a.occurred_at %}<br><span class="muted small">Zeitpunkt des Ereignisses</span>{% elif a.restarted %}<br><span class="muted small">im Alertmanager neu seit {{ a.starts_at|localdt }}</span>{% endif %}{% else %}—{% endif %}</td>
+      <td data-label="Quittiert von">{% for s in silences %}{{ s.created_by|person }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+      <td data-label="Bis">{% for s in silences %}{% if s.ends_at and s.ends_at > unlimited_from %}unbegrenzt{% elif s.ends_at %}{{ s.ends_at|localdt }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+      <td data-label="Grund">{% for s in silences %}<div>{{ ref_text(request, s.comment) }}{% if can_write and (can_broad or not s.broad) %}<details class="ack-edit"><summary>Grund ändern</summary><form method="post" action="{{ prefix }}/silences/{{ s.id }}/comment" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="acknowledged"><input type="hidden" name="filter" value="{{ filter.query }}"><label class="visually-hidden" for="reason-{{ s.id }}">Neuer Grund</label><textarea id="reason-{{ s.id }}" name="comment" rows="2" maxlength="300" required data-refs>{{ s.comment }}</textarea><button type="submit" class="button">Speichern</button></form></details>{% endif %}</div>{% else %}—{% endfor %}</td>
+      {% if can_write %}<td>{% for s in silences if can_broad or not s.broad %}<form method="post" action="{{ prefix }}/silences/{{ s.id }}/expire" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="acknowledged"><input type="hidden" name="filter" value="{{ filter.query }}"><button type="submit" class="button">Wieder öffnen</button></form>{% endfor %}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">Hier stehen auch Alarme eines Servers in Wartung; der Grund sagt, welche Stummschaltung greift. „Wieder öffnen“ hebt die Stummschaltung auf: Der Alarm steht dann wieder unter <a href="{{ prefix }}/">Alarme</a> und wird gemeldet. Alle Stummschaltungen, auch geplante: <a href="{{ prefix }}/silences">Wartung</a>.{% if can_write %} „Grund ändern“ ändert nur den Text, Dauer und Geltung bleiben.{% endif %}</p>
+{% if can_write %}{{ ref_help() }}{{ ref_script() }}{% endif %}
+{% elif filter.active and not problem and bundle_enabled %}
+<section class="empty"><p>Kein quittierter Alarm passt zum Filter ({{ total }} quittiert). <a href="{{ prefix }}/acknowledged">Filter zurücksetzen</a></p></section>
+{% elif not problem and bundle_enabled %}
+<section class="empty"><p>Kein quittierter Alarm.</p></section>
+{% endif %}
+</div>
+{{ filter_script() }}
+{% endblock %}

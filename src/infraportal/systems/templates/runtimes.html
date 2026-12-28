@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Laufzeiten{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% block content %}
+<section class="card">
+  <h1>Laufzeiten</h1>
+  <p class="muted">PHP, Java, .NET und .NET Framework auf allen Servern: welche Version wo läuft, woher sie stammt und bis wann sie Support hat. Welches Ende gilt, bestimmt die Herkunft: Ein Paket der Distribution folgt der Distribution, alles andere dem Hersteller.</p>
+  <form method="get" action="{{ prefix }}/runtimes" class="toolbar">
+    <label for="rt-product" class="visually-hidden">Laufzeit</label>
+    <select id="rt-product" name="product">
+      <option value="">Alle Laufzeiten</option>
+      {% for key, title in products.items() %}<option value="{{ key }}"{% if wanted.product == key %} selected{% endif %}>{{ title }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="below" value="{{ wanted.below }}" placeholder="Version kleiner als, z. B. 8.3" maxlength="40" aria-label="Version kleiner als" class="mono runtime-below">
+    <label for="rt-support" class="visually-hidden">Support</label>
+    <select id="rt-support" name="support">
+      <option value="">Support: alle</option>
+      {% for key, title in support_filters.items() %}<option value="{{ key }}"{% if wanted.support == key %} selected{% endif %}>{{ title }}</option>
+      {% endfor %}
+    </select>
+    <label for="rt-days">Tage</label>
+    <input type="number" id="rt-days" name="days" value="{{ wanted.days }}" min="1" max="3650" class="runtime-days" aria-describedby="rt-days-hint">
+    <label class="check"><input type="checkbox" name="used" value="1"{% if wanted.used %} checked{% endif %}> nur genutzte</label>
+    <button type="submit" class="button primary">Filtern</button>
+    {% if wanted.active %}<a class="button" href="{{ prefix }}/runtimes">Zurücksetzen</a>{% endif %}
+  </form>
+  <p id="rt-days-hint" class="muted small">„Tage“ gilt für „Support endet in … Tagen“. „Version kleiner als“ vergleicht Zahlen: 8.10 ist größer als 8.3. „Genutzt“ heißt: von IIS, PHP-FPM, Apache, einem Dienst oder einem laufenden Prozess.</p>
+  {% if rows %}
+  <p class="toolbar"><a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a></p>
+  <p class="muted small">{{ range_text(page, "Laufzeiten") }} auf {{ systems }} Server{{ 'n' if systems != 1 else '' }}</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Laufzeiten auf den Servern</caption>
+    <thead><tr><th>Laufzeit</th><th>Version</th><th>Server</th><th class="hide-lt-1050">Hersteller</th><th class="hide-lt-1050">Herkunft</th><th>Nutzung</th><th>Support</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      {%- set r = row.runtime %}{% set s = row.support %}
+      <tr>
+        <td data-label="Laufzeit" class="nowrap">{{ r.title }}</td>
+        <td data-label="Version" class="mono">{{ r.version or '—' }}</td>
+        <td data-label="Server" class="nowrap"><a href="{{ prefix }}/systems/{{ row.system_id }}#laufzeiten">{{ row.system }}</a></td>
+        <td data-label="Hersteller" class="hide-lt-1050">{{ r.vendor or '—' }}</td>
+        <td data-label="Herkunft" class="hide-lt-1050">{{ r.origin_title }}</td>
+        <td data-label="Nutzung">{{ r.use_title or '—' }}{% if r.used_by %}<br><span class="muted small">{{ r.used_by }}</span>{% endif %}</td>
+        <td data-label="Support">{% if s.state == support_ended %}<span class="pill">ohne Support seit {{ s.ends.strftime('%d.%m.%Y') }}</span>{% elif s.state == support_ending %}<span class="pill">endet am {{ s.ends.strftime('%d.%m.%Y') }}</span>{% elif s.ends %}bis {{ s.ends.strftime('%d.%m.%Y') }}{% else %}<span class="muted">unbekannt</span>{% endif %}<br><span class="muted small">{% if s.ends %}{{ s.basis_title }}: {% endif %}{{ s.note }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager(page, page_url, "Seiten der Laufzeiten", prefix ~ "/runtimes") }}
+  {% elif wanted.active %}
+  <p class="muted">Keine Laufzeit passt zum Filter.</p>
+  {% else %}
+  <p class="muted">Noch keine Laufzeit gefunden. Die Abfrage liest sie mit dem nächsten langen Lauf.</p>
+  {% endif %}
+  {% if unread %}<p class="muted small">Auf {{ unread }} von {{ reporting }} Servern mit Meldung hat die Abfrage die Laufzeiten noch nicht gelesen (älteres Skript oder noch kein langer Lauf). PHP aus den Paketen eines Linux-Servers steht trotzdem hier.</p>{% endif %}
+  <p class="muted small">Ausnahmen und „als geklärt markieren“ ändern nichts an dieser Liste, nur am Kennzeichen und am Alarm. Docker und Podman: Der Inhalt von Containern wird nicht inventarisiert. Termine: {{ source }}.</p>
+</section>
+{% endblock %}

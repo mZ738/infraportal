@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Release-Notizen{% endblock %}
+{% block content %}
+{#- Seit 2026-12-23 eine Liste statt eines Kastens je Version: Jede Version ist eine Zeile
+    (<details>), offen sind die installierte und die neueste. fold.js öffnet die Version, auf
+    die die Adresse zeigt (#v4.7.2, <section id>), merkt sich je Sitzung, was offen war, und
+    blendet die Knöpfe „Alle aufklappen / Alle zuklappen“ ein. Ohne Skript klappt jede Zeile
+    trotzdem. -#}
+<div class="page-head"><h1>Release-Notizen</h1></div>
+<p class="muted">Installiert ist Version <span class="mono">{{ current }}</span>. Die installierte und die neueste Version sind aufgeklappt, jede ältere öffnet ein Klick auf ihre Zeile. <a href="/info">Zurück zu Info</a></p>
+{% if not releases %}
+<p>Die Release-Notizen fehlen in diesem Paket.</p>
+{% else %}
+<p class="fold-all" data-fold-all hidden><button type="button" class="button small" data-fold-set="open">Alle aufklappen</button> <button type="button" class="button small" data-fold-set="closed">Alle zuklappen</button></p>
+<div class="card release-list">
+{% for r in releases %}
+<section class="release" id="{{ r.anchor }}">
+  <details class="changelog" data-fold="{{ r.anchor }}"{% if r.version == current or loop.first %} open{% endif %}>
+    <summary><h2 class="release-version">{{ r.version }}</h2>{% if r.date %} <span class="muted small">{{ r.date }}</span>{% endif %}{% if r.version == current %} <span class="badge">installiert</span>{% endif %}{% if r.count %} <span class="muted small release-count">{{ r.count }} {{ "Eintrag" if r.count == 1 else "Einträge" }}</span>{% endif %}</summary>
+    <div class="release-body">{{ r.body }}</div>
+  </details>
+</section>
+{% endfor %}
+</div>
+<script src="{{ static }}/fold.js?v={{ asset_version }}" defer></script>
+{% endif %}
+{% endblock %}

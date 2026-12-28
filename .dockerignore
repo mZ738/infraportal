@@ -1,0 +1,20 @@
+.git
+.github/
+.env
+portal.env
+*.key
+data/
+tests/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.ruff_cache/
+*.sqlite3*
+build/
+*.egg-info/
+dist/
+# Aus diesem Ordner braucht der Bau nur die Anleitung (Kapitel des Betriebshandbuchs).
+deploy/windows-iis/*
+!deploy/windows-iis/ANLEITUNG.md
+node_modules/
+.venv/

@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% from "_create.html" import create_fold %}
+{% block title %}{% if error %}Fehler: {% endif %}{{ owner.title }}{% endblock %}
+{% block content %}
+{% if owner.admin %}<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<p><a href="/admin/notifications">Alle Benachrichtigungen</a></p>
+<h2>{{ owner.title }}</h2>
+{% else %}<h1>{{ owner.title }}</h1>{% endif %}
+{% if not bundle_enabled %}<p class="flash warning" role="status">Prometheus und Alertmanager sind nicht eingerichtet. Abonnements „sofort“ werden gespeichert, aber erst verschickt, wenn das Monitoring läuft; die Wochenübersicht enthält bis dahin keine offenen Alarme.{% if "schwachstellen" in allowed_areas %} Die Sammelmeldung „neuer kritischer Fund“ des Bereichs Schwachstellen verschickt das Portal selbst; sie kommt auch ohne beides.{% endif %}</p>{% endif %}
+{#- Einheitlicher Seitenaufbau: Reiter (_tabs.html) in der Reihenfolge der Voraussetzung, das
+    Ziel zuerst, denn ohne Ziel lässt sich nichts abonnieren. Die Kennungen sind die bisherigen
+    Sprungmarken (#abonnements, #berichte, #ziele). Kommt ein Formular mit Fehler zurück, ist
+    sein Reiter offen. -#}
+{% set tabs = [] %}
+{% if not owner.is_target %}{% set _ = tabs.append(("ziele", "Ziele")) %}{% endif %}
+{% set _ = tabs.append(("abonnements", "Abonnements")) %}
+{% if task_prefs %}{% set _ = tabs.append(("aufgaben", "Aufgaben")) %}{% endif %}
+{% if server_alerts %}{% set _ = tabs.append(("meine-server", "Meine Server")) %}{% endif %}
+{% if report_abos is not none %}{% set _ = tabs.append(("berichte", "Management-Summary")) %}{% endif %}
+{% set tabbed = tabs|length > 1 %}
+{{ tab_nav(tabs, "Bereiche der Benachrichtigungen", active="berichte" if report_error else "") }}
+{% if not owner.is_target %}
+{% call tab_panel("ziele", tabbed=tabbed) %}
+<section class="card">
+  <h2>Eigene Ziele</h2>
+  <p>Wohin die Abonnements gehen. Die Glocke an einem Eintrag nutzt das Standardziel.</p>
+  {#- Anlegen steht oben und klappt auf (_create.html); ohne Ziel und nach einem Fehler offen. -#}
+  {% call create_fold("Ziel anlegen", open=not receivers or error, id="ziel-neu") %}
+  {{ error_summary(error) }}
+  <form method="post" action="{{ owner.base }}/receivers/new" class="stack form-narrow keep-writable" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% set receiver = None %}
+    {% include "_notification_receiver_fields.html" %}
+    <button type="submit" class="button primary">Anlegen</button>
+  </form>
+  {% endcall %}
+  {% if receivers %}
+  <div class="table-scroll" role="region" aria-label="Eigene Ziele" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Eigene Ziele</caption>
+    <thead><tr><th>Name</th><th>Art</th><th>Empfänger</th><th>Standard</th><th>Stand</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
+    <tbody>
+    {% for receiver in receivers %}
+      <tr>
+        <td data-label="Name">{{ receiver.name }}</td>
+        <td data-label="Art">{{ receiver.kind_title }}</td>
+        <td data-label="Empfänger">{{ receiver.address or "hinterlegt, verschlüsselt" }}</td>
+        <td data-label="Standard">{% if receiver.is_default %}ja{% else %}<form method="post" action="{{ owner.base }}/receivers/{{ receiver.id }}/default" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small">Als Standard</button></form>{% endif %}</td>
+        <td data-label="Stand">{{ "aktiv" if receiver.enabled else "aus" }}</td>
+        <td class="actions"><a class="button small" href="{{ owner.base }}/receivers/{{ receiver.id }}">Ändern, testen, löschen</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Noch kein eigenes Ziel. Ohne Ziel lässt sich nichts abonnieren.</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% endif %}
+{% call tab_panel("abonnements", tabbed=tabbed) %}
+<section class="card">
+  <h2>Abonnements</h2>
+  <p>Was {% if owner.is_target %}dieses Ziel{% elif owner.admin %}{{ owner.username|person }}{% else %}du{% endif %} bekomm{% if owner.is_target or owner.admin %}t{% else %}st{% endif %}: je Bereich, optional nur einzelne Einträge, Mandanten oder ein {{ TERM.one }}.{% if owner.is_target %} Mit mindestens einem Abonnement bekommt das Ziel nur noch, was seine Abonnements treffen.{% endif %}</p>
+  {% if not owner.admin %}<p>Abonnements „wöchentlich“ kommen gesammelt als Wochenübersicht: <a href="/account/notifications/weekly">Vorschau ansehen</a>.</p>{% endif %}
+  {% if allowed_areas %}
+  <form method="get" action="{{ owner.base }}/subscriptions/new" class="inline-form keep-writable">
+    <label for="new-area">Neues Abonnement für
+      <select id="new-area" name="area">
+        {% for key, area in notif_areas.items() if key in allowed_areas %}<option value="{{ key }}">{{ area.title }}</option>{% endfor %}
+      </select></label>
+    <button type="submit" class="button">Weiter</button>
+  </form>
+  {% else %}
+  <p class="muted small">Kein Bereich zum Abonnieren: Das Konto darf keine der Anwendungen sehen, deren Alarme man abonnieren kann.</p>
+  {% endif %}
+  {% if subscriptions %}
+  <div class="table-scroll" role="region" aria-label="Abonnements" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Abonnements</caption>
+    <thead><tr><th>Bereich</th><th>Auswahl</th><th>Mandant</th><th>{{ TERM.one }}</th><th>Stufe</th><th>Art</th>{% if not owner.is_target %}<th>Ziel</th>{% endif %}<th>Stand</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
+    <tbody>
+    {% for item in subscriptions %}
+      {% set names = labels.get(item.area, {}) %}
+      <tr>
+        <td data-label="Bereich">{{ item.area_title }}</td>
+        <td data-label="Auswahl">{% if item.objects %}{% for kind, key in item.objects %}{{ names.get(kind, {}).get(key, kind ~ " " ~ key) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="muted">alle</span>{% endif %}</td>
+        <td data-label="Mandant">{{ item.tenants|join(", ") or "–" }}</td>
+        <td data-label="{{ TERM.one }}">{{ item.team or "–" }}{% if item.owner_teams is not none %}<br><span class="muted small">eingeschränkt auf {{ item.owner_teams | join(", ") }}</span>{% endif %}</td>
+        <td data-label="Stufe">{{ item.severity_title }}</td>
+        <td data-label="Art">{{ item.mode_title }}</td>
+        {% if not owner.is_target %}<td data-label="Ziel">{{ item.receiver_name }}</td>{% endif %}
+        <td data-label="Stand">{% if not item.enabled %}aus{% elif item.area not in allowed_areas %}<strong>ohne Berechtigung</strong>{% else %}aktiv{% endif %}</td>
+        <td class="actions">
+          <a class="button small" href="{{ owner.base }}/subscriptions/{{ item.id }}">Ändern</a>
+          <form method="post" action="{{ owner.base }}/subscriptions/{{ item.id }}/enabled" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small">{{ "Ausschalten" if item.enabled else "Einschalten" }}</button></form>
+          <form method="post" action="{{ owner.base }}/subscriptions/{{ item.id }}/delete" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small danger">Abmelden</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Noch keine Abonnements.{% if not owner.admin %} Am schnellsten über die Glocke an einem Eintrag, etwa einer Lizenz oder einem Server.{% endif %}</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% if task_prefs %}
+{% call tab_panel("aufgaben", tabbed=tabbed) %}
+<section class="card">
+  <h2>Aufgaben</h2>
+  <p>Nachrichten der Anwendung Aufgaben gehen an das Standardziel{% if default_receiver %} („{{ default_receiver.name }}“{% if not default_receiver.enabled %}, zurzeit aus{% endif %}){% endif %}.{% if not default_receiver or not default_receiver.enabled %} <strong>Ohne eingeschaltetes Standardziel geht nichts raus.</strong>{% endif %}</p>
+  <form method="post" action="{{ owner.base }}/tasks" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="choices">
+      <legend>Benachrichtigen</legend>
+      <label class="checkbox wrap"><input type="checkbox" name="daily" value="1"{% if task_prefs.daily %} checked{% endif %}> Tagesübersicht an Werktagen um {{ tasks_daily_time }} Uhr: überfällig, heute fällig, neu zugewiesen, neue Kommentare, Aufgaben mit Mitwirkung</label>
+      <label class="checkbox wrap"><input type="checkbox" name="assign" value="1"{% if task_prefs.assign %} checked{% endif %}> Sofort, wenn {% if owner.admin %}jemand anderes {{ owner.username|person }}{% else %}mir jemand anderes{% endif %} eine Aufgabe zuweist oder {% if owner.admin %}{{ owner.username|person }}{% else %}mich{% endif %} als Mitwirkenden einträgt</label>
+      {%- if task_tickets %}
+      <label class="checkbox wrap"><input type="checkbox" name="tickets" value="1"{% if task_prefs.tickets %} checked{% endif %}> Tickets aus Azure DevOps in der Tagesübersicht: {% if owner.admin %}die eigenen Tickets dieser Person{% else %}meine eigenen Tickets{% endif %}, soweit überfällig, heute fällig oder liegengeblieben (braucht {% if owner.admin %}ihr{% else %}mein{% endif %} eigenes Zugriffstoken unter Mein Konto)</label>
+      {%- endif %}
+    </fieldset>
+    <p class="muted small">Sind Tagesübersicht und Sofortnachricht beide aus, steht in den Aufgaben an {% if owner.admin %}dieser Person{% else %}dir{% endif %} „erhält keine Benachrichtigung“.</p>
+    <button type="submit" class="button primary">Speichern</button>
+  </form>
+</section>
+{% endcall %}
+{% endif %}
+{#- Seit 3.66.0: Alarme der Server, für die man Person oder Vertretung ist (owner_levels.py). -#}
+{% if server_alerts %}
+{% call tab_panel("meine-server", tabbed=tabbed) %}
+<section class="card">
+  <h2>Alarme meiner Server</h2>
+  <p>Wer an einem Server als verantwortliche Person oder Vertretung eingetragen ist, bekommt seine Alarme an das Standardziel{% if default_receiver %} („{{ default_receiver.name }}“{% if not default_receiver.enabled %}, zurzeit aus{% endif %}){% endif %}, zusätzlich zu den Abonnements.{% if not default_receiver or not default_receiver.enabled %} <strong>Ohne eingeschaltetes Standardziel geht nichts raus.</strong>{% endif %}</p>
+  <form method="post" action="{{ owner.base }}/servers" class="stack form-narrow keep-writable">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="choices">
+      <legend>Welche Alarme</legend>
+      {% for key, title in owner_level_titles.items() %}<label class="checkbox wrap"><input type="radio" name="level" value="{{ key }}"{% if server_alerts == key %} checked{% endif %}> {{ title }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="button primary">Speichern</button>
+  </form>
+</section>
+{% endcall %}
+{% endif %}
+{% if report_abos is not none %}
+{% call tab_panel("berichte", tabbed=tabbed) %}
+<section class="card">
+  <h2>Management-Summary</h2>
+  <p>Die Seite Berichte → Management-Summary als Nachricht: wöchentlich für die Vorwoche, monatlich für den Vormonat ({{ report_schedule }}). E-Mail mit PDF-Anhang und Link, Teams und Webhook nur Ampel und Link. Inhalt wie im Portal: nur Anwendungen, die das Konto öffnen darf.</p>
+  {% if receivers %}
+  {% call create_fold("Management-Summary abonnieren", open=not report_abos or report_error) %}
+  {{ error_summary(report_error) }}
+  <form method="post" action="{{ owner.base }}/reports/new" class="stack form-narrow keep-writable" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="choices">
+      <legend>Takt</legend>
+      {% for key, title in cadence_titles.items() %}<label class="checkbox wrap"><input type="radio" name="cadence" value="{{ key }}"{% if report_values.cadence == key %} checked{% endif %}> {{ title }}</label>
+      {% endfor %}
+    </fieldset>
+    {{ field_error(report_error, "report_cadence") }}
+    <label for="field-report_team">{{ TERM.one }} {{ field_error(report_error, "report_team") }}</label>
+    <select id="field-report_team" name="team"{{ invalid(report_error, "report_team") }}>
+      <option value="">alle</option>
+      {% for team in report_teams %}<option value="{{ team }}"{% if report_values.team == team %} selected{% endif %}>{{ team }}</option>{% endfor %}
+    </select>
+    <label for="field-report_receiver">Ziel {{ field_error(report_error, "report_receiver") }}</label>
+    <select id="field-report_receiver" name="receiver"{{ invalid(report_error, "report_receiver") }}>
+      {% for receiver in receivers %}<option value="{{ receiver.id }}"{% if (report_values.receiver or (default_receiver.id if default_receiver else "")) | string == receiver.id | string %} selected{% endif %}>{{ receiver.name }} ({{ receiver.kind_title }}){% if not receiver.enabled %} – aus{% endif %}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button primary">Abonnieren</button>
+  </form>
+  {% endcall %}
+  {% else %}
+  <p class="muted">Zum Abonnieren zuerst im Reiter <a href="#ziele">Ziele</a> ein eigenes Ziel anlegen.</p>
+  {% endif %}
+  {% if report_abos %}
+  <div class="table-scroll" role="region" aria-label="Abos der Management-Summary" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Abos der Management-Summary</caption>
+    <thead><tr><th>Takt</th><th>{{ TERM.one }}</th><th>Ziel</th><th>Stand</th><th>Letzter Versand</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
+    <tbody>
+    {% for abo in report_abos %}
+      <tr>
+        <td data-label="Takt">{{ abo.cadence_title }}</td>
+        <td data-label="{{ TERM.one }}">{{ abo.team or "alle" }}</td>
+        <td data-label="Ziel">{{ abo.receiver_name }} <span class="muted">({{ abo.kind_title }})</span></td>
+        <td data-label="Stand">{{ "aktiv" if abo.enabled else "aus" }}</td>
+        <td data-label="Letzter Versand">{% if abo.last_attempt_at %}{{ local_time(abo.last_attempt_at) }}: {% if not abo.last_ok %}<strong>gescheitert</strong> – {% endif %}{{ abo.last_result }}{% else %}<span class="muted">noch keiner</span>{% endif %}</td>
+        <td class="actions">
+          <form method="post" action="{{ owner.base }}/reports/{{ abo.id }}/send" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small">Jetzt senden</button></form>
+          <form method="post" action="{{ owner.base }}/reports/{{ abo.id }}/enabled" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small">{{ "Ausschalten" if abo.enabled else "Einschalten" }}</button></form>
+          <form method="post" action="{{ owner.base }}/reports/{{ abo.id }}/delete" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small danger">Löschen</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endcall %}
+{% endif %}
+{% if owner.admin %}</div></div>{% endif %}
+<script src="{{ static }}/tabs.js?v={{ asset_version }}" defer></script>
+{% endblock %}

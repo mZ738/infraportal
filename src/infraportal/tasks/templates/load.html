@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% block title %}Auslastung{% if team %} {{ team }}{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Auslastung{% if team %} {{ team }}{% endif %}</h1>
+{{ tx.plan_toolbar("load") }}
+{% if team %}
+<p class="muted small">Nur für Admins und die Leitung des {{ TERM.genitive }}. Gezählt werden nicht erledigte Aufgaben, für die die Person verantwortlich ist, nach dem Monat der Fälligkeit; in Klammern die Aufgaben, an denen sie mitwirkt. Dunkler heißt mehr Aufgaben.</p>
+<section class="card">
+  <h2>Heute</h2>
+  <div class="table-wrap">
+  <table class="data load-now"><caption class="visually-hidden">Auslastung heute je Person</caption>
+    <thead><tr><th scope="col">Person</th><th scope="col">offen</th><th scope="col">davon überfällig</th><th scope="col">fällig in {{ soon_days }} Tagen</th><th scope="col">wartet</th><th scope="col">wirkt mit</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row">{% if row.person_id is none %}<span class="flag-warn">{{ tx.warn_icon() }}{{ row.label }}</span>{% else %}{{ row.label }}{{ tx.locked(row.person_id) }}{% endif %}</th>
+      <td data-label="offen">{{ row.open }}</td>
+      <td data-label="davon überfällig">{% if row.overdue %}<strong class="tone-text-late">{{ row.overdue }}</strong>{% else %}0{% endif %}</td>
+      <td data-label="fällig in {{ soon_days }} Tagen">{{ row.soon }}</td>
+      <td data-label="wartet">{{ row.waiting }}</td>
+      <td data-label="wirkt mit">{{ row.helping }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">Im {{ TERM.one }} ist niemand wählbar und es gibt keine offene Aufgabe.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% if rows %}
+<section class="card">
+  <h2>Zwölf Monate ab {{ win.start|day }}</h2>
+  <div class="table-wrap">
+  <table class="data load-grid"><caption class="visually-hidden">Nicht erledigte Aufgaben je Person und Monat der Fälligkeit</caption>
+    <thead><tr><th scope="col">Person</th><th scope="col" title="Fälligkeit vor dem gezeigten Zeitraum">früher</th>{% for label in months %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">später</th><th scope="col">ohne Datum</th><th scope="col">Summe</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row">{% if row.person_id is none %}<span class="flag-warn">{{ tx.warn_icon() }}{{ row.label }}</span>{% else %}{{ row.label }}{% endif %}</th>
+      <td class="load-cell{% if row.before.own %} load-late{% endif %}" data-label="früher">{{ tx.load_cell(row.before) }}</td>
+      {% for cell in row.months %}<td class="load-cell level-{{ cell.level }}" data-label="{{ months[loop.index0] }}">{{ tx.load_cell(cell) }}</td>{% endfor %}
+      <td class="load-cell" data-label="später">{{ tx.load_cell(row.later) }}</td>
+      <td class="load-cell" data-label="ohne Datum">{{ tx.load_cell(row.undated) }}</td>
+      <td class="load-cell" data-label="Summe"><strong>{{ row.total }}</strong></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">„früher“: Fälligkeit vor dem {{ win.start|day }}, also seit mindestens einem Monat überfällig. Gemessen wird die Zahl der Aufgaben, kein Aufwand. Einzelheiten zeigen <a href="{{ prefix }}/timeline?team={{ team|urlencode }}">Zeitstrahl</a> und <a href="{{ prefix }}/board?team={{ team|urlencode }}">Board</a>.</p>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

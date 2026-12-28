@@ -1,0 +1,138 @@
+IIS-Erweiterungen von Microsoft
+===============================
+
+Das Portal braucht unter Windows zwei Erweiterungen des IIS von Microsoft. Das Paket enthält
+sie nicht. iis-module-laden.ps1 in diesem Ordner lädt die Installationsprogramme direkt bei
+Microsoft (download.microsoft.com) und legt sie unverändert hier ab:
+
+  rewrite_amd64_en-US.msi    IIS URL Rewrite Module 2 (7.2.1993)
+  requestRouter_amd64.msi    Microsoft Application Request Routing 3.0 (3.0.05311)
+
+Sie stehen NICHT unter der Lizenz des Infrastruktur-Portals, sondern unter den
+Lizenzbedingungen von Microsoft ("Microsoft Software Supplemental License Terms"), die im
+jeweiligen Installationsprogramm enthalten sind. Der Wortlaut steht unten, ausgelesen aus den
+beiden MSI (Dialog WelcomeEulaDlg). Maßgeblich ist der Text im Installationsprogramm.
+
+Kurz, was die Bedingungen sagen (keine Rechtsberatung):
+
+  Nutzung      Erlaubt, wer eine Lizenz für das Windows-Betriebssystem hat, und zwar mit jeder
+               gültig lizenzierten Kopie. Ohne Windows-Lizenz keine Nutzung. Eine eigene
+               Lizenz, ein Vertrag oder Kosten kommen nicht dazu.
+  Weitergabe   Betrifft nur, wer die geladenen Dateien selbst weitergibt; das Portal tut es
+               nicht. Die Programme sind "Distributable Code": Sie dürfen als Teil eines
+               eigenen Programms im Objektcode kopiert und weitergegeben werden, ein Setup nur
+               unverändert. Wer weitergibt, muss dem Code wesentliche eigene Funktion
+               hinzufügen, Empfänger auf Bedingungen verpflichten, die den Code mindestens so
+               schützen wie diese, einen eigenen Copyright-Vermerk am eigenen Programm führen
+               und Microsoft von Ansprüchen aus Weitergabe und Nutzung des eigenen Programms
+               freistellen.
+  Verboten     Vermerke von Microsoft ändern, Marken von Microsoft im Namen des eigenen
+               Programms führen oder Nähe zu Microsoft andeuten, Weitergabe für andere
+               Plattformen als Windows, Einsatz in schädlichen oder rechtswidrigen Programmen,
+               den Code unter eine Lizenz bringen, die Offenlegung des Quellcodes verlangt.
+
+Die Bedingungen von URL Rewrite nennen als weitergebbare Dateien rewrite_2.0_rtw_x86.msi und
+rewrite_2.0_rtw_x64.msi; die Datei, die Microsoft heute anbietet, heißt rewrite_amd64_en-US.msi
+und enthält genau diesen Text.
+
+install.ps1 installiert die Programme ohne Dialog (msiexec /qn), wenn sie auf dem Server
+fehlen und in diesem Ordner liegen. Den Lizenztext zeigt dabei niemand an. Wer die Programme
+lädt und install.ps1 ausführt, nimmt die Lizenzbedingungen von Microsoft an. Im
+Installationsprogramm selbst lassen sie sich lesen, indem man das MSI per Doppelklick startet
+und nach der Lizenzseite abbricht.
+
+Prüfsummen und Herkunft: iis-modules.json in diesem Ordner. iis-module-laden.ps1 prüft nach dem
+Laden SHA-256 und die Signatur von Microsoft, install.ps1 vor der Installation SHA-256.
+
+
+Wortlaut: IIS URL Rewrite Module 2 (rewrite_amd64_en-US.msi)
+------------------------------------------------------------
+
+  MICROSOFT SOFTWARE SUPPLEMENTAL LICENSE TERMS
+  URL REWRITE MODULE
+  Microsoft Corporation (or based on where you live, one of its affiliates) licenses this
+  supplement to you. If you are licensed to use Microsoft Windows operating system software (the
+  “software”), you may use this supplement. You may not use it if you do not have a license for
+  the software. You may use this supplement with each validly licensed copy of the software.
+  The following license terms describe additional use terms for this supplement. These terms and
+  the license terms for the software apply to your use of the supplement. If there is a conflict,
+  these supplemental license terms apply.
+  By using this supplement, you accept these terms. If you do not accept them, do not use this
+  supplement.
+  If you comply with these license terms, you have the rights below.
+  1. DISTRIBUTABLE CODE. The software contains code that you may distribute in applications you
+  develop as described in this Section. (In this Section, the term “distribution” also means
+  deployment of your applications for third parties to access over the Internet.)
+  a. Right to Use and Distribute. The code and other files listed below are “Distributable Code.”
+  · MSI Installer.  You may copy and distribute the object code form of code listed in
+        rewrite_2.0_rtw_x86.msi and rewrite_2.0_rtw_x64.msi files.
+  · Third party Distribution. You may permit distributors of your applications to copy and
+        distribute the Distributable Code as part of those applications.
+  b. Distribution Requirements. For any Distributable Code you distribute, you must:
+  · add significant primary functionality to it in your programs;
+  · require distributors and external end users to agree to terms that protect it at least as much
+        as this agreement;
+  · display your valid copyright notice on your programs; and
+  · indemnify, defend, and hold harmless Microsoft from any claims, including attorneys’ fees,
+        related to the distribution or use of your programs.
+  c. Distribution Restrictions. You may not:
+  · alter any copyright, trademark or patent notice in the Distributable Code;
+  · use Microsoft’s trademarks in your programs’ names or in a way that suggests your programs
+        come from or are endorsed by Microsoft;
+  · distribute Distributable Code to run on a platform other than the Windows platform;
+  · include Distributable Code in malicious, deceptive or unlawful programs; or
+  · modify or distribute the source code of any Distributable Code so that any part of it becomes
+        subject to an Excluded License. An Excluded License is one that requires, as a condition
+        of use, modification or distribution, that the code be disclosed or distributed in source
+        code form; or
+  · others have the right to modify it.
+  SUPPORT SERVICES FOR SUPPLEMENT. Microsoft provides support services for this software as
+  described at www.support.microsoft.com/common/international.aspx.
+
+
+Wortlaut: Application Request Routing 3.0 (requestRouter_amd64.msi)
+------------------------------------------------------------
+
+  MICROSOFT SOFTWARE SUPPLEMENTAL LICENSE TERMS
+  APPLICATON REQUEST ROUTING VERSION 3.0  FOR MICROSOFT WINDOWS OPERATING SYSTEMS
+  Microsoft Corporation (or based on where you live, one of its affiliates) licenses this
+  supplement to you. If you are licensed to use Microsoft Windows Operating Systems software (the
+  “software”), you may use this supplement. You may not use it if you do not have a license for
+  the software. You may use this supplement with each validly licensed copy of the software.
+  The following license terms describe additional use terms for this supplement. These terms and
+  the license terms for the software apply to your use of the supplement. If there is a conflict,
+  these supplemental license terms apply.
+  By using this supplement, you accept these terms. If you do not accept them, do not use this
+  supplement.
+  If you comply with these license terms, you have the rights below.
+  1. DISTRIBUTABLE CODE. The supplement is comprised of Distributable Code. “Distributable Code”
+  is code that you are permitted to distribute in programs you develop if you comply with the
+  terms below.
+  a. Right to Use and Distribute.
+  · You may copy and distribute the object code form of the supplement.
+  · Third Party Distribution. You may permit distributors of your programs to copy and distribute
+        the Distributable Code as part of those programs.
+  b. Distribution Requirements. For any Distributable Code you distribute, you must
+  · add significant primary functionality to it in your programs;
+  · for any Distributable Code having a filename extension of .lib, distribute only the results of
+        running such Distributable Code through a linker with your program;
+  · distribute Distributable Code included in a setup program only as part of that setup program
+        without modification;
+  · require distributors and external end users to agree to terms that protect it at least as much
+        as this agreement;
+  · display your valid copyright notice on your programs; and
+  · indemnify, defend, and hold harmless Microsoft from any claims, including attorneys’ fees,
+        related to the distribution or use of your programs.
+  c. Distribution Restrictions. You may not
+  · alter any copyright, trademark or patent notice in the Distributable Code;
+  · use Microsoft’s trademarks in your programs’ names or in a way that suggests your programs
+        come from or are endorsed by Microsoft;
+  · distribute Distributable Code to run on a platform other than the Windows platform;
+  · include Distributable Code in malicious, deceptive or unlawful programs; or
+  · modify or distribute the source code of any Distributable Code so that any part of it becomes
+        subject to an Excluded License. An Excluded License is one that requires, as a condition
+        of use, modification or distribution, that
+  · the code be disclosed or distributed in source code form; or
+  · others have the right to modify it.
+  2. SUPPORT SERVICES FOR SUPPLEMENT. Microsoft provides support services for this software as
+  described at www.support.microsoft.com/common/international.aspx.

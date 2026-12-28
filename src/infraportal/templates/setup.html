@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Ersteinrichtung{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Ersteinrichtung</h1>
+  <p>Lege den ersten Admin an. Den Einrichtungscode hat nur, wer auf den Server kommt: Er steht im Protokoll des Portals, unter Windows auch in der Ausgabe des Installers, und <span class="mono">infraportal setup-code</span> zeigt ihn an.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="/setup" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ login_csrf }}">
+    <label for="field-code">Einrichtungscode{{ field_error(error, "code") }}
+      <input type="text" id="field-code"{{ invalid(error, "code") }} name="code" class="mono" required autofocus autocomplete="off" spellcheck="false" maxlength="64">
+    </label>
+    <label for="field-username">Admin-Benutzername{{ field_error(error, "username") }}
+      <input type="text" id="field-username"{{ invalid(error, "username") }} name="username" value="{{ username or '' }}" autocomplete="username" required minlength="3" maxlength="64">
+    </label>
+    <label for="field-password">Passwort<span class="hint">Mindestens {{ min_password_length }} Zeichen</span>{{ field_error(error, "password") }}
+      <input type="password" id="field-password"{{ invalid(error, "password") }} name="password" autocomplete="new-password" required minlength="{{ min_password_length }}" maxlength="1024">
+    </label>
+    <label for="field-repeat">Passwort wiederholen{{ field_error(error, "repeat") }}
+      <input type="password" id="field-repeat"{{ invalid(error, "repeat") }} name="repeat" autocomplete="new-password" required minlength="{{ min_password_length }}" maxlength="1024">
+    </label>
+    <button type="submit" class="button primary">Admin anlegen</button>
+  </form>
+</section>
+{% endblock %}

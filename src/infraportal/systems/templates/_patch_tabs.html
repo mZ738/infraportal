@@ -1,0 +1,7 @@
+{#- Seit 3.70.0: Patch-Stand und Patch-Suche sind eine Seite „Patches“ mit zwei Reitern.
+    Beide Adressen bleiben, damit alte Links weiter gehen. -#}
+<h1>Patches</h1>
+<nav class="tabs" aria-label="Ansichten der Patches">
+  <a href="{{ prefix }}/patches"{% if tab == "server" %} aria-current="page"{% endif %}>Je Server</a>
+  <a href="{{ prefix }}/patch-search"{% if tab == "patch" %} aria-current="page"{% endif %}>Je Patch</a>
+</nav>

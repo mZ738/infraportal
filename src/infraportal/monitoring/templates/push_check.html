@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_bell.html" import bell with context %}
+{% from "_combo.html" import combo %}
+{% from "_form.html" import error_summary %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% block title %}{{ check.name }} – Gemeldete Prüfung{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/push">← Gemeldete Prüfungen</a></p>
+<h1 class="break">{{ check.name }}{{ bell("push", "pruefung", check.id, check.name) }}</h1>
+<dl class="details">
+  <dt>Stand</dt><dd><span class="pill state-{{ state }}">{{ state_titles[state] }}</span>{% if state == "stale" %} <span class="muted small">zuletzt {{ state_titles[check.status] }}</span>{% endif %}</dd>
+  <dt>Meldung</dt><dd class="break">{{ check.message or "—" }}</dd>
+  <dt>Letzte Meldung</dt><dd>{{ check.reported_at|localdt }}</dd>
+  <dt>Stand seit</dt><dd>{{ check.status_since|localdt }}</dd>
+  <dt>Abstand</dt><dd>{{ check.expected_minutes(default_minutes) }} min{% if not check.interval_minutes %} <span class="muted small">(Vorgabe)</span>{% endif %}</dd>
+  <dt>Gemeldet von</dt><dd>{{ check.collector }}</dd>
+  <dt>{{ TERM.one }}</dt><dd>{{ check.team or "fehlt" }}</dd>
+  <dt>Angelegt</dt><dd>{{ check.created_at|localdt }}</dd>
+</dl>
+{% if can_write %}
+<h2>{{ TERM.one }}</h2>
+<p class="muted">Schickt das Skript in seiner Meldung <code>team</code> mit, gilt mit der nächsten Meldung wieder dieser Wert.</p>
+{{ error_summary(error, titles={"team": TERM.one}) }}
+<form method="post" action="{{ prefix }}/push/{{ check.id }}/team" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ combo("team", TERM.one, team_value, team_choices(), hint="bestimmt, wer die Prüfung sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind", form_error=error, required=True) }}
+  <div class="actions"><button type="submit" class="button">{{ TERM.one }} speichern</button></div>
+</form>
+{% endif %}
+{{ task_backlinks_section("monitoring/push", check.id) }}
+{% endblock %}

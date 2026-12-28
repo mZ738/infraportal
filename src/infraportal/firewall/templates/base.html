@@ -1,0 +1,12 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Firewall-Management{% endblock %}
+{% block title %}Server{% endblock %}
+{% block app_nav %}
+      {# Die Hauptaktion nicht auf ihrer eigenen Seite anbieten. #}
+      {% if request.url.path != prefix ~ "/servers/new" %}<a class="button primary" href="{{ prefix }}/servers/new">Server anlegen</a>{% endif %}
+      {#- Seit 3.37.0. -#}
+      {% if request.url.path != prefix ~ "/networks/new" and not nets_locked() %}<a class="button" href="{{ prefix }}/networks/new">Client-Netz anlegen</a>{% endif %}
+      {#- Seit 3.68.0. -#}
+      {% if request.url.path != prefix ~ "/matrix" %}<a class="button" href="{{ prefix }}/matrix">Matrix</a>{% endif %}
+      {% if port_check_enabled and request.url.path != prefix ~ "/ports" %}<a class="button" href="{{ prefix }}/ports">Portprüfung</a>{% endif %}
+{% endblock %}

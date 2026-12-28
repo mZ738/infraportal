@@ -1,0 +1,6 @@
+{% extends "_app_base.html" %}
+{% block app_title %}AD-Vergleich{% endblock %}
+{% block title %}Gruppen vergleichen{% endblock %}
+{% block app_notice %}
+    {% if not configured %}<p class="flash info" role="status">Der AD-Zugang ist nicht eingerichtet (Verwaltung → Anbindungen, Abschnitt „AD-Zugang“).</p>{% endif %}
+{% endblock %}

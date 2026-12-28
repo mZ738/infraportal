@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{% if error %}Fehler: {% endif %}Anmelden{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Anmelden</h1>
+  {% if error %}<p class="flash error" role="alert" id="login-error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ login_csrf }}">
+    {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+    <label>Benutzername
+      <input type="text" name="username" value="{{ username or '' }}" autocomplete="username" required autofocus maxlength="256"{% if error %} aria-invalid="true"{% endif %}{% if error or ad_login %} aria-describedby="{% if error %}login-error{% endif %}{% if error and ad_login %} {% endif %}{% if ad_login %}login-hint{% endif %}"{% endif %}>
+    </label>
+    {% if ad_login %}<p class="muted small" id="login-hint">Mit dem AD-Konto: {% if ad_domain %}Windows-Kontoname (oder benutzer@{{ ad_domain }}){% else %}benutzer@domäne oder DOMÄNE\benutzer{% endif %} und das Windows-Passwort.</p>{% endif %}
+    <label>Passwort
+      <input type="password" name="password" autocomplete="current-password" required maxlength="1024"{% if error %} aria-invalid="true" aria-describedby="login-error"{% endif %}>
+    </label>
+    <button type="submit" class="button primary">Anmelden</button>
+  </form>
+</section>
+{% endblock %}
+{# Seit 3.1.0: Fußzeile wie auf den übrigen Seiten, aber nur mit dem, was ein Admin freigibt:
+   Version (LOGIN_SHOW_VERSION), Umgebung und der Link auf die offene Seite „Hinweise“. Allein der
+   Name stünde doppelt da, er steht schon in der Kopfzeile. Kein Link auf „Info“, die Seite
+   verlangt eine Anmeldung. #}
+{% block footer %}
+{% set parts = [] %}
+{% if login_show_version %}{% set _ = parts.append(portal_title ~ " · Version " ~ portal_version) %}{% endif %}
+{% if portal_environment %}{% set _ = parts.append("Umgebung: " ~ portal_environment) %}{% endif %}
+{% if parts or portal_about %}<footer class="portal-footer">{{ parts|join(" · ") }}{% if portal_about %}{% if parts %} · {% endif %}<a href="/about">Hinweise</a>{% endif %}</footer>{% endif %}
+{% endblock %}

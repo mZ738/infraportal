@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{% if job.kind == kind_scan %}SCCM-Neuabfrage{% elif job.kind == kind_cert %}Zertifikat-Rollout{% else %}Installation{% endif %} {{ job.id }}{% endblock %}
+{% block head_extra %}{% if job.running %}<meta http-equiv="refresh" content="{{ 60 if job.planned else 5 }}">{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/jobs">← Zu den Installationen</a></p>
+<section class="card narrow">
+  <h1>{% if job.kind == kind_scan %}SCCM neu abfragen{% elif job.kind == kind_cert %}Zertifikat {{ job.file_name }}{% else %}{{ job.product }} {{ job.version }}{% endif %} auf {{ job.system }}</h1>
+  <p role="status">{% if job.state == 'queued' and job.planned %}<span class="pill">wartet</span> Start frühestens {{ job.planned|localdt }} ({{ schedule_titles.get(job.schedule, job.schedule) }}). Das Passwort liegt bis dahin nur im Speicher des Portals; ein Neustart des Portals verwirft den Auftrag. Die Seite lädt jede Minute neu.{% elif job.state == 'queued' %}<span class="pill">wartet</span> Ein anderer Server desselben Starts ist noch an der Reihe. Die Seite lädt alle fünf Sekunden neu.{% elif job.running %}<span class="pill">läuft</span> Die Seite lädt alle fünf Sekunden neu.{% elif job.state == 'skipped' %}<span class="pill">nicht gestartet</span>{% elif job.state == 'failed' %}<span class="pill">fehlgeschlagen</span>{% elif job.state == 'started' %}<span class="pill">angestoßen</span> Der Client des Servers arbeitet weiter oder wartet selbst. Ob das Update installiert ist, zeigt die nächste volle Abfrage des Servers unter „Bereitgestellte Updates“.{% elif job.state == 'reboot' %}<span class="pill">Neustart ausstehend</span> Die Installation ist abgeschlossen; der Server meldet, dass ein Neustart nötig ist.{% else %}<strong>installiert</strong>{% endif %}</p>
+  <dl class="details">
+    <dt>Ergebnis</dt><dd>{{ job.message or '—' }}</dd>
+    {% if job.kind == kind_update %}
+    <dt>Update</dt><dd class="break">{{ job.file_name or '—' }}</dd>
+    <dt>Weg</dt><dd>{{ kind_titles.get(job.kind, job.kind) }}</dd>
+    <dt>Neustart</dt><dd>{{ job.arguments or 'nicht durch das Portal' }}</dd>
+    {% elif job.kind == kind_scan %}
+    <dt>Aktion</dt><dd>{{ job.file_name }}</dd>
+    <dt>Weg</dt><dd>{{ kind_titles.get(job.kind, job.kind) }}</dd>
+    <dt>Anlass</dt><dd>{% if job.version %}<span class="mono">{{ job.version }}</span>{% else %}—{% endif %}</dd>
+    {% elif job.kind == kind_cert %}
+    <dt>Zertifikat</dt><dd class="break">{{ job.file_name or '—' }} <span class="muted small">Fingerabdruck beginnt mit <span class="mono">{{ job.version }}</span></span></dd>
+    <dt>Weg</dt><dd>{{ kind_titles.get(job.kind, job.kind) }}</dd>
+    <dt>Altes Zertifikat</dt><dd>{{ 'wird entfernt, wenn es frei ist' if 'altes Zertifikat entfernen' in job.arguments else 'bleibt auf dem Server' }}</dd>
+    <dt>Sites</dt><dd>{{ 'werden nach dem Umstellen neu gestartet' if 'Sites neu starten' in job.arguments else 'kein Neustart' }}</dd>
+    {% else %}
+    <dt>Version vorher</dt><dd>{{ job.version_before or 'nicht gefunden' }}</dd>
+    <dt>Version danach</dt><dd>{% if job.running %}—{% else %}{{ job.version_after or 'nicht gefunden' }}{% endif %}</dd>
+    <dt>Datei</dt><dd class="mono break">{{ job.file_name }} <span class="muted small">{{ kind_titles.get(job.kind, job.kind) }}</span></dd>
+    <dt>Parameter</dt><dd class="mono break small">{{ job.arguments or '—' }}</dd>
+    {% endif %}
+    <dt>Gestartet von</dt><dd>{{ job.actor|person }} <span class="muted small">mit dem Konto {{ job.account }}</span></dd>
+    <dt>Zeitpunkt</dt><dd>{{ schedule_titles.get(job.schedule, job.schedule) }}{% if job.not_before %} <span class="muted small">frühestens {{ job.not_before|localdt }}</span>{% endif %}</dd>
+    <dt>{% if job.state == 'queued' %}Angelegt{% else %}Beginn{% endif %}</dt><dd>{{ job.started_at|localdt }}</dd>
+    <dt>Ende</dt><dd>{% if job.finished_at %}{{ job.finished_at|localdt }}{% else %}—{% endif %}</dd>
+  </dl>
+  {% if job.kind not in (kind_update, kind_scan, kind_cert) and not job.running and job.state not in ('failed', 'skipped') and not job.version_after %}
+  <p class="muted small">Die Version danach steht erst fest, wenn der Server neu abgefragt wurde (Inventarisierung durch das Portal) und das Produkt einer installierten Anwendung zugeordnet ist.</p>
+  {% endif %}
+  {% if job.state == 'queued' and may_install %}
+  <form method="post" action="{{ prefix }}/jobs/{{ job.id }}/cancel" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" name="scope" value="job" class="button danger">Diesen Auftrag abbrechen</button>
+    {% if together > 1 %}<button type="submit" name="scope" value="batch" class="button danger">Alle wartenden dieses Starts abbrechen</button>{% endif %}
+  </form>
+  {% endif %}
+  <div class="actions">
+    {% if together > 1 %}<a class="button" href="{{ prefix }}/jobs?batch={{ job.batch_id }}">Alle {{ together }} Server dieses Starts</a>{% endif %}
+    {% if job.kind == kind_update and systems_link %}<a class="button cross-link" href="{{ systems_prefix }}/patch-search?q={{ job.product|urlencode }}">Zur Patch-Suche</a>{% endif %}
+    {% if job.kind == kind_scan and job.version and systems_link %}<a class="button cross-link" href="{{ systems_prefix }}/patch-search?q={{ job.version|urlencode }}">Zur Patch-Suche</a>{% endif %}
+    {% if job.product_id %}<a class="button" href="{{ prefix }}/products/{{ job.product_id }}">Zum Produkt</a>{% endif %}
+    {% if systems_link and job.system_id %}<a class="button cross-link" href="{{ systems_prefix }}/systems/{{ job.system_id }}">Zum Server</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

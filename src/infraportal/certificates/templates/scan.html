@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{% if errors and not rows %}Fehler: {% endif %}Liste scannen{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/monitoring">← Überwachung</a></p>
+
+<section class="card">
+  <h1>Liste scannen</h1>
+  <p class="muted">Prüft jede Adresse einmal: welches Zertifikat sie ausliefert und ob es im Inventar steht. Gespeichert wird dabei nichts. Aus dem Ergebnis lassen sich Überwachungsziele anlegen oder Zertifikate ins Inventar übernehmen.</p>
+  {% if errors %}
+  <div class="flash {{ 'error' if not rows else 'info' }}" role="alert">
+    <p>{{ 'Nicht gescannt:' if not rows else 'Übersprungen:' }}</p>
+    <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <form method="post" action="{{ prefix }}/monitoring/scan" class="write-only">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-addresses">Adressen, je Zeile eine (auch durch Komma oder Leerzeichen getrennt)
+      <textarea id="field-addresses" name="addresses" rows="8" maxlength="{{ max_chars }}" required class="mono" placeholder="web01.firma.example&#10;app01.firma.example:8443&#10;10.0.0.15:636&#10;[fd00::15]:443">{{ text }}</textarea>
+    </label>
+    <p class="muted small">Ohne Port gilt 443. Höchstens {{ max_scan }} Adressen, je Adresse höchstens 5 Sekunden. Geprüft werden nur private Netze ohne Loopback{% if config.extra_networks %} und <span class="mono">{{ config.extra_networks|join(', ') }}</span>{% endif %}, wie bei der Überwachung.</p>
+    <div class="actions"><button type="submit" class="button primary">Scannen</button></div>
+  </form>
+</section>
+
+{% if rows %}
+{% set ok_rows = rows|selectattr('ok')|list %}
+<section class="card">
+  <h2>Ergebnis ({{ rows|length }})</h2>
+  <p class="muted small">erreichbar: {{ ok_rows|length }} · davon im Inventar: {{ ok_rows|selectattr('certificate_id')|list|length }} · schon überwacht: {{ rows|selectattr('monitored')|list|length }}</p>
+  <form method="post" action="{{ prefix }}/monitoring/scan/apply">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="addresses" value="{{ text }}">
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Ergebnis des Scans</caption>
+      <thead><tr><th class="write-only"><span class="visually-hidden">Auswahl</span></th><th>Adresse</th><th>Ergebnis</th><th>Zertifikat</th><th>Gültig bis</th><th>Inventar</th><th>Überwacht</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td data-label="Auswahl" class="write-only"><div><input type="checkbox" name="endpoint" value="{{ row.entry.endpoint }}" id="pick-{{ loop.index }}"{% if row.monitored and row.certificate_id %} disabled{% endif %}><label for="pick-{{ loop.index }}" class="visually-hidden">{{ row.entry.endpoint }}</label></div></td>
+          <td data-label="Adresse" class="mono break"><div>{{ row.entry.endpoint }}{% if row.address and row.address != row.entry.host %}<br><span class="muted small">{{ row.address }}</span>{% endif %}</div></td>
+          <td data-label="Ergebnis" class="nowrap"><div>{% if row.ok %}<span class="badge ok">erreichbar</span>{% elif row.result == 'blocked' %}<span class="badge archived">nicht erlaubt</span>{% else %}<span class="badge critical">nicht erreichbar</span>{% endif %}{% if row.error %}<br><span class="muted small">{{ row.error }}</span>{% endif %}</div></td>
+          <td data-label="Zertifikat" class="break"><div>{% if row.ok %}{{ row.subject }}{% else %}—{% endif %}</div></td>
+          <td data-label="Gültig bis" class="nowrap"><div>{% if row.not_after %}{{ row.not_after|localdt }}<br><span class="muted small">{{ days_until(row.not_after) }} Tage</span>{% else %}—{% endif %}</div></td>
+          <td data-label="Inventar"><div>{% if row.certificate_id %}<a href="{{ prefix }}/certificates/{{ row.certificate_id }}">Nr. {{ row.certificate_id }}</a>{% elif row.ok %}<span class="badge warning">fehlt</span>{% else %}—{% endif %}</div></td>
+          <td data-label="Überwacht"><div>{{ 'ja' if row.monitored else 'nein' }}</div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="actions write-only">
+      <button type="submit" name="action" value="watch" class="button">Als Überwachungsziele anlegen</button>
+      <button type="submit" name="action" value="import" class="button primary">Ins Inventar übernehmen …</button>
+    </div>
+    <p class="muted small write-only">„Ins Inventar übernehmen“ prüft die angekreuzten Adressen noch einmal und öffnet für jedes Zertifikat, das noch fehlt, den Prüfdialog wie beim Hochladen. Schon vorhandene und nicht erreichbare Adressen überspringt es.</p>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

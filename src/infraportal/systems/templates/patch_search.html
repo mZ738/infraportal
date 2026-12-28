@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Patches je Patch{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% block content %}
+{% with tab = "patch" %}{% include "_patch_tabs.html" %}{% endwith %}
+<section class="card">
+  <h2>Patch suchen</h2>
+  <p class="muted">Auf welchen Servern ist ein Patch installiert, und wo fehlt er. Gesucht wird nach der Nummer des Artikels (z. B. <span class="mono">KB5143580</span>) oder nach einem Teil des Titels. Quelle ist die Bewertung des Clients des Configuration Manager (SCCM) auf jedem Server, ohne Client die Liste von Windows.</p>
+  <form method="get" action="{{ prefix }}/patch-search" class="toolbar">
+    <input type="search" name="q" value="{{ query }}" placeholder="KB-Nummer oder Titel" maxlength="200" aria-label="KB-Nummer oder Titel des Patches">
+    <button type="submit" class="button primary">Suchen</button>
+    {% if query %}<a class="button" href="{{ prefix }}/patch-search">Zurücksetzen</a>{% endif %}
+  </form>
+  {% if article %}
+  <h2><span class="mono">{{ kb }}</span>{% if patch_title %} <span class="muted">{{ patch_title }}</span>{% endif %}</h2>
+  {% if total %}
+  <nav class="toolbar" aria-label="Filter nach Stand">
+    <a class="button"{% if not status %} aria-current="page"{% endif %} href="{{ prefix }}/patch-search?q={{ query|urlencode }}">Alle ({{ total }})</a>
+    {% for name in statuses %}{% if counts[name] or status == name %}
+    <a class="button"{% if status == name %} aria-current="page"{% endif %} href="{{ prefix }}/patch-search?q={{ query|urlencode }}&amp;status={{ name }}">{{ status_titles[name][:1]|upper }}{{ status_titles[name][1:] }} ({{ counts[name] }})</a>
+    {% endif %}{% endfor %}
+    <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
+    {% if installable %}<a class="button cross-link" href="/{{ software_app }}/patches/{{ article|urlencode }}/install">Installieren, wo bereitgestellt ({{ installable }})</a>{% endif %}
+    {% if rescan and rescannable %}<a class="button cross-link" href="/{{ software_app }}/sccm-scan?article={{ article|urlencode }}">SCCM neu abfragen, wo er fehlt ({{ rescannable }})</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Stand des Patches je Server</caption>
+    <thead><tr><th>Server</th><th>Build</th><th>Stand</th><th>Quelle</th><th>Installiert am</th><th class="hide-lt-1050">Bewertet am</th><th>Bereitstellung</th>{% if rescan %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Server"><a href="{{ prefix }}/systems/{{ row.system_id }}">{{ row.system }}</a></td>
+        <td data-label="Build" class="mono">{{ row.build or '—' }}</td>
+        <td data-label="Stand">{% if row.status == "missing" %}<span class="pill">{{ row.status_title }}</span>{% elif row.status in ("not_found", "no_data") %}<span class="muted">{{ row.status_title }}</span>{% else %}{{ row.status_title }}{% endif %}</td>
+        <td data-label="Quelle">{{ row.source_title or '—' }}</td>
+        <td data-label="Installiert am">{{ row.installed_on or '—' }}</td>
+        <td data-label="Bewertet am" class="hide-lt-1050">{% if row.scanned_at %}{{ row.scanned_at|localdt }}{% else %}—{% endif %}</td>
+        <td data-label="Bereitstellung">{% if row.deployed %}<span><a href="{{ prefix }}/systems/{{ row.system_id }}#updates">bereitgestellt</a>, {{ row.deployed }}</span>{% else %}—{% endif %}</td>
+        {% if rescan %}<td>{% if row.status in ("missing", "not_found") %}<a class="button small cross-link" href="/{{ software_app }}/sccm-scan?article={{ article|urlencode }}&amp;system={{ row.system_id }}">SCCM neu abfragen<span class="visually-hidden"> auf {{ row.system }}</span></a>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">{{ range_text(page, "Server") }}</p>
+  {{ pager(page, page_url, "Seiten der Server", prefix ~ "/patch-search") }}
+  {% elif status %}
+  <p class="empty">Kein Server mit diesem Stand. <a href="{{ prefix }}/patch-search?q={{ query|urlencode }}">Alle zeigen</a></p>
+  {% else %}
+  <p class="muted">Kein Windows-Server hat Daten gemeldet.</p>
+  {% endif %}
+  <p class="muted small">„Fehlt“: Der letzte Scan des Clients bewertet den Patch an diesem Server als fehlend. „Nicht gefunden“ ist nicht „fehlt“: Der Server meldet seine Patches, nennt diesen aber nicht – ein kumulatives Update ersetzt seine Vorgänger, und der Client bewertet nur, was sein Katalog für den Server kennt; der Build mit Revision daneben hilft beim Einordnen. „Keine Daten“: Der Server meldet weder die Bewertung des Clients noch die Liste von Windows (kein Client, fehlende Rechte oder noch keine volle Abfrage seit 3.59.0). Das Datum der Installation kennt nur die Liste von Windows. Stand je Server: die letzte volle Abfrage.{% if installable %} „Installieren“ beauftragt den Client des Configuration Manager auf den Servern, denen der Patch bereitgestellt ist; ohne Bereitstellung kann das Portal ihn nicht installieren.{% endif %}</p>
+  {% elif summaries %}
+  <p class="muted small">{{ summaries|length }} Patches passen zu „{{ query }}“{% if summaries|length >= 200 %} (nur die ersten 200){% endif %}. Ein Patch öffnet die Server dazu.</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Patches, die zur Suche passen</caption>
+    <thead><tr><th>Patch</th><th>Titel</th><th class="num">Installiert auf</th><th class="num">Fehlt auf</th></tr></thead>
+    <tbody>
+    {% for patch in summaries %}
+      <tr>
+        <td data-label="Patch" class="mono"><a href="{{ prefix }}/patch-search?q={{ patch.kb|urlencode }}">{{ patch.kb }}</a></td>
+        <td data-label="Titel">{{ patch.title or '—' }}</td>
+        <td data-label="Installiert auf" class="num">{{ patch.installed }}</td>
+        <td data-label="Fehlt auf" class="num">{% if patch.missing %}<span class="pill">{{ patch.missing }}</span>{% else %}0{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif query %}
+  <p class="muted">Kein Server meldet einen Patch, der zur Suche passt.</p>
+  {% elif overview_total %}
+  <h2>Was die Server melden</h2>
+  <nav class="toolbar" aria-label="Auswahl der Patches">
+    {% for name in scopes %}
+    <a class="button"{% if scope == name %} aria-current="page"{% endif %} href="{{ prefix }}/patch-search{% if name != 'missing' %}?show={{ name }}{% endif %}">{{ scope_titles[name] }} ({{ scope_counts[name] }})</a>
+    {% endfor %}
+    <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
+  </nav>
+  {% if overview %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Patches, die die Server melden</caption>
+    <thead><tr><th>Patch</th><th>Titel</th><th class="num">Fehlt auf</th><th class="num">Bereitgestellt auf</th><th class="num">Installiert auf</th></tr></thead>
+    <tbody>
+    {% for patch in overview %}
+      <tr>
+        <td data-label="Patch" class="mono"><a href="{{ prefix }}/patch-search?q={{ patch.kb|urlencode }}">{{ patch.kb }}</a></td>
+        <td data-label="Titel">{{ patch.title or '—' }}</td>
+        <td data-label="Fehlt auf" class="num">{% if patch.missing %}<span class="pill">{{ patch.missing }}</span>{% else %}0{% endif %}</td>
+        <td data-label="Bereitgestellt auf" class="num">{{ patch.deployed }}</td>
+        <td data-label="Installiert auf" class="num">{{ patch.installed }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">{{ range_text(page, "Patches") }}</p>
+  {{ pager(page, page_url, "Seiten der Patches", prefix ~ "/patch-search") }}
+  {% else %}
+  <p class="empty">Kein Patch in dieser Auswahl. <a href="{{ prefix }}/patch-search?show=all">Alle gemeldeten zeigen</a></p>
+  {% endif %}
+  <p class="muted small">Die Zahlen nennen Server. „Fehlt“ kommt aus dem letzten Scan des SCCM-Clients, „bereitgestellt“ aus seiner Liste der zugewiesenen, noch offenen Updates; Stand ist die letzte volle Abfrage je Server. Ein Patch öffnet die Server dazu.</p>
+  {% else %}
+  <p class="muted">Noch hat kein Windows-Server Patches gemeldet.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{% if result and result[0] == "error" %}Fehler: {% endif %}Namen bereinigen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Namen bereinigen</h1>
+  <p>Seit Version 1.33.0 ist der Name eines Servers der vollständige Name (FQDN). Diese Server tragen noch einen älteren Namen. Der Vorschlag kommt aus der letzten Meldung des Servers{% if dns %} oder aus dem DNS{% endif %}. Gibt es den neuen Namen schon als Server, werden beide zu einem.</p>
+  {% if result %}<p class="flash {{ result[0] }}" role="{{ 'alert' if result[0] == 'error' else 'status' }}">{{ result[1] }}</p>{% endif %}
+  {% if rows %}
+  <div class="actions">
+    {% if not dns %}<a class="button" href="{{ prefix }}/names?dns=1">Vorschläge auch im DNS suchen</a>{% endif %}
+    {% if proposals %}
+    <form method="post" action="{{ prefix }}/names/apply">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="dns" value="{{ '1' if dns else '' }}">
+      <button type="submit" class="button">Alle {{ proposals }} Vorschläge übernehmen</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Server mit unvollständigem Namen</caption>
+    <thead><tr><th>Bisheriger Name</th><th>Herkunft</th><th>Daten</th><th>Neuer Name</th></tr></thead>
+    <tbody>
+    {% for system, proposal in rows %}
+      <tr>
+        <td data-label="Bisheriger Name"><a href="{{ prefix }}/systems/{{ system.id }}">{{ system.name }}</a></td>
+        <td data-label="Herkunft">{{ system.origin_title }}</td>
+        <td data-label="Daten">{% if system.has_report %}{{ system.os_label }}{% else %}<span class="muted">keine</span>{% endif %}</td>
+        <td data-label="Neuer Name">
+          <form method="post" action="{{ prefix }}/systems/{{ system.id }}/rename" class="toolbar">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="back" value="names">
+            <input type="text" name="name" value="{{ proposal }}" maxlength="253" required autocomplete="off" spellcheck="false" placeholder="server01.example.org" aria-label="Neuer Name für {{ system.name }}">
+            <button type="submit" class="button">Übernehmen</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Alle Server tragen einen vollständigen Namen.</p>
+  {% endif %}
+</section>
+{% endblock %}

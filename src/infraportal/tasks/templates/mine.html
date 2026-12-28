@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_notice.html" import notify_notice with context %}
+{% from "_icons.html" import app_icon %}
+{% block title %}{{ "Meine Tickets" if content == "tickets" else "Meine Aufgaben und Tickets" if content == "beides" else "Meine Aufgaben" }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+{#- Was die Seite zeigt, wählt jeder oben selbst: Aufgaben, die eigenen
+    Tickets aus Azure DevOps oder beides in einer Ansicht. Die Tickets folgen der Darstellung
+    der Seite (Liste oder Kanban); gelesen werden sie mit dem eigenen Zugriffstoken. -#}
+{#- Fälligkeit und Marke eines Tickets: immer mit Wort, die Farbe verstärkt nur. -#}
+{% macro own_due(row) -%}
+{%- if row.days_overdue -%}<span class="due overdue"><strong>überfällig</strong> seit {{ row.days_overdue }} {{ "Tag" if row.days_overdue == 1 else "Tagen" }} ({{ row.ticket.due|day }})</span>
+{%- elif row.due_key == "today" -%}<span class="due today"><strong>heute fällig</strong></span>
+{%- elif row.ticket.due -%}<span class="due">fällig {{ row.ticket.due|day }}</span>
+{%- endif -%}
+{%- endmacro %}
+{% macro own_stale(row) -%}
+{%- if row.stale %} <span class="pill stale">liegengeblieben, {{ row.days_inactive }} {{ "Tag" if row.days_inactive == 1 else "Tage" }} ohne Änderung</span>{% endif -%}
+{%- endmacro %}
+{#- Art einer Zeile oder Karte, wo beides zusammensteht: Symbol und Wort. -#}
+{% macro kind(app, word) -%}
+<span class="kind kind-{{ app }}">{{ app_icon(app) }}{{ word }}</span>
+{%- endmacro %}
+{#- Karte eines Tickets: nur lesend, kein data-task und kein data-movable (board.js zieht sie
+    nicht). mixed: auf dem Board der Aufgaben, dann mit Art und echtem Status. -#}
+{% macro ticket_card(row, mixed=false) -%}
+<article class="task-card ticket-card{% if row.days_overdue %} late{% endif %}" data-kind="ticket">
+  <p class="task-title"><a href="{{ row.ticket.url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen">{{ row.ticket.title or "—" }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a> <span class="task-no">#{{ row.ticket.id }}</span></p>
+  <p class="task-meta">{% if mixed %}{{ kind("tickets", "Ticket") }}<span>Status: {{ row.ticket.state or "—" }}</span>{% endif %}<span>Priorität: {{ row.ticket.priority or "—" }}</span>{{ own_due(row) or "<span>ohne Datum</span>"|safe }}{{ own_stale(row) }}</p>
+</article>
+{%- endmacro %}
+<h1>{{ "Meine Tickets" if content == "tickets" else "Meine Aufgaben und Tickets" if content == "beides" else "Meine Aufgaben" }} <span class="muted">({{ total }})</span></h1>
+{{ notify_notice() }}
+<div class="toolbar">
+  <span class="view-switch" role="group" aria-label="Darstellung">
+    <a class="button" href="{{ prefix }}/"{% if view == "liste" %} aria-current="page"{% endif %}>Liste</a>
+    <a class="button" href="{{ prefix }}/?view=kanban"{% if view == "kanban" %} aria-current="page"{% endif %}>Kanban</a>
+  </span>
+{#- Nur mit Anbindung an Azure DevOps. Drei Knöpfe eines Formulars, ohne Skript; die Wahl gilt
+    je Benutzer und steht in der Datenbank (options.py). -#}
+{% if own_available %}
+<form method="post" action="{{ prefix }}/content" class="content-switch keep-writable">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="back" value="{{ here }}">
+  <span class="view-switch" role="group" aria-label="Inhalt">
+    {% for key, label in contents.items() %}<button type="submit" class="button" name="content" value="{{ key }}" aria-pressed="{{ "true" if key == content else "false" }}">{{ label }}</button>
+    {% endfor %}
+  </span>
+</form>
+{% endif %}
+</div>
+{#- Meldungen zu den Tickets: oben, damit sie nicht unter einer langen Liste verschwinden. -#}
+{% if own %}
+{% if own.problem == "token" %}
+<p class="flash warning own-note" role="status">Du hast kein eigenes Zugriffstoken für Azure DevOps hinterlegt. Ohne Token kann das Portal deine Tickets nicht lesen. <a href="/account#devops">Konto → Azure DevOps</a></p>
+{% elif own.problem == "rejected" %}
+<p class="flash error own-note" role="status">Azure DevOps hat dein Zugriffstoken nicht angenommen{% if own.status %} (HTTP {{ own.status }}){% endif %}. Bitte prüfe es oder trage es neu ein: <a href="/account#devops">Konto → Azure DevOps</a></p>
+{% elif own.problem %}
+<p class="flash error own-note" role="status">Deine Tickets ließen sich gerade nicht aus Azure DevOps lesen{% if own.status %} (HTTP {{ own.status }}){% endif %}. Das Portal versucht es in etwa einer Minute erneut{% if content == "beides" %}; deine Aufgaben sind davon nicht betroffen{% endif %}.</p>
+{% elif not own.tickets %}
+<p class="muted own-note">Dir ist in Azure DevOps kein offenes Ticket zugewiesen.</p>
+{% elif own.no_due == "unset" %}
+<p class="muted small own-note own-no-due">In der Anbindung an Azure DevOps ist kein Feld für die Fälligkeit eingestellt. Deshalb trägt kein Ticket ein Datum{% if view != "kanban" %}, und alle Tickets stehen unter „Ohne Datum“{% endif %}.</p>
+{% elif own.no_due %}
+<p class="muted small own-note own-no-due">Das Feld für die Fälligkeit, das in der Anbindung eingestellt ist, gibt es in Azure DevOps nicht. Deshalb trägt kein Ticket ein Datum{% if view != "kanban" %}, und alle Tickets stehen unter „Ohne Datum“{% endif %}.</p>
+{% endif %}
+{% endif %}
+{% if view == "kanban" and content == "tickets" %}
+{#- Nur Tickets: je Status in Azure DevOps eine Spalte. Nur lesend, deshalb kein data-board und
+    kein Skript: Keine Karte lässt sich ziehen. -#}
+{% if tickets.rows %}
+<p class="muted small">Deine offenen Tickets aus Azure DevOps nach ihrem Status dort. Nur Anzeige: Die Karten lassen sich nicht verschieben, der Titel öffnet das Ticket in Azure DevOps.</p>
+<div class="kanban own-board">
+  {% for lane in tickets.lanes %}
+  <section class="lane" aria-labelledby="own-lane-{{ lane.key }}">
+    <h2 id="own-lane-{{ lane.key }}">{{ lane.title }} <span class="muted">({{ lane.rows|length }})</span></h2>
+    {% for row in lane.rows %}{{ ticket_card(row) }}{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% elif view == "kanban" %}
+{#- Seit 3.63.0: dieselben Spalten und Karten wie im Kanban des Sachgebiets, nur die eigenen
+    Aufgaben aus allen sichtbaren Sachgebieten. Ziehen ändert den Status (static/board.js).
+    Mit der Wahl „Beides“ stehen die Tickets in denselben Spalten (TASKS_TICKET_STATES), hinter
+    den Aufgaben; ihre Karten zieht board.js nicht, die Zähler zählen beide Arten. -#}
+<p class="muted small">Deine Aufgaben aus allen {{ TERM.dative }} nach Status. Erledigte stehen {{ archive_days }} Tage in der Spalte „{{ done_title }}“, danach im <a href="{{ prefix }}/archive">Archiv</a>.{% if content == "beides" and tickets.rows %} Deine Tickets aus Azure DevOps stehen in der Spalte, die zu ihrem Status dort passt; der echte Status steht auf der Karte. Tickets lassen sich hier nicht verschieben.{% endif %}</p>
+<div class="board" data-board data-csrf="{{ csrf_token }}" data-back="{{ here }}" data-prefix="{{ prefix }}">
+<p class="muted small drag-hint" hidden>{{ "Karten von Aufgaben" if content == "beides" else "Karten" }} lassen sich mit der Maus in eine andere Spalte ziehen. Mit der Tastatur geht dasselbe über „Ändern“ an der Karte.</p>
+<p id="board-live" class="board-live" role="status" aria-live="polite"></p>
+<div class="kanban">
+  {% for status, title in status_titles.items() %}
+  {% set lane_tickets = ticket_columns.get(status, []) %}
+  <section class="lane" aria-labelledby="lane-{{ status }}" data-status="{{ status }}" data-status-title="{{ title }}">
+    <h2 id="lane-{{ status }}">{{ title }} <span class="muted">(<span data-count>{{ columns[status]|length + lane_tickets|length }}</span>)</span></h2>
+    {% for task in columns[status] %}{{ tx.card(task, here, [], show_person=false, show_team=true, assign=false) }}{% endfor %}
+    {% for row in lane_tickets %}{{ ticket_card(row, mixed=true) }}{% endfor %}
+    {% if not columns[status] and not lane_tickets %}<p class="muted small empty-lane">keine</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+</div>
+<script src="{{ prefix }}/static/board.js{{ ("?v=" ~ portal_nav.asset_version) if portal_nav else "" }}" defer></script>
+{% elif content == "tickets" %}
+{#- Nur Tickets, als Liste: Gruppen nach Fälligkeit wie bei den Aufgaben, leere fehlen. -#}
+{% for group in tickets.groups %}
+<section class="due-group group-{{ group.key }}" aria-labelledby="group-{{ group.key }}">
+  <h2 id="group-{{ group.key }}">{{ group.title }} <span class="muted">({{ group.rows|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data own-tickets">
+    <caption class="visually-hidden">{{ group.title }}: meine offenen Tickets in Azure DevOps</caption>
+    <thead><tr><th>Nummer</th><th>Titel</th><th>Fällig</th><th>Status</th><th>Priorität</th></tr></thead>
+    <tbody>
+    {% for row in group.rows %}
+      <tr>
+        <td data-label="Nummer"><a href="{{ row.ticket.url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen">#{{ row.ticket.id }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a></td>
+        <td data-label="Titel" class="title"><a href="{{ row.ticket.url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen">{{ row.ticket.title or "—" }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{{ own_stale(row) }}</td>
+        <td data-label="Fällig">{{ own_due(row) or "—" }}</td>
+        <td data-label="Status">{{ row.ticket.state or "—" }}</td>
+        <td data-label="Priorität">{{ row.ticket.priority or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% elif content == "beides" %}
+{#- Beides, als Liste: eine Tabelle je Gruppe, Aufgaben und Tickets gemischt nach Datum. Die
+    Spalte „Art“ sagt mit Symbol und Wort, was die Zeile ist. Aufgaben behalten ihr Formular
+    für den Status; was nur Aufgaben haben, ist bei Tickets „—“. -#}
+{% if not task_total %}
+<section class="card"><p>Du bist für keine offene Aufgabe verantwortlich.{% if can_write %} <a href="{{ prefix }}/board">Zum {{ TERM.one }}</a> oder <a href="{{ prefix }}/new">Aufgabe anlegen</a>.{% endif %}</p></section>
+{% endif %}
+{% for group in mixed %}
+<section class="due-group group-{{ group.key }}" aria-labelledby="group-{{ group.key }}">
+  <h2 id="group-{{ group.key }}">{{ group.title }} <span class="muted">({{ group.entries|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data mine mixed">
+    <caption class="visually-hidden">{{ group.title }}: meine Aufgaben und meine offenen Tickets in Azure DevOps</caption>
+    <thead><tr><th>Art</th><th>Titel</th><th>Fällig</th><th>Status</th><th>Priorität</th><th>{{ TERM.one }}</th><th>Mandant</th><th>Fortschritt</th></tr></thead>
+    <tbody>
+    {% for entry in group.entries %}
+    {% if entry.task %}{% set task = entry.task %}
+      <tr{% if task.blocked %} class="blocked"{% endif %}>
+        <td data-label="Art">{{ kind("tasks", "Aufgabe") }}</td>
+        <td data-label="Titel" class="title"><div><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }}{% if task.status == "wartet" and task.waiting_for %} <span class="muted small">wartet auf: {{ task.waiting_for }}</span>{% endif %}{{ tx.blocked_line(task, "span") }}</div></td>
+        <td data-label="Fällig">{{ tx.due(task) or "—" }} {{ tx.recurs(task) }}</td>
+        <td data-label="Status">{{ tx.status_form(task, here) }}</td>
+        <td data-label="Priorität">{% if task.high %}<span class="pill prio">hoch</span>{% else %}—{% endif %}</td>
+        <td data-label="{{ TERM.one }}">{{ task.team }}</td>
+        <td data-label="Mandant">{{ task.tenants or "—" }}</td>
+        <td data-label="Fortschritt">{{ tx.progress(task) }}{% if task.items_total %} <span class="muted small nowrap" title="Checkliste: {{ task.items_done }} von {{ task.items_total }} erledigt">({{ task.items_done }}/{{ task.items_total }})</span>{% endif %}</td>
+      </tr>
+    {% else %}{% set row = entry.row %}
+      <tr>
+        <td data-label="Art">{{ kind("tickets", "Ticket") }}</td>
+        <td data-label="Titel" class="title"><a href="{{ row.ticket.url }}" target="_blank" rel="noopener noreferrer" title="In Azure DevOps öffnen">{{ row.ticket.title or "—" }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a> <span class="task-no">#{{ row.ticket.id }}</span>{{ own_stale(row) }}</td>
+        <td data-label="Fällig">{{ own_due(row) or "—" }}</td>
+        <td data-label="Status">{{ row.ticket.state or "—" }}</td>
+        <td data-label="Priorität">{{ row.ticket.priority or "—" }}</td>
+        <td data-label="{{ TERM.one }}">—</td>
+        <td data-label="Mandant">—</td>
+        <td data-label="Fortschritt">—</td>
+      </tr>
+    {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% else %}
+{% if not task_total %}
+<section class="card"><p>Du bist für keine offene Aufgabe verantwortlich.{% if can_write %} <a href="{{ prefix }}/board">Zum {{ TERM.one }}</a> oder <a href="{{ prefix }}/new">Aufgabe anlegen</a>.{% endif %}</p></section>
+{% endif %}
+{% for group in groups if group.tasks %}
+<section class="due-group group-{{ group.key }}" aria-labelledby="group-{{ group.key }}">
+  <h2 id="group-{{ group.key }}">{{ group.title }} <span class="muted">({{ group.tasks|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data mine">
+    <caption class="visually-hidden">{{ group.title }}: meine Aufgaben</caption>
+    <thead><tr><th>Aufgabe</th><th>Fällig</th><th>{{ TERM.one }}</th><th>Mandant</th><th>Fortschritt</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for task in group.tasks %}
+      <tr{% if task.blocked %} class="blocked"{% endif %}>
+        <td data-label="Aufgabe"><div><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }}{% if task.high %} <span class="pill prio">Priorität hoch</span>{% endif %}{% if task.status == "wartet" and task.waiting_for %} <span class="muted small">wartet auf: {{ task.waiting_for }}</span>{% endif %}{{ tx.blocked_line(task, "span") }}</div></td>
+        <td data-label="Fällig">{{ tx.due(task) or "—" }} {{ tx.recurs(task) }}</td>
+        <td data-label="{{ TERM.one }}">{{ task.team }}</td>
+        <td data-label="Mandant">{{ task.tenants or "—" }}</td>
+        <td data-label="Fortschritt">{{ tx.progress(task) }}{% if task.items_total %} <span class="muted small nowrap" title="Checkliste: {{ task.items_done }} von {{ task.items_total }} erledigt">({{ task.items_done }}/{{ task.items_total }})</span>{% endif %}</td>
+        <td data-label="Status">{{ tx.status_form(task, here) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+{#- Klein unter Liste oder Board: Begrenzung und Stand der Tickets. -#}
+{% if own and own.read_at %}
+<p class="muted small own-foot">{% if own.more and own.tickets %}Angezeigt sind die ersten {{ own.tickets|length }} von {{ "mehr als " if own.capped else "" }}{{ own.total }} offenen Tickets, nach Fälligkeit, Priorität und letzter Änderung. Alle findest du in Azure DevOps. {% endif %}Tickets: Stand {{ own.read_at|localdt }}. Das Portal liest frühestens nach drei Minuten neu.</p>
+{% endif %}
+{#- Eigener Abschnitt, klar getrennt von den eigenen Aufgaben. Mit der
+    Wahl „Tickets“ zeigt die Seite nur Tickets. -#}
+{% if contributing and content != "tickets" %}
+<section class="due-group group-contributing" id="ich-wirke-mit" aria-labelledby="group-contributing">
+  <h2 id="group-contributing">Ich wirke mit <span class="muted">({{ contributing|length }})</span></h2>
+  <p class="muted small">Aufgaben anderer, an denen du mitwirkst, nach Fälligkeit. An der Aufgabe kannst du Punkte abhaken, kommentieren und den Fortschritt setzen{% if not can_write %}; den Status ändert die verantwortliche Person{% endif %}.</p>
+  <div class="table-wrap">
+  <table class="data mine">
+    <caption class="visually-hidden">Ich wirke mit: Aufgaben anderer, an denen ich mitwirke</caption>
+    <thead><tr><th>Aufgabe</th><th>Fällig</th><th>Verantwortlich</th><th>{{ TERM.one }}</th><th>Fortschritt</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for task in contributing %}
+      <tr{% if task.blocked %} class="blocked"{% endif %}>
+        <td data-label="Aufgabe"><div><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }}{% if task.high %} <span class="pill prio">Priorität hoch</span>{% endif %}{% if task.status == "wartet" and task.waiting_for %} <span class="muted small">wartet auf: {{ task.waiting_for }}</span>{% endif %}{{ tx.blocked_line(task, "span") }}</div></td>
+        <td data-label="Fällig">{{ tx.due(task) or "—" }} {{ tx.recurs(task) }}</td>
+        <td data-label="Verantwortlich"><div>{{ tx.lead(task, hint=false) }}</div></td>
+        <td data-label="{{ TERM.one }}">{{ task.team }}</td>
+        <td data-label="Fortschritt">{{ tx.progress(task) }}{% if task.items_total %} <span class="muted small nowrap" title="Checkliste: {{ task.items_done }} von {{ task.items_total }} erledigt">({{ task.items_done }}/{{ task.items_total }})</span>{% endif %}</td>
+        <td data-label="Status">{% if can_write %}{{ tx.status_form(task, here, "-mit") }}{% else %}{{ task.status_title }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

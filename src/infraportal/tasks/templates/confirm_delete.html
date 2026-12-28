@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_confirm.html" import delete_actions with context %}
+{% block title %}Löschen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Aufgabe löschen?</h1>
+  <p><strong>{{ task.title }}</strong> {{ tx.number(task.id) }}<br>
+  <span class="muted">{{ TERM.one }} {{ task.team }}</span></p>
+  <p>Die Aufgabe wird mit ihrer Checkliste ({{ task.items_total }} {{ "Punkt" if task.items_total == 1 else "Punkte" }}), ihren Kommentaren ({{ task.comments }}) und ihrem Verlauf gelöscht. Das Änderungsprotokoll behält den Eintrag „Aufgabe löschen“.</p>
+  {{ delete_actions(prefix ~ "/" ~ task.id ~ "/delete", prefix ~ "/" ~ task.id) }}
+</section>
+{% endblock %}

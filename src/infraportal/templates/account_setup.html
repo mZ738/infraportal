@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% from "_form.html" import day_input, error_summary, field_error, invalid %}
+{% from "_icons.html" import app_icon %}
+{#- Einrichtungs-Dialog nach der Anmeldung (seit 4.10.0, web/setup_wizard.py): eine Seite je
+    Schritt, ohne Portalleiste und ohne Skript. Oben „Schritt n von m“ und die Schritte des
+    Laufs, darunter ein Kasten mit dem Schritt, unten Zurück, Später und Weiter. „Später“ und
+    „Zurück“ sind Links: Sie ändern nichts. -#}
+{% block title %}{% if error %}Fehler: {% endif %}Einrichtung: {{ title }} (Schritt {{ number }} von {{ total }}){% endblock %}
+{% block bar_scripts %}{% endblock %}
+{% block portalbar %}<a class="skip-link" href="#inhalt">Zum Inhalt</a>{% endblock %}
+{% block topbar %}
+  <header class="topbar setup-top">
+    <span class="brand">{{ portal_title }}</span>
+    <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="button">Abmelden</button>
+    </form>
+  </header>
+{% endblock %}
+{% block main_class %} class="setup"{% endblock %}
+{% block footer %}{% endblock %}
+{#- Knöpfe unten: mit ``submit`` speichert der Schritt etwas und lässt sich übergehen. -#}
+{% macro actions(submit="") -%}
+<div class="form-actions setup-actions">
+  {% if back_url %}<a class="button setup-back" href="{{ back_url }}">Zurück</a>{% endif %}
+  {% if submit %}
+  <a class="button" href="{{ forward_url }}">Später</a>
+  <button type="submit" class="button primary">{{ submit }} und {{ "fertig" if last else "weiter" }}</button>
+  {% else %}
+  <a class="button primary" href="{{ forward_url }}">{{ "Fertig" if last else "Weiter" }}</a>
+  {% endif %}
+</div>
+{%- endmacro %}
+{% macro hidden() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next_path }}">
+{%- endmacro %}
+{% block content %}
+<nav class="setup-progress" aria-label="Schritte der Einrichtung">
+  <p class="setup-count">Schritt {{ number }} von {{ total }}</p>
+  <ol>
+    {% for item in steps %}
+    <li class="{{ item.state }}"{% if item.state == "current" %} aria-current="step"{% endif %}>
+      {%- if item.state == "done" -%}
+      <a href="{{ item.url }}"><span class="setup-dot" aria-hidden="true">{{ loop.index }}</span><span class="setup-name">{{ item.title }}<span class="visually-hidden"> (erledigt oder übergangen)</span></span></a>
+      {%- else -%}
+      <span class="setup-dot" aria-hidden="true">{{ loop.index }}</span><span class="setup-name">{{ item.title }}</span>
+      {%- endif -%}
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+<section class="card setup-card">
+{% if step == "welcome" %}
+  <h1>Willkommen, {{ user.label }}</h1>
+  <p class="page-lead">Du bist angemeldet als <strong>{{ user.label }}</strong>{% if user.display_name %} (Konto {{ user.username }}){% endif %}, Rolle {{ role_title }}.{% if user.ad_sid %} Dein Konto ist mit deinem AD-Konto verbunden.{% endif %}</p>
+  <h2>Das darfst du</h2>
+  {% if user.is_admin %}
+  <p>Als Admin nutzt du alle Anwendungen und verwaltest Benutzer, Berechtigungen und Einstellungen in der Verwaltung.</p>
+  {% endif %}
+  {% if apps %}
+  <ul class="setup-apps">
+    {% for app in apps %}
+    <li><span class="tile-icon tone-{{ app.id }}">{{ app_icon(app.id) }}</span><span class="setup-app-text"><strong>{{ app.title }}</strong><span class="muted small">{{ "lesen und schreiben" if user.within(app.id).can_write else "nur lesen" }}</span></span></li>
+    {% endfor %}
+  </ul>
+  {% elif not user.is_admin %}
+  <p class="flash warning" role="status"><strong>Du hast noch keine Berechtigung.</strong> Welche Anwendungen du nutzen darfst, legt ein Admin unter Verwaltung → Benutzer fest; nenne ihm dafür deinen Kontonamen <strong>{{ user.username }}</strong>. Danach erscheinen die Anwendungen auf der Startseite, ohne neue Anmeldung.</p>
+  {% endif %}
+  <h2>Deine {{ TERM.many }}</h2>
+  {% if member_teams %}
+  <p>{{ member_teams | join(", ") }}{% if user.teams is not none %}. Du siehst nur Einträge dieser {{ TERM.many }}.{% endif %}</p>
+  {% else %}
+  <p class="muted">Du gehörst noch keinem {{ TERM.one }} an.{% if not user.is_admin %}{% if steps | selectattr("key", "equalto", "team") | list %} Im nächsten Schritt kannst du eines anfragen.{% else %} Ein Admin ordnet dich unter Verwaltung → Benutzer zu.{% endif %}{% endif %}</p>
+  {% endif %}
+  {% if total > 1 %}<p>Die nächsten Schritte richten dein Konto ein. Jeden kannst du mit „Später“ übergehen und unter „Konto“ nachholen.</p>{% endif %}
+  {{ actions() }}
+{% elif step == "team" %}
+  {#- Sachgebiet anfragen (web/team_requests.py). Zur Wahl steht nur, was es gibt; über die
+      Anfrage entscheiden die Mitglieder des Sachgebiets oder ein Admin. Kein Zwang. -#}
+  <h1>Dein {{ TERM.one }}</h1>
+  {% if member_teams %}
+  <p class="flash success" role="status">Du gehörst zum {{ TERM.one }} <strong>{{ member_teams | join(", ") }}</strong>.</p>
+  {{ actions() }}
+  {% elif team_request %}
+  <p class="flash info" role="status">Deine Anfrage für <strong>{{ team_request.team }}</strong> wartet auf Genehmigung (gestellt am {{ local_time(team_request.created_at) }}).</p>
+  <p>Ein Mitglied des {{ TERM.genitive }} oder ein Admin entscheidet darüber. Das Ergebnis zeigt dir das Portal, sobald entschieden ist. Zurückziehen und ein anderes {{ TERM.one }} wählen: <a href="/account#team">Konto → {{ TERM.one }}</a>.</p>
+  {{ actions() }}
+  {% elif team_choices %}
+  <p class="page-lead">Wähle das {{ TERM.one }}, zu dem du gehörst. Ein Mitglied des {{ TERM.genitive }} oder ein Admin genehmigt die Anfrage; danach gehörst du zum {{ TERM.one }} und bekommst dessen Berechtigungen. Gehörst du zu keinem, gehe mit „Später“ weiter.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="/account/setup/team" class="stack form-narrow keep-writable">
+    {{ hidden() }}
+    <label for="field-team">{{ TERM.one }}{{ field_error(error, "team") }}
+      <select id="field-team" name="team" required{{ invalid(error, "team") }}>
+        <option value="">Bitte wählen</option>
+        {% for name in team_choices %}<option value="{{ name }}">{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {{ actions("Anfragen") }}
+  </form>
+  {% else %}
+  <p class="muted">Es gibt noch kein {{ TERM.one }}, das du anfragen könntest.</p>
+  {{ actions() }}
+  {% endif %}
+{% elif step == "design" %}
+  <h1>Design</h1>
+  <p class="page-lead">Wähle, wie das Portal für dein Konto aussieht. Die Wahl gilt auf jedem Gerät und lässt sich jederzeit unter „Konto → Darstellung“ ändern.</p>
+  <form method="post" action="/account/setup/design" class="form-grid keep-writable">
+    {{ hidden() }}
+    {% include "_design_fields.html" %}
+    <p class="muted small">„Wie das System“ folgt der Einstellung von Windows oder des Browsers. Nach dem Speichern zeigt die nächste Seite das gewählte Design{% if not last %}; mit „Zurück“ kommst du wieder hierher{% endif %}.</p>
+    {{ actions("Speichern") }}
+  </form>
+{% elif step == "target" %}
+  <h1>Benachrichtigungen zu deinen Aufgaben</h1>
+  {% if default_receiver %}
+  <p class="flash success" role="status">Dein Standardziel ist eingerichtet: <strong>{{ default_receiver.name }}</strong> ({{ default_receiver.kind_title }}{% if default_receiver.address %}, {{ default_receiver.address }}{% endif %}).</p>
+  <p>Dorthin gehen die Tagesübersicht und die Nachricht, wenn dir jemand eine Aufgabe zuweist. Ändern, testen und weitere Ziele: <a href="/account/notifications">Konto → Benachrichtigungen</a>.</p>
+  {{ actions() }}
+  {% else %}
+  <p class="page-lead">Die Anwendung Aufgaben schickt dir die Tagesübersicht und eine Nachricht, wenn dir jemand eine Aufgabe zuweist. Dafür braucht dein Konto ein Standardziel. Ohne Ziel bleibt die Anwendung Aufgaben gesperrt, bis du eins einrichtest.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="/account/setup/target" class="stack form-narrow keep-writable" novalidate>
+    {{ hidden() }}
+    {% include "_notification_receiver_fields.html" %}
+    {{ actions("Speichern") }}
+  </form>
+  {% endif %}
+{% elif step == "token" %}
+  <h1>Eigenes Zugriffstoken für Azure DevOps</h1>
+  {% if devops %}
+  <p class="flash success" role="status">Dein Zugriffstoken ist hinterlegt seit {{ local_time(devops.since) }}{% if devops.expires_on %}, gültig bis {{ devops.expires_on.strftime("%d.%m.%Y") }}{% else %}, ohne Ablaufdatum{% endif %}.{% if azdo_name %} Dein Konto dort: <span class="mono">{{ azdo_name }}</span>.{% endif %}</p>
+  <p>Tickets, die du im Portal anlegst, entstehen unter deinem Namen. Ersetzen oder entfernen: <a href="/account#devops">Konto → Azure DevOps</a>.</p>
+  {{ actions() }}
+  {% else %}
+  <p class="page-lead">Tickets legst du im Portal unter deinem eigenen Namen an. Dafür hinterlegst du ein persönliches Zugriffstoken (PAT). Ohne eigenes Token legst du kein Ticket an; lesen kannst du weiter.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="/account/setup/token" class="stack form-narrow keep-writable">
+    {{ hidden() }}
+    <label for="field-pat">Zugriffstoken (PAT)<span class="hint" id="field-pat-hint">Recht „Arbeitselemente: Lesen und Schreiben“; für die Domäne deines Kontos zusätzlich „Identität: Lesen“</span>{{ field_error(error, "pat") }}
+      <input type="password" id="field-pat" name="pat" autocomplete="off" spellcheck="false" required maxlength="200"{{ invalid(error, "pat", describedby="field-pat-hint") }}>
+    </label>
+    <label for="field-expires_on">Läuft ab am<span class="hint">wie in Azure DevOps angezeigt; freiwillig, für die Erinnerung nötig</span>{{ field_error(error, "expires_on") }}
+      {{ day_input("field-expires_on", "expires_on", values.expires_on, error) }}
+    </label>
+    <p class="muted small">Das Token erstellst du in Azure DevOps: oben rechts auf dein Profil, dann „Sicherheit“ → „Persönliche Zugriffstoken“. Das Portal prüft es beim Speichern und liest dabei dein Konto in Azure DevOps. Es legt das Token verschlüsselt ab und zeigt es nie wieder an.</p>
+    {{ actions("Speichern") }}
+  </form>
+  {% endif %}
+{% endif %}
+</section>
+{% endblock %}

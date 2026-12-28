@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Installationen{% endblock %}
+{% block head_extra %}{% if batch_id and active %}<meta http-equiv="refresh" content="{{ 60 if planned else 5 }}">{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>{% if batch_id %}Installation auf {{ jobs|length }} Servern{% else %}Installationen{% endif %}</h1>
+{% if batch_id %}
+<p role="status">{% if active %}<span class="pill">läuft</span> Noch {{ active }} von {{ jobs|length }} Servern offen. Die Seite lädt alle fünf Sekunden neu.{% else %}Abgeschlossen: {{ jobs|selectattr("state", "in", ["ok", "reboot"])|list|length }} von {{ jobs|length }} installiert{% set begun = jobs|selectattr("state", "equalto", "started")|list|length %}{% if begun %}, {{ begun }} angestoßen und noch nicht abgeschlossen{% endif %}.{% endif %}</p>
+{% if may_install and jobs|selectattr("state", "equalto", "queued")|list %}
+<form method="post" action="{{ prefix }}/jobs/{{ jobs[0].id }}/cancel" class="actions">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" name="scope" value="batch" class="button danger">Alle wartenden dieses Starts abbrechen</button>
+</form>
+{% endif %}
+<p><a href="{{ prefix }}/jobs">← Alle Installationen</a></p>
+{% endif %}
+{% if jobs %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Installationen</caption>
+  <thead><tr><th>Beginn</th><th>Produkt</th><th>Version</th><th>Server</th><th>Ergebnis</th><th class="hide-lt-1050">Vorher</th><th class="hide-lt-1050">Danach</th><th class="hide-lt-1250">Gestartet von</th></tr></thead>
+  <tbody>
+  {% for job in jobs %}
+    <tr>
+      <td data-label="Beginn"><a href="{{ prefix }}/jobs/{{ job.id }}">{{ job.started_at|localdt }}</a></td>
+      <td data-label="Produkt">{{ job.product }}</td>
+      <td data-label="Version">{{ job.version }}</td>
+      <td data-label="Server">{{ job.system }}</td>
+      <td data-label="Ergebnis">{% if job.state in ('queued', 'running', 'failed', 'reboot', 'skipped', 'started') %}<span class="pill">{{ job.title }}</span>{% else %}{{ job.title }}{% endif %}{% if job.planned %}<br><span class="muted small">ab {{ job.planned|localdt }}</span>{% endif %}{% if job.message %}<br><span class="muted small">{{ job.message }}</span>{% endif %}</td>
+      <td data-label="Vorher" class="hide-lt-1050">{{ job.version_before or '—' }}</td>
+      <td data-label="Danach" class="hide-lt-1050">{{ job.version_after or '—' }}</td>
+      <td data-label="Gestartet von" class="hide-lt-1250">{{ job.actor|person }}<br><span class="muted small">Konto {{ job.account }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not batch_id %}<p class="muted small">Die letzten {{ jobs|length }} Installationen, neueste zuerst.</p>{% endif %}
+{% else %}
+<section class="empty">
+  <p>Noch keine Installation.</p>
+  <p>Eine Installation beginnt auf der Seite eines Produkts unter „Installation“, die eines Updates in der Patch-Suche von „Server / Systeme“.</p>
+</section>
+{% endif %}
+{% endblock %}

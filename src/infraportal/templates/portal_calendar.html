@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "_create.html" import create_fold %}
+{% from "_icons.html" import app_icon %}
+{% block title %}Kalender {{ month_title }}{% endblock %}
+{% block content %}
+{#- Ein Eintrag: Symbol der Anwendung (nicht nur Farbe), Art für Vorleser, Uhrzeit, Name. -#}
+{% macro item(entry) -%}
+<li><a class="pcal-item tone-{{ entry.source.app }}" href="{{ entry.href }}">{{ app_icon(entry.source.app) }}<span class="pcal-text"><span class="visually-hidden">{{ entry.kind }}: </span>{% if entry.clock %}<span class="pcal-clock">{{ entry.clock }}</span> {% endif %}{{ entry.title }}</span></a></li>
+{%- endmacro %}
+<h1>Kalender</h1>
+<p class="page-lead muted">Was in den Anwendungen ein Datum hat, in einem Monat: Abläufe von Zertifikaten, Lizenzen und Zugängen, Wartungen und fällige Aufgaben. Du siehst die Anwendungen und {{ TERM.many }}, die du auch sonst siehst.</p>
+{% if not sources %}
+<section class="card">
+  <h2>Keine Quelle freigeschaltet</h2>
+  <p>Der Kalender speist sich aus den Anwendungen Zertifikatsinventar, Lizenzen und Zugänge, Monitoring und Aufgaben. Dein Konto darf keine davon öffnen, oder sie sind ausgeschaltet.</p>
+</section>
+{% else %}
+<section class="card" aria-labelledby="pcal-filter-title">
+  <h2 id="pcal-filter-title" class="visually-hidden">Filter und Abo</h2>
+  <div class="pcal-filters">
+    <ul class="pcal-sources" aria-label="Quellen ein- und ausblenden">
+      {% for toggle in toggles %}
+      <li><a class="button pcal-toggle tone-{{ toggle.source.app }}{{ ' pcal-on' if toggle.on else ' pcal-off' }}" href="{{ toggle.href }}"><span class="pcal-box" aria-hidden="true">{{ '✓' if toggle.on }}</span>{{ app_icon(toggle.source.app) }}{{ toggle.source.title }}<span class="visually-hidden">: {{ 'eingeblendet, ausblenden' if toggle.on else 'ausgeblendet, einblenden' }}</span></a></li>
+      {% endfor %}
+    </ul>
+    {% if teams %}
+    <form method="get" action="{{ page }}" class="pcal-team">
+      <input type="hidden" name="monat" value="{{ month_key }}">
+      {% if off %}<input type="hidden" name="aus" value="{{ off }}">{% endif %}
+      <label for="pcal-team">{{ TERM.one }}</label>
+      <select id="pcal-team" name="team">
+        <option value="">Alle</option>
+        {% for name in teams %}<option value="{{ name }}"{% if name == team %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="button">Anzeigen</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if filtered %}<p class="muted small pcal-note">Gefiltert{% if team %} auf das {{ TERM.one }} {{ team }} (Wartungen für alle Server gehören zu jedem {{ TERM.one }}){% endif %}. <a href="{{ unfiltered }}">Alles anzeigen</a></p>{% endif %}
+  {% call create_fold("Kalender-Abo verwalten" if feed else "Im eigenen Kalender abonnieren", open=feed_open, id="kalender-abo", primary=false) %}
+  <p class="muted">Outlook, Thunderbird und Kalender auf dem Telefon können den Kalender als Abo laden (ICS). Das Abo trägt alle Quellen, die du öffnen darfst; Wartungen stehen als ganztägiger Termin mit der Uhrzeit im Titel. Der Link ist persönlich und funktioniert ohne Anmeldung. Gib ihn deshalb nicht weiter. Erzeugst du einen neuen, wird der alte ungültig.</p>
+  {% if feed %}
+  <p>Abo eingerichtet am {{ local_time(feed.created_at) }}{% if feed.used_at %}, zuletzt abgerufen {{ local_time(feed.used_at) }}{% else %}, noch nicht abgerufen{% endif %}.</p>
+  {% else %}
+  <p>Noch kein Abo eingerichtet.</p>
+  {% endif %}
+  <p class="muted small">Je Thema ein eigener Kalender: Derselbe Link nimmt einen Zusatz an, etwa <span class="mono">?nur=lizenzen</span>, <span class="mono">?nur=zertifikate,wartung</span> oder <span class="mono">?team=Betrieb</span>, und lässt sich so mehrfach abonnieren. Die fertigen Links stehen auf der Seite nach „{{ 'Neuen Link erzeugen' if feed else 'Abo-Link erzeugen' }}“{% if filtered %}, dazu einer für die Ansicht mit den Filtern oben{% endif %}.{% if feed %} Den bestehenden Link zeigt das Portal nicht noch einmal; ein neuer macht ihn ungültig.{% endif %}</p>
+  <div class="actions">
+    <form method="post" action="{{ feed_form }}" class="keep-writable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if off %}<input type="hidden" name="aus" value="{{ off }}">{% endif %}
+      {% if team %}<input type="hidden" name="team" value="{{ team }}">{% endif %}
+      <button type="submit" class="button{{ '' if feed else ' primary' }}">{{ 'Neuen Link erzeugen' if feed else 'Abo-Link erzeugen' }}</button>
+    </form>
+    {% if feed %}
+    <form method="post" action="{{ feed_form }}/loeschen" class="keep-writable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="button">Abo beenden</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endcall %}
+</section>
+
+<section class="card" aria-labelledby="pcal-month-title">
+  <div class="pcal-head">
+    <h2 id="pcal-month-title">{{ month_title }} <span class="muted pcal-total">({{ total }} {{ 'Eintrag' if total == 1 else 'Einträge' }})</span></h2>
+    <nav class="pcal-nav" aria-label="Monat wechseln">
+      <a class="button" href="{{ previous }}" rel="prev">← Vormonat</a>
+      {% if not is_current %}<a class="button" href="{{ today_href }}">Heute</a>{% endif %}
+      <a class="button" href="{{ following }}" rel="next">Folgemonat →</a>
+    </nav>
+  </div>
+  <table class="pcal-grid"><caption class="visually-hidden">Einträge im {{ month_title }}, Wochen von Montag bis Sonntag</caption>
+    <thead><tr>{% for name in weekdays %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for week in weeks %}
+      <tr>
+      {% for cell in week %}
+        <td class="{{ 'pcal-out' if not cell.in_month }}{{ ' pcal-today' if cell.today }}{{ ' pcal-empty' if not cell.entries }}"{% if cell.today %} aria-current="date"{% endif %}>
+          {% if cell.in_month %}
+          <div class="pcal-day"><span class="visually-hidden">{{ weekdays[cell.day.weekday()] }}, </span><span class="pcal-day-short" aria-hidden="true">{{ weekdays[cell.day.weekday()] }} </span>{{ cell.day.day }}<span class="pcal-day-long">. {{ month_title }}</span>{% if cell.today %}<span class="pcal-today-mark"> · heute</span>{% endif %}</div>
+          {% if cell.entries %}
+          <ul class="pcal-items">
+            {% for entry in cell.shown %}{{ item(entry) }}{% endfor %}
+          </ul>
+          {% if cell.more %}
+          <details class="pcal-more">
+            <summary>+ {{ cell.more|length }} weitere<span class="visually-hidden"> am {{ cell.day.day }}. {{ month_title }}</span></summary>
+            <ul class="pcal-items">
+              {% for entry in cell.more %}{{ item(entry) }}{% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+          {% endif %}
+          {% endif %}
+        </td>
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not total %}<p class="muted">In diesem Monat steht nichts an{% if filtered %} (mit den gewählten Filtern){% endif %}.</p>{% endif %}
+  <ul class="muted small pcal-legend" aria-label="Legende">
+    {% for source in sources %}
+    <li class="tone-{{ source.app }}"><span class="pcal-key">{{ app_icon(source.app) }}</span>{{ source.kinds|join(", ") }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

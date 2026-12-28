@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{# Übersicht mit vielen Spalten: nutzt die Breite des Fensters. #}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_table.html" import sortable with context %}
+{% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">Zertifikate</h1>
+<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q kind team tenants applications status renewal system archived">
+  <input type="search" name="q" value="{{ query }}" placeholder="Suche: Name, Produkt, {{ TERM.one }}, SAN, Notizen …" maxlength="200" aria-label="Suche">
+  {% for column, title in (("kind", "Art"), ("team", TERM.one), ("tenants", "Mandant"), ("applications", "Anwendung"), ("status", "Status"), ("renewal", "Erneuerung")) %}
+  {% if filter_options[column] %}
+  <select name="{{ column }}" aria-label="{{ title }}">
+    <option value="">{{ title }}: alle</option>
+    {% for option in filter_options[column] %}
+    <option value="{{ option }}"{% if filters[column] == option %} selected{% endif %}>{{ option }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+  {% endfor %}
+  <label class="checkbox">
+    <input type="checkbox" name="archived" value="1" {% if include_archived %}checked{% endif %}>
+    Archivierte anzeigen
+  </label>
+  {% if filters.system %}
+  <input type="hidden" name="system" value="{{ filters.system }}">
+  {% endif %}
+  {% if sort != default_sort or descending %}
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="hidden" name="dir" value="{{ 'desc' if descending else 'asc' }}">
+  {% endif %}
+  {# Ohne JavaScript nötig; mit JavaScript wirken Änderungen sofort (/-/static/filters.js). #}
+  <button type="submit" class="button" data-filter-submit>Suchen</button>
+  <a class="button" href="{{ prefix }}/{{ reset_url }}" data-filter-reset{% if not filters_active %} hidden{% endif %}>Filter zurücksetzen</a>
+  <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
+</form>
+
+<p id="filter-status" class="visually-hidden" role="status"></p>
+<div id="results">
+
+{% if filters.system %}
+<p class="active-filter">Gefiltert nach Server / System: <strong>{{ filters.system }}</strong>
+  <a href="{{ prefix }}/{{ system_reset_url }}">Filter entfernen</a></p>
+{% endif %}
+{% if certificates %}
+{% if can_write %}{{ bulk_bar(prefix ~ "/bulk", bulk_fields, bulk_modes, dict(filters, q=query, archived="1" if include_archived else "", sort=sort if sort != default_sort or descending else "", dir="desc" if descending else ""), total) }}{% endif %}
+<div class="table-wrap">
+<table class="certs"><caption class="visually-hidden">Zertifikate</caption>
+  <thead>
+    <tr>
+      {% if can_write %}{{ select_head() }}{% endif %}
+      <th>Status</th>
+      {{ sortable("Name", "name") }}
+      {{ sortable(TERM.one, "team", "hide-lt-1050") }}
+      {{ sortable("Produkte", "products", "hide-lt-1250") }}
+      {{ sortable("Anwendung", "applications", "hide-lt-1250") }}
+      {{ sortable("Mandant", "tenants") }}
+      {{ sortable("Status (manuell)", "status", "hide-lt-1250") }}
+      {{ sortable("Extern", "external", "hide-lt-1050") }}
+      {{ sortable("Aussteller", "issuer", "hide-lt-1450") }}
+      <th class="hide-lt-1450">Ticket</th>
+      {{ sortable("Gültig bis", "days") }}
+      {{ sortable("Resttage", "days", "num") }}
+      <th class="hide-lt-1700">Notizen</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for cert in certificates %}
+    {% set state = status_of(cert.not_after) %}
+    <tr class="{% if cert.archived %}archived{% endif %}">
+      {% if can_write %}{{ select_cell(cert.id, cert.display_name) }}{% endif %}
+      <td data-label="Status"><span class="badge {{ 'archived' if cert.archived else state }}">
+        {%- if cert.archived %}archiviert
+        {%- elif state == 'expired' %}abgelaufen
+        {%- elif state == 'critical' %}kritisch
+        {%- elif state == 'warning' %}bald fällig
+        {%- else %}gültig{% endif -%}
+      </span></td>
+      <td data-label="Name">
+        <a href="{{ prefix }}/certificates/{{ cert.id }}">{{ cert.display_name }}</a>
+        {% if cert.subject_alt_names|length > 1 %}<span class="muted">+{{ cert.subject_alt_names|length - 1 }} SAN</span>{% endif %}
+        {% if cert.is_ca %}<span class="tag">CA</span>{% endif %}
+        {% set mark = monitor_marks.get(cert.id) if monitor_marks is defined else none %}
+        {% if mark and mark[1] %}<a class="tag warn" href="{{ prefix }}/certificates/{{ cert.id }}" title="Überwachung: {{ mark[1] }} Adresse(n) liefern ein anderes Zertifikat aus oder sind nicht erreichbar"><span aria-hidden="true">⚠ </span>{{ mark[1] }}<span class="visually-hidden"> Abweichung(en) in der Überwachung</span></a>{% elif mark and mark[0] %}<span class="tag" title="Überwachung: an {{ mark[0] }} Adresse(n) ausgeliefert">live {{ mark[0] }}</span>{% endif %}
+        {% if cert.metadata.kind %}<span class="tag">{{ cert.metadata.kind }}</span>{% endif %}
+      </td>
+      <td data-label="{{ TERM.one }}" class="hide-lt-1050">{{ cert.metadata.team or '—' }}</td>
+      <td data-label="Produkte" class="hide-lt-1250">{{ cert.metadata.product_list|join(', ') or '—' }}</td>
+      <td data-label="Anwendung" class="hide-lt-1250">{{ cert.metadata.application_list|join(', ') or '—' }}</td>
+      <td data-label="Mandant">{{ cert.metadata.tenant_list|join(', ') or '—' }}</td>
+      <td data-label="Status (manuell)" class="hide-lt-1250">{% if cert.metadata.status %}<span class="pill">{{ cert.metadata.status }}</span>{% else %}—{% endif %}</td>
+      <td data-label="Externe Abhängigkeit" class="hide-lt-1050">{% if cert.metadata.external_dependency %}<span class="pill external" title="Externe Abhängigkeit">Ja</span>{% else %}<span class="muted">Nein</span>{% endif %}</td>
+      <td data-label="Aussteller" class="hide-lt-1450">{{ cert.issuer_common_name or cert.issuer }}</td>
+      <td data-label="Ticket" class="hide-lt-1450 nowrap">{% if cert.ticket_id %}{% if ticket_url %}<a class="cross-link" href="{{ ticket_url(cert.ticket_id) }}" target="_blank" rel="noopener noreferrer">{{ cert.ticket_id }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% else %}{{ cert.ticket_id }}{% endif %}{% else %}—{% endif %}</td>
+      <td data-label="Gültig bis" class="nowrap">{{ cert.not_after|localdt }}</td>
+      <td data-label="Resttage" class="num nowrap">{{ days_remaining(cert) }}</td>
+      <td data-label="Notizen" class="notes-preview hide-lt-1700">{{ cert.notes|truncate(80) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ range_text(page, "Zertifikat(e)") }} · Zeiten in {{ timezone_name }}</p>
+{{ pager(page, page_url, "Seiten der Zertifikatsliste", prefix ~ "/") }}
+{% elif query or filters.values()|select|list %}
+<p class="empty">Keine Treffer für die gewählte Suche bzw. Filter.</p>
+{% else %}
+<section class="empty">
+  <p>Noch keine Zertifikate erfasst.</p>
+  
+  <a class="button primary" href="{{ prefix }}/certificates/new">Erstes Zertifikat hochladen</a>
+  
+</section>
+{% endif %}
+</div>
+<script src="/-/static/filters.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

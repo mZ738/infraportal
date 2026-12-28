@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Sollvorlagen{% endblock %}
+{% from "_fields.html" import tabs with context %}
+{% from "_create.html" import create_fold %}
+{% block content %}
+<section class="card">
+  <h1>Sollvorlagen</h1>
+{{ tabs("targets") }}
+  <p class="muted">Eine Sollvorlage nennt die Gruppen, die ein Benutzer für eine Aufgabe haben soll. Unter „Benutzer“ lässt sich ein Konto dagegen abgleichen; fehlende Gruppen gehen{% if tickets_enabled %} auf Knopfdruck als ein Ticket nach Azure DevOps{% else %} als Ticket nach Azure DevOps, sobald unter Verwaltung → AD-Vergleich ein Projekt eingetragen ist{% endif %}. Ins AD schreibt das Portal nichts.</p>
+</section>
+
+<section class="card" id="liste">
+  <h2>Vorlagen <span class="muted">({{ targets|length }})</span></h2>
+  {% if can_write %}
+  {#- „Neue Vorlage“ ist ein Knopf über der
+      Liste. Offen ohne Vorlage, nach einem Fehler und beim Bearbeiten; die Sprungmarke
+      #bearbeiten bleibt. -#}
+  {% call create_fold(("Vorlage „" ~ editing.name ~ "“ bearbeiten") if editing else "Neue Vorlage", open=not targets or error or editing, id="bearbeiten") %}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ prefix }}/vorlagen/{{ editing.id if editing else 'new' }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="target-name">Name</label>
+    <input type="text" id="target-name" name="name" value="{{ values.get('name', '') }}" maxlength="100" required>
+    <label for="target-description">Beschreibung <span class="muted">– optional, z. B. für welche Aufgabe</span></label>
+    <input type="text" id="target-description" name="description" value="{{ values.get('description', '') }}" maxlength="500">
+    <label for="target-groups">Gruppen <span class="muted">– eine je Zeile, genauer Name wie im AD</span></label>
+    <textarea id="target-groups" name="groups" rows="8" class="mono" required>{{ values.get('groups', '') }}</textarea>
+    <div class="actions"><button type="submit" class="button primary">Speichern</button>{% if editing %} <a class="button" href="{{ prefix }}/vorlagen">Abbrechen</a>{% endif %}</div>
+  </form>
+  {% if editing %}
+  <form method="post" action="{{ prefix }}/vorlagen/{{ editing.id }}/delete" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button danger">Vorlage löschen</button>
+  </form>
+  {% endif %}
+  {% endcall %}
+  {% endif %}
+  {% if targets %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Sollvorlagen</caption>
+    <thead><tr><th>Name</th><th>Gruppen</th><th>Geändert</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for t in targets %}
+      <tr id="vorlage-{{ t.id }}">
+        <td data-label="Name"><strong>{{ t.name }}</strong>{% if t.description %}<br><span class="muted small">{{ t.description }}</span>{% endif %}</td>
+        <td data-label="Gruppen"><details><summary>{{ t.groups|length }} Gruppe{{ 'n' if t.groups|length != 1 else '' }}</summary><ul class="adv-list">{% for g in t.groups %}<li class="mono">{{ g }}</li>{% endfor %}</ul></details></td>
+        <td data-label="Geändert">{{ t.updated_at|localdt }}</td>
+        {% if can_write %}<td data-label="Aktion"><a class="button" href="{{ prefix }}/vorlagen/{{ t.id }}#bearbeiten">Bearbeiten</a></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Noch keine Sollvorlage.</p>
+  {% endif %}
+</section>
+{% endblock %}

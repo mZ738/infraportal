@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Vorschau der Wochenübersicht{% endblock %}
+{% block content %}
+<p><a href="/account/notifications">← Zu den Benachrichtigungen</a></p>
+<h1>Vorschau der Wochenübersicht</h1>
+<p>So sähe die Wochenübersicht jetzt aus, aus allen eigenen Abonnements „wöchentlich“ zusammen. Versand: {{ schedule }}, je Ziel eine Nachricht mit den Abonnements an dieses Ziel. Ohne Inhalt geht nichts raus.</p>
+{% if digest.empty %}
+<p class="muted">Ohne Inhalt: kein Abonnement „wöchentlich“, oder es gibt zurzeit nichts zu melden.</p>
+{% else %}
+{% for section in digest.sections %}
+<section class="card">
+  <h2>{{ section.title }}</h2>
+  <ul>
+  {% for line in section.lines %}
+    <li>{% if line.link %}<a href="{{ line.link }}">{{ line.text }}</a>{% else %}{{ line.text }}{% endif %}</li>
+  {% endfor %}
+  {% if section.more %}<li class="muted">… und {{ section.more }} weitere</li>{% endif %}
+  </ul>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

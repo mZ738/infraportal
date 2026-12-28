@@ -1,0 +1,11 @@
+/* Nur was in Software abweicht; das Gemeinsame steht in /-/static/app.css. Bisher nichts. */
+
+/* Ankreuzliste der Server auf der Seite „installieren“ (seit 2.3.0). */
+fieldset.choices { border: 1px solid var(--border); border-radius: 6px; padding: .5rem .75rem; margin: 0; max-height: 22rem; overflow-y: auto; }
+fieldset.choices legend { font-weight: 600; padding: 0 .25rem; }
+fieldset.choices .choice { display: block; font-weight: 400; padding: .3rem 0; }
+fieldset.choices .choice input { width: auto; margin-right: .4rem; }
+/* Suchfeld über der Liste (seit 2.4.0): bleibt beim Blättern oben stehen. */
+fieldset.choices .choice-search { position: sticky; top: 0; background: var(--surface); padding: .25rem 0 .4rem; border-bottom: 1px solid var(--border); margin-bottom: .25rem; }
+fieldset.choices .choice-search label { display: block; font-weight: 400; }
+fieldset.choices .choice-search p { margin: .25rem 0 0; }

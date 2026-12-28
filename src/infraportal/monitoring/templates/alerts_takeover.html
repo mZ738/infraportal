@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Alarme übernehmen{% endblock %}
+{% block content %}
+<h1>Alarme übernehmen</h1>
+<p>{% if taken|length == 1 %}Um diesen Alarm kümmert sich schon jemand{% else %}Um diese {{ taken|length }} Alarme kümmert sich schon jemand{% endif %}. Es ist noch nichts geändert.</p>
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Alarme, die schon jemand angenommen hat</caption>
+  <thead><tr><th>Alarm</th><th>Server</th><th>In Arbeit bei</th><th>Seit</th></tr></thead>
+  <tbody>
+  {% for a in taken %}
+    <tr><td data-label="Alarm">{{ a.summary }}</td><td data-label="Server">{{ a.labels.server or "—" }}</td><td data-label="In Arbeit bei"><strong>{{ a.claimed_by|person }}</strong></td><td data-label="Seit">{% if a.claimed_at %}{{ a.claimed_at|localdt }}{% else %}—{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<form method="post" action="{{ prefix }}/alerts/bulk" class="toolbar">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="claim">
+  <input type="hidden" name="filter" value="{{ posted.filter.query }}">
+  {% for fingerprint, name in posted.chosen.items() %}<input type="hidden" name="id" value="{{ fingerprint }}|{{ name }}">{% endfor %}
+  {% for mark in marks %}<input type="hidden" name="seen" value="{{ mark }}">{% endfor %}
+  <button type="submit" class="button primary" name="confirmed" value="take">{% if free %}Alle {{ free + taken|length }} annehmen und übernehmen{% else %}Übernehmen{% endif %}</button>
+  {% if free %}<button type="submit" class="button" name="confirmed" value="free">Nur {{ "den freien" if free == 1 else "die " ~ free ~ " freien" }} annehmen</button>{% endif %}
+  <a class="button" href="{{ prefix }}{{ back }}">Abbrechen</a>
+</form>
+<p class="muted small">Die Ziele der Alarme bekommen einen Hinweis; er nennt, von wem übernommen wurde.</p>
+{% endblock %}

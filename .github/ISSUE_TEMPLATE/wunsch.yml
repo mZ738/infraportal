@@ -1,0 +1,23 @@
+name: Wunsch oder Idee
+description: Eine neue Funktion oder eine Änderung vorschlagen.
+labels: ["wunsch"]
+body:
+  - type: textarea
+    id: anlass
+    attributes:
+      label: Anlass
+      description: Welche Aufgabe soll leichter werden? Ohne echte Daten aus einer Umgebung.
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Vorschlag
+      description: Wie könnte es aussehen? Welche Anwendung ist betroffen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternativen
+    attributes:
+      label: Alternativen
+      description: Was wurde schon versucht, was ginge stattdessen?

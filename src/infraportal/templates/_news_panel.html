@@ -1,0 +1,20 @@
+{#- Inhalt der Leiste „Neuigkeiten“ (web/news.py, POST /news/panel): ein Fragment ohne Gerüst,
+    news.js setzt es in den <dialog>, den es selbst anlegt. -#}
+{%- from "_news_post.html" import news_post with context -%}
+<div class="news-drawer-inner">
+  <div class="news-drawer-head">
+    <h2 id="news-drawer-title">Neuigkeiten</h2>
+    <span class="news-drawer-actions">
+      {#- Admins schreiben von hier aus direkt; alle anderen sehen nur „Schließen“. -#}
+      {% if user.is_admin %}<a class="button primary" href="/admin/news/new">Neuer Beitrag</a>{% endif %}
+      <button type="button" class="button" data-news-close>Schließen</button>
+    </span>
+  </div>
+  {% if not posts %}
+  <p class="muted">Noch keine Neuigkeiten.</p>
+  {% endif %}
+  {% for post in posts %}
+  {{ news_post(post, tag="h3") }}
+  {% endfor %}
+  <p class="news-drawer-foot"><a href="/news">Alle Neuigkeiten</a></p>
+</div>

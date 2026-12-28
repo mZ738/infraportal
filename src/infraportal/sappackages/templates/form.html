@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_form.html" import day_input, error_summary, field_error, form_more, invalid %}
+{% from "_combo.html" import combo %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
+    „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
+{% set form_top = ["checklist", "system", "title", "status", "assignee", "due_on", "ticket", "description"] %}
+{% set form_rare = ["tenants", "task"] %}
+{#- Trägt das Feld einen Wert? Nur für Felder, bei denen values das nicht sagt: Ohne die
+    Anwendung Aufgaben ist „Aufgabe“ ein verborgenes Feld und öffnet nichts. -#}
+{% set form_filled = {"checklist": true, "status": true, "task": tasks_link and values.task} %}
+{% set form_groups = {} %}
+{% macro cell(name) -%}
+{%- if name == "checklist" %}
+<label for="field-checklist"><span>Checkliste{{ field_error(error, "checklist") }}</span>
+  <select id="field-checklist" name="checklist"{{ invalid(error, "checklist") }}>
+    {% for key, title in lists.items() %}<option value="{{ key }}"{% if values.checklist == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</label>
+{%- elif name == "system" %}
+{{ combo("system", "System", values.system, systems, "z. B. P01", "aus der Vorschlagsliste „SAP-System“", form_error=error, required=True) }}
+{%- elif name == "title" %}
+<label for="field-title" class="form-full"><span>Punkt{{ field_error(error, "title") }}</span>
+  <input type="text" id="field-title" name="title" value="{{ values.title }}" maxlength="200" required{% if not item %} autofocus{% endif %}{{ invalid(error, "title") }}>
+</label>
+{%- elif name == "description" %}
+<label for="field-description" class="form-full"><span>Beschreibung <span class="optional">(optional)</span>{{ field_error(error, "description") }}</span>
+  <textarea id="field-description" name="description" rows="4" maxlength="4000"{{ invalid(error, "description") }}>{{ values.description }}</textarea>
+</label>
+{%- elif name == "assignee" %}
+<label for="field-assignee"><span>Verantwortlich <span class="optional">(optional)</span>{{ field_error(error, "assignee") }}</span>
+  <select id="field-assignee" name="assignee"{{ invalid(error, "assignee") }}>
+    <option value="">niemand</option>
+    {% if former %}<option value="{{ former.assignee_id }}"{% if values.assignee == former.assignee_id|string %} selected{% endif %}>{{ former.assignee_name }} (nicht mehr wählbar)</option>{% endif %}
+    {% for person in people %}<option value="{{ person.id }}"{% if values.assignee == person.id|string %} selected{% endif %}>{{ person.label }}</option>{% endfor %}
+  </select>
+</label>
+{%- elif name == "due_on" %}
+<label for="field-due_on"><span>Finales Datum <span class="optional">(optional)</span>{{ field_error(error, "due_on") }}</span>
+  {{ day_input("field-due_on", "due_on", values.due_on, error) }}
+</label>
+{%- elif name == "tenants" %}
+{{ combo("tenants", "Mandant", values.tenants, tenant_choices(), "z. B. Mandant A", "aus der Vorschlagsliste „Mandant“; mehrere mit Komma trennen", multi=True, form_error=error) }}
+{%- elif name == "status" %}
+<label for="field-status"><span>Status{{ field_error(error, "status") }}</span>
+  <select id="field-status" name="status"{{ invalid(error, "status") }}>
+    {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if values.status == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</label>
+{%- elif name == "ticket" %}
+<label for="field-ticket"><span>Ticket <span class="optional">(optional)</span><span class="hint">Nummer in Azure DevOps</span>{{ field_error(error, "ticket") }}</span>
+  <input type="text" id="field-ticket" name="ticket" value="{{ values.ticket }}" maxlength="12" autocomplete="off"{{ invalid(error, "ticket") }}>
+</label>
+{%- elif name == "task" %}
+{% if tasks_link %}
+<label for="field-task"><span>Aufgabe <span class="optional">(optional)</span><span class="hint">Nummer aus der Anwendung Aufgaben</span>{{ field_error(error, "task") }}</span>
+  <input type="text" id="field-task" name="task" value="{{ values.task }}" maxlength="20" autocomplete="off"{{ invalid(error, "task") }}>
+</label>
+{% else %}<input type="hidden" name="task" value="{{ values.task }}">{% endif %}
+{%- endif %}
+{%- endmacro %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if item %}{{ item.title }}{% else %}Punkt anlegen{% endif %}{% endblock %}
+{% set back = list_url(item.checklist, item.system_key) if item else list_url(values.checklist, values.system) %}
+{% block content %}
+<p><a href="{{ back }}">← Zur Checkliste</a></p>
+<section class="card form-wide">
+  <h1>{% if item %}Punkt bearbeiten{% else %}Punkt anlegen{% endif %}</h1>
+  {{ error_summary(error) }}
+  <form method="post" action="{{ prefix }}/{{ item.id if item else 'new' }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      {% for name in form_top %}{{ cell(name) }}
+      {% endfor %}
+    </div>
+    {% call form_more(more_open(error, values, form_rare, form_filled, form_groups)) %}
+    {% for name in form_rare %}{{ cell(name) }}
+    {% endfor %}
+    {% endcall %}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{% if item %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ back }}">Abbrechen</a>
+    </div>
+  </form>
+  {% if item %}
+  <details class="confirm-delete">
+    <summary class="button danger">Löschen</summary>
+    <form method="post" action="{{ prefix }}/{{ item.id }}/delete">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="checkbox"><input type="checkbox" name="confirm" value="1" required> „{{ item.title }}“ endgültig löschen</label>
+      <button type="submit" class="button danger">Löschen</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% if item %}{{ task_backlinks_section("sappackages", item.id) }}{% endif %}
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_notice.html" import notify_notice with context %}
+{% block title %}{{ TERM.one }}{% if team %} {{ team }}{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>{{ TERM.one }}{% if team %} {{ team }}{% endif %}</h1>
+{{ notify_notice(own=false) }}
+{% if teams %}
+<form class="toolbar" method="get" action="{{ prefix }}/board">
+  <label for="board-team">{{ TERM.one }}</label>
+  <select id="board-team" name="team">
+    {% for name in teams %}<option value="{{ name }}"{% if name == team %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="view" value="{{ view }}">
+  <label class="checkbox"><input type="checkbox" name="blocked" value="1"{% if only_blocked %} checked{% endif %}> nur blockierte <span class="muted">({{ blocked_count }})</span></label>
+  <button type="submit" class="button">Anzeigen</button>
+  {{ tx.views(team, view) }}
+</form>
+<p class="muted small">Erledigte Aufgaben stehen {{ archive_days }} Tage in der Spalte „{{ done_title }}“, danach im <a href="{{ prefix }}/archive">Archiv</a>.</p>
+{% else %}
+<section class="card"><p>Noch kein {{ TERM.one }} mit Aufgaben.{% if can_write %} <a href="{{ prefix }}/new">Aufgabe anlegen</a>{% endif %}</p></section>
+{% endif %}
+
+{% if team %}
+{#- Ziehen der Karten (seit Stufe 2, static/board.js): schickt dieselben Formulare wie „Ändern“
+    an der Karte. Der Hinweis erscheint nur mit Skript; das Ergebnis steht in #board-live. -#}
+<div class="board" data-board data-csrf="{{ csrf_token }}" data-back="{{ here }}" data-prefix="{{ prefix }}" data-team-word="{{ TERM.one }}"{% if can_write %} data-can-assign="1"{% endif %}>
+<p class="muted small drag-hint" hidden>Karten lassen sich mit der Maus in eine andere Spalte{% if view != "kanban" and can_write %} oder in die Zeile einer anderen verantwortlichen Person{% endif %} ziehen. Mit der Tastatur geht dasselbe über „Ändern“ an der Karte.</p>
+<p id="board-live" class="board-live" role="status" aria-live="polite"></p>
+{% if view == "kanban" %}
+<div class="kanban">
+  {% for status, title in status_titles.items() %}
+  <section class="lane" aria-labelledby="lane-{{ status }}" data-status="{{ status }}" data-status-title="{{ title }}">
+    <h2 id="lane-{{ status }}">{{ title }} <span class="muted">(<span data-count>{{ columns[status]|length }}</span>)</span></h2>
+    {% for task in columns[status] %}{{ tx.card(task, here, candidates) }}{% else %}<p class="muted small empty-lane">keine</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+{% for row in rows %}
+<section class="person-row{% if row.person_id is none %} unassigned{% endif %}" aria-labelledby="row-{{ row.person_id or 'ohne' }}" data-row>
+  <h2 id="row-{{ row.person_id or 'ohne' }}" class="person-head">
+    {% if row.person_id is none -%}
+    <span class="flag-warn">{{ tx.warn_icon() }}{{ row.label }}</span>
+    {%- else -%}
+    <span>{{ row.label }}</span>
+    {{- tx.locked(row.person_id) }}
+    {{- tx.no_channel(row.person_id) }}
+    {%- endif %}
+    <span class="counts muted small"><span data-open>{{ row.open_count }}</span> offen<span data-overdue-wrap{% if not row.overdue_count %} hidden{% endif %}>, <strong class="overdue-count"><span data-overdue>{{ row.overdue_count }}</span> überfällig</strong></span>{% if row.person_id is none %}{% if can_write %}; bitte über „Ändern“ an der Karte zuweisen{% endif %}{% elif not row.selectable and not row.disabled %}, nicht mehr wählbar{% endif %}</span>
+  </h2>
+  <div class="lanes">
+    {% for status, title in status_titles.items() %}
+    <div class="lane" data-status="{{ status }}" data-status-title="{{ title }}" data-person="{{ row.person_id if row.person_id is not none else '' }}" data-person-label="{{ row.label }}"{% if row.selectable %} data-selectable="1"{% endif %}>
+      <h3>{{ title }} <span class="muted">(<span data-count>{{ row.columns[status]|length }}</span>)</span></h3>
+      {% for task in row.columns[status] %}{{ tx.card(task, here, candidates, show_person=false) }}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+</div>
+<script src="{{ prefix }}/static/board.js{{ ("?v=" ~ portal_nav.asset_version) if portal_nav else "" }}" defer></script>
+{% endif %}
+{% endblock %}

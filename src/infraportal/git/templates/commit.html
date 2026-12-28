@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% block title %}{{ "Vergleich" if compare else "Stand " ~ target.short }}{% endblock %}
+{% block content %}
+{% set ns = namespace(added=0, removed=0) %}
+{% for change in changes %}{% set ns.added = ns.added + change.added %}{% set ns.removed = ns.removed + change.removed %}{% endfor %}
+<section class="card">
+  {{ gx.head(repo, "history") }}
+  <div class="git-box">
+    <div class="git-box-body git-commit-head">
+      {% if compare %}
+      <h2>Vergleich {{ base.short }} → {{ target.short }}</h2>
+      <p class="muted small">Von {{ gx.stand(base, repo) }} ({{ base.summary }}, {{ base.at|localdt }}) nach {{ gx.stand(target, repo) }} ({{ target.summary }}, {{ target.at|localdt }})</p>
+      {% else %}
+      <h2>{{ task_refs(request, target.summary) if target.summary else "Stand ohne Kommentar" }}</h2>
+      {% if target.body %}<p class="git-body">{{ task_refs(request, target.body) }}</p>{% endif %}
+      <p class="muted small">{{ target.author|person }}{% if target.email %} &lt;{{ target.email }}&gt;{% endif %} · {{ target.at|localdt }}</p>
+      <p class="muted small">Stand <span class="mono">{{ target.id }}</span>{% if target.parents %} · {{ "Eltern" if target.parents|length > 1 else "Vorgänger" }}: {% for parent in target.parents %}<a class="mono" href="{{ repo_href(repo, "commit/" ~ parent) }}">{{ parent[:8] }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% if target.parents|length > 1 %} · Zusammenführung, verglichen mit dem ersten{% endif %}</p>
+      {% endif %}
+    </div>
+    <div class="git-box-foot">
+      <a class="button" href="{{ repo_href(repo, at=target.id) }}">Dateien dieses Stands</a>
+    </div>
+  </div>
+  {% if changes %}
+  <h2 class="git-stats">{{ changes|length }} {{ "Datei" if changes|length == 1 else "Dateien" }} geändert <span class="git-counts"><span class="git-plus">+{{ ns.added }}</span> <span class="git-minus">−{{ ns.removed }}</span></span></h2>
+  {% if changes|length > 1 %}
+  <ul class="git-filelist">
+    {% for change in changes %}<li><a class="mono" href="#datei-{{ loop.index }}">{{ change.path }}</a> {{ gx.counts(change) }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+  {{ gx.diff(changes) }}
+</section>
+{% endblock %}

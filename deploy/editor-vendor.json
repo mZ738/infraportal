@@ -1,0 +1,167 @@
+{
+  "hinweis": "Fremde JavaScript-Module des Editors der Dokumentation. Gelesen und geschrieben von deploy/editor_vendor.py; integrity ist die Prüfsumme des Pakets in der npm-Registry, sha256 die der Datei unter src/infraportal/docs/static/vendor/.",
+  "module": [
+    {
+      "name": "orderedmap",
+      "version": "2.1.1",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==",
+      "sha256": "c7cbbd34481992a8cf81dfa8951567ad5a586ab3f69511c92bedbe2241fb8969"
+    },
+    {
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "lizenz": "MIT",
+      "datei": "index.js",
+      "integrity": "sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==",
+      "sha256": "b649dec4f01c7c5eb05be4641b5b698c6938231ee50b38e17a2f0f822ca3df2e"
+    },
+    {
+      "name": "rope-sequence",
+      "version": "1.3.4",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-UT5EDe2cu2E/6O4igUr5PSFs23nvvukicWHx6GnOPlHAiiYbzNuCRQCuiUdHJQcqKalLKlrYJnjY0ySGsXNQXQ==",
+      "sha256": "ffe69b2d14402b9048f5df072d1bc95515d4c7f0fdfc9b99749cf6734f2360a2"
+    },
+    {
+      "name": "markdown-it",
+      "version": "15.2.1",
+      "lizenz": "MIT",
+      "datei": "dist/browser/markdown-it.esm.min.mjs",
+      "integrity": "sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ==",
+      "sha256": "45ddda4ba70c7fc97745bad22464c61a2426f8f7b91032f43726a00fafcc18eb"
+    },
+    {
+      "name": "prosemirror-model",
+      "version": "1.26.0",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-nCbqZZj862Szny6XpxDHRObBxENtGAX598t0bOecSJA0HznoeQ3fDRJAWZ2HYzdydexnnYgJBVBk9h9qLPCz1Q==",
+      "sha256": "0d40f036bcbf4ee97d6389a11ab9786c23d6a768c1c25e336806a69b515fe11a"
+    },
+    {
+      "name": "prosemirror-transform",
+      "version": "1.13.1",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-51Zo6e7ZdZw6VQh1TS3HMHgEbUWmEDm8bXsytl8ZEIGy2yffhHHd6ztB6RP43KXMC+jWCXuZFqOJurty2A8eFw==",
+      "sha256": "7366782d6783d66b7af986dfe845964b8945ac903b187affb42e8e899d0b894f"
+    },
+    {
+      "name": "prosemirror-state",
+      "version": "1.4.4",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-6jiYHH2CIGbCfnxdHbXZ12gySFY/fz/ulZE333G6bPqIZ4F+TXo9ifiR86nAHpWnfoNjOb3o5ESi7J8Uz1jXHw==",
+      "sha256": "429952e6eda3718bb7d84357770029706e86de4ba2024639a0abbee098c58f5e"
+    },
+    {
+      "name": "prosemirror-view",
+      "version": "1.45.0",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-QjM9xIIls7k/76hKTsXowdUw+YiJLWhSkcjrDIJw6EQre/8zpF1Ni3iRBRqP56nI0QemZNlAECucdqtmeglQ1A==",
+      "sha256": "04f7109b96ff8890fabd08c495ea1426e61ede0b715917201e86bfacaf085d7f"
+    },
+    {
+      "name": "prosemirror-keymap",
+      "version": "1.2.3",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-4HucRlpiLd1IPQQXNqeo81BGtkY8Ai5smHhKW9jjPKRc2wQIxksg7Hl1tTI2IfT2B/LgX6bfYvXxEpJl7aKYKw==",
+      "sha256": "4ecbecb644ba67f68b78e55b12558310c55b3da38dc35f30627ce2a6f346cd30"
+    },
+    {
+      "name": "prosemirror-commands",
+      "version": "1.7.3",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-0qasJJL5b8qa12ofih8FNsEHHGND83CxKHTYqnkyBB0jZXyeoZCnknJW/TjSs9Tv3l5aHWTnCaPeYI8BdpCIJQ==",
+      "sha256": "7492cb663a1652bb1fdbf7a77d35c7bbe11f14f02b6b4a5bf0db15b755475e3e"
+    },
+    {
+      "name": "prosemirror-history",
+      "version": "1.5.3",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-eVxyydMxDLDud1kfuLjv6TgNeu0gsjoSSZC88gRlZezUblmfhOjPPBI2Xe26619EwlO/0vdeeyio7DQTXj8GrA==",
+      "sha256": "2236c73fcd28120fbd71d6fd3f091ce8eb7a5ef50e57ce5558abbb3b403a0a2a"
+    },
+    {
+      "name": "prosemirror-inputrules",
+      "version": "1.7.0",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-8osbijqTD9BtFWbtWbrJ47zvwwiC4/+Y993VzCKRYjPw3jK+CixvRlFu7UgT6mExqPnu12WOh+IF9l6921vqhA==",
+      "sha256": "1261af28d3ac1b0486db4b14f65041ae478832f30475fec18d17b45f124316a0"
+    },
+    {
+      "name": "prosemirror-schema-list",
+      "version": "1.6.1",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-QiL/QjgCWr+3Mhukm48E5d3XCC8lVEIanixGkXbWKUyxCUGy4ntVffFapmMwQ4vxhZw+8i7117W2N6FSyqyWfA==",
+      "sha256": "33583763014802dc224b91cb0f22227763f55fb22227f631c033003978d766a0"
+    },
+    {
+      "name": "prosemirror-tables",
+      "version": "1.8.5",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-V/0cDCsHKHe/tfWkeCmthNUcEp1IVO3p6vwN8XtwE9PZQLAZJigbw3QoraAdfJPir4NKJtNvOB8oYGKRl+t0Dw==",
+      "sha256": "d033f747e822942847cf60000724fb2ffbf5f6bc4ec1d8a44214cac39156b6e4"
+    },
+    {
+      "name": "prosemirror-gapcursor",
+      "version": "1.4.1",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-pMdYaEnjNMSwl11yjEGtgTmLkR08m/Vl+Jj443167p9eB3HVQKhYCc4gmHVDsLPODfZfjr/MmirsdyZziXbQKw==",
+      "sha256": "dfdece6472831d7d0b47460762daa7adcd631adedea5a2c9862fd0664e6002fd"
+    },
+    {
+      "name": "prosemirror-dropcursor",
+      "version": "1.8.4",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-VmKxhcA6a+h5oPSYmfF1ZNeQqPbyYaIxqZsKqeYCyTlPtrjUgNaHL3P8vVaO19oqAV0zuaM/axkowZHrB1P3Tg==",
+      "sha256": "af0054dff14a904d9fa021deacae4887f7b78bf72a62dc4134179519bca1c120"
+    },
+    {
+      "name": "prosemirror-markdown",
+      "version": "1.14.3",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-zQULUOsDGuSlT8Wn9XBkcbko70rs5C0USyf9Vm2ITKbxevwWuEsh5+mp8PZepoQIe6Bbp5o8adDHY0lD5RdKwg==",
+      "sha256": "04aabf0ad3b8677d559ee38ac6253a418c3432277e1172d67bf99bd17a62f8a3"
+    }
+  ],
+  "stile": [
+    {
+      "name": "prosemirror-view",
+      "version": "1.45.0",
+      "lizenz": "MIT",
+      "datei": "style/prosemirror.css",
+      "integrity": "sha512-QjM9xIIls7k/76hKTsXowdUw+YiJLWhSkcjrDIJw6EQre/8zpF1Ni3iRBRqP56nI0QemZNlAECucdqtmeglQ1A==",
+      "sha256": "1234171efd99cd16d1a6754c0f6586d0d8b69573432aff2e671cb6a26c9eaa57"
+    },
+    {
+      "name": "prosemirror-tables",
+      "version": "1.8.5",
+      "lizenz": "MIT",
+      "datei": "style/tables.css",
+      "integrity": "sha512-V/0cDCsHKHe/tfWkeCmthNUcEp1IVO3p6vwN8XtwE9PZQLAZJigbw3QoraAdfJPir4NKJtNvOB8oYGKRl+t0Dw==",
+      "sha256": "3fec20590b901e5ecf7d17691df2b053e836ed052894632a199d07081d3019a9"
+    },
+    {
+      "name": "prosemirror-gapcursor",
+      "version": "1.4.1",
+      "lizenz": "MIT",
+      "datei": "style/gapcursor.css",
+      "integrity": "sha512-pMdYaEnjNMSwl11yjEGtgTmLkR08m/Vl+Jj443167p9eB3HVQKhYCc4gmHVDsLPODfZfjr/MmirsdyZziXbQKw==",
+      "sha256": "aeed7c130759271e3412900d613269273c4ba2956bdcb7bdb5f0bf09e4fefdaf"
+    }
+  ]
+}

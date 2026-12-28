@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{% if error %}Fehler: {% endif %}Anforderung {{ item.common_name }}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/csr">← CSR-Vorlage und offene Anforderungen</a></p>
+
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+
+<section class="card">
+  <h1>Anforderung {{ item.common_name }}</h1>
+  <dl class="details">
+    <dt>Server</dt><dd class="mono">{{ item.system }}</dd>
+    <dt>{{ TERM.one }}</dt><dd>{{ item.team }}</dd>
+    <dt>Status</dt><dd>{% if item.is_open %}<span class="badge warning">offen</span>{% elif item.status == 'angenommen' %}<span class="badge ok">angenommen</span>{% else %}<span class="badge">verworfen</span>{% endif %}</dd>
+    <dt>Erzeugt</dt><dd>{{ item.created_at|localdt }} von {{ item.created_by|person }}</dd>
+    {% if item.closed_at %}<dt>{{ 'Angenommen' if item.status == 'angenommen' else 'Verworfen' }}</dt><dd>{{ item.closed_at|localdt }} von {{ item.closed_by|person }}</dd>{% endif %}
+    {% if replaces %}<dt>Erneuert</dt><dd><a href="{{ prefix }}/certificates/{{ replaces.id }}">{{ replaces.display_name }}</a> (läuft ab am {{ replaces.not_after|localdt }})</dd>{% endif %}
+  </dl>
+</section>
+
+{% if item.is_open %}
+<section class="card" aria-labelledby="req-submit">
+  <h2 id="req-submit">1. Bei der CA einreichen</h2>
+  <p>Die Anforderung liegt auf <span class="mono">{{ item.system }}</span> mit ihrem privaten Schlüssel im Speicher des Computers. Hier ist nur der öffentliche Teil.</p>
+  <p><a class="button" href="{{ prefix }}/anforderungen/{{ item.id }}/csr.req" download>{{ item.common_name }}.req herunterladen</a></p>
+  <pre class="csr-text" tabindex="0" aria-label="Anforderung (PEM)">{{ item.csr_pem }}</pre>
+</section>
+
+<section class="card write-only" aria-labelledby="req-accept">
+  <h2 id="req-accept">2. Ausgestelltes Zertifikat annehmen</h2>
+  <p class="muted">Das Portal prüft, ob das Zertifikat zu dieser Anforderung passt, und führt auf dem Server <span class="mono">certreq -accept -machine</span> aus. Danach liegt es mit Schlüssel im Speicher des Computers, und es folgt der Prüfdialog für das Inventar. Das Passwort wird nicht gespeichert.</p>
+  <form method="post" action="{{ prefix }}/anforderungen/{{ item.id }}/annehmen" enctype="multipart/form-data" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="acc-file">Zertifikat (.cer, .crt, .pem oder .p7b)</label>
+      <input id="acc-file" name="file" type="file" accept=".cer,.crt,.pem,.der,.p7b" required>
+    </div>
+    <div class="field">
+      <label for="acc-account">Konto (Administrator auf dem Server)</label>
+      <input id="acc-account" name="account" type="text" value="{{ account }}" required autocomplete="username" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="acc-password">Passwort</label>
+      <input id="acc-password" name="password" type="password" required autocomplete="current-password">
+    </div>
+    <div class="actions"><button type="submit" class="button primary">Auf Server annehmen</button></div>
+  </form>
+</section>
+
+<section class="card write-only" aria-labelledby="req-discard">
+  <h2 id="req-discard">Nicht mehr gebraucht?</h2>
+  <p class="muted">Verwerfen schließt die Anforderung nur im Portal. Auf dem Server bleibt sie mit ihrem Schlüssel unter „Zertifikatregistrierungsanforderungen“ im Speicher des Computers (certlm.msc); dort von Hand löschen.</p>
+  <form method="post" action="{{ prefix }}/anforderungen/{{ item.id }}/verwerfen" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Anforderung verwerfen</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

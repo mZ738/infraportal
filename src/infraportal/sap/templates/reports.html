@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Berichte{% endblock %}
+{% block content %}
+<h1>Berichte</h1>
+<p class="muted">Die letzten Berichte des Skripts <code>hana-abfrage.py</code>, erwartet alle {{ interval }} Minuten je Zulieferer.</p>
+{% if reports %}
+{% if totals_note %}<p class="muted">{{ totals_note }}</p>{% endif %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Letzte Berichte</caption>
+  <thead><tr><th>Eingang</th><th>Zulieferer</th>{% if not totals_note %}<th class="num">Datenbanken</th><th class="num">Nicht erreichbar</th><th class="num">Gescheiterte Abfragen</th>{% endif %}<th>Skript</th></tr></thead>
+  <tbody>
+  {% for r in reports %}
+    <tr>
+      <td data-label="Eingang">{{ r.received_at|localdt }}</td>
+      <td data-label="Zulieferer">{{ r.collector }}</td>
+      {% if not totals_note %}<td data-label="Datenbanken" class="num">{{ r.databases }}</td>
+      <td data-label="Nicht erreichbar" class="num">{{ r.unreachable }}</td>
+      <td data-label="Gescheiterte Abfragen" class="num">{{ r.query_errors }}</td>{% endif %}
+      <td data-label="Skript">Version {{ r.script_version or "?" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Noch kein Bericht.</p></section>
+{% endif %}
+{% endblock %}

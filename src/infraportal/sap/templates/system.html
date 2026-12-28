@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
+{% from "_level.html" import pill with context %}
+{% from "_combo.html" import combo %}
+{% from "_form.html" import error_summary %}
+{% from "_followups.html" import followups_notice %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{#- Kopf des Kastens einer Datenbank; die Stufe steht nur in der Übersicht. -#}
+{% macro db_head(d, level=false) -%}
+<div class="db-head"><h2>{{ d.kind_title }} <span class="muted">{{ d.db_name or d.label }}</span></h2>{% if level %}{{ pill(d.level(now, rules)) }}{% endif %}</div>
+{%- endmacro %}
+{% block title %}{{ system.sid }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>{{ system.sid }}{% if system.environment %} <span class="pill">{{ system.environment }}</span>{% endif %} {{ pill(system.level(now, rules)) }}</h1>
+{% if system.description %}<p class="page-lead">{{ system.description }}</p>{% endif %}
+<p class="muted small">{{ TERM.one }}: {% if system.team %}{{ system.team }}{% else %}fehlt{% endif %}</p>
+{#- Bisher stand je Datenbank ein Kasten mit bis zu neun Tabellen
+    untereinander, darunter ABAP, Angaben und Verweise. Jetzt sind es Reiter nach Thema
+    (tabs.js; ohne Skript stehen sie untereinander); in jedem stehen die Datenbanken
+    nebeneinander. Vorn steht die Übersicht mit den Prüfungen: Ihretwegen wird die Seite
+    geöffnet. Ein Reiter fehlt, wenn es sein Thema für das System nicht gibt (kein ABAP, keine
+    gemeldeten Dienste, Platten oder Zertifikate) oder der Benutzer es nicht sehen darf. -#}
+{%- set dbs = system.databases %}
+{%- set with_services = dbs|selectattr("services")|list + dbs|selectattr("replicas")|list %}
+{%- set with_disks = dbs|selectattr("disks")|list %}
+{%- set with_certs = dbs|selectattr("certificates")|list %}
+{%- set with_alerts = dbs|selectattr("kind", "equalto", "system")|list %}
+{%- set backlinks %}{{ task_backlinks_section("sap", system.id) }}{% endset %}
+{%- set tabs = [("uebersicht", "Übersicht")] %}{% set counts = {} %}
+{%- if with_services %}{% set _ = tabs.append(("dienste", "Dienste")) %}{% set _ = counts.update({"dienste": dbs|map(attribute="services")|map("length")|sum}) %}{% endif %}
+{%- if dbs %}{% set _ = tabs.append(("backups", "Backups")) %}{% endif %}
+{%- if with_disks %}{% set _ = tabs.append(("speicher", "Data und Log")) %}{% endif %}
+{%- if with_certs %}{% set _ = tabs.append(("zertifikate", "Zertifikate")) %}{% set _ = counts.update({"zertifikate": dbs|map(attribute="certificates")|map("length")|sum}) %}{% endif %}
+{%- if with_alerts %}{% set _ = tabs.append(("meldungen", "Meldungen")) %}{% set _ = counts.update({"meldungen": with_alerts|map(attribute="alerts")|map("length")|sum}) %}{% endif %}
+{%- if abap %}{% set _ = tabs.append(("abap", "ABAP")) %}{% endif %}
+{%- if can_write %}{% set _ = tabs.append(("angaben", "Angaben")) %}{% endif %}
+{%- if backlinks|trim %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": backlink_count("sap", system.id)|int}) %}{% endif %}
+{#- Vorn nach dem Speichern und bei einem Fehler das Formular, mit Filter nach Mandant ABAP. -#}
+{%- set front = "angaben" if error or request.query_params.get("msg") == "saved" else ("abap" if client else "") %}
+{{ tab_nav(tabs, "Bereiche des SAP-Systems", active=front, counts=counts) }}
+{% call tab_panel("uebersicht", "Übersicht") %}
+<div class="db-pair">
+{% for d in dbs %}
+  <section class="card">
+    {{ db_head(d, level=true) }}
+    {% if d.stale(now, rules) %}<p class="flash info" role="status">Kein Bericht seit {{ d.reported_at|localdt }}. Die Werte unten sind der letzte bekannte Stand.</p>{% endif %}
+    <table class="checks"><caption class="visually-hidden">Prüfungen der Datenbank {{ d.label }}</caption>
+      <tbody>
+      {% for c in d.checks(now, rules) %}
+        <tr><th scope="row">{{ c.title }}</th><td>{{ pill(c.level) }} {{ c.text }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <dl class="details">
+      <dt>Host</dt><dd>{% if d.host in servers %}<a class="cross-link" href="{{ systems_prefix }}/systems/{{ servers[d.host] }}">{{ d.host }}</a>{% else %}{{ d.host or "—" }}{% endif %}</dd>
+      <dt>Version</dt><dd>{{ d.version or "—" }}</dd>
+      <dt>Läuft seit</dt><dd>{% if d.started_at and d.reachable %}{{ d.started_at|localdt }} ({{ (now - d.started_at).days }} Tage){% else %}—{% endif %}</dd>
+      <dt>Letzter Bericht</dt><dd>{{ d.reported_at|localdt }} von {{ d.collector }}{% if d.method %} über {{ d.method }}{% endif %}</dd>
+      {% if not d.reachable %}<dt>Zuletzt erreichbar</dt><dd>{% if d.reached_at %}{{ d.reached_at|localdt }}{% else %}noch nie{% endif %}</dd>{% endif %}
+      <dt>Name beim Skript</dt><dd>{{ d.label }}</dd>
+    </dl>
+    {% if d.failed_queries and d.reachable %}
+    <p class="flash info" role="status">Gescheiterte Abfragen im letzten Bericht: {% for title, text in d.failed_queries %}{{ title }} ({{ text }}){% if not loop.last %}, {% endif %}{% endfor %}. Für diese steht unten der letzte bekannte Stand.</p>
+    {% endif %}
+    {% if d.password_policy %}
+    <details>
+      <summary>Kennwortrichtlinie</summary>
+      <dl class="details">{% for key, value in d.password_policy %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    </details>
+    {% endif %}
+  </section>
+{% else %}
+  <section class="card"><p>Für dieses System ist keine Datenbank gemeldet.</p></section>
+{% endfor %}
+</div>
+{% if system.unlisted_tenants %}
+<section class="card">
+  <h2>Tenants ohne Bericht</h2>
+  <p class="muted">Diese Datenbanken nennt die System-DB, das Skript meldet sie aber nicht. Sollen sie überwacht werden, braucht jede einen eigenen Abschnitt in der Konfiguration des Skripts.</p>
+  <ul>{% for name, state in system.unlisted_tenants %}<li>{{ name }} <span class="muted">(aktiv: {{ state or "kein Wert" }})</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endcall %}
+{% if with_services %}
+{% call tab_panel("dienste", "Dienste und Replikation") %}
+<div class="db-pair">
+{% for d in dbs if d.services or d.replicas %}
+  <section class="card">
+    {{ db_head(d) }}
+    {% if d.services %}
+    <h3>Dienste</h3>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Dienste, {{ d.label }}</caption>
+      <thead><tr><th>Dienst</th><th>Host</th><th>Port</th><th>Aktiv</th></tr></thead>
+      <tbody>
+      {% for s in d.services %}
+        <tr><td data-label="Dienst">{{ s.name }}</td><td data-label="Host">{{ s.host }}</td><td data-label="Port">{{ s.port }}</td><td data-label="Aktiv"><div><span class="pill lv-{{ s.level }}">{{ s.status }}</span></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    {% if d.replicas %}
+    <h3>Replikation</h3>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Replikation, {{ d.label }}</caption>
+      <thead><tr><th>Gegenstelle</th><th>Host</th><th>Modus</th><th>Zustand</th><th>Einzelheiten</th></tr></thead>
+      <tbody>
+      {% for r in d.replicas %}
+        <tr><td data-label="Gegenstelle">{{ r.site or "—" }}</td><td data-label="Host">{{ r.host or "—" }}</td><td data-label="Modus">{{ r.mode or "—" }}</td><td data-label="Zustand">{{ r.status }}</td><td data-label="Details" class="wrap">{{ r.details or "—" }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% endcall %}
+{% endif %}
+{% if dbs %}
+{% call tab_panel("backups", "Backups") %}
+<div class="db-pair">
+{% for d in dbs %}
+  <section class="card">
+    {{ db_head(d) }}
+    <h3>Backups</h3>
+    {% if d.backups %}
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Backups je Art, {{ d.label }}</caption>
+      <thead><tr><th>Art</th><th>Letzter Lauf</th><th>Zustand</th><th>Zuletzt erfolgreich</th></tr></thead>
+      <tbody>
+      {% for b in d.backups %}
+        <tr><td data-label="Art">{{ b.entry_type }}</td><td data-label="Letzter Lauf">{% if b.started_at %}{{ b.started_at|localdt }}{% else %}—{% endif %}</td><td data-label="Zustand"><div>{% if b.state %}<span class="pill lv-{{ b.level }}">{{ b.state }}</span>{% else %}—{% endif %}</div></td><td data-label="Zuletzt erfolgreich">{% if b.last_success_at %}{{ b.last_success_at|localdt }}{% else %}—{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="muted">Kein Eintrag im Backup-Katalog.</p>{% endif %}
+    {% if d.backup_sizes %}
+    <h3>Daten-Backups der letzten 30 Tage</h3>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Dauer und Größe der vollständigen Daten-Backups, {{ d.label }}</caption>
+      <thead><tr><th>Start</th><th class="num">Dauer</th><th class="num">Größe</th><th>Zustand</th></tr></thead>
+      <tbody>
+      {% for b in d.backup_sizes[:10] %}
+        <tr><td data-label="Start">{% if b.started_at %}{{ b.started_at|localdt }}{% else %}—{% endif %}</td><td data-label="Dauer" class="num">{% if b.seconds is not none %}{{ (b.seconds // 60) }} min{% else %}—{% endif %}</td><td data-label="Größe" class="num">{% if b.size is not none %}{{ "%.1f"|format(b.size / 1073741824) | replace(".", ",") }} GiB{% else %}—{% endif %}</td><td data-label="Zustand">{{ b.state }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if d.backup_sizes|length > 10 %}<p class="muted small">Die zehn jüngsten von {{ d.backup_sizes|length }}.</p>{% endif %}
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% endcall %}
+{% endif %}
+{% if with_disks %}
+{% call tab_panel("speicher", "Data und Log") %}
+<div class="db-pair">
+{% for d in with_disks %}
+  <section class="card">
+    {{ db_head(d) }}
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Belegung und Prognose von Data und Log, {{ d.label }}</caption>
+      <thead><tr><th>Bereich</th><th>Pfad</th><th class="num">Größe</th><th class="num">Belegt</th><th>Voll in</th></tr></thead>
+      <tbody>
+      {% for disk in d.disks %}
+        <tr><td data-label="Bereich">{{ disk.title }}</td><td data-label="Pfad" class="mono">{{ disk.path or "—" }}</td><td data-label="Größe" class="num">{{ "%.1f"|format(disk.total / 1073741824) | replace(".", ",") }} GiB</td><td data-label="Belegt" class="num">{{ disk.used_percent }} %</td><td data-label="Voll in">{% set f = disk.forecast %}{% if f.days is not none %}<span class="pill lv-{{ disk.level }}">etwa {{ f.days }} Tag{{ "e" if f.days != 1 }}</span>{% if f.uncertain %} <span class="muted small">unsicher</span>{% endif %}{% else %}<span class="muted">{{ f.reason_title }}</span>{% endif %}<br><span class="muted small">{% if f.growth_per_day > 0 %}+{{ "%.2f"|format(f.growth_per_day / 1073741824) | replace(".", ",") }} GiB je Tag, {% endif %}{{ f.points }} Messung{{ "en" if f.points != 1 }} über {{ f.span_days }} Tag{{ "e" if f.span_days != 1 }}{% if f.since %}, neu seit {{ f.since|localdt }}{% endif %}</span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+{% endfor %}
+</div>
+<p class="muted small">Belegung des Dateisystems (SYS.M_DISKS), je Stunde ein Messpunkt. „Voll in“ rechnet das Wachstum der letzten 30 Tage gleichmäßig weiter (mindestens 5 Messungen über 7 Tage); unter 30 Tagen ist das eine Warnung, unter 7 Tagen ein Fehler. Liegen System-DB und Tenant auf demselben Dateisystem, zeigen beide dieselbe Zahl.</p>
+{% endcall %}
+{% endif %}
+{% if with_certs %}
+{% call tab_panel("zertifikate", "Zertifikate der HANA") %}
+<div class="db-pair">
+{% for d in with_certs %}
+  <section class="card">
+    {{ db_head(d) }}
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Eigene Zertifikate der Zertifikatspeicher (PSE), {{ d.label }}</caption>
+      <thead><tr><th>Speicher (PSE)</th><th>Inhaber</th><th>Aussteller</th><th>Gültig bis</th></tr></thead>
+      <tbody>
+      {% for c in d.certificates %}
+        <tr><td data-label="PSE">{{ c.pse }}</td><td data-label="Inhaber" class="wrap">{{ c.subject or "—" }}</td><td data-label="Aussteller" class="wrap">{{ c.issuer or "—" }}</td><td data-label="Gültig bis"><div>{% if c.valid_until %}<span class="pill lv-{{ c.level(now, warn_days) }}">{{ c.valid_until.strftime("%d.%m.%Y") }}</span>{% else %}—{% endif %}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+{% endfor %}
+</div>
+<p class="muted small">Nur eigene Zertifikate (OWN); vertrauenswürdige Zertifikate der Kette fehlen bewusst. Die Abfrage sieht nur Speicher, für die der Benutzer des Skripts berechtigt ist.</p>
+{% endcall %}
+{% endif %}
+{% if with_alerts %}
+{% call tab_panel("meldungen", "Meldungen der Datenbank") %}
+{% for d in with_alerts %}
+<section class="card">
+  {{ db_head(d) }}
+  {% if d.alerts %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Offene Meldungen, {{ d.label }}</caption>
+    <thead><tr><th>Bewertung</th><th>Zeit</th><th>Meldung</th></tr></thead>
+    <tbody>
+    {% for a in d.alerts %}
+      <tr><td data-label="Bewertung"><div><span class="pill lv-{{ a.level }}">{{ a.rating_title }}</span></div></td><td data-label="Zeit">{{ a.alert_time }}</td><td data-label="Text" class="wrap"><div><strong>{{ a.name }}</strong>{% if a.host %} <span class="muted">({{ a.host }})</span>{% endif %}<br>{{ a.details }}{% if a.action %}<br><span class="muted small">{{ a.action }}</span>{% endif %}</div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Die Zeit steht so da, wie die Datenbank sie liefert.</p>
+  {% else %}<p class="muted">Keine offene Meldung.</p>{% endif %}
+</section>
+{% endfor %}
+{% endcall %}
+{% endif %}
+{% if abap %}
+{% call tab_panel("abap") %}
+<section class="card">
+  <h2>ABAP-System <span class="muted">({{ abap.label }})</span></h2>
+  <form class="toolbar" method="get" action="{{ prefix }}/systems/{{ system.sid }}#abap">
+    <label for="mandant">Mandant</label>
+    <select id="mandant" name="mandant">
+      <option value="">alle</option>
+      {% for c in clients %}<option value="{{ c }}"{% if c == client %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Filtern</button>
+  </form>
+  {% set jobs = abap.rows("jobs", client) %}
+  <div class="db-pair">
+    <div>
+  <h3>Jobs heute</h3>
+  {% if jobs %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Jobs des Tages je Mandant und Status</caption>
+    <thead><tr><th>Mandant</th><th>Status</th><th class="num">Anzahl</th></tr></thead>
+    <tbody>
+    {% for c, status, count in jobs %}
+      <tr><td data-label="Mandant">{{ c }}</td><td data-label="Status">{{ job_titles.get(status, status) }} <span class="muted">({{ status }})</span></td><td data-label="Anzahl" class="num">{{ count }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Keine Jobs gemeldet.</p>{% endif %}
+    </div>
+  {% if job_history %}
+    <div>
+  <h3>Verlauf der Jobs <span class="muted">({{ job_history|length }} Tage)</span></h3>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Jobs je Tag</caption>
+    <thead><tr><th>Tag</th><th class="num">beendet</th><th class="num">abgebrochen</th><th class="num">aktiv/bereit</th></tr></thead>
+    <tbody>
+    {% for day in job_history %}
+      <tr><td data-label="Tag">{{ day.day[8:10] }}.{{ day.day[5:7] }}.{{ day.day[:4] }}</td><td data-label="beendet" class="num">{{ day.counts.get("F", 0) }}</td><td data-label="abgebrochen" class="num">{% if day.failed %}<span class="pill lv-warn">{{ day.failed }}</span>{% else %}0{% endif %}</td><td data-label="aktiv/bereit" class="num">{{ day.counts.get("R", 0) + day.counts.get("Y", 0) + day.counts.get("Z", 0) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Stand des letzten Berichts eines Tages; aktiv und bereit sind Momentaufnahmen.</p>
+    </div>
+  {% endif %}
+  </div>
+  <h3>Abgebrochene Jobs <span class="muted">({{ job_failures|length }})</span></h3>
+  {% if job_failures %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Abgebrochene Jobs der letzten 90 Tage</caption>
+    <thead><tr><th>Ende</th><th>Mandant</th><th>Job</th><th>Nummer</th><th>Eingeplant von</th></tr></thead>
+    <tbody>
+    {% for f in job_failures %}
+      <tr><td data-label="Ende">{% if f.ended %}{{ f.ended.strftime("%d.%m.%Y %H:%M") }}{% else %}—{% endif %}</td><td data-label="Mandant">{{ f.client }}</td><td data-label="Job" class="wrap">{{ f.name }}</td><td data-label="Nummer">{{ f.count }}</td><td data-label="Eingeplant von">{{ f.user or "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Zeit des SAP-Systems. Das Protokoll eines Jobs liegt nicht in der Datenbank; es steht in SM37.</p>
+  {% else %}<p class="muted">Keiner in den letzten 90 Tagen.</p>{% endif %}
+  {% set dumps = abap.rows("shortdumps", client) %}
+  {% set updates = abap.rows("updates", client) %}
+  {% set qrfc = abap.rows("qrfc", client) %}
+  {% set idocs = abap.rows("idocs", client) %}
+  {% set trfc = abap.rows("trfc") %}
+  <div class="db-pair">
+    <div>
+      <h3>Kurzdumps (ST22)</h3>
+      {% if dumps %}
+      <table class="data"><caption class="visually-hidden">Kurzdumps je Mandant und Tag</caption>
+        <thead><tr><th>Tag</th><th>Mandant</th><th class="num">Anzahl</th></tr></thead>
+        <tbody>{% for c, day, count in dumps %}<tr><td data-label="Tag">{% set t = sap_time(day ~ "000000") %}{% if t %}{{ t.strftime("%d.%m.%Y") }}{% else %}{{ day }}{% endif %}</td><td data-label="Mandant">{{ c }}</td><td data-label="Anzahl" class="num">{{ count }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p class="muted">Keine seit gestern.</p>{% endif %}
+    </div>
+    <div>
+      <h3>Verbuchung (SM13)</h3>
+      {% if updates %}
+      <table class="data"><caption class="visually-hidden">Offene Verbuchungsaufträge je Mandant</caption>
+        <thead><tr><th>Mandant</th><th class="num">offen</th><th class="num">älter als eine Stunde</th></tr></thead>
+        <tbody>{% for c, count, old in updates %}<tr><td data-label="Mandant">{{ c }}</td><td data-label="offen" class="num">{{ count }}</td><td data-label="älter" class="num">{% if old != "0" %}<span class="pill lv-warn">{{ old }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p class="muted">Kein offener Auftrag.</p>{% endif %}
+    </div>
+  </div>
+  <div class="db-pair">
+    <div>
+  <h3>tRFC (SM58)</h3>
+  {% if trfc %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Hängende tRFC-Aufrufe je Ziel und Zustand</caption>
+    <thead><tr><th>Ziel</th><th>Zustand</th><th class="num">Anzahl</th><th>Ältester</th></tr></thead>
+    <tbody>{% for dest, state, count, oldest in trfc %}<tr><td data-label="Ziel">{{ dest }}</td><td data-label="Zustand">{{ state }}</td><td data-label="Anzahl" class="num">{{ count }}</td><td data-label="Ältester">{% set t = sap_time(oldest) %}{% if t %}{{ t.strftime("%d.%m.%Y %H:%M") }}{% else %}{{ oldest }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  <p class="muted small">ARFCSSTATE kennt keinen Mandanten; der Filter wirkt hier nicht.</p>
+  {% else %}<p class="muted">Nichts hängt.</p>{% endif %}
+    </div>
+    <div>
+  <h3>qRFC (SMQ1)</h3>
+  {% if qrfc %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Ausgehende qRFC-Queues</caption>
+    <thead><tr><th>Mandant</th><th>Queue</th><th>Ziel</th><th>Zustand</th><th class="num">Einträge</th><th>Ältester</th></tr></thead>
+    <tbody>{% for c, queue, dest, state, count, oldest in qrfc %}<tr><td data-label="Mandant">{{ c }}</td><td data-label="Queue" class="wrap">{{ queue }}</td><td data-label="Ziel">{{ dest }}</td><td data-label="Zustand">{{ state }}</td><td data-label="Einträge" class="num">{{ count }}</td><td data-label="Ältester">{% set t = sap_time(oldest) %}{% if t %}{{ t.strftime("%d.%m.%Y %H:%M") }}{% else %}{{ oldest }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Keine Queue mit Einträgen.</p>{% endif %}
+    </div>
+  </div>
+  <h3>IDocs der letzten sieben Tage</h3>
+  {% if idocs %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">IDocs je Mandant, Richtung, Status und Nachrichtentyp</caption>
+    <thead><tr><th>Mandant</th><th>Richtung</th><th>Status</th><th>Nachrichtentyp</th><th class="num">Anzahl</th></tr></thead>
+    <tbody>{% for c, direct, status, mestyp, count in idocs %}<tr><td data-label="Mandant">{{ c }}</td><td data-label="Richtung">{% if direct == "1" %}ausgehend{% elif direct == "2" %}eingehend{% else %}{{ direct }}{% endif %}</td><td data-label="Status"><div>{% if status in idoc_errors %}<span class="pill lv-warn">{{ status }}</span>{% else %}{{ status }}{% endif %}</div></td><td data-label="Nachrichtentyp">{{ mestyp }}</td><td data-label="Anzahl" class="num">{{ count }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  <p class="muted small">Markiert sind die Status aus der Einstellung „IDoc-Status, die als Fehler zählen“; die Texte stehen im SAP-System unter WE47.</p>
+  {% else %}<p class="muted">Keine IDocs in sieben Tagen.</p>{% endif %}
+</section>
+{% endcall %}
+{% endif %}
+{% if can_write %}
+{% call tab_panel("angaben") %}
+<section class="card form-wide">
+  <h2>Angaben</h2>
+  {{ error_summary(error, titles={"team": TERM.one}) }}
+  <form method="post" action="{{ prefix }}/systems/{{ system.sid }}/edit" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      <label for="field-description" class="form-full"><span>Beschreibung</span>
+        <input type="text" id="field-description" name="description" value="{{ values.description }}" maxlength="{{ max_description }}" autocomplete="off">
+      </label>
+      <label for="field-environment"><span>Umgebung</span>
+        <input type="text" id="field-environment" name="environment" value="{{ values.environment }}" maxlength="{{ max_environment }}" autocomplete="off" placeholder="z. B. Produktion, Test">
+      </label>
+      {{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer das System sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind", form_error=error, required=True) }}
+    </div>
+    <div class="actions form-bar"><button type="submit" class="button primary">Speichern</button></div>
+  </form>
+  <details>
+    <summary>SAP-System entfernen</summary>
+    <p class="muted">Entfernt das System mit seinen Datenbanken, Backups und Meldungen aus dem Portal. Meldet das Skript es weiter, legt der nächste Bericht es neu an; dann zuerst den Abschnitt aus der Konfiguration des Skripts nehmen.</p>
+    {{ followups_notice(followup) }}
+    <form method="post" action="{{ prefix }}/systems/{{ system.sid }}/delete">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="button danger">{{ system.sid }} entfernen</button>
+    </form>
+  </details>
+</section>
+{% endcall %}
+{% endif %}
+{% if backlinks|trim %}{% call tab_panel("verweise") %}{{ backlinks }}
+{% endcall %}{% endif %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

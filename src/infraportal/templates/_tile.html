@@ -1,0 +1,28 @@
+{# Kachel einer Anwendung auf der Startseite (seit 4.10.0): EIN Markup für alle Stile. Welcher
+   Stil gilt, steht nur als data-home-style am <main> (A Karten, B Lichtschein, D Kompakt,
+   0 Klassisch; appearance.py); die Unterschiede stehen in style.css, Abschnitt „Startseite“. Die Beschreibung
+   gehört in jedem Stil zum Namen des Links, auch wo sie erst bei Zeiger oder Fokus erscheint.
+
+     {% from "_tile.html" import tile %}
+     <ul class="tiles">{% for app in group.apps %}{{ tile(app) }}{% endfor %}</ul>
+
+   tile(app, metric=none)
+     app     Anwendung mit id, path, title, description (config.AppConfig)
+     metric  Platz für einen Zähler an der Kachel: Zuordnung mit count (Zahl) und label (Text
+             dazu, etwa „laufen ab“). Noch von keiner Seite gesetzt; ohne Wert entsteht nichts. #}
+{% from "_icons.html" import app_icon %}
+{% macro tile(app, metric=none) -%}
+  <li class="tone-{{ app.id }}">
+    <a class="tile" href="{{ app.path }}/">
+      <span class="tile-body">
+        <span class="tile-icon tone-{{ app.id }}">{{ app_icon(app.id) }}</span>
+        <span class="tile-text">
+          <span class="tile-title">{{ app.title }}</span>
+          {% if app.description %}<span class="tile-desc muted">{{ app.description }}</span>{% endif %}
+        </span>
+        {% if metric %}<span class="tile-metric"><span class="tile-count">{{ metric.count }}</span> <span class="visually-hidden">{{ metric.label }}</span></span>{% endif %}
+        <span class="tile-go" aria-hidden="true">›</span>
+      </span>
+    </a>
+  </li>
+{%- endmacro %}

@@ -1,0 +1,95 @@
+{# Manuell gepflegte Felder. Erwartet: values, optional placeholder_label und with_ticket (nur
+   „Angaben bearbeiten“: Feld Ticket, braucht ticket_value und tickets_enabled).
+   Vorschläge kommen aus den pflegbaren Listen plus bereits verwendeten Werten; Workflow und Notizen bewusst ohne. #}
+{% from "_form.html" import field_error, form_more, invalid %}
+{% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
+{% set lists = suggestion_lists() %}
+{% set form_error = error|default(none) %}
+{% set ticket_field = with_ticket|default(false) %}
+{#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
+    „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
+{% set form_top = ["label", "team", "owner", "renewal", "system", "applications", "server_hint", "products", "purpose", "kind", "status", "notes"] %}
+{% set form_rare = ["tenants", "ticket_id", "external_dependency", "workflow", "ref_help"] %}
+{#- Trägt das Feld einen Wert? Nur für Felder, bei denen values das nicht sagt. -#}
+{% set form_filled = {"ticket_id": ticket_field and ticket_value|default(""), "ref_help": false, "server_hint": false} %}
+{% set form_groups = {} %}
+{% macro field(name, title, value, placeholder="", hint="", multi=False, required=False) -%}
+<div class="field">
+  <label for="field-{{ name }}">{{ title }}{% if not required %} <span class="optional">(optional)</span>{% endif %}{% if hint %}<span class="hint">{{ hint[:1]|upper }}{{ hint[1:] }}</span>{% endif %}{{ field_error(form_error, name) }}</label>
+  <div class="combo">
+    <input type="text" id="field-{{ name }}" name="{{ name }}" value="{{ value }}" maxlength="{{ 2200 if multi else 200 }}"
+           list="{{ name }}-suggestions" autocomplete="off"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if multi %} data-multi{% endif %}{% if required %} required{% endif %}{{ invalid(form_error, name) }}>
+    <datalist id="{{ name }}-suggestions">{% for option in lists[name] %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+  </div>
+</div>
+{%- endmacro %}
+{% macro cell(name) -%}
+{%- if name == "label" %}
+<label for="field-label"><span>Bezeichnung <span class="optional">(optional)</span><span class="hint">Leer = Common Name des Zertifikats</span>{{ field_error(form_error, "label") }}</span>
+  <input type="text" id="field-label" name="label" value="{{ values.label }}" maxlength="200" placeholder="{{ placeholder_label or '' }}"{{ invalid(form_error, "label") }}>
+</label>
+{%- elif name == "kind" %}
+{{ field("kind", "Art", values.kind) }}
+{%- elif name == "status" %}
+{{ field("status", "Status", values.status) }}
+{%- elif name == "team" %}
+{{ field("team", TERM.one, values.team, hint="bestimmt, wer das Zertifikat sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind", required=True) }}
+{%- elif name == "owner" %}
+{{ field("owner", "Verantwortlich", values.owner) }}
+{%- elif name == "products" %}
+{{ field("products", "Produkte", values.products, "z. B. Jira, Confluence", "mehrere mit Komma trennen", multi=True) }}
+{%- elif name == "tenants" %}
+{{ field("tenants", "Mandant", values.tenants, "z. B. Mandant A, Mandant B", "mehrere mit Komma trennen", multi=True) }}
+{%- elif name == "external_dependency" %}
+<label class="checkbox field-checkbox form-full" for="field-external_dependency">
+  <input type="checkbox" id="field-external_dependency" name="external_dependency" value="1"{% if values.external_dependency %} checked{% endif %}>
+  Externe Abhängigkeit <span class="muted">(von Externen genutzt oder von Externen bereitgestellt, z. B. Dienstleister, Partner oder Kunde)</span>
+</label>
+{%- elif name == "system" %}
+{{ field("system", "Server / System", values.system, "z. B. web01.example.com, dateiserver.example.com", "vorhandener Server (FQDN), mehrere mit Komma trennen" if server_form_url else "vollständiger Name (FQDN), mehrere mit Komma trennen", multi=True) }}
+{%- elif name == "applications" %}
+{{ field("applications", "Anwendung", values.applications, "z. B. Name der Instanz", "was genau dort läuft; mehrere mit Komma trennen", multi=True) }}
+{%- elif name == "server_hint" %}
+{#- Seit 2.5.1 unter der Zeile: in der Zelle schob der Hinweis „Anwendung“ nach unten. -#}
+{%- if server_form_url %}
+<p class="hint"><a href="{{ server_form_url }}" target="_blank" rel="noopener">Server anlegen&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a> Ein neu angelegter Server lässt sich danach unter „Server / System“ eintippen; in der Auswahlliste steht er nach dem Neuladen der Seite.</p>
+{%- endif %}
+{%- elif name == "purpose" %}
+{{ field("purpose", "Zweck", values.purpose, "z. B. Weboberfläche, VPN, Mail") }}
+{%- elif name == "renewal" %}
+{#- Seit 3.68.0: feste Werte. ACME und ADCS erneuern selbst; 14 Tage vor Ablauf meldet das Monitoring sonst „Erneuerung ausgeblieben“. -#}
+<div class="field">
+  <label for="field-renewal">Erneuerung <span class="optional">(optional)</span><span class="hint">Automatisch (ACME, ADCS): 14 Tage vor Ablauf ein Fehler, wenn noch kein neues da ist</span>{{ field_error(form_error, "renewal") }}</label>
+  <select id="field-renewal" name="renewal"{{ invalid(form_error, "renewal") }}>
+    <option value=""{% if not values.renewal %} selected{% endif %}>nicht angegeben</option>
+    {% for option, hint in renewal_choices %}<option value="{{ option }}"{% if values.renewal == option %} selected{% endif %}>{{ hint }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "workflow" %}
+<label for="field-workflow" class="form-full"><span>Workflow <span class="optional">(optional)</span><span class="hint">Deployment: wohin das Zertifikat ausgerollt wird, Schritte, Neustarts</span>{{ field_error(form_error, "workflow") }}</span>
+  <textarea id="field-workflow" name="workflow" rows="4" maxlength="20000" data-refs{{ invalid(form_error, "workflow") }}>{{ values.workflow }}</textarea>
+</label>
+{%- elif name == "notes" %}
+<label for="field-notes" class="form-full"><span>Notizen <span class="optional">(optional)</span><span class="hint">Z. B. Erneuerungsweg, Ablageort des Schlüssels, Ticket</span>{{ field_error(form_error, "notes") }}</span>
+  <textarea id="field-notes" name="notes" rows="4" maxlength="20000" data-refs{{ invalid(form_error, "notes") }}>{{ values.notes }}</textarea>
+</label>
+{%- elif name == "ticket_id" %}
+{%- if ticket_field %}
+<label for="field-ticket_id"><span>Ticket <span class="optional">(optional)</span><span class="hint">Nummer des Tickets zu diesem Zertifikat; leer = keines{% if tickets_enabled %}, dann legt der nächste Lauf eines an, sobald das Zertifikat fällig ist{% endif %}</span>{{ field_error(form_error, "ticket_id") }}</span>
+  <input type="text" id="field-ticket_id"{{ invalid(form_error, "ticket_id") }} name="ticket_id" value="{{ ticket_value }}" maxlength="11" inputmode="numeric" class="mono" placeholder="z. B. 123456" autocomplete="off">
+</label>
+{%- endif %}
+{%- elif name == "ref_help" %}
+{{ ref_help() }}
+{%- endif %}
+{%- endmacro %}
+<div class="form-grid">
+  {% for name in form_top %}{{ cell(name) }}
+  {% endfor %}
+</div>
+{% call form_more(more_open(form_error, values, form_rare, form_filled, form_groups)) %}
+{% for name in form_rare %}{{ cell(name) }}
+{% endfor %}
+{% endcall %}
+{{ ref_script() }}
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>

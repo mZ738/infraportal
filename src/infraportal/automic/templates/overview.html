@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Übersicht{% endblock %}
+{% import "_run.html" as rx with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block content %}
+<h1>Automic</h1>
+<p class="muted">Läufe der Typen {{ types }} in den letzten 24 Stunden. Stand: {% if result.last_success %}{{ result.last_success|localdt }}{% else %}noch kein gelungener Abruf{% endif %}.</p>
+{% if result.failures_in_a_row %}
+<p class="flash error" role="alert">Der Abruf aus Automic ist {{ result.failures_in_a_row }}-mal in Folge gescheitert{% if result.auth_failed %} (Anmeldung abgelehnt){% endif %}. Die Zahlen unten sind so alt wie der letzte gelungene Abruf. Details unter <a href="{{ prefix }}/fetches">Abrufe</a>.</p>
+{% endif %}
+<section class="card">
+  <h2>Letzte 24 Stunden</h2>
+  <ul class="stats">
+    <li><a href="{{ prefix }}/runs"><strong>{{ totals.values()|sum }}</strong> Läufe</a></li>
+    <li class="{{ "bad" if totals["failed"] else "" }}"><a href="{{ prefix }}/runs?state=failed"><strong>{{ totals["failed"] }}</strong> fehlgeschlagen</a></li>
+    <li><a href="{{ prefix }}/runs?state=running"><strong>{{ totals["running"] }}</strong> laufen</a></li>
+    <li class="{{ "warn" if result.overdue else "" }}"><a href="#zu-lange"><strong>{{ result.overdue|length }}</strong> laufen zu lange</a></li>
+    <li class="{{ "warn" if result.unusual else "" }}"><a href="#ungewoehnlich"><strong>{{ result.unusual|length }}</strong> ungewöhnliche Laufzeit</a></li>
+    <li class="{{ "warn" if result.absent else "" }}"><a href="#bleibt-aus"><strong>{{ result.absent|length }}</strong> bleiben aus</a></li>
+    <li class="{{ "bad" if silence_limit and result.fetched and result.silence and result.silence.total_seconds() > silence_limit * 60 else "" }}"><span><strong>{{ result.silence|duration if result.silence is not none else "—" }}</strong> seit der letzten Aktivierung</span></li>
+  </ul>
+  <p class="muted small">„Bleiben aus“ zählt Jobs, die deutlich länger als üblich nicht gestartet wurden; den üblichen Abstand lernt das Portal aus den Läufen der letzten Wochen ({{ result.watched }} Jobs mit gelerntem Takt).</p>
+</section>
+{#- Die Kennzahlen bleiben oben, die vier Listen
+    sind Reiter mit Zähler (tabs.js; ohne Skript stehen sie untereinander). Die Kennungen sind
+    die bisherigen Sprungmarken. Vorn steht der erste Reiter mit Einträgen, sonst der erste. -#}
+{%- set tabs = [("fehlgeschlagen", "Fehlgeschlagen"), ("zu-lange", "Läuft zu lange"), ("ungewoehnlich", "Ungewöhnliche Laufzeit"), ("bleibt-aus", "Bleibt aus")] %}
+{%- set counts = {"fehlgeschlagen": result.failed|length, "zu-lange": result.overdue|length, "ungewoehnlich": result.unusual|length, "bleibt-aus": result.absent|length} %}
+{%- set front = namespace(key="") %}
+{%- for key in tabs|map(attribute=0) %}{% if not front.key and counts[key] %}{% set front.key = key %}{% endif %}{% endfor %}
+{{ tab_nav(tabs, "Auffällige Läufe", active=front.key, counts=counts) }}
+{% call tab_panel("fehlgeschlagen") %}
+<section class="card">
+  <h2>Fehlgeschlagen <span class="muted">({{ result.failed|length }})</span></h2>
+  {% if result.failed %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Fehlgeschlagene und blockierte Läufe</caption>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Status</th><th class="hide-lt-1050">Lauf</th><th>Ende</th><th class="hide-lt-1050">Agent</th>{% if can_write %}<th>Klären</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for run in result.failed %}
+      <tr>
+        <td data-label="Objekt" class="mono">{{ run.name }}{% if team_of %}<div class="muted small">{{ team_of(run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Typ">{{ run.type }}</td>
+        <td data-label="Status"><div>{{ rx.state_pill(run) }} <span class="muted small">{{ run.status }} {{ run.status_text }}</span></div></td>
+        <td data-label="Lauf" class="hide-lt-1050 mono">{{ run.run_id }}</td>
+        <td data-label="Ende">{% if run.end_time %}{{ run.end_time|localdt }}{% else %}—{% endif %}</td>
+        <td data-label="Agent" class="hide-lt-1050">{{ rx.agent_cell(run.agent) }}</td>
+        {% if can_write %}<td data-label="Klären">{% if run.status in clearable %}
+          <form method="post" action="{{ prefix }}/geklaert" class="clear-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="name" value="{{ run.name }}">
+            <label class="visually-hidden" for="clear-{{ loop.index }}">Grund (optional)</label>
+            <input type="text" id="clear-{{ loop.index }}" name="reason" maxlength="300" placeholder="Grund (optional)">
+            <button type="submit" class="button small">Als geklärt markieren<span class="visually-hidden">: {{ run.name }}</span></button>
+          </form>
+        {% else %}<span class="muted small">blockiert: endet in Automic</span>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine. Ein Fehler bleibt hier, bis ein späterer Lauf desselben Objekts gelingt{% if result.cleared %} oder er als geklärt markiert ist{% endif %}.</p>{% endif %}
+  {% if can_write %}<p class="muted small">„Als geklärt markieren“ gilt für das Objekt bis zu seinem jüngsten Fehllauf: Die Meldung endet, und erst ein später aktivierter Lauf, der scheitert, meldet sich wieder.</p>{% endif %}
+  {% if result.cleared %}
+  <details class="cleared">
+    <summary>Geklärt <span class="muted">({{ result.cleared|length }})</span></summary>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Fehlläufe, die als geklärt markiert sind</caption>
+      <thead><tr><th>Objekt</th><th>Status</th><th class="hide-lt-1050">Lauf</th><th>Ende</th><th>Geklärt</th>{% if can_write %}<th>Wieder öffnen</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for run in result.cleared %}{% set mark = result.marks[run.name] %}
+        <tr>
+          <td data-label="Objekt" class="mono">{{ run.name }}</td>
+          <td data-label="Status"><span class="muted small">{{ run.status }} {{ run.status_text }}</span></td>
+          <td data-label="Lauf" class="hide-lt-1050 mono">{{ run.run_id }}</td>
+          <td data-label="Ende">{% if run.end_time %}{{ run.end_time|localdt }}{% else %}—{% endif %}</td>
+          <td data-label="Geklärt">von {{ mark.by|person }} am {{ mark.at|localdt }}{% if mark.reason %}<div class="muted small">{{ mark.reason }}</div>{% endif %}</td>
+          {% if can_write %}<td data-label="Wieder öffnen"><form method="post" action="{{ prefix }}/geklaert"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="name" value="{{ run.name }}"><input type="hidden" name="reopen" value="1"><button type="submit" class="button small">Wieder öffnen<span class="visually-hidden">: {{ run.name }}</span></button></form></td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("zu-lange") %}
+<section class="card">
+  <h2>Läuft zu lange <span class="muted">({{ result.overdue|length }})</span></h2>
+  {% if result.overdue %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Läufe über ihrer Grenze</caption>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Läuft seit</th><th>Grenze</th><th class="hide-lt-1050">Lauf</th><th class="hide-lt-1050">Agent</th></tr></thead>
+    <tbody>
+    {% for item in result.overdue %}
+      <tr>
+        <td data-label="Objekt" class="mono">{{ item.run.name }}{% if team_of %}<div class="muted small">{{ team_of(item.run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Typ">{{ item.run.type }}</td>
+        <td data-label="Läuft seit">{{ item.elapsed|duration }}</td>
+        <td data-label="Grenze">{{ item.limit|duration }} <span class="muted small">{{ "aus der Schätzung" if item.estimated else "fest" }}</span></td>
+        <td data-label="Lauf" class="hide-lt-1050 mono">{{ item.run.run_id }}</td>
+        <td data-label="Agent" class="hide-lt-1050">{{ rx.agent_cell(item.run.agent) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine.</p>{% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("ungewoehnlich") %}
+<section class="card">
+  <h2>Ungewöhnliche Laufzeit <span class="muted">({{ result.unusual|length }})</span></h2>
+  {% if result.unusual %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Läufe, die deutlich länger laufen oder kürzer liefen als sonst</caption>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Abweichung</th><th>Laufzeit</th><th>Sonst (Median)</th><th>Grenze</th></tr></thead>
+    <tbody>
+    {% for item in result.unusual %}
+      <tr>
+        <td data-label="Objekt" class="mono"><a href="{{ prefix }}/runs/{{ item.run.run_id }}">{{ item.run.name }}</a>{% if team_of %}<div class="muted small">{{ team_of(item.run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Typ">{{ item.run.type }}</td>
+        <td data-label="Abweichung">{% if item.kind == "lang" %}läuft länger{% else %}war kürzer{% endif %}</td>
+        <td data-label="Laufzeit">{{ item.seconds|duration }}</td>
+        <td data-label="Sonst (Median)">{{ item.profile.median|duration }}</td>
+        <td data-label="Grenze">{% if item.kind == "lang" %}über {{ item.profile.upper|duration }}{% else %}unter {{ item.profile.lower|duration }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine.</p>{% endif %}
+  <p class="muted small">Je Objekt aus den letzten 30 gelungenen Läufen (ab 10): Median und Quartile. Gemeldet wird, was mehr als drei Quartilsabstände außerhalb liegt (Tukey), länger mindestens 5 Minuten über dem Median, kürzer höchstens halb so lang und nur bei Objekten, die sonst mindestens 2 Minuten laufen. Die Grenze aus der Schätzung von Automic („laufen zu lange“) gilt weiter; ein Lauf steht dann nur dort.</p>
+</section>
+{% endcall %}
+{% call tab_panel("bleibt-aus") %}
+<section class="card">
+  <h2>Bleibt aus <span class="muted">({{ result.absent|length }})</span></h2>
+  {% if result.absent %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Jobs, die länger als üblich nicht gestartet wurden</caption>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Zuletzt aktiviert</th><th>Seitdem</th><th>Üblicher Abstand</th></tr></thead>
+    <tbody>
+    {% for job in result.absent %}
+      <tr>
+        <td data-label="Objekt" class="mono">{{ job.name }}{% if team_of %}<div class="muted small">{{ team_of(job.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Typ">{{ job.type }}</td>
+        <td data-label="Zuletzt aktiviert">{{ job.last|localdt }}</td>
+        <td data-label="Seitdem">{{ job.since|duration }}</td>
+        <td data-label="Üblicher Abstand">{{ job.median|duration }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine.</p>{% endif %}
+</section>
+{% endcall %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

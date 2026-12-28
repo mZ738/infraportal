@@ -1,0 +1,30 @@
+{#- #-Verweise in freien Texten (seit 3.57.0).
+    Aufruf mit Kontext: {% from "_refs.html" import ref_help, ref_script with context %}
+    Ein Feld bekommt das Attribut data-refs; ref_help() steht einmal auf der Seite (Liste der Arten
+    für refs.js und als Hilfe zum Tippen von Hand), ref_script() lädt das Skript. Angezeigt wird ein
+    Text mit {{ ref_text(request, text) }}; ref_mentions() zeigt die Verweise eines Felds, dessen
+    Text nur in einem Formular steht. Aufgaben und Dokumentation geben ref_help ihre eigene
+    Liste mit (ref_targets aus ihrem Kontext); bis 4.11.0 hatten beide dafür eine Kopie des
+    Makros. -#}
+{% macro ref_help(own=none) -%}
+{%- set targets = ref_targets(request) if own is none else own -%}
+{%- if targets %}
+<details class="ref-help" data-ref-targets data-url="/refs">
+  <summary>Verweise mit #</summary>
+  <p class="muted small">„#“ und die Nummer des Eintrags verweisen auf einen Eintrag einer anderen Anwendung; mit Skript öffnet „#“ eine Auswahl. Angezeigt wird der Name als Link, für alle, die den Eintrag sehen dürfen.</p>
+  <ul>
+    {% for ref_prefix, label, app_title in targets %}<li data-prefix="{{ ref_prefix }}" data-label="{{ label }}" data-app="{{ app_title }}"><span class="mono">#{{ ref_prefix }}/<em>Nummer</em></span> {{ label }} <span class="muted small">({{ app_title }})</span></li>
+    {% endfor %}
+  </ul>
+</details>
+{%- endif %}
+{%- endmacro %}
+
+{% macro ref_script() -%}
+{%- if ref_targets(request) %}<script src="/-/static/refs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{%- endmacro %}
+
+{% macro ref_mentions(text) -%}
+{%- set found = ref_links(request, text) -%}
+{%- if found %}<p class="ref-mentions muted small">Verweise: {% for ref, item in found %}<a class="task-ref" href="{{ item.href }}" title="{{ item.label }} {{ ref.token }}">{{ item.name or ref.token }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{%- endmacro %}

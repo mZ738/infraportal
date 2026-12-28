@@ -1,0 +1,44 @@
+/* Nur was in Lizenzen und Zugänge abweicht; das Gemeinsame steht in /-/static/app.css. */
+.pill.level-critical { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 600; }
+.pill.level-warning { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+.pill.level-ok { color: var(--muted); }
+ul.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
+ul.stats li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+ul.stats li a, ul.stats li span { display: block; color: inherit; text-decoration: none; }
+ul.stats li a:hover strong, ul.stats li a:focus-visible strong { text-decoration: underline; }
+ul.stats strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+ul.stats li.bad { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); }
+ul.stats li.warn { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+fieldset.deadlines { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; }
+fieldset.deadlines legend { padding: 0 4px; }
+fieldset.deadlines > p { margin: 0 0 8px; }
+dl.sources { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dl.sources dt { font-weight: 600; }
+dl.sources dd { margin: 0; }
+@media (max-width: 600px) { dl.sources { grid-template-columns: 1fr; } }
+/* Verlauf der Nutzung auf der Lizenzseite (seit 3.42.0), Muster wie in der Ticket-Übersicht. */
+.lic-chart { display: block; width: 100%; height: auto; overflow: visible; }
+/* Zwei Fassungen (breit, schmal) mit eigenem Seitenverhältnis: Die Schrift steht in der SVG
+   und wächst mit ihr; so bleibt sie bei jeder Breite lesbar (CSP erlaubt keine Inline-Styles). */
+.lic-chart-narrow { display: none; }
+@media (max-width: 1000px) { .lic-chart-wide { display: none; } .lic-chart-narrow { display: block; } }
+.lic-used, .lic-purchased { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lic-used { stroke: var(--accent); }
+.lic-purchased { stroke: var(--muted); stroke-dasharray: 6 4; }
+.lic-axis { stroke: var(--field-border); stroke-width: 1; }
+.lic-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
+.lic-tick { fill: var(--muted); font-size: 13px; }
+.lic-legend { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.lic-key { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--accent); }
+.lic-key-purchased { border-top: 2px dashed var(--muted); margin-left: 12px; }
+@media (forced-colors: active) { .lic-used, .lic-purchased { stroke: CanvasText; } .lic-key { border-color: CanvasText; } }
+/* Lizenzpool (seit 3.43.0): Auswahl der Lizenzen als Liste mit Kästchen. */
+.pool-members { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 0; }
+.pool-members legend { padding: 0 4px; font-weight: 600; }
+.pool-choices { list-style: none; margin: 0; padding: 0; max-height: 22rem; overflow-y: auto; }
+.pool-choices li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.pool-choices li:last-child { border-bottom: 0; }
+/* Schmal: lange Einträge brechen um, statt die Liste seitlich zu rollen. */
+.pool-members { min-width: 0; }
+.pool-choices .checkbox { display: block; position: relative; white-space: normal; padding-left: 1.75em; overflow-wrap: anywhere; }
+.pool-choices .checkbox input { position: absolute; left: 0; top: 0.3em; margin: 0; }

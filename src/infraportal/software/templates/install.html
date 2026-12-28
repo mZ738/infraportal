@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Installieren: {{ product.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/products/{{ product.id }}">← Zum Produkt</a></p>
+<section class="card narrow">
+  <h1>{{ product.name }} installieren</h1>
+  {% if blocked %}
+  <p class="flash error" role="alert">{{ blocked }}</p>
+  <p><a class="button" href="{{ prefix }}/products/{{ product.id }}#installation">Zum Produkt</a></p>
+  {% elif not systems %}
+  <p class="empty">Kein Windows-Server mit einer Meldung in „Server / Systeme“.</p>
+  {% else %}
+  {{ error_summary(error, titles=titles) }}
+  <dl class="details">
+    <dt>Datei</dt><dd class="mono break">{{ file.file_name }}</dd>
+    <dt>Version</dt><dd>{{ file.version }} <span class="muted small">{{ kind_titles.get(file.kind, file.kind) }}</span></dd>
+    <dt>Aufruf auf dem Server</dt><dd class="mono break small">{{ preview }}</dd>
+  </dl>
+  <form method="post" action="{{ prefix }}/products/{{ product.id }}/install" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset id="field-system" class="choices"{{ invalid(error, "system") }}>
+      <legend>Server <span class="muted">– einer oder mehrere, höchstens {{ max_servers }}</span></legend>
+      {{ field_error(error, "system") }}
+      <div class="choice-search" data-choice-search hidden>
+        <label for="system-search">Server suchen</label>
+        <input type="search" id="system-search" autocomplete="off" spellcheck="false" aria-describedby="system-search-status">
+        <p id="system-search-status" class="muted small" role="status" data-choice-status></p>
+      </div>
+      {% for system in systems %}
+      {% set state = installed.get(system.id) %}
+      {% set sw = server_windows.get(system.id) %}
+      <label class="choice"><input type="checkbox" name="system" value="{{ system.id }}"{% if system.id|string in chosen %} checked{% endif %}> {{ system.name }} <span class="muted small">{% if state %}installiert: {{ state[0] or 'Version unbekannt' }}{% if state[1] %}, Update möglich{% endif %}{% else %}bisher nicht gefunden{% endif %}{% if windows_configured and sw %} · {{ sw.environment or 'ohne Umgebung' }}: {% if sw.window.always %}jederzeit{% elif sw.open_now %}Fenster offen{% else %}Fenster ab {{ sw.next_start|localdt }}{% endif %}{% endif %}</span></label>
+      {% endfor %}
+    </fieldset>
+    <fieldset id="field-when" class="choices"{{ invalid(error, "when") }}>
+      <legend>Zeitpunkt</legend>
+      {{ field_error(error, "when") }}
+      <label class="choice"><input type="radio" name="when" value="window"{% if when == 'window' %} checked{% endif %}> Im nächsten Fenster <span class="muted small">je Server; ist das Fenster offen, sofort</span></label>
+      <label class="choice"><input type="radio" name="when" value="at"{% if when == 'at' %} checked{% endif %}> Zum Zeitpunkt <span class="muted small">muss im Fenster aller gewählten Server liegen</span></label>
+      <label for="field-at" class="visually-hidden">Datum und Uhrzeit</label>
+      <input type="datetime-local" id="field-at" name="at" value="{{ at }}">
+      {% if may_now %}<label class="choice"><input type="radio" name="when" value="now"{% if when == 'now' %} checked{% endif %}> Sofort, auch außerhalb des Fensters <span class="muted small">nur Admins; steht im Änderungsprotokoll</span></label>{% endif %}
+      <p class="muted small">Höchstens {{ max_hours }} Stunden im Voraus. Bis zum Start liegt das Passwort nur im Speicher des Portals; ein Neustart des Portals verwirft wartende Aufträge, sie müssen dann neu gestartet werden. Fenster je Umgebung unter Verwaltung → Software.</p>
+    </fieldset>
+    <label for="field-account">Konto <span class="muted">– braucht lokale Administratorrechte auf dem Server</span></label>
+    <span class="muted small" id="field-account-hint">Als <span class="mono">DOMÄNE\benutzer</span> oder <span class="mono">benutzer@domäne</span>; ein lokales Konto des Servers als <span class="mono">SERVERNAME\benutzer</span>.</span>
+    {{ field_error(error, "account") }}
+    <input type="text" id="field-account" name="account" value="{{ account }}" maxlength="200" required autocomplete="off" spellcheck="false" aria-describedby="field-account-hint"{{ invalid(error, "account") }}>
+    <label for="field-password">Passwort dieses Kontos</label>
+    {{ field_error(error, "password") }}
+    <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
+    <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen Auftrag und speichert das Passwort nicht. Es kopiert die Datei nach <span class="mono">C:\Windows\Temp</span> des Servers, startet sie dort, löscht sie wieder und fragt den Server danach neu ab. Mehrere Server kommen nacheinander an die Reihe; schlägt einer fehl, geht es mit dem nächsten weiter. Weist ein Server die Anmeldung ab, starten die übrigen nicht. Die Installation beginnt zum gewählten Zeitpunkt; ein Dienst der Anwendung kann dabei kurz unterbrochen sein. Einen Neustart löst das Portal nie aus. Nach {{ timeout_minutes }} Minuten ohne Ende bricht es ab.</p>
+    <div class="actions">
+      <button type="submit" class="button danger solid">Auf den gewählten Servern installieren</button>
+      <a class="button" href="{{ prefix }}/products/{{ product.id }}">Abbrechen</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+<script src="{{ prefix }}/static/choices.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

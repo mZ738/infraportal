@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ lists.get(checklist, "Checkliste") }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block head_extra %}<script src="/-/static/filters.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endblock %}
+{% macro links(item) -%}
+{%- set url = ticket_url(item.ticket_id) if item.ticket_id else "" -%}
+{%- set task = tasks.get(item.task_id) if item.task_id else none -%}
+{%- if item.ticket_id %}{% if url %}<a href="{{ url }}">Ticket {{ item.ticket_id }}</a>{% else %}Ticket {{ item.ticket_id }}{% endif %}{% endif -%}
+{%- if item.ticket_id and item.task_id %}<br>{% endif -%}
+{%- if task %}<a href="{{ task.href }}">Aufgabe {{ item.task_id }}: {{ task.name }}</a>{% elif item.task_id %}Aufgabe {{ item.task_id }}{% endif -%}
+{%- if not item.ticket_id and not item.task_id %}—{% endif -%}
+{%- endmacro %}
+{% block content %}
+<h1>SAP Package Bereitstellung</h1>
+<form class="toolbar" method="get" action="{{ prefix }}/" data-live-filter data-filter-fields="list system">
+  <label for="list">Checkliste</label>
+  <select id="list" name="list">
+    {% for key, title in lists.items() %}<option value="{{ key }}"{% if key == checklist %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <span class="nowrap"><label for="system">System</label>
+  <select id="system" name="system" data-filter-sync>
+    <option value="">– wählen –</option>
+    {% for name in systems %}<option value="{{ name }}"{% if name == system %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% if without_system or system == NO_SYSTEM %}<option value="{{ NO_SYSTEM }}"{% if system == NO_SYSTEM %} selected{% endif %}>ohne System</option>{% endif %}
+  </select></span>
+  <button type="submit" class="button" data-filter-submit>Anzeigen</button>
+</form>
+<p id="filter-status" class="visually-hidden" role="status" aria-live="polite"></p>
+<div id="results">
+{% if not system %}
+<section class="card">
+  <h2>{{ lists.get(checklist, "Checkliste") }}</h2>
+  {% if not lists %}<p>Es gibt noch keine Checkliste. Unter <a href="{{ prefix }}/lists">Listen</a> legst du eine an.</p>
+  {% elif systems %}<p>Wähle oben ein System. Danach stehen hier seine Punkte.</p>
+  {% elif system_choices() %}<p>Dieser Checkliste ist kein System zugeordnet. Unter <a href="{{ prefix }}/systems">Systeme</a> legst du fest, welches System zu welcher Checkliste gehört.</p>
+  {% else %}<p>Noch kein System bekannt. Trage die Systeme in die Vorschlagsliste „SAP-System“ ein (Mehr → Vorschlagslisten). Systeme aus der Anwendung SAP kommen von selbst dazu.</p>{% endif %}
+  {% if without_system %}<p class="muted">Einige Punkte haben noch kein System. Sie stehen unter „ohne System“; über „Bearbeiten“ bekommen sie eines.</p>{% endif %}
+</section>
+{% else %}
+<div class="page-head">
+  <h2>{{ lists[checklist] }}: {{ system_title(system) }} <span class="muted">({{ done }} von {{ items|length }} erledigt)</span></h2>
+  {% if can_write %}
+  <a class="button primary" href="{{ prefix }}/new?list={{ checklist }}&amp;system={{ system|urlencode }}">Punkt anlegen</a>
+  {% if items %}<a class="button" href="{{ prefix }}/reset?list={{ checklist }}&amp;system={{ system|urlencode }}">Alle auf Offen setzen</a>{% endif %}
+  {% endif %}
+</div>
+{% if items %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">{{ lists[checklist] }}, {{ system_title(system) }}, sortiert nach Fälligkeit</caption>
+  <thead><tr>
+    <th aria-sort="{{ 'descending' if descending else 'ascending' }}"><a class="sort active" href="{{ list_url(checklist, system, descending=not descending) }}" title="Reihenfolge umkehren">Fällig am<span class="sort-dir" aria-hidden="true">{{ " ▼" if descending else " ▲" }}</span></a></th>
+    <th>Punkt</th><th>Mandant</th><th>Verantwortlich</th><th>Status</th><th>Ticket / Aufgabe</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for item in items %}
+    <tr id="punkt-{{ item.id }}">
+      <td data-label="Fällig am"><div class="due{% if item.overdue(today) %} overdue{% endif %}">{{ item.due_on|day }}{% if item.overdue(today) %} <span class="small">überfällig</span>{% endif %}</div></td>
+      <td data-label="Punkt">{#- Seit 4.13.0: Die Beschreibung klappt erst bei Bedarf auf; ohne Beschreibung steht nur der Titel. #}
+        {%- if item.description %}<details class="item-fold"><summary><strong>{{ item.title }}</strong></summary><p class="item-text muted small">{{ item.description }}</p></details>
+        {%- else %}<div><strong>{{ item.title }}</strong></div>{% endif %}</td>
+      <td data-label="Mandant">{{ item.tenants or "—" }}</td>
+      <td data-label="Verantwortlich">{{ item.assignee_name or "—" }}</td>
+      <td data-label="Status">
+        {%- if can_write %}
+        <form method="post" action="{{ prefix }}/{{ item.id }}/status" class="mini-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="dir" value="{{ 'desc' if descending else '' }}">
+          <label for="status-{{ item.id }}" class="visually-hidden">Status von „{{ item.title }}“</label>
+          <select id="status-{{ item.id }}" name="status">
+            {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if key == item.status %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="button">Setzen<span class="visually-hidden">: {{ item.title }}</span></button>
+        </form>
+        {%- else %}<span class="pill status-{{ item.status }}">{{ item.status_title }}</span>{% endif -%}
+      </td>
+      <td data-label="Ticket / Aufgabe"><div>{{ links(item) }}</div></td>
+      {% if can_write %}<td data-label=""><a class="button" href="{{ prefix }}/{{ item.id }}">Bearbeiten<span class="visually-hidden">: {{ item.title }}</span></a></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>{% if system == NO_SYSTEM %}In dieser Checkliste haben alle Punkte ein System.{% else %}Für {{ system }} hat diese Checkliste noch keine Punkte.{% endif %}</p></section>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

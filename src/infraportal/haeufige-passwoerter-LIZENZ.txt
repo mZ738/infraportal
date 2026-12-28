@@ -1,0 +1,40 @@
+Herkunft von haeufige-passwoerter.txt
+=====================================
+
+Die Datei enthält alle Einträge ab 15 Zeichen aus drei Listen des Projekts SecLists
+(https://github.com/danielmiessler/SecLists, Release 2026.2, Commit
+145f1f45ba7bc5fd6b3966d3a79bf95654deb20e), Ordner Passwords/Common-Credentials:
+
+  Pwdb_top-1000000.txt
+  xato-net-10-million-passwords-1000000.txt
+  100k-most-used-passwords-NCSC.txt
+
+Zusammengeführt, klein geschrieben (casefold), sortiert, ohne Dubletten. Kürzere Einträge
+fehlen, weil das Portal Passwörter unter 15 Zeichen ohnehin ablehnt.
+
+Gekürzt (seit 5.0.0): Einträge, die eine E-Mail-Adresse, eine Web-Adresse oder einen
+Domänennamen enthalten, sind entfernt (91 von 16.048).
+
+SecLists steht unter der MIT-Lizenz:
+
+MIT License
+
+Copyright (c) 2018 Daniel Miessler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

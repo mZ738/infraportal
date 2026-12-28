@@ -1,0 +1,10 @@
+{#- Hinweis oben auf „Meine Aufgaben“ und dem Board: Benachrichtigungen ganz aus (Monitoring
+    abgeschaltet) oder beide Schalter unter Mein Konto sind aus. Fehlt das eigene Standardziel,
+    sperrt stattdessen jede Seite der Anwendung (_target_gate.html, über base.html). -#}
+{% macro notify_notice(own=true) -%}
+{%- if not notify_on -%}
+<p class="flash info">Benachrichtigungen aus: Anwendung Monitoring ist abgeschaltet.</p>
+{%- elif own and user and user.id not in channels and user.id in with_target -%}
+<p class="flash warning"><strong>Achtung:</strong> Du erhältst keine Benachrichtigung zu deinen Aufgaben, weil du Tagesübersicht und Sofortnachricht unter Mein Konto abgeschaltet hast. <a href="/account/notifications#aufgaben">Mein Konto → Benachrichtigungen</a></p>
+{%- endif -%}
+{%- endmacro %}

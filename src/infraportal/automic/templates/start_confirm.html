@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ description or object_name }} starten{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ description or object_name }} starten?</h1>
+  <p>Automic führt das Objekt <strong class="mono">{{ object_name }}</strong> im Mandanten sofort einmal aus. Abbrechen lässt sich der Lauf danach auf seiner Seite unter „Läufe“, sobald er dort steht.</p>
+  <form method="post" action="{{ prefix }}/start">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="name" value="{{ object_name }}">
+    <input type="hidden" name="confirm" value="1">
+    <div class="actions">
+      <button type="submit" class="button primary"{% if not configured %} disabled{% endif %}>Jetzt starten</button>
+      <a class="button" href="{{ prefix }}/start">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

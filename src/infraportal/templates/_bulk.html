@@ -1,0 +1,75 @@
+{# Sammelbearbeitung (seit 3.46.0, infraportal/bulkedit.py).
+   Die Liste bindet ein:
+     bulk_bar(...)          Leiste über der Tabelle (Formular), nur mit Schreibrecht
+     select_head()          Kopfzelle mit Haken „Alle“
+     select_cell(id, name)  Haken je Zeile (gehört per form= zur Leiste)
+     bulk_scripts()         bulk-ready.js, select-all.js und bulk-edit.js
+   Seit 3.47.1 zeigt sich die Leiste mit Skript erst, wenn ein Haken gesetzt ist (Klasse
+   "open" aus bulk-edit.js, app.css); ohne Skript bleibt sie sichtbar.
+   group: mehrere Listen auf einer Seite (Firewall: Server und Regeln); Vorgabe "rows" mit dem
+   Formular id="bulk". #}
+{% from "_form.html" import field_error, invalid %}
+
+{% macro _form_id(group) %}{{ "bulk" if group == "rows" else "bulk-" ~ group }}{% endmacro %}
+
+{% macro bulk_controls(fields, modes, values={}, error=none, group="rows") -%}
+{%- set p = _form_id(group) -%}
+{%- set current = values.get("field") or (fields[0].key if fields else "") -%}
+<label for="{{ p }}-field"><span>Feld{{ field_error(error, "field", "bulk-") }}</span>
+  <select id="{{ p }}-field" name="field" data-bulk-field{{ invalid(error, "field", "bulk-") }}>
+    {% for item in fields %}<option value="{{ item.key }}" data-list="{{ p }}-list-{{ item.key }}"{% if item.multi %} data-multi{% endif %}{% if item.hint %} data-hint="{{ item.hint }}"{% endif %}{% if item.key == current %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+  </select>
+</label>
+<label for="{{ p }}-mode" data-bulk-mode><span>Änderung<span class="hint">nur bei Feldern mit mehreren Werten</span></span>
+  <select id="{{ p }}-mode" name="mode">
+    {% for key, title in modes.items() %}<option value="{{ key }}"{% if values.get("mode", "add") == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</label>
+<label for="{{ p }}-value"><span>Neuer Wert<span class="hint" data-bulk-hint></span>{{ field_error(error, "value", "bulk-") }}</span>
+  <input type="text" id="{{ p }}-value" name="value" value="{{ values.get('value', '') }}" maxlength="2000" list="{{ p }}-list-{{ current }}" autocomplete="off" data-bulk-value{{ invalid(error, "value", "bulk-") }}>
+</label>
+{% for item in fields %}<datalist id="{{ p }}-list-{{ item.key }}">{% for option in item.choices() %}<option value="{{ option }}"></option>{% endfor %}</datalist>{% endfor %}
+{%- endmacro %}
+
+{# Text für „alle“: Schränkt ein Filter die Liste ein, heißt es „Treffer des Filters“, sonst
+   „Einträge“ (seit 3.47.0). Sortierung und „archivierte zeigen“ schränken nicht ein. #}
+{% macro all_label(filters, count=none) -%}
+{%- set narrowing = filters.items()|rejectattr(0, "in", ["sort", "dir", "archived"])|selectattr(1)|list -%}
+{%- if count is none %}{{ "Treffer des Filters" if narrowing else "Einträge" }}{% else %}{{ count }} {{ "Treffer des Filters" if narrowing else ("Eintrag" if count == 1 else "Einträge") }}{% endif -%}
+{%- endmacro %}
+
+{% macro filter_inputs(filters) -%}
+{% for name, value in filters.items() if value %}<input type="hidden" name="f_{{ name }}" value="{{ value }}">{% endfor %}
+{%- endmacro %}
+
+{% macro bulk_bar(action, fields, modes, filters, total, group="rows", title="Auswahl bearbeiten") -%}
+{%- set p = _form_id(group) -%}
+<form id="{{ p }}" class="bulk-bar card" data-bulk-bar="{{ group }}" method="post" action="{{ action }}" aria-labelledby="{{ p }}-title">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ filter_inputs(filters) }}
+  <h2 id="{{ p }}-title" class="small-heading">{{ title }} <span class="muted small" data-select-count="{{ group }}" aria-live="polite"></span></h2>
+  <div class="bulk-fields">
+    {{ bulk_controls(fields, modes, group=group) }}
+    <button type="submit" class="button primary">Vorschau …</button>
+  </div>
+  <label class="checkbox wrap"><input type="checkbox" name="all" value="1" data-bulk-all="{{ group }}"> <span>Statt der Haken alle {{ all_label(filters, total) }}</span></label>
+</form>
+{%- endmacro %}
+
+{% macro select_head(group="rows") -%}
+<th class="select"><span hidden><input type="checkbox" data-select-all="{{ group }}" aria-label="Alle Zeilen auswählen" hidden></span></th>
+{%- endmacro %}
+
+{% macro select_cell(id, name, group="rows") -%}
+<td class="select"><input type="checkbox" name="id" value="{{ id }}" form="{{ _form_id(group) }}" data-select="{{ group }}" aria-label="Auswählen: {{ name }}"></td>
+{%- endmacro %}
+
+{# Leere Zelle, wo eine Zeile nicht ausgewählt werden kann (Tabelle mit Haken-Spalte). #}
+{% macro no_select() -%}<td class="select"></td>{%- endmacro %}
+
+{% macro bulk_scripts() -%}
+{%- set asset = ("?v=" ~ portal_nav.asset_version) if portal_nav else "" -%}
+<script src="/-/static/bulk-ready.js{{ asset }}"></script>
+<script src="/-/static/select-all.js{{ asset }}" defer></script>
+<script src="/-/static/bulk-edit.js{{ asset }}" defer></script>
+{%- endmacro %}

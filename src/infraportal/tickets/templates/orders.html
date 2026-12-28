@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Angelegt{% endblock %}
+{% block content %}
+<h1>Angelegte Aufgaben</h1>
+<p class="muted">Was über das Portal in Azure DevOps angelegt wurde, die neuesten zuerst. Den heutigen Stand einer Aufgabe zeigt Azure DevOps.</p>
+{% if own_only %}<p class="muted">Du siehst die Tickets, die du selbst angelegt hast.</p>{% endif %}
+{% if orders %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Über das Portal angelegte Aufgaben</caption>
+  <thead><tr><th>Angelegt</th>{% if not own_only %}<th>Angelegt von</th>{% endif %}<th>Aufgabe</th><th>Mandant</th><th>Unter</th><th>Zugewiesen an</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td data-label="Angelegt">{{ o.created_at|localdt }}</td>
+      {% if not own_only %}<td data-label="Angelegt von">{{ o.username|person }}</td>{% endif %}
+      <td data-label="Aufgabe"><a href="{{ work_item_url(o.project, o.work_item_id) }}" target="_blank" rel="noopener noreferrer">#{{ o.work_item_id }}</a> {{ o.title }}</td>
+      <td data-label="Mandant">{{ o.tenants|join(", ") }}</td>
+      <td data-label="Unter" class="wrap">{{ o.path }}</td>
+      <td data-label="Zugewiesen an">{{ o.assigned_to }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p class="empty">Noch keine Aufgabe angelegt.</p></section>
+{% endif %}
+{% endblock %}

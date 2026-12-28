@@ -1,0 +1,12 @@
+    {#- Seit 4.6.0: Benutzerlisten der Verwaltung nach Sachgebiet filtern und danach, wem
+        Sachgebiet oder Berechtigung fehlt (web/common.py, _filter_users). -#}
+    <label for="user-team">{{ TERM.one }}</label>
+    <select id="user-team" name="team">
+      <option value="">alle</option>
+      {% for option in team_filter_options %}<option value="{{ option }}"{% if option == team %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select>
+    <label for="user-gap">Zeigen</label>
+    <select id="user-gap" name="ohne">
+      <option value="">alle Benutzer</option>
+      {% for value, title in user_gaps.items() %}<option value="{{ value }}"{% if value == gap %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select>

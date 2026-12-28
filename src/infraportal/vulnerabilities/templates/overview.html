@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Übersicht{% endblock %}
+{% block content %}
+<h1>Schwachstellen <span class="muted">({{ total }} offen auf {{ hosts }} Server{{ "n" if hosts != 1 else "" }})</span></h1>
+<p class="muted">Jeder Fund zählt einzeln: eine Schwachstelle auf einem Server (und Port). Stand: {% if last_success %}{{ last_success|localdt }}{% else %}noch kein erfolgreicher Abruf{% endif %}.</p>
+<section class="card">
+  <h2>Offene Funde</h2>
+  <div class="table-wrap">
+  <table class="counts"><caption class="visually-hidden">Offene Funde nach Behebung und Schweregrad</caption>
+    <thead><tr><th scope="col">Behebung</th>{% for level in severities %}<th scope="col">{{ severity_titles[level] }}</th>{% endfor %}<th scope="col">Summe</th></tr></thead>
+    <tbody>
+    {% for kind, title in (("manual", "Manuell"), ("auto", "Automatisch")) %}
+      <tr><th scope="row">{{ title }}</th>
+        {% for level in severities %}{% set n = counts[kind][level] %}<td{% if not n %} class="zero"{% endif %}>{% if n %}<a href="{{ prefix }}/findings?tab={{ kind }}&amp;severity={{ level }}">{{ n }}</a>{% else %}0{% endif %}</td>{% endfor %}
+        <td><a href="{{ prefix }}/findings?tab={{ kind }}">{{ counts[kind].values()|sum }}</a></td></tr>
+    {% endfor %}
+      <tr><th scope="row">davon überfällig</th>
+        {% for level in severities %}{% set n = counts["overdue"][level] %}<td{% if not n %} class="zero"{% endif %}>{{ n }}</td>{% endfor %}
+        <td{% if not counts["overdue"].values()|sum %} class="zero"{% endif %}>{{ counts["overdue"].values()|sum }}</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">„Automatisch“ sind Funde, die der regelmäßige Patchlauf behebt (Regelliste in der Verwaltung); alle anderen brauchen einen Eingriff. Die Frist richtet sich nach Schweregrad, bekanntem Exploit und dem Kennzeichen „extern erreichbar“ des Servers.</p>
+</section>
+<section class="card">
+  <h2>Behoben</h2>
+  <p><a href="{{ prefix }}/findings?tab=fixed">{{ fixed }} behobene Funde</a> im aufbewahrten Zeitraum.</p>
+</section>
+{% if days %}
+<section class="card">
+  <h2>Verlauf</h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Offene Funde je Tag</caption>
+    <thead><tr><th>Tag</th>{% for level in severities %}<th class="num">{{ severity_titles[level] }}</th>{% endfor %}<th class="num">Summe</th><th class="num">Neu</th><th class="num">Geschlossen</th></tr></thead>
+    <tbody>
+    {% for day, row in days|reverse %}{% if loop.index <= 14 %}
+      {%- set changed = changes.get(day) %}
+      <tr><td data-label="Tag">{{ day[8:10] }}.{{ day[5:7] }}.{{ day[0:4] }}</td>{% for level in severities %}<td class="num" data-label="{{ severity_titles[level] }}">{{ row.get(level, 0) }}</td>{% endfor %}<td class="num" data-label="Summe">{{ row.values()|sum }}</td><td class="num" data-label="Neu">{% if changed is none %}—{% else %}{{ changed.values()|map("first")|sum }}{% endif %}</td><td class="num" data-label="Geschlossen">{% if changed is none %}—{% else %}{{ changed.values()|map("last")|sum }}{% endif %}</td></tr>
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Stand nach dem Abruf des Tages, die letzten 14 Tage. „Neu“ hat ein Abruf des Tages neu gebracht, „Geschlossen“ führt er nicht mehr als offen; gezählt wird seit Version 3.7.0, davor steht ein Strich.</p>
+</section>
+{% elif history_note %}
+<section class="card">
+  <h2>Verlauf</h2>
+  <p class="muted">{{ history_note }}</p>
+</section>
+{% endif %}
+{% endblock %}

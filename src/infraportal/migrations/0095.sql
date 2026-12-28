@@ -1,0 +1,7 @@
+-- 95 (3.65.0): Nummern verlinkbarer Einträge werden nach dem Löschen nicht neu vergeben. Ohne
+-- AUTOINCREMENT gab SQLite die Nummer des zuletzt angelegten Eintrags nach dessen Löschen dem
+-- nächsten neuen, und ein alter Verweis „#systems/12“ zeigte still auf den neuen Server. Der
+-- Umbau der Tabellen (db.LINKED_TABLES) läuft als Python-Schritt in db._with_autoincrement, weil
+-- er die über alle Migrationen gewachsene Definition aus sqlite_master übernimmt. Diese Datei
+-- hat deshalb kein SQL. Nummern, die vor dem Umbau schon gelöscht waren, kann SQLite nicht mehr
+-- kennen: Geschützt ist ab hier alles oberhalb der größten noch vorhandenen Nummer.

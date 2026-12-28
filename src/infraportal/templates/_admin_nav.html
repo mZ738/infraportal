@@ -1,0 +1,58 @@
+{# Seitenleiste der Verwaltung (seit 3.16.0; bis dahin eine Reiterzeile): Portal-weite Seiten,
+   dann je Gruppe die Einstellungen der Anwendungen. Seit dem einheitlichen Seitenaufbau klappt
+   jede Gruppe auf und zu (<details>, ohne JavaScript); offen ist die Gruppe der aktuellen
+   Seite, auf einer Seite ohne Gruppe (Suche) die erste. So bleibt die Leiste kürzer als ein
+   Bildschirm. #}
+{% from "_icons.html" import app_icon, ui_icon %}
+{%- set current = admin_tab|default("") -%}
+{%- set access_tabs = ["users", "permissions", "team-scope", "team-defaults", "sessions", "audit", "notifications"] -%}
+{%- set portal_tabs = ["allgemein", "sicherheit", "anbindungen", "betrieb", "apps", "teams"] -%}
+{%- set known = namespace(found=current in access_tabs or current in portal_tabs) -%}
+{%- for group in app_groups %}{% if group.apps|selectattr("id", "equalto", current)|list %}{% set known.found = true %}{% endif %}{% endfor %}
+<nav class="side-nav" aria-label="Verwaltung">
+  {#- Seit 3.19.0: Suche über alle Einstellungen. -#}
+  <form method="get" action="/admin/search" role="search" class="side-search">
+    <input type="search" name="q" value="{{ search_q|default("") }}" maxlength="100" placeholder="Einstellung suchen" aria-label="Einstellung suchen" autocomplete="off">
+  </form>
+  <details class="side-group"{% if current in access_tabs or not known.found %} open{% endif %}>
+  <summary class="side-head">Benutzer und Zugriff</summary>
+  <div class="side-links">
+  {#- Seit 3.18.0 mit Symbol, wie die Anwendungen darunter. -#}
+  <a href="/admin/users"{% if admin_tab == "users" %} aria-current="page"{% endif %}>{{ ui_icon("users") }}Benutzer</a>
+  <a href="/admin/permissions"{% if admin_tab == "permissions" %} aria-current="page"{% endif %}>{{ ui_icon("permissions") }}Berechtigungen</a>
+  {#- Schalter „eingeschränkt“ je Sachgebiet (teamrestrictions.py). -#}
+  <a href="/admin/teams"{% if admin_tab == "team-scope" %} aria-current="page"{% endif %}>{{ ui_icon("teams") }}{{ TERM.many }}</a>
+  {#- Seit 4.6.0: Rollen, die ein Sachgebiet seinen Mitgliedern mitgibt (teamdefaults.py). -#}
+  <a href="/admin/team/standard"{% if admin_tab == "team-defaults" %} aria-current="page"{% endif %}>{{ ui_icon("permissions") }}Standard-Berechtigungen</a>
+  <a href="/admin/sessions"{% if admin_tab == "sessions" %} aria-current="page"{% endif %}>{{ ui_icon("sessions") }}Sitzungen</a>
+  <a href="/admin/audit"{% if admin_tab == "audit" %} aria-current="page"{% endif %}>{{ ui_icon("audit") }}Änderungsprotokoll</a>
+  {#- Seit 3.44.0: Ziele und Abonnements aller Benutzer. -#}
+  {%- if portal_nav and portal_nav.notifications %}
+  <a href="/admin/notifications"{% if admin_tab == "notifications" %} aria-current="page"{% endif %}>{{ ui_icon("bell") }}Benachrichtigungen</a>
+  {%- endif %}
+  {#- Seit 3.19.0 vier Seiten statt einer Seite „Portal“. -#}
+  </div>
+  </details>
+  <details class="side-group"{% if current in portal_tabs %} open{% endif %}>
+  <summary class="side-head">Portal</summary>
+  <div class="side-links">
+  <a href="/admin/settings"{% if admin_tab == "allgemein" %} aria-current="page"{% endif %}>{{ ui_icon("portal") }}Allgemein</a>
+  <a href="/admin/settings?app=sicherheit"{% if admin_tab == "sicherheit" %} aria-current="page"{% endif %}>{{ ui_icon("security") }}Anmeldung und Sicherheit</a>
+  <a href="/admin/settings?app=anbindungen"{% if admin_tab == "anbindungen" %} aria-current="page"{% endif %}>{{ ui_icon("connections") }}Anbindungen</a>
+  <a href="/admin/settings?app=betrieb"{% if admin_tab == "betrieb" %} aria-current="page"{% endif %}>{{ ui_icon("operations") }}Betrieb</a>
+  <a href="/admin/apps"{% if admin_tab == "apps" %} aria-current="page"{% endif %}>{{ ui_icon("apps") }}Anwendungen</a>
+  {#- Seit 3.45.0: Einträge ohne Sachgebiet (teamgaps.py). -#}
+  <a href="/admin/team"{% if admin_tab == "teams" %} aria-current="page"{% endif %}>{{ ui_icon("permissions") }}{{ TERM.one }} fehlt{% set gaps = team_gaps_total() %}{% if gaps %} <span class="tab-count">{{ gaps }}</span>{% endif %}</a>
+  </div>
+  </details>
+  {% for group in app_groups %}
+  <details class="side-group"{% if group.apps|selectattr("id", "equalto", current)|list %} open{% endif %}>
+  <summary class="side-head">{{ group.name }}</summary>
+  <div class="side-links">
+  {% for app in group.apps %}
+  <a href="{{ '/admin/adperm' if app.id == 'adperm' else '/admin/settings?app=' ~ app.id }}"{% if admin_tab == app.id %} aria-current="page"{% endif %} class="tone-{{ app.id }}">{{ app_icon(app.id) }}{{ app.title }}</a>
+  {% endfor %}
+  </div>
+  </details>
+  {% endfor %}
+</nav>

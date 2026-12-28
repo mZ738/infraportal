@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% from "_bulk.html" import bulk_scripts, select_head with context %}
+{% from "_alert_filter.html" import alert_filter, reload_head, reload_note, filter_script with context %}
+{% block title %}Alarme{% endblock %}
+{% block head_extra %}{{ reload_head() }}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% macro hour_options(chosen) %}{% for h in ack_hours %}<option value="{{ h }}"{% if h|string == chosen %} selected{% endif %}>{% if h < 24 %}{{ h }} h{% else %}{{ h // 24 }} Tag{% if h > 24 %}e{% endif %}{% endif %}</option>{% endfor %}<option value="{{ ack_forever }}"{% if ack_forever|string == chosen %} selected{% endif %}>unbegrenzt</option>{% endmacro %}
+{% block content %}
+<h1>Alarme</h1>
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+{% if problem %}<p class="flash error" role="alert">{{ problem }}</p>{% endif %}
+{% if total or filter.active %}{{ alert_filter() }}{% endif %}
+{{ reload_note() }}
+<div id="results">
+{% if rows %}
+{#- Eine Ursache, die nur wegen ihrer Folgealarme dasteht, ist kein Treffer. -#}
+{% set hits = rows|selectattr("direct")|list|length %}
+<p class="muted small" data-result-count="{{ hits + (rows|map(attribute="found")|map("length")|sum) }}">{% if filter.active %}{{ hits }} von {{ total }}{% else %}{{ total }}{% endif %} offen{% if hidden %}, dazu {{ hidden }} Folgealarm{{ "e" if hidden != 1 }} unter {{ "ihrer" if hidden != 1 else "seiner" }} Ursache – <a href="{{ prefix }}{{ filter.path("/", show="all") }}">alle einzeln zeigen</a>{% elif filter.show %} – <a href="{{ prefix }}{{ filter.path("/", show="") }}">Folgealarme unter der Ursache</a>{% endif %}.{% if acknowledged %} {{ acknowledged }} quittiert: <a href="{{ prefix }}/acknowledged">Quittiert</a>.{% endif %}</p>
+{#- Seit 5.0.0: eine Aktion für alle angekreuzten Alarme (web/alerts_bulk.py). -#}
+{% if can_write %}
+<form id="bulk" class="bulk-bar card alert-bulk" data-bulk-bar="rows" method="post" action="{{ prefix }}/alerts/bulk" aria-labelledby="bulk-title">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="filter" value="{{ filter.query }}">
+  <h2 id="bulk-title" class="small-heading">Auswahl bearbeiten <span class="muted small" data-select-count="rows" aria-live="polite"></span></h2>
+  <div class="bulk-fields">
+    <label for="bulk-comment" class="bulk-reason"><span>Grund <span class="hint">für „Quittieren“ und „Als geklärt markieren“; bei „unbegrenzt“ Pflicht</span></span>
+      <textarea id="bulk-comment" name="comment" rows="2" maxlength="300" data-refs>{{ values.comment }}</textarea></label>
+    <label for="bulk-hours" class="bulk-hours"><span>Dauer <span class="hint">nur „Quittieren“</span></span>
+      <select id="bulk-hours" name="hours">{{ hour_options(values.hours) }}</select></label>
+  </div>
+  <div class="bulk-actions">
+    <button type="submit" class="button primary" name="action" value="ack">Quittieren</button>
+    <button type="submit" class="button" name="action" value="claim">Ich kümmere mich</button>
+    <button type="submit" class="button" name="action" value="release">Abgeben</button>
+    {% if can_clear %}<button type="submit" class="button" name="action" value="clear">Als geklärt markieren</button>{% endif %}
+  </div>
+  <p class="muted small">Höchstens {{ max_alerts }} Alarme auf einmal. Folgealarme unter einer Ursache werden nicht mitquittiert. Jedes Ziel bekommt einen Hinweis für alle Alarme zusammen.{% if can_clear %} Klären lassen sich unerwartete Neustarts, geplante Aufgaben, Automic-Läufe und Änderungen an AD-Gruppen; andere Alarme bleiben dabei offen.{% endif %}</p>
+</form>
+{% endif %}
+<div class="table-wrap">
+<table class="data alert-table"><caption class="visually-hidden">Offene Alarme</caption>
+  <thead><tr>{% if can_write %}{{ select_head() }}{% endif %}<th>Stufe</th><th>Alarm</th><th>Server</th><th>Seit</th><th>Zustand</th>{% if can_write %}<th>Quittieren</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    {% set a = row.alert %}
+    <tr{% if not row.direct %} class="alert-context"{% endif %}>
+      {% if can_write %}<td class="select">{% if row.direct %}<input type="checkbox" name="id" value="{{ a.fingerprint }}|{{ a.summary[:80] }}" form="bulk" data-select="rows" autocomplete="off" aria-label="Auswählen: {{ a.summary }}"{% if a.fingerprint in chosen %} checked{% endif %}>{% endif %}</td>{% endif %}
+      <td data-label="Stufe"><span class="pill severity-{{ a.severity }}">{{ severity_labels.get(a.severity, a.severity) }}</span></td>
+      <td data-label="Alarm"><div>{% if not row.direct %}<span class="pill">Ursache eines Treffers</span> {% endif %}{{ a.summary }}{% if a.annotations.hint %}<br><span class="muted small">{{ a.annotations.hint }}</span>{% endif %}{% set runbook = a.annotations.runbook_url if (a.annotations.runbook_url or "").startswith(("https://", "http://", "/")) else "" %}{% if a.annotations.url or runbook %}<br>{% endif %}{% if a.annotations.url %}<a class="small" href="{{ a.annotations.url }}">Öffnen</a>{% endif %}{% if runbook %}{% if a.annotations.url %} · {% endif %}<a class="small" href="{{ runbook }}" title="Anleitung zu diesem Alarm">Runbook</a>{% endif %}</div></td>
+      <td data-label="Server">{% if a.labels.server_id %}<a href="{{ systems_prefix }}/systems/{{ a.labels.server_id }}">{{ a.labels.server }}</a>{% else %}{{ a.labels.server or a.labels.certificate or a.labels.endpoint or "—" }}{% endif %}</td>
+      <td data-label="Seit">{% if a.since %}{{ a.since|localdt }}{% if a.occurred_at %}<br><span class="muted small">Zeitpunkt des Ereignisses</span>{% elif a.restarted %}<br><span class="muted small">im Alertmanager neu seit {{ a.starts_at|localdt }}</span>{% endif %}{% else %}—{% endif %}</td>
+      <td data-label="Zustand">{% if a.inhibited_by %}unterdrückt{% else %}offen{% endif %}{% if a.claimed_by %}<br><span class="small claim">in Arbeit bei <strong>{{ a.claimed_by|person }}</strong><br><span class="muted">seit {{ a.claimed_at|localdt }}</span></span>{% endif %}
+        {% if can_write %}<form method="post" action="{{ prefix }}/alerts/{{ a.fingerprint }}/claim" class="inline-form claim-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="filter" value="{{ filter.query }}">
+          {% if a.claimed_by and user and a.claimed_by == user.username %}<input type="hidden" name="release" value="1"><button type="submit" class="button">Abgeben</button>{% else %}<button type="submit" class="button">{{ "Übernehmen" if a.claimed_by else "Ich kümmere mich" }}</button>{% endif %}
+        </form>{% endif %}</td>
+      {% if can_write %}<td data-label="Quittieren"><div class="alert-forms">
+        <form method="post" action="{{ prefix }}/alerts/{{ a.fingerprint }}/ack" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="filter" value="{{ filter.query }}">
+          <label class="visually-hidden" for="comment-{{ loop.index }}">Grund</label>
+          <textarea id="comment-{{ loop.index }}" name="comment" class="ack-reason" rows="2" maxlength="300" placeholder="Grund (bei unbegrenzt nötig)" data-refs></textarea>
+          <label class="visually-hidden" for="hours-{{ loop.index }}">Dauer</label>
+          <select id="hours-{{ loop.index }}" name="hours">{{ hour_options("24") }}</select>
+          <button type="submit" class="button">Quittieren</button>
+        </form>
+        {#- Seit 3.63.0: Ein Ereignis lässt sich klären statt quittieren (Server / Systeme). -#}
+        {% set clear_kind = {"UnerwarteterNeustart": "restart", "GeplanteAufgabeFehlgeschlagen": "task"}.get(a.name) %}
+        {% if clear_kind and a.labels.server_id %}
+        <form method="post" action="{{ systems_prefix }}/systems/{{ a.labels.server_id }}/clear" class="inline-form clear-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="kind" value="{{ clear_kind }}">
+          <input type="hidden" name="name" value="{{ a.labels.task if clear_kind == "task" else "" }}">
+          <label class="visually-hidden" for="clear-{{ loop.index }}">Grund für „geklärt“ (optional)</label>
+          <input type="text" id="clear-{{ loop.index }}" name="reason" maxlength="300" placeholder="Grund (optional)">
+          <button type="submit" class="button">Als geklärt markieren</button>
+        </form>
+        {% elif a.name == "AutomicJobFehler" and a.labels.name %}
+        <form method="post" action="/automic/geklaert" class="inline-form clear-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="name" value="{{ a.labels.name }}">
+          <label class="visually-hidden" for="clear-{{ loop.index }}">Grund für „geklärt“ (optional)</label>
+          <input type="text" id="clear-{{ loop.index }}" name="reason" maxlength="300" placeholder="Grund (optional)">
+          <button type="submit" class="button">Als geklärt markieren</button>
+        </form>
+        {% elif a.name == "AdGruppeGeaendert" and a.labels.group %}
+        <form method="post" action="/adwatch/geklaert" class="inline-form clear-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="domain" value="{{ a.labels.domain }}"><input type="hidden" name="group" value="{{ a.labels.group }}">
+          <label class="visually-hidden" for="clear-{{ loop.index }}">Grund für „geklärt“ (optional)</label>
+          <input type="text" id="clear-{{ loop.index }}" name="reason" maxlength="300" placeholder="Grund (optional)">
+          <button type="submit" class="button">Als geklärt markieren</button>
+        </form>
+        {% endif %}
+      </div></td>{% endif %}
+    </tr>
+    {#- Seit 3.67.0: Folgealarme, die der Alertmanager wegen dieser Ursache unterdrückt. -#}
+    {% set followers = row.followers %}
+    {% if followers %}
+    <tr class="alert-followers">
+      <td class="followers-gap" aria-hidden="true"{% if can_write %} colspan="2"{% endif %}></td>
+      <td colspan="{{ 5 if can_write else 4 }}" data-label="Folgealarme">
+        <details{% if not row.direct %} open{% endif %}>
+          <summary>{{ followers|length }} Folgealarm{{ "e" if followers|length != 1 }}{% if row.found %}, davon {{ row.found|length }} passend zum Filter{% endif %} – still, solange die Ursache besteht</summary>
+          <ul class="follower-list">
+          {% for f in followers %}
+            <li{% if row.found and f.fingerprint not in row.found %} class="muted"{% endif %}><span class="pill severity-{{ f.severity }}">{{ severity_labels.get(f.severity, f.severity) }}</span> {{ f.summary }}{% if f.labels.server %} · {% if f.labels.server_id %}<a href="{{ systems_prefix }}/systems/{{ f.labels.server_id }}">{{ f.labels.server }}</a>{% else %}{{ f.labels.server }}{% endif %}{% endif %}{% if f.since %} <span class="muted small">seit {{ f.since|localdt }}</span>{% endif %}</li>
+          {% endfor %}
+          </ul>
+        </details>
+      </td>
+    </tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">„Seit“ ist der früheste Beginn des Alarms, den das Portal gesehen hat; er bleibt, wenn Prometheus oder der Alertmanager neu starten (etwa beim Update), und gilt als beendet, wenn der Alarm 60 Minuten nicht mehr aktiv war. Trägt ein Alarm den Zeitpunkt seines Ereignisses (unerwarteter Neustart, fehlgeschlagene Aufgabe, fehlgeschlagener Automic-Lauf, Änderung an einer AD-Gruppe), steht dieser dort. Solche Befunde lassen sich hier oder auf der Seite des Servers als geklärt markieren: Der Alarm endet dann mit der nächsten Auswertung und kommt erst bei einem neuen Ereignis wieder. Das braucht in der jeweiligen Anwendung (Server / Systeme, Automic, AD-Gruppen-Wächter) die Rolle „Benutzer“. „Ich kümmere mich“ zeigt allen, wer sich des Alarms angenommen hat; er bleibt offen und erinnert weiter, „Abgeben“ gibt ihn frei. Wer einen Alarm annimmt, abgibt, quittiert oder als geklärt markiert, löst einen Hinweis an die Ziele des Alarms aus (mit Grund und, beim Quittieren, der Dauer). Quittieren legt im Alertmanager eine Stummschaltung genau für diesen Alarm an. Er wandert dann unter <a href="{{ prefix }}/acknowledged">Quittiert</a>; ist er nach Ablauf immer noch aktiv, steht er wieder hier und meldet sich. „Unbegrenzt“ braucht einen Grund und gilt, bis jemand die Stummschaltung aufhebt. Im Grund verweist z. B. <span class="mono">#tasks/12</span> auf die Aufgabe, an der die Meldung hängt; die Aufgabe zeigt die Quittierung dann unter „Weitere Einträge, die hierauf verweisen“.</p>
+{% if can_write %}{{ ref_help() }}{{ ref_script() }}{% endif %}
+{% elif filter.active and not error and bundle_enabled %}
+<section class="empty"><p>Kein offener Alarm passt zum Filter ({{ total }} offen). <a href="{{ prefix }}/">Filter zurücksetzen</a></p></section>
+{% elif not error and bundle_enabled %}
+<section class="empty"><p>Kein offener Alarm.{% if acknowledged %} {{ acknowledged }} quittiert: <a href="{{ prefix }}/acknowledged">Quittiert</a>.{% endif %}</p></section>
+{% endif %}
+</div>
+{{ filter_script() }}
+{% endblock %}

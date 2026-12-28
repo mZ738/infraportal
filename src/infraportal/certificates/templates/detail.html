@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% from "_bell.html" import bell with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% from "_create.html" import create_fold %}
+{% from "_task_backlinks.html" import backlink_count with context %}
+{% block title %}{{ cert.display_name }}{% endblock %}
+{% block content %}
+{% set state = status_of(cert.not_after) %}
+{% set meta = cert.metadata %}
+{% if chain_count %}
+<p class="flash info">Die Datei enthielt {{ chain_count }} Zertifikate; übernommen wurde das erste.</p>
+{% endif %}
+{% if cert.replaced_by_id %}
+<p class="flash info">Ersetzt durch <a href="{{ prefix }}/certificates/{{ cert.replaced_by_id }}">das neue Zertifikat</a>.</p>
+{% endif %}
+
+<section class="card">
+  <div class="title-row">
+    <h1>{{ cert.display_name }}</h1>
+    {{ bell("zertifikate", "zertifikat", cert.id, cert.display_name) }}
+    <span class="badge {{ 'archived' if cert.archived else state }}">
+      {%- if cert.replaced_by_id %}ersetzt
+      {%- elif cert.archived %}archiviert
+      {%- elif state == 'expired' %}abgelaufen seit {{ days_expired(cert) }} Tag(en)
+      {%- else %}noch {{ days_remaining(cert) }} Tag(e){% endif -%}
+    </span>
+  </div>
+
+  {# Aktionsleiste wie im Firewall-Management: Hauptaktion links, Löschen rechts abgesetzt. #}
+  <div class="actions action-bar">
+    <a class="button primary" href="{{ prefix }}/certificates/{{ cert.id }}/edit">Bearbeiten</a>
+    {% if not cert.replaced_by_id %}
+    <a class="button" href="{{ prefix }}/certificates/{{ cert.id }}/replace">Durch neues Zertifikat ersetzen</a>
+    {% endif %}
+    {% if rollout_link and not cert.replaced_by_id %}<a class="button cross-link" href="{{ prefix }}/certificates/{{ cert.id }}/rollout">Auf Server ausrollen</a>{% endif %}
+    <a class="button" href="{{ prefix }}/certificates/{{ cert.id }}/download">PEM herunterladen</a>
+    {% if not cert.replaced_by_id %}<a class="button" href="{{ prefix }}/csr?von={{ cert.id }}">CSR-Vorlage zum Erneuern</a>{% endif %}
+    {% if not cert.replaced_by_id %}
+    <form method="post" action="{{ prefix }}/certificates/{{ cert.id }}/archive" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if cert.archived %}
+      <input type="hidden" name="archived" value="0">
+      <button type="submit" class="button">Reaktivieren</button>
+      {% else %}
+      <input type="hidden" name="archived" value="1">
+      <button type="submit" class="button" title="Keine Benachrichtigungen mehr">Archivieren</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    <a class="button danger push-right" href="{{ prefix }}/certificates/{{ cert.id }}/delete">Löschen</a>
+  </div>
+
+  <div class="permalink">
+    <label for="permalink" class="muted small">Direktlink</label>
+    <div class="permalink-row">
+      <input id="permalink" type="text" readonly value="{{ permalink(cert.id) }}" data-permalink>
+      <button type="button" class="button" data-copy="permalink" hidden>Link kopieren</button>
+    </div>
+  </div>
+</section>
+
+{#- Der Kopf (Name, Restlaufzeit, Aktionen, Direktlink) bleibt oben, die
+    Kästen darunter sind Reiter (tabs.js; ohne Skript stehen sie untereinander). Vorn stehen die
+    Angaben: Ihretwegen wird die Seite geöffnet. „Ausgeliefert an“ gibt es nur mit der
+    Überwachung der Adressen, „Verweise“ nur, wenn der Benutzer einen der Abschnitte sieht. -#}
+{%- set backlinks %}{{ task_backlinks_section("certmanager/certificates", cert.id) }}{% endset %}
+{%- set with_targets = targets is defined and targets is not none %}
+{%- set tabs = [("angaben", "Angaben"), ("zertifikat", "Zertifikat")] %}{% set counts = {} %}
+{%- if with_targets %}{% set _ = tabs.append(("ausgeliefert", "Ausgeliefert an")) %}{% set _ = counts.update({"ausgeliefert": targets|length}) %}{% endif %}
+{%- if backlinks|trim %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": backlink_count("certmanager/certificates", cert.id)|int}) %}{% endif %}
+{{ tab_nav(tabs, "Bereiche des Zertifikats", active=("ausgeliefert" if request.query_params.get("msg") == "target_added" else ""), counts=counts) }}
+{% call tab_panel("angaben", "Angaben") %}
+<section class="card">
+  <dl class="details">
+    <dt>Art</dt><dd>{{ meta.kind or '—' }}</dd>
+    <dt>Status</dt><dd>{% if meta.status %}<span class="pill">{{ meta.status }}</span>{% else %}—{% endif %}</dd>
+    <dt>{{ TERM.one }}</dt><dd>{{ meta.team or '—' }}</dd>
+    <dt>Produkte</dt>
+    <dd>{% if meta.product_list %}<span class="chips">{% for product in meta.product_list %}<span class="chip">{{ product }}</span>{% endfor %}</span>{% else %}—{% endif %}</dd>
+    <dt>Mandant</dt>
+    <dd>{% if meta.tenant_list %}<span class="chips">{% for tenant in meta.tenant_list %}<span class="chip">{{ tenant }}</span>{% endfor %}</span>{% else %}—{% endif %}</dd>
+    <dt>Server / System</dt>
+    <dd class="system-list">
+      {%- for system in meta.system_list %}
+      <div>{{ system }}
+        {%- set server = fwinv.get(system) if fwinv is defined else none %}
+        {%- if firewall_url and sees_firewall %}
+          {%- if server and not server.exists %} <span class="muted small">(im Firewall-Management nicht erfasst)</span>
+          {%- else %} <a class="cross-link" href="{{ firewall_url(system) }}" target="_blank" rel="noopener">Firewall-Regeln{% if server and server.rules is not none %} ({{ server.rules }}){% endif %}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% endif %}
+        {%- endif %}</div>
+      {%- else %}—{% endfor %}</dd>
+    {% if found_on is not none %}
+    <dt>Gefunden auf</dt>
+    <dd>{% for system_id, name, store in found_on %}<div><a class="cross-link" href="/{{ systems_app }}/systems/{{ system_id }}#certificates">{{ name }}</a> <span class="muted small">(Speicher {{ store }})</span></div>{% else %}<span class="muted">Auf keinem inventarisierten System gefunden</span>{% endfor %}</dd>
+    {% endif %}
+    <dt>Anwendung</dt>
+    <dd>{% if meta.application_list %}<span class="chips">{% for application in meta.application_list %}<span class="chip">{{ application }}</span>{% endfor %}</span>{% else %}—{% endif %}</dd>
+    <dt>Zweck</dt><dd>{{ meta.purpose or '—' }}</dd>
+    <dt>Erneuerung</dt><dd>{% if meta.renewal %}{{ meta.renewal }}{% if meta.renews_itself %} <span class="muted small">(automatisch)</span>{% endif %}{% else %}—{% endif %}</dd>
+    <dt>Verantwortlich</dt><dd>{{ meta.owner or '—' }}</dd>
+    <dt>Ticket</dt><dd>{% if cert.ticket_id %}{% if ticket_url %}<a class="cross-link" href="{{ ticket_url(cert.ticket_id) }}" target="_blank" rel="noopener noreferrer">{{ cert.ticket_id }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% else %}{{ cert.ticket_id }}{% endif %}{% else %}—{% endif %}</dd>
+    <dt>Externe Abhängigkeit</dt><dd>{% if meta.external_dependency %}<span class="pill external">Ja</span>{% else %}Nein{% endif %}</dd>
+    <dt>Workflow</dt><dd class="notes">{{ ref_text(request, meta.workflow) if meta.workflow else '—' }}</dd>
+    <dt>Notizen</dt><dd class="notes">{{ ref_text(request, meta.notes) if meta.notes else '—' }}</dd>
+  </dl>
+</section>
+{% endcall %}
+{% call tab_panel("zertifikat") %}
+<section class="card">
+  <h2>Zertifikat</h2>
+  {% with c=cert %}{% include "_facts.html" %}{% endwith %}
+  <dl class="details">
+    <dt>Erfasst</dt><dd>{{ cert.created_at|localdt }}{% if cert.created_by %} von {{ cert.created_by|person }}{% endif %}{% if cert.source_filename %} · Datei <span class="mono">{{ cert.source_filename }}</span>{% endif %}</dd>
+    <dt>Zuletzt geändert</dt><dd>{{ cert.updated_at|localdt }}</dd>
+    {% if cert.predecessor_id %}
+    <dt>Vorgänger</dt><dd><a href="{{ prefix }}/certificates/{{ cert.predecessor_id }}">ersetztes Zertifikat anzeigen</a></dd>
+    {% endif %}
+  </dl>
+</section>
+{% endcall %}
+{% if with_targets %}
+{% call tab_panel("ausgeliefert") %}
+<section class="card">
+  <h2>Ausgeliefert an <span class="muted">({{ targets|length }})</span></h2>
+  {#- „Anlegen klappt auf“: der Knopf über der Liste, offen ohne Adresse. -#}
+  {% call create_fold("Adresse eintragen", open=not targets, id="adresse-neu") %}
+  <form method="post" action="{{ prefix }}/monitoring/targets" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="certificate_id" value="{{ cert.id }}">
+    <input type="hidden" name="back" value="certificate">
+    <label>Host oder IP-Adresse <input type="text" name="host" required maxlength="253" autocomplete="off" value="{{ cn_suggestion|default('') }}"></label>
+    <label>Port <input type="text" name="port" inputmode="numeric" pattern="[0-9]{1,5}" value="443" size="6"></label>
+    <button type="submit" class="button primary">Eintragen</button>
+  </form>
+  {% if cn_suggestion|default('') and not targets %}<p class="muted small">Das Zertifikat nennt keinen Namen im SAN, deshalb gibt es kein automatisches Ziel. Vorgeschlagen ist der Common Name; bitte den Port des Dienstes prüfen, bei SAP-Systemen ist es meist nicht 443.</p>{% endif %}
+  {% endcall %}
+  {% if targets %}
+  <div class="table-wrap">
+  <table class="certs"><caption class="visually-hidden">Überwachungsziele dieses Zertifikats</caption>
+    <thead><tr><th>Adresse</th><th>Ergebnis</th><th>Letzte Prüfung</th></tr></thead>
+    <tbody>
+    {% for view in targets %}{% set t = view.target %}
+      <tr>
+        <td data-label="Adresse" class="mono break">{{ t.endpoint }}</td>
+        <td data-label="Ergebnis">
+          {%- if view.served_id == cert.id and t.result == 'ok' and not t.paused %}<span class="badge ok">liefert dieses Zertifikat aus</span>
+          {%- elif t.result == 'ok' and not t.paused %}<span class="badge warning">liefert {% if view.served_id %}<a href="{{ prefix }}/certificates/{{ view.served_id }}">{{ view.served_name or 'ein anderes Zertifikat' }}</a>{% else %}ein Zertifikat außerhalb des Inventars{% endif %} aus</span>
+          {%- else %}<span class="badge {{ 'critical' if view.status == 'unreachable' else 'archived' }}">{{ view.label }}</span>{% if t.error %} <span class="muted small">{{ t.error }}</span>{% endif %}
+          {%- endif %}</td>
+        <td data-label="Letzte Prüfung" class="nowrap">{% if t.last_check_at %}{{ t.last_check_at|localdt }}{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Keine Adresse. Ziele entstehen aus den DNS-Namen (nicht bei Wildcards, archivierten, ersetzten oder CA-Zertifikaten) oder von Hand.</p>
+  {% endif %}
+  <p class="muted small"><a href="{{ prefix }}/monitoring">Alle Ziele der Überwachung</a></p>
+</section>
+{% endcall %}
+{% endif %}
+{% if backlinks|trim %}{% call tab_panel("verweise") %}{{ backlinks }}
+{% endcall %}{% endif %}
+
+<script src="/-/static/permalink.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

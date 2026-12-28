@@ -1,0 +1,231 @@
+name: Sicherheit
+
+# Sicherheits-Scans, die ohne Lizenz für Code scanning laufen:
+#   - Semgrep (SAST), zizmor (Workflows), gitleaks (Secrets): im Pull Request, auf main, wöchentlich.
+#   - Trivy (Image) und OWASP ZAP Baseline (DAST): nur wöchentlich und von Hand, weil sie das
+#     Image bauen (Actions-Minuten).
+#   - Dependency Review: nur im öffentlichen Repository (braucht dort keine Lizenz).
+# Ergebnisse stehen im Protokoll des Jobs und als Artefakt. Im öffentlichen Repository gehen
+# sie zusätzlich als SARIF nach Security → Code scanning.
+# CodeQL und Scorecard haben eigene Dateien (codeql.yml, scorecard.yml).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+
+      - name: Semgrep installieren
+        run: python -m pip install --disable-pip-version-check semgrep==1.190.0
+
+      # Blockiert nur bei Schwere ERROR. Ausgeschlossen:
+      #   use-defused-xml: die drei Parser lehnen DTD und Entitäten selbst ab (docs/sicherheit.md);
+      #   nan-injection:   Django-Regel, trifft hier nur bool() auf Abfrageparametern.
+      - name: Semgrep (blockierend ab ERROR)
+        run: |
+          semgrep scan --metrics off --error --severity ERROR \
+            --config p/python --config p/security-audit --config p/secrets \
+            --exclude-rule python.lang.security.use-defused-xml.use-defused-xml \
+            --exclude-rule python.django.security.nan-injection.nan-injection \
+            src deploy
+
+      # Der volle Bericht samt Warnungen; die beiden Vorlagen-Regeln melden jeden Makro-Aufruf
+      # in einem Tag und sind deshalb aus.
+      - name: Semgrep (Bericht)
+        if: always()
+        run: |
+          semgrep scan --metrics off --sarif --output semgrep.sarif \
+            --config p/python --config p/security-audit --config p/secrets \
+            --exclude-rule python.lang.security.use-defused-xml.use-defused-xml \
+            --exclude-rule python.django.security.nan-injection.nan-injection \
+            --exclude-rule generic.html-templates.security.var-in-href.var-in-href \
+            --exclude-rule generic.html-templates.security.unquoted-attribute-var.unquoted-attribute-var \
+            src deploy
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep
+          path: semgrep.sarif
+          retention-days: 14
+
+      - name: Bericht nach Code scanning (nur öffentlich)
+        if: always() && github.event.repository.visibility == 'public'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  zizmor:
+    name: zizmor (Workflows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+
+      - name: zizmor
+        run: |
+          python -m pip install --disable-pip-version-check zizmor==1.33.1
+          zizmor --offline --min-severity medium .github/workflows
+
+  gitleaks:
+    name: gitleaks (Secrets in der Historie)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Das Programm aus dem Release, mit Prüfsumme aus derselben Veröffentlichung.
+      - name: gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $archive\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          rm -f "$archive" "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact=100 .
+
+  dependency-review:
+    name: Dependency Review (nur öffentlich)
+    if: github.event_name == 'pull_request' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  image:
+    name: Trivy (Image) und ZAP Baseline (DAST)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Image bauen
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          load: true
+          push: false
+          tags: infraportal:scan
+
+      # Blockiert bei hohen und kritischen Lücken, für die es eine Korrektur gibt.
+      - name: Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: infraportal:scan
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Trivy (Bericht)
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: infraportal:scan
+          format: sarif
+          output: trivy.sarif
+          severity: MEDIUM,HIGH,CRITICAL
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trivy
+          path: trivy.sarif
+          retention-days: 14
+
+      - name: Bericht nach Code scanning (nur öffentlich)
+        if: always() && github.event.repository.visibility == 'public'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+      # Wie der Smoke-Test in ci.yml, aber mit allen Anwendungen der Vorgabe.
+      - name: Container gehärtet starten
+        if: always()
+        run: |
+          docker run -d --name portal \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -v portal-data:/data -p 127.0.0.1:8080:8080 \
+            -e COOKIE_SECURE=false \
+            -e BOOTSTRAP_ADMIN_USERNAME=admin \
+            -e BOOTSTRAP_ADMIN_PASSWORD=ci-only-password-123 \
+            infraportal:scan
+          for _ in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' portal)
+            if [ "$status" = "healthy" ]; then exit 0; fi
+            if [ "$status" = "unhealthy" ]; then break; fi
+            sleep 2
+          done
+          docker logs portal
+          exit 1
+
+      # Unangemeldet: Anmeldeseite, Antwortköpfe, Cookies. Kein Issue, der Bericht ist das
+      # Artefakt „zap“; Warnungen blockieren nicht, Fehler der Regeldatei schon.
+      - name: ZAP Baseline
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: http://127.0.0.1:8080
+          rules_file_name: .zap/rules.tsv
+          allow_issue_writing: false
+          artifact_name: zap
+          cmd_options: "-a"
+
+      - name: Container-Logs
+        if: always()
+        run: docker logs portal || true

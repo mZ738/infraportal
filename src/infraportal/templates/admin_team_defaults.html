@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_icons.html" import app_icon %}
+{% block title %}Standard-Berechtigungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+  <h2>Standard-Berechtigungen</h2>
+  <p class="muted small">Welche Rolle die Mitglieder eines {{ TERM.genitive }} in welcher Anwendung bekommen. Bekommt ein Benutzer das {{ TERM.one }} unter <a href="/admin/users">Benutzer</a>, trägt das Portal diese Rollen bei ihm ein. Es hebt nur an: Eine gleiche oder höhere Rolle bleibt, und nichts wird weggenommen, auch nicht, wenn das {{ TERM.one }} später entfällt. Danach sind es gewöhnliche Rollen, die sich unter <a href="/admin/permissions">Berechtigungen</a> einzeln ändern lassen.</p>
+  <p class="muted small">Speichern ändert bei bestehenden Mitgliedern nichts. Dafür steht am {{ TERM.one }} „Auf Mitglieder anwenden“ mit einer Vorschau. In der Tabelle: <strong>–</strong> keine Vorgabe · <strong>Lesen</strong> nur lesen · <strong>Benutzer</strong> lesen und ändern.</p>
+  {% if lines %}
+  <form method="post" action="/admin/team/standard">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="table-wrap">
+    <table class="data permissions"><caption class="visually-hidden">Standard-Rollen je {{ TERM.one }} und Anwendung</caption>
+      <thead>
+        <tr>
+          <th rowspan="2" scope="col">{{ TERM.one }}</th>
+          {% for group in groups %}<th colspan="{{ group.apps|length }}" scope="colgroup" class="perm-group">{{ group.name }}</th>{% endfor %}
+        </tr>
+        <tr>
+          {% for group in groups %}{% for app in group.apps %}<th scope="col" class="perm-app tone-{{ app.id }}{% if loop.first %} perm-first{% endif %}">{{ app_icon(app.id) }}<span>{{ app.title }}</span></th>{% endfor %}{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+        {% set index = loop.index0 %}
+        <tr>
+          <th scope="row"><input type="hidden" name="team:{{ index }}" value="{{ line.team }}">{{ line.team }}
+            <span class="team-default-members muted small">{% if line.members == 0 %}keine Mitglieder{% elif line.pending %}<a href="{{ apply_path }}?team={{ line.team|urlencode }}">Auf Mitglieder anwenden</a> ({{ line.pending }} von {{ line.members }}){% else %}{{ line.members }} Mitglied{% if line.members != 1 %}er{% endif %}, auf Stand{% endif %}</span></th>
+          {% for group in groups %}{% for app in group.apps %}
+          <td{% if loop.first %} class="perm-first"{% endif %}><select name="role:{{ index }}:{{ app.id }}" aria-label="{{ app.title }}: {{ line.team }}"{% if line.role_for(app.id) != "none" %} class="perm-set"{% endif %}>
+            {% for value, title in role_titles.items() %}<option value="{{ value }}"{% if value == line.role_for(app.id) %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          </select></td>
+          {% endfor %}{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="card-footer">
+      <p class="muted small">Speichert die Vorgaben aller {{ TERM.many }}. „Auf Mitglieder anwenden“ rechnet mit dem gespeicherten Stand.</p>
+      <button type="submit" class="button primary">Standard-Berechtigungen speichern</button>
+    </div>
+  </form>
+  {% else %}
+  <p>Es gibt noch kein {{ TERM.one }}. {{ TERM.many }} entstehen in der Liste „{{ TERM.one }}“ oder bei einem Benutzer.</p>
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

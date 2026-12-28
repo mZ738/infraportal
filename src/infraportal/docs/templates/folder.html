@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% from "_create.html" import create_fold %}
+{% block title %}{{ entry.name }}{% endblock %}
+{% block content %}
+<div class="docs-layout two">
+  {{ dx.sidebar() }}
+  <section class="card">
+    {{ dx.crumbs() }}
+    <h1>{{ entry.name }}</h1>
+    {#- Alles, was man mit dem Ordner tun kann, als Knöpfe ÜBER
+        der Liste (_create.html); ein Formular klappt unter der Knopfzeile auf. Vorher standen
+        die drei Formulare als aufklappbare Zeilen unter der Liste. -#}
+    <div class="folder-tools">
+      {% if can_write %}<a class="button primary" href="{{ prefix }}/new?in={{ entry.rel|urlencode }}">Dokument anlegen</a>
+      {% call create_fold("Dateien hochladen", open=request.query_params.get("msg", "").startswith("upload"), id="hochladen", primary=false) %}
+      <form method="post" action="{{ doc_href(entry.rel, "upload-file") }}" enctype="multipart/form-data" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="field-upload-files"><span>Dateien für „{{ entry.name }}“ <span class="muted">(bis zu 20, je höchstens {{ max_upload_bytes // 1048576 }} MiB)</span></span></label>
+        <input type="file" id="field-upload-files" name="files" multiple required>
+        <div class="actions"><button type="submit" class="button">Hochladen</button></div>
+      </form>
+      <p class="muted small">Jede Art von Datei. Word, PDF und Markdown werden Dokumente mit Nummer; zuständig ist, wer hochlädt. Eine Datei mit vorhandenem Namen wird nicht ersetzt, sondern bekommt eine Nummer, z. B. „Plan (2).docx“. Ändern, umbenennen und löschen: auf der Freigabe.</p>
+      {% endcall %}
+      {% call create_fold("Ordner anlegen", id="ordner-neu", primary=false) %}
+      <form method="post" action="{{ prefix }}/folder" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="parent" value="{{ entry.rel }}">
+        <label for="field-folder-name"><span>Name des neuen Ordners in „{{ entry.name }}“</span></label>
+        <input type="text" id="field-folder-name" name="name" maxlength="80" required autocomplete="off">
+        <div class="actions"><button type="submit" class="button">Anlegen</button></div>
+      </form>
+      {% endcall %}
+      {% endif %}
+      {% if may_lead %}
+      {% call create_fold("Einstellungen des Ordners", id="einstellungen", primary=false) %}
+      <form method="post" action="{{ prefix }}/settings" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="path" value="{{ entry.rel }}">
+        <label for="field-folder-template"><span>Vorlage für neue Dokumente</span></label>
+        <select id="field-folder-template" name="template">
+          <option value="">wie im Ordner darüber</option>
+          {% for item in templates %}<option value="{{ item.rel }}"{% if item.rel == own_settings.template %} selected{% endif %}>{{ item.title }}</option>
+          {% endfor %}
+        </select>
+        <span class="hint">Gilt auch für die Ordner darunter, solange dort nichts anderes eingestellt ist. Vorlagen sind die Dokumente im Ordner <span class="mono">{{ team }}/_Vorlagen</span>{% if not templates %}; den gibt es noch nicht oder er ist leer{% endif %}.</span>
+        <label for="field-folder-months"><span>Prüfung alle … Monate</span></label>
+        <input type="number" id="field-folder-months" name="review_months" min="1" max="60" value="{{ own_settings.review_months or "" }}" placeholder="wie im Ordner darüber">
+        <span class="hint">Vorschlag für „geprüft bis“ nach einer Prüfung. Hier gilt: {{ effective.review_months or 12 }} Monate.</span>
+        <label for="field-folder-approval"><span>Änderungen gibt die Leitung frei</span></label>
+        <select id="field-folder-approval" name="approval">
+          <option value=""{% if own_settings.approval is none %} selected{% endif %}>wie im Ordner darüber</option>
+          <option value="1"{% if own_settings.approval is true %} selected{% endif %}>ja</option>
+          <option value="0"{% if own_settings.approval is false %} selected{% endif %}>nein</option>
+        </select>
+        <span class="hint">Mit „ja“ speichert „Bearbeiten“ den Text aller anderen als Änderungsantrag. Hier gilt: {{ "ja" if effective.approval else "nein" }}.</span>
+        <div class="actions"><button type="submit" class="button">Speichern</button></div>
+      </form>
+      <p class="muted small">Einstellen dürfen Admins und die Leitung des {{ TERM.genitive }}.</p>
+      {% endcall %}
+      {% endif %}
+      <a class="button" href="{{ doc_href(entry.rel, "export") }}" download>Notfall-Export (ZIP)</a>
+    </div>
+    {% if children %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Inhalt des Ordners {{ entry.name }}</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Art</th><th scope="col">Status</th><th scope="col">Geändert</th><th scope="col" class="num">Größe</th></tr></thead>
+        <tbody>
+          {% for item in children %}
+          <tr>
+            <th scope="row"><a href="{{ doc_href(item.rel) }}">{{ item.title }}</a></th>
+            <td>{% if item.is_dir %}Ordner{% else %}{{ dx.kind(item) }}{% endif %}</td>
+            <td>{% set known = states.get(item.rel|lower) %}{% if known %}{{ dx.status_pill(known) }}{% if not known.assigned %} <span class="doc-warn small">zuzuordnen</span>{% elif known.overdue(today) %} <span class="doc-warn small">Prüfung überfällig</span>{% endif %}{% endif %}</td>
+            <td>{{ item.modified|localdt }}</td>
+            <td class="num">{% if not item.is_dir %}{{ dx.size(item.size) }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">Dieser Ordner ist leer.</p>
+    {% endif %}
+    {% if archived_here %}<p class="muted small">{{ archived_here }} {{ "archiviertes Dokument" if archived_here == 1 else "archivierte Dokumente" }} in diesem Ordner: <a href="{{ prefix }}/list?archived=1">Archiv ansehen</a></p>{% endif %}
+    {% if effective.template %}<p class="muted small">Neue Dokumente beginnen hier mit der Vorlage <a href="{{ doc_href(effective.template) }}">{{ effective.template.split("/")[-1][:-3] }}</a>.</p>{% endif %}
+    <p class="muted small">Der Notfall-Export enthält diesen Ordner mit allem darunter: jede Datei im Original und je Dokument eine Seite, die ohne das Portal lesbar ist. Archiviertes fehlt.</p>
+  </section>
+</div>
+{% endblock %}

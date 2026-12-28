@@ -1,0 +1,1048 @@
+/* Gemeinsame Grundlage für Portal und Anwendungen (seit 1.23.0). Jede Seite lädt zuerst diese
+   Datei, dann ihr eigenes Stylesheet. Hier steht, was überall gleich gilt: Farben, Leiste,
+   Grundelemente. Abweichungen gehören in das Stylesheet der Seite. */
+
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5f6b7a;
+  --border: #d9dee5;
+  /* Rahmen von Eingabefeldern: mindestens 3:1 gegen Karte und Seite (WCAG 1.4.11). */
+  --field-border: #848e9d;
+  --accent: #2357c6;
+  --accent-text: #ffffff;
+  --ok-bg: #e3f4e8; --ok-fg: #1d6b37;
+  --warn-bg: #fff3d6; --warn-fg: #7a5200;
+  --crit-bg: #ffe3d1; --crit-fg: #9a3a00;
+  --exp-bg: #fde2e2; --exp-fg: #a11a1a;
+  --arch-bg: #e8eaee; --arch-fg: #4b5563;
+  --danger: #b42318;
+  --danger-text: #ffffff;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Leiste oben: immer dunkel, in beiden Farbschemata gleich. */
+  --bar-bg: #0f1720;
+  --bar-text: #e4e8ee;
+  --bar-border: #2e3744;
+  --bar-accent: #6e9bff;
+  /* Neuigkeiten: gefüllter Knopf in der Leiste und Marke „Neu“ (Verlauf Pink nach Bernstein, sonst nirgends). */
+  --news-bg: linear-gradient(135deg, #f0569a, #f5b301);
+  --news-fg: #1a1206;
+  /* Helle Fläche hinter Symbolen und je Anwendung eine Farbe für ihr Symbol (seit 3.16.0). */
+  --accent-soft: #e8eefb;
+  --tone-certmanager: #0f766e;
+  --tone-firewall: #c2410c;
+  --tone-adperm: #6d28d9;
+  --tone-systems: #2357c6;
+  --tone-software: #15803d;
+  --tone-monitoring: #0e7490;
+  --tone-vulnerabilities: #b91c1c;
+  --tone-sap: #0a6ed1;
+  --tone-tickets: #a21caf;
+  --tone-adcompare: #4338ca;
+  --tone-ticketboard: #a16207;
+  --tone-adwatch: #475569;
+  --tone-reports: #4d7c0f;
+  --tone-automic: #be185d;
+  --tone-licenses: #b45309;
+  --tone-tasks: #be123c;
+  --tone-docs: #0369a1;
+  --tone-git: #4d7c0f;
+  --tone-sappackages: #7c2d12;
+}
+
+/* Design (seit 3.16.0): Ohne Wahl im Konto folgt die Seite dem System. Mit Wahl steht sie als
+   data-theme am <html>: light, grey oder dark. Die dunklen Werte stehen deshalb zweimal. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #12161c;
+    --surface: #1b2129;
+    --text: #e4e8ee;
+    --muted: #9aa5b4;
+    --border: #2e3744;
+    --field-border: #6b7686;
+    --accent: #6e9bff;
+    --accent-text: #0d1117;
+    --ok-bg: #173a24; --ok-fg: #8fe0a8;
+    --warn-bg: #3d3110; --warn-fg: #f3cf75;
+    --crit-bg: #432614; --crit-fg: #ffb07c;
+    --exp-bg: #4a1a1a; --exp-fg: #ff9c9c;
+    --arch-bg: #2a313b; --arch-fg: #b5bfcc;
+    --danger: #ff7a70;
+    --danger-text: #0d1117;
+    --news-bg: linear-gradient(135deg, #ff7ab3, #ffc933);
+    --news-fg: #1a1206;
+    --accent-soft: #22304a;
+    --tone-certmanager: #5eead4;
+    --tone-firewall: #fb923c;
+    --tone-adperm: #c4b5fd;
+    --tone-systems: #8fb4ff;
+    --tone-software: #86efac;
+    --tone-monitoring: #67e8f9;
+    --tone-vulnerabilities: #fca5a5;
+    --tone-sap: #6cb8ff;
+    --tone-tickets: #f0abfc;
+    --tone-adcompare: #a5b4fc;
+    --tone-ticketboard: #fde047;
+    --tone-adwatch: #cbd5e1;
+    --tone-reports: #bef264;
+    --tone-automic: #f9a8d4;
+    --tone-licenses: #fdba74;
+    --tone-tasks: #fda4af;
+  --tone-docs: #7dd3fc;
+  --tone-git: #bef264;
+  --tone-sappackages: #fed7aa;
+  }
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161c;
+  --surface: #1b2129;
+  --text: #e4e8ee;
+  --muted: #9aa5b4;
+  --border: #2e3744;
+  --field-border: #6b7686;
+  --accent: #6e9bff;
+  --accent-text: #0d1117;
+  --ok-bg: #173a24; --ok-fg: #8fe0a8;
+  --warn-bg: #3d3110; --warn-fg: #f3cf75;
+  --crit-bg: #432614; --crit-fg: #ffb07c;
+  --exp-bg: #4a1a1a; --exp-fg: #ff9c9c;
+  --arch-bg: #2a313b; --arch-fg: #b5bfcc;
+  --danger: #ff7a70;
+  --danger-text: #0d1117;
+  --news-bg: linear-gradient(135deg, #ff7ab3, #ffc933);
+  --news-fg: #1a1206;
+  --accent-soft: #22304a;
+  --tone-certmanager: #5eead4;
+  --tone-firewall: #fb923c;
+  --tone-adperm: #c4b5fd;
+  --tone-systems: #8fb4ff;
+  --tone-software: #86efac;
+  --tone-monitoring: #67e8f9;
+  --tone-vulnerabilities: #fca5a5;
+  --tone-sap: #6cb8ff;
+  --tone-tickets: #f0abfc;
+  --tone-adcompare: #a5b4fc;
+  --tone-ticketboard: #fde047;
+  --tone-adwatch: #cbd5e1;
+  --tone-reports: #bef264;
+  --tone-automic: #f9a8d4;
+  --tone-licenses: #fdba74;
+  --tone-tasks: #fda4af;
+  --tone-docs: #7dd3fc;
+  --tone-git: #bef264;
+  --tone-sappackages: #fed7aa;
+}
+
+/* Grau: mittlere Helligkeit, heller Text. */
+:root[data-theme="grey"] {
+  color-scheme: dark;
+  --bg: #3a3f46;
+  --surface: #454b53;
+  --text: #f1f3f5;
+  --muted: #c3cad3;
+  --border: #5c636d;
+  --field-border: #9aa3ae;
+  --accent: #9dbdff;
+  --accent-text: #10151c;
+  --ok-bg: #2c5a3c; --ok-fg: #a8ecbd;
+  --warn-bg: #5c4a1a; --warn-fg: #f7d98a;
+  --crit-bg: #63391f; --crit-fg: #ffc09a;
+  --exp-bg: #6a2a2a; --exp-fg: #ffb0b0;
+  --arch-bg: #555c66; --arch-fg: #d5dbe3;
+  /* Heller als im dunklen Design: 4,60:1 auf der Karte (--surface), 5,54:1 auf der Seite. */
+  --danger: #ffa39c;
+  --danger-text: #10151c;
+  --news-bg: linear-gradient(135deg, #ff7ab3, #ffc933);
+  --news-fg: #1a1206;
+  --accent-soft: #505b70;
+  --tone-certmanager: #5eead4;
+  --tone-firewall: #fb923c;
+  --tone-adperm: #c4b5fd;
+  --tone-systems: #8fb4ff;
+  --tone-software: #86efac;
+  --tone-monitoring: #67e8f9;
+  --tone-vulnerabilities: #fca5a5;
+  --tone-sap: #6cb8ff;
+  --tone-tickets: #f0abfc;
+  --tone-adcompare: #a5b4fc;
+  --tone-ticketboard: #fde047;
+  --tone-adwatch: #cbd5e1;
+  --tone-reports: #bef264;
+  --tone-automic: #f9a8d4;
+  --tone-licenses: #fdba74;
+  --tone-tasks: #fda4af;
+  --tone-docs: #7dd3fc;
+  --tone-git: #bef264;
+  --tone-sappackages: #fed7aa;
+}
+
+/* Akzentfarbe je Konto (seit 4.10.0, appearance.py): data-accent am <html> wählt einen von sechs
+   festen Tönen; ohne Attribut gilt Blau wie oben. Je Ton drei Werte: --acc-l im hellen Design,
+   --acc-d im dunklen, --acc-g im grauen. Jeder hält als Link auf Karte (--surface) und Seite
+   (--bg) und mit der Schrift des Hauptknopfs (--accent-text) mindestens 4,5:1; ein Test
+   rechnet das aus dieser Datei (tests/kern/test_darstellung.py). Die Farbtöne der Anwendungen
+   (--tone-…) und die Farben für Fehler und Warnungen bleiben, wie sie sind.
+   Die Töne stehen an jedem Element mit data-accent, damit auch das Farbfeld der Auswahl im Konto
+   sie zeigt; „blue“ trägt nur dieses Farbfeld. */
+[data-accent="blue"] { --acc-l: #2357c6; --acc-d: #6e9bff; --acc-g: #9dbdff; }
+[data-accent="teal"] { --acc-l: #0f766e; --acc-d: #5eead4; --acc-g: #7ff0de; }
+[data-accent="violet"] { --acc-l: #6d28d9; --acc-d: #c4b5fd; --acc-g: #d2c7ff; }
+[data-accent="berry"] { --acc-l: #be185d; --acc-d: #f9a8d4; --acc-g: #fbbfe0; }
+[data-accent="orange"] { --acc-l: #b93c0a; --acc-d: #fb923c; --acc-g: #fdba74; }
+[data-accent="green"] { --acc-l: #15803d; --acc-d: #86efac; --acc-g: #a3f3c0; }
+/* Die Leiste oben ist in jedem Design dunkel: Dort gilt der Ton des dunklen Designs. */
+:root[data-accent] {
+  --accent: var(--acc-l);
+  --accent-soft: color-mix(in srgb, var(--acc-l) 12%, var(--surface));
+  --bar-accent: var(--acc-d);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme])[data-accent] {
+    --accent: var(--acc-d);
+    --accent-soft: color-mix(in srgb, var(--acc-d) 18%, var(--surface));
+  }
+}
+:root[data-theme="dark"][data-accent] {
+  --accent: var(--acc-d);
+  --accent-soft: color-mix(in srgb, var(--acc-d) 18%, var(--surface));
+}
+:root[data-theme="grey"][data-accent] {
+  --accent: var(--acc-g);
+  --accent-soft: color-mix(in srgb, var(--acc-g) 18%, var(--surface));
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Hintergrundbild (seit 3.53.0, backgrounds.py): data-bg am <html> nennt die Designs, für die
+   die Verwaltung ein Bild festgelegt hat und die der Benutzer nicht abgewählt hat. Das Bild
+   gilt nur, wenn das aktive Design darin steht; „Wie das System“ nimmt Hell oder Dunkel. */
+:root[data-bg] body {
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+:root[data-theme="light"][data-bg~="light"] body { background-image: url("/-/background/light"); }
+:root[data-theme="grey"][data-bg~="grey"] body { background-image: url("/-/background/grey"); }
+:root[data-theme="dark"][data-bg~="dark"] body { background-image: url("/-/background/dark"); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-bg~="light"] body { background-image: url("/-/background/light"); }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme])[data-bg~="dark"] body { background-image: url("/-/background/dark"); }
+}
+/* „Mitgeliefertes Bild“ im Konto: die Datei statt des Bildes der Verwaltung (gleiche
+   Spezifität, steht deshalb danach). */
+:root[data-bg-src="bundled"][data-theme="light"] body { background-image: url("/-/static/backgrounds/light.svg"); }
+:root[data-bg-src="bundled"][data-theme="grey"] body { background-image: url("/-/static/backgrounds/grey.svg"); }
+:root[data-bg-src="bundled"][data-theme="dark"] body { background-image: url("/-/static/backgrounds/dark.svg"); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-bg-src="bundled"] body { background-image: url("/-/static/backgrounds/light.svg"); }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme])[data-bg-src="bundled"] body { background-image: url("/-/static/backgrounds/dark.svg"); }
+}
+@media print {
+  :root[data-bg] body { background-image: none; }
+}
+
+a { color: var(--accent); }
+
+/* Das Attribut hidden gilt auch für Elemente mit eigener display-Regel (.button). */
+[hidden] { display: none !important; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Sprunglink: erstes Element jeder Seite, sichtbar erst mit Tastaturfokus. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -40px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--accent);
+}
+.skip-link:focus { top: 8px; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+/* Zurück-Knopf links neben dem Namen (seit 3.5.0). */
+.topbar-start { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar .button.back { white-space: nowrap; }
+
+/* --- Leiste oben (Partial _portalbar.html) ------------------------------------------------- */
+.portalbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 0 16px;
+  background: var(--bar-bg);
+  color: var(--bar-text);
+  border-bottom: 1px solid var(--bar-border);
+  font-size: 0.9rem;
+}
+
+.portalbar nav { display: flex; align-items: stretch; flex-wrap: wrap; }
+
+.portalbar a,
+.portalbar button.link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.portalbar a:hover, .portalbar a:focus-visible { background: rgba(255, 255, 255, 0.12); }
+
+/* Fokus in der dunklen Leiste: helle Akzentfarbe, nach innen versetzt (sonst am Rand abgeschnitten). */
+.portalbar a:focus-visible,
+.portalbar button:focus-visible,
+.portal-menu > summary:focus-visible { outline: 2px solid var(--bar-accent); outline-offset: -3px; }
+
+.portalbar a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--bar-accent); font-weight: 600; }
+
+.portalbar button.link { white-space: nowrap; color: inherit; }
+
+.portalbar .portal-user { display: flex; align-items: center; gap: 4px; }
+/* Passen Anwendungen und Konto nicht nebeneinander, rückt das Konto in eine zweite Zeile und
+   steht dort rechts. Ohne Umbruch war die Leiste zwischen 601 und rund 790 px breiter als das
+   Fenster, und die ganze Seite rollte seitlich (WCAG 1.4.10). */
+.portalbar .portal-user { margin-left: auto; }
+/* Suche über alle Anwendungen (seit 3.24.0); Enter schickt ab, daher kein Knopf. */
+.portalbar .portal-search { display: flex; margin: 0 6px 0 0; }
+.portalbar .portal-search input { width: 11rem; max-width: 34vw; padding: 5px 10px; border: 1px solid var(--bar-border); border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 0.9rem; }
+.portalbar .portal-search input::placeholder { color: inherit; opacity: 0.7; }
+.portalbar .portal-search input:focus-visible { outline: 2px solid var(--bar-accent); outline-offset: 1px; background: rgba(255, 255, 255, 0.14); }
+
+/* Seit 4.4.0: Trenner zwischen den Einträgen rechts, jeder füllt die Höhe der Leiste. */
+.portalbar .portal-user > a, .portalbar .portal-user > form.inline { align-self: stretch; display: flex; align-items: stretch; }
+.portalbar .portal-user > a { align-items: center; }
+.portalbar .portal-user > :not(.portal-search) { position: relative; }
+.portalbar .portal-user > :not(.portal-search) + *::before {
+  content: ""; position: absolute; left: -2px; top: 25%; bottom: 25%; width: 1px;
+  background: currentColor; opacity: 0.35; pointer-events: none;
+}
+.portalbar button.link:hover, .portalbar button.link:focus-visible { background: rgba(255, 255, 255, 0.12); text-decoration: none; }
+.portalbar .portal-account { white-space: nowrap; }
+.portalbar .user-label { display: inline-block; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+
+/* Logo vor "Portal". */
+.portalbar a.portal-home { gap: 8px; font-weight: 600; }
+
+.portalbar a.portal-home img { display: block; }
+
+/* Menü "Weitere Bereiche" (☰): <details>, damit es ohne JavaScript aufklappt. */
+.portal-menu { position: relative; align-self: stretch; display: flex; }
+
+.portal-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+
+.portal-menu > summary::-webkit-details-marker { display: none; }
+
+.portal-menu > summary:hover,
+.portal-menu > summary:focus-visible,
+.portal-menu[open] > summary { background: rgba(255, 255, 255, 0.12); }
+
+.portal-menu > summary.current { box-shadow: inset 0 -3px 0 var(--bar-accent); }
+
+.portal-menu > nav {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-border);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.portal-menu > nav a { gap: 10px; padding: 10px 14px; }
+
+.portal-menu > summary .caret { font-size: 0.75em; opacity: 0.8; }
+
+.portal-menu > nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--bar-accent); }
+
+/* Schmal (Handy, starker Zoom): Anwendungen in einer eigenen, seitlich wischbaren Zeile,
+   darunter Menü, Konto und Abmelden; der Name steht dann nur im Tooltip (WCAG 1.4.10). */
+@media (max-width: 600px) {
+  .portalbar { flex-wrap: wrap; gap: 0; padding: 0 8px; }
+  .portalbar > nav {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .portalbar > nav a { white-space: nowrap; }
+  .portalbar .portal-user { flex: 1 0 100%; justify-content: flex-end; border-top: 1px solid var(--bar-border); }
+  .portalbar .portal-user .user-label { display: none; }
+  .portal-menu > nav { left: auto; right: 0; }
+  .topbar { flex-wrap: wrap; }
+  .topbar nav { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+
+/* Seit 1.26.0 breiter (bis 1.25 1100 px): Seiten wachsen mit dem Fenster bis 1400 px, Listen
+   (main.wide) bis 2400 px. Darunter füllen sie das Fenster; Formulare bleiben schmal. */
+main { max-width: 1400px; margin: 0 auto; padding: 16px; }
+
+.card > p:not(.flash), details.card p { max-width: 80ch; }
+
+h1 { font-size: 1.4rem; margin: 0 0 12px; overflow-wrap: anywhere; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.card.narrow { max-width: 460px; margin: 40px auto; }
+
+/* Ein- und ausklappbare Abschnitte einer Karte (seit 3.2.0, seit 3.17.0 hier für alle Seiten):
+   Die Überschrift ist der Schalter. */
+details.fold > summary { cursor: pointer; }
+details.fold > summary h2 { display: inline; margin: 0; }
+details.fold[open] > summary { margin-bottom: 12px; }
+details.fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+details.fold > summary .fold-count { margin-left: 8px; }
+.fold-all { display: flex; gap: 8px; justify-content: flex-end; margin: 0 0 12px; }
+
+/* Reiter einer Seite (_tabs.html, tabs.js), seit 3.67.0 zuerst in der Server-Akte. Ohne Skript
+   Sprungmarken, alle Bereiche stehen untereinander. Die
+   Zeile bricht nicht um (bei 390 px waren es bis zu drei Zeilen): Sie bleibt eine Zeile und
+   rollt seitlich, per Wischen, Mausrad oder Pfeiltasten. Wo es weitergeht, blendet der Rand
+   aus (tabs.js setzt tabs-more-start und tabs-more-end am <nav>); ohne Skript bleibt die
+   Bildlaufleiste als Hinweis. Die Zeile klebt ab 481 px Fensterhöhe; scroll-padding-top hält
+   ein angesprungenes oder fokussiertes Ziel unter ihr. */
+.page-tabs ul { display: flex; gap: 4px; list-style: none; margin: 0 0 16px; padding: 0; box-shadow: inset 0 -1px 0 var(--border); flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
+.page-tabs li { flex: none; }
+.tabs-on .page-tabs ul { scrollbar-width: none; }
+.page-tabs.tabs-more-end ul { -webkit-mask-image: linear-gradient(to left, transparent, #000 2.5rem); mask-image: linear-gradient(to left, transparent, #000 2.5rem); }
+.page-tabs.tabs-more-start ul { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem); mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
+.page-tabs.tabs-more-start.tabs-more-end ul { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+.page-tabs a { display: block; padding: 10px 14px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
+.page-tabs a:hover { color: var(--text); }
+.page-tabs a[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.page-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab-panel > .card:first-of-type { margin-top: 0; }
+.tabs-on .page-tabs { position: sticky; top: 0; z-index: 5; background: var(--bg); }
+html.tabs-on { scroll-padding-top: 3.5rem; }
+@media (max-height: 480px) {
+  .tabs-on .page-tabs { position: static; }
+  html.tabs-on { scroll-padding-top: 0; }
+}
+
+/* Anlegen klappt auf (_create.html): Der Knopf ist das <summary>, das Formular steht darunter. */
+details.create-fold { margin: 0 0 16px; }
+details.create-fold > summary { list-style: none; }
+details.create-fold > summary::-webkit-details-marker { display: none; }
+details.create-fold > summary::before { content: "+ "; content: "+ " / ""; }
+details.create-fold[open] > summary::before { content: "− "; content: "− " / ""; }
+details.create-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.create-fold-body { margin-top: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); }
+.create-fold-body > :first-child { margin-top: 0; }
+.create-fold-body > :last-child { margin-bottom: 0; }
+/* Drucken: Papier kennt keine Reiter. Alle Bereiche stehen
+   untereinander, auch die von tabs.js ausgeblendeten; die Reiterzeile entfällt, und die sonst
+   unsichtbare Überschrift eines Bereichs (.tab-title) erscheint. Ebenso entfallen die Leisten
+   (Portalleiste, Kopfleiste, Speichern-Leiste), und zugeklappte Abschnitte erscheinen mit
+   ihrem Inhalt (::details-content; ein Browser ohne das Pseudoelement druckt sie zugeklappt).
+   Die Release-Notizen bleiben ausgenommen: Sie drucken nur, was aufgeklappt ist, sonst
+   wären es alle Versionen (über hundert Seiten). */
+@media print {
+  .page-tabs, .portalbar, .topbar, .fold-all, .skip-link { display: none; }
+  .form-bar { display: none !important; }
+  .tab-panel[hidden] { display: block !important; }
+  .tab-panel > .tab-title { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
+  details.fold:not([open])::details-content,
+  details.create-fold:not([open])::details-content,
+  details.form-more:not([open])::details-content { content-visibility: visible; }
+}
+.save-card .card-footer { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Symbol der Anwendung vor ihrem Namen in der Kopfzeile (seit 3.17.0). */
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand .app-icon { width: 1.4em; height: 1.4em; color: var(--tone, var(--accent)); }
+
+/* Fußzeile einer Karte mit der Schaltfläche ihres Formulars. */
+.card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.card-footer p { margin: 0; flex: 1 1 320px; }
+
+/* Fehler am Feld (seit 1.24.0): Übersicht oben, Meldung am Feld, Feld rot umrandet. */
+.error-summary {
+  margin: 0 0 16px; padding: 12px 16px; border: 2px solid var(--danger);
+  border-radius: var(--radius-sm); background: var(--surface);
+}
+.error-summary h2 { margin: 0 0 6px; font-size: 1.05rem; color: var(--danger); }
+.error-summary ul { margin: 0; padding-left: 18px; }
+.error-summary a { color: var(--danger); font-weight: 600; }
+.field-error { display: block; margin-top: 2px; color: var(--danger); font-size: 0.9rem; font-weight: 600; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] {
+  border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+/* Formularseiten (seit 1.24.0, vorher Dialoge über der Detailseite): Kopf mit Titel und
+   Kennzeichen, darunter Speichern und Abbrechen. */
+.page-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.page-head h1 { margin: 0; }
+/* Einheitlicher Seitenkopf: Titel, darunter ein Satz (.page-lead), rechts die eine Hauptaktion. */
+.page-head > .page-action { margin-left: auto; }
+.page-lead { margin: -4px 0 14px; max-width: 80ch; }
+.form-actions {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border);
+}
+
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+.stack label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+
+.stack label.checkbox { flex-direction: row; align-items: center; font-weight: 400; }
+
+/* Formular in einer breiten Karte: Felder lesbar schmal, Knopf nicht über die ganze Breite. */
+.stack.form-narrow { max-width: 460px; }
+.stack > .button, .stack > button.button { align-self: flex-start; }
+
+/* Hinweis zu einem Feld: klein, eigene Zeile unter dem Feldnamen. */
+.hint { display: block; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+
+/* Optionale Felder: im Feldnamen gekennzeichnet, Pflichtfelder ohne Markierung (GOV.UK). */
+.optional { font-weight: 400; color: var(--muted); }
+
+textarea { resize: vertical; font-family: inherit; }
+
+select {
+  padding: 8px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  max-width: 100%;
+}
+
+/* Platzhalter: lesbar (4,5:1), Browser-Standard liegt knapp darunter. */
+::placeholder { color: var(--muted); opacity: 1; }
+
+.button, button.button {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* Knopf der aktuellen Seite in der Kopfleiste. */
+.topbar .button[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.button.danger { color: var(--danger); border-color: var(--danger); }
+
+/* Gesperrter Knopf (seit 3.71.0): bis dahin sah er aus wie ein aktiver, etwa „Jetzt prüfen“
+   während eines Laufs. */
+.button:disabled, button.link:disabled { opacity: 0.55; cursor: not-allowed; }
+
+button.link {
+  background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer;
+  text-decoration: underline;
+}
+
+button.link:hover { text-decoration-thickness: 2px; }
+
+button.link.danger { color: var(--danger); }
+
+/* Endgültiges Löschen auf Bestätigungsseiten: gefüllt rot (seit 1.24.0). */
+.button.danger.solid { background: var(--danger); color: var(--danger-text); }
+
+/* Karte einer Bestätigungsseite in der Verwaltung. */
+.card.confirm { max-width: 560px; }
+
+/* Roter Textlink zur Bestätigungsseite (Mandant, Applikation). */
+a.danger { color: var(--danger); }
+
+/* Löschen mit Pflicht-Checkbox, ohne JavaScript: <details> klappt die Bestätigung auf. */
+details.confirm-delete { display: inline-block; vertical-align: top; }
+details.confirm-delete > summary { list-style: none; cursor: pointer; color: var(--danger); }
+details.confirm-delete > summary::-webkit-details-marker { display: none; }
+details.confirm-delete > summary:hover { text-decoration: underline; }
+details.confirm-delete > form {
+  display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 6px 0;
+  padding: 8px 10px; border: 1px solid var(--danger); border-radius: var(--radius-sm);
+  background: var(--surface); white-space: normal;
+}
+details.confirm-delete label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
+
+form.inline { display: inline; margin: 0; }
+
+/* Aktionsleiste unter dem Titel einer Detailseite; Löschen rechts abgesetzt. */
+.action-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 16px; }
+.action-bar .push-right { margin-left: auto; }
+
+/* Meldungen: Bedeutung auch im Text ("Gespeichert:", "Achtung:"), nicht nur über die Farbe. */
+.flash { padding: 10px 14px; border-radius: var(--radius-sm); margin: 0 0 16px; }
+
+.flash.info { background: var(--arch-bg); color: var(--arch-fg); }
+
+.flash.success { background: var(--ok-bg); color: var(--ok-fg); }
+
+.flash.warning { background: var(--warn-bg); color: var(--warn-fg); }
+
+.flash.error { background: var(--exp-bg); color: var(--exp-fg); }
+/* Hinweis vor dem Löschen (seit 3.65.0, _followups.html): ohne Luft am Rand des Kastens. */
+.flash.followups > :first-child { margin-top: 0; }
+.flash.followups > :last-child { margin-bottom: 0; }
+.flash.followups ul { margin: 6px 0 10px; padding-left: 1.25rem; }
+
+.muted { color: var(--muted); }
+
+.small { font-size: 0.85rem; }
+
+.mono { font-family: var(--mono); font-size: 0.9em; }
+
+.break { overflow-wrap: anywhere; }
+
+.checkbox { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+/* Seit 3.46.0: langer Text neben dem Haken bricht um (schmale Ansicht). */
+.checkbox.wrap { white-space: normal; align-items: flex-start; }
+.checkbox.wrap input { margin-top: 3px; flex: none; }
+
+/* Markierungen in Listen; Farben aus den Variablen, damit sie auch dunkel lesbar sind. */
+.tag { white-space: nowrap; }
+.tag.danger { border-color: var(--exp-fg); color: var(--exp-fg); font-weight: 600; }
+.tag.warn { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+
+.suggestion-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--border); }
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tabs a:hover { color: var(--text); }
+
+.tabs a[aria-current="page"] {
+  border-color: var(--border);
+  border-bottom-color: var(--surface);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tab-count {
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--arch-bg);
+  color: var(--arch-fg);
+  font-size: 0.8rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Seitenzahlen unter Listen (Benutzer, Zertifikate, Server). */
+.pager { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+.pager a, .pager span {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+/* Sortierbare Spalten und aktiver Filter (Zertifikate, Server; gemeinsam seit 1.24.0). */
+th a.sort { color: inherit; text-decoration: none; white-space: nowrap; }
+th a.sort:hover, th a.sort:focus-visible { text-decoration: underline; }
+th a.sort.active { color: var(--text); }
+.sort-dir { font-size: 0.8em; }
+.active-filter { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; margin: 0 0 12px; }
+
+.pager .gap { border: 0; padding: 4px 2px; }
+.pager span[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+/* Fußzeile: an der Breite des Inhalts ausgerichtet (main bzw. main.wide). */
+.portal-footer {
+  max-width: 1400px;
+  margin: 24px auto 16px;
+  padding: 0 16px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+main.wide, main.wide + .portal-footer { max-width: 2400px; }
+
+/* Schmal: Tabellen mit der Klasse cards werden zu Karten. Grid statt Flex, damit lange Werte
+   umbrechen statt überzulaufen. (Die Einstellungen sind keine Tabelle.) */
+@media (max-width: 720px) {
+  table.cards thead { display: none; }
+  table.cards, table.cards tbody, table.cards tr { display: block; width: 100%; }
+  table.cards tr {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+    padding: 6px 0;
+    background: var(--surface);
+  }
+  table.cards td {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 12px;
+    border: 0;
+    padding: 4px 12px;
+    overflow-wrap: anywhere;
+  }
+  table.cards td::before { content: attr(data-label); color: var(--muted); font-size: 0.85rem; }
+}
+
+/* --- Symbole der Anwendungen und Gruppen in der Leiste (seit 3.16.0) --- */
+.app-icon { width: 1.25em; height: 1.25em; flex: none; }
+
+.tone-certmanager { --tone: var(--tone-certmanager); }
+.tone-firewall { --tone: var(--tone-firewall); }
+.tone-adperm { --tone: var(--tone-adperm); }
+.tone-systems { --tone: var(--tone-systems); }
+.tone-software { --tone: var(--tone-software); }
+.tone-monitoring { --tone: var(--tone-monitoring); }
+.tone-vulnerabilities { --tone: var(--tone-vulnerabilities); }
+.tone-sap { --tone: var(--tone-sap); }
+.tone-tickets { --tone: var(--tone-tickets); }
+.tone-adcompare { --tone: var(--tone-adcompare); }
+.tone-ticketboard { --tone: var(--tone-ticketboard); }
+.tone-adwatch { --tone: var(--tone-adwatch); }
+.tone-reports { --tone: var(--tone-reports); }
+.tone-automic { --tone: var(--tone-automic); }
+.tone-licenses { --tone: var(--tone-licenses); }
+.tone-tasks { --tone: var(--tone-tasks); }
+.tone-docs { --tone: var(--tone-docs); }
+.tone-git { --tone: var(--tone-git); }
+.tone-sappackages { --tone: var(--tone-sappackages); }
+
+.portal-group { position: relative; align-self: stretch; display: flex; }
+
+.portal-group > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.portal-group > summary::-webkit-details-marker { display: none; }
+
+.portal-group > summary .caret { font-size: 0.75em; opacity: 0.8; }
+
+.portal-group > summary:hover,
+.portal-group > summary:focus-visible,
+.portal-group[open] > summary { background: rgba(255, 255, 255, 0.12); }
+
+.portal-group > summary:focus-visible { outline: 2px solid var(--bar-accent); outline-offset: -3px; }
+
+.portal-group > summary.current { box-shadow: inset 0 -3px 0 var(--bar-accent); font-weight: 600; }
+
+.portal-group-items {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 15rem;
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-border);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.portalbar .portal-group-items a { gap: 10px; padding: 10px 14px; white-space: nowrap; }
+
+.portalbar .portal-group-items a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--bar-accent); }
+
+@media (max-width: 600px) {
+  .portalbar > nav.grouped { flex-wrap: wrap; overflow: visible; }
+  /* Seit 3.64.0: Die Zeile mit Suche, „Mehr“, Glocke, Konto und Abmelden lief auf 390 px rechts
+     über den Rand (Konto und Abmelden nur durch seitliches Wischen der ganzen Seite erreichbar,
+     WCAG 1.4.10). Das Suchfeld gibt jetzt nach, und reicht auch das nicht, bricht die Zeile um. */
+  .portalbar .portal-user { flex-wrap: wrap; }
+  .portalbar .portal-search { flex: 1 1 5rem; min-width: 0; }
+  /* Schmaler, damit „Abmelden“ auf dem Handy in derselben Zeile bleibt. */
+  .portalbar .portal-user > a, .portalbar .portal-user button.link, .portalbar .portal-user > .portal-menu > summary { padding-left: 8px; padding-right: 8px; }
+  .portalbar .portal-search input { width: 100%; max-width: none; min-width: 0; }
+}
+
+/* Glocke (seit 3.44.0): an Einträgen und in der Kopfzeile. Umriss = nicht abonniert,
+   gefüllt = abonniert; Zustand zusätzlich als aria-pressed und im Tooltip, nie nur über Farbe. */
+.bell-form { display: inline-flex; margin: 0; vertical-align: middle; }
+button.bell, span.bell {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+}
+span.bell { cursor: help; }
+button.bell.on, span.bell.covered { color: var(--accent); }
+button.bell:hover { background: rgba(127, 127, 127, 0.15); color: var(--accent); }
+button.bell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.portalbar a.portal-bell { gap: 4px; }
+.portalbar .bell-count { font-size: 0.85em; font-variant-numeric: tabular-nums; }
+
+/* Kalender des Portals: Symbol in der Leiste, zurückhaltend wie die Glocke. */
+.portalbar a.portal-calendar .app-icon { width: 20px; height: 20px; }
+/* Anfragen auf ein Sachgebiet: Symbol mit Zahl wie die Glocke; nur da, solange welche offen sind. */
+.portalbar a.portal-requests { gap: 4px; }
+.portalbar a.portal-requests .app-icon { width: 20px; height: 20px; }
+/* Mit dem Kalender steht ein Eintrag mehr in der Zeile: Auf dem Handy rücken die Einträge enger
+   zusammen und das Suchfeld gibt weiter nach, damit „Abmelden“ in derselben Zeile bleibt. */
+@media (max-width: 420px) {
+  .portalbar .portal-search { flex-basis: 3.5rem; margin-right: 2px; }
+  .portalbar .portal-user > a, .portalbar .portal-user button.link, .portalbar .portal-user > .portal-menu > summary { padding-left: 6px; padding-right: 6px; }
+  /* Mit offenen Anfragen steht noch ein Eintrag mehr da: noch enger, sonst bräche „Abmelden“
+     in eine eigene Zeile um. Ohne :has() bricht die Zeile um; seitlich läuft nichts über. */
+  .portalbar .portal-user:has(.portal-requests) .portal-search { flex-basis: 2.5rem; }
+  .portalbar .portal-user:has(.portal-requests) > a, .portalbar .portal-user:has(.portal-requests) button.link, .portalbar .portal-user:has(.portal-requests) > .portal-menu > summary { padding-left: 4px; padding-right: 4px; }
+}
+
+/* --- Neuigkeiten -------------------------------------------------------------------------- */
+/* Runder Knopf ganz links in der Leiste (_portalbar.html). Der Link füllt die Höhe der Leiste
+   wie jeder Eintrag (Hover und Fokus wie dort), der Kreis darin ist 30 px groß: Die Leiste wird
+   nicht höher. Ohne Ungelesenes zurückhaltend, mit Ungelesenem (has-new) in Bernstein gefüllt
+   und mit Zähler; der Zustand hängt damit nicht allein an der Farbe. */
+.portalbar a.portal-news { position: relative; padding: 0 8px; margin-right: 2px; }
+.portalbar a.portal-news[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--bar-accent); }
+.portal-news .news-dot {
+  display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); color: var(--bar-text);
+}
+.portal-news .news-dot .app-icon { width: 18px; height: 18px; }
+.portal-news.has-new .news-dot { background: var(--news-bg); color: var(--news-fg); }
+.portal-news .news-count {
+  position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; box-shadow: 0 0 0 2px var(--bar-bg);
+  background: #ffffff; color: #1a1206;
+  font-size: 0.68rem; font-weight: 700; line-height: 16px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leiste von links: natives <dialog>, geöffnet von news.js. Der Dialog selbst ist durchsichtig
+   und so breit wie das Fenster; ein Klick neben die Leiste trifft ihn und schließt. */
+dialog.news-drawer {
+  position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; color: var(--text);
+  overflow: hidden;
+}
+dialog.news-drawer::backdrop { background: rgba(0, 0, 0, 0.45); }
+.news-drawer-inner {
+  box-sizing: border-box; width: min(420px, calc(100% - 40px)); height: 100%; padding: 16px;
+  overflow-y: auto; background: var(--surface); border-right: 1px solid var(--border);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+}
+.news-drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 4px;
+}
+.news-drawer-head { flex-wrap: wrap; }
+.news-drawer-head h2 { margin: 0; font-size: 1.2rem; flex: none; }
+.news-drawer-inner .news-post { padding: 14px 0; border-top: 1px solid var(--border); }
+.news-drawer-foot { margin: 0; padding-top: 14px; border-top: 1px solid var(--border); font-weight: 600; }
+.news-drawer a { color: var(--accent); }
+.news-drawer a.button.primary { color: var(--accent-text); }
+.news-drawer-actions { display: flex; gap: 8px; margin-left: auto; }
+.news-drawer a:focus-visible, .news-drawer button:focus-visible, .news-drawer summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Ein Beitrag (_news_post.html), auf der Seite /news und in der Leiste. */
+.news-post { min-width: 0; }
+.news-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px;
+  font-size: 0.85rem; color: var(--muted);
+}
+.news-icon {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px;
+  color: var(--tone, var(--accent)); background: var(--accent-soft);
+}
+.news-icon .app-icon { width: 18px; height: 18px; }
+.news-topic { font-weight: 600; color: var(--text); }
+.news-flag {
+  padding: 1px 8px; border: 1px solid var(--field-border); border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700; color: var(--text);
+}
+.news-flag.new { border-color: transparent; background: var(--news-bg) border-box; color: var(--news-fg); }
+.news-post .news-title { margin: 0 0 6px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.news-body { overflow-wrap: anywhere; }
+.news-body p { margin: 0 0 8px; max-width: 80ch; }
+.news-body ul { margin: 0 0 8px; padding-left: 1.3em; }
+.news-body li { margin: 4px 0; }
+.news-body code { font-family: var(--mono); font-size: 0.9em; }
+.news-body > :last-child { margin-bottom: 0; }
+.news-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: flex-start; margin-top: 10px; }
+.news-post.draft .news-title { font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) dialog.news-drawer[open] .news-drawer-inner { animation: news-drawer-in 0.16s ease-out; }
+}
+@keyframes news-drawer-in { from { transform: translateX(-24px); opacity: 0; } }
+/* Sperrender Hinweis (templates/_gate.html, gate.js): Pop-up, das sich nicht schließen lässt. */
+.target-gate h2, .target-gate-dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.target-gate p, .target-gate-dialog p { margin: 0 0 10px; max-width: 70ch; overflow-wrap: anywhere; }
+.target-gate-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.target-gate .target-gate-actions, .target-gate-dialog .target-gate-actions { margin-bottom: 0; }
+dialog.target-gate-dialog {
+  box-sizing: border-box; width: min(34rem, calc(100% - 24px)); max-height: calc(100% - 24px);
+  padding: 20px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+dialog.target-gate-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.target-gate-dialog .target-gate-actions { margin-top: 16px; }
+.target-gate-dialog a:focus-visible, .target-gate a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Seitenaufbau mit weniger Scrollen: Kopf, Reiter, ein Kasten je Reiter.
+   „Anlegen“ ist ein Knopf über der Liste, das Formular klappt dort auf, ohne JavaScript:
+   <details class="create-fold"><summary class="button primary">…</summary>
+   <div class="create-fold-body">…</div></details>. Der Server setzt open ohne Einträge und nach
+   einem Fehler. */
+.create-fold-body.narrow-form { max-width: 460px; }
+.create-fold-body > form { max-width: 40rem; }
+/* Auswahlzeilen brechen im aufgeklappten Formular um, sonst läuft die Seite schmal seitlich über. */
+.create-fold-body fieldset { min-width: 0; }
+.create-fold-body .checkbox { white-space: normal; flex-wrap: wrap; }
+.create-fold-body .checkbox .mono { overflow-wrap: anywhere; }
+/* Reiter über die Adresse (?tab=, nav.tabs) direkt über dem Kasten ihres Bereichs. */
+.link-tabs { margin: 12px 0 16px; }
+
+/* Lange Formulare (Makro form_more in _form.html).
+   .form-grid: zwei Spalten auf breitem Bildschirm, darunter eine. Die Reihenfolge im Quelltext
+   ist die sichtbare. Jede Zelle endet mit ihrem Eingabefeld, Hinweis und Fehlermeldung stehen
+   darüber; weil sich die Zellen am unteren Rand ausrichten, stehen die Felder einer Zeile auf
+   gleicher Höhe, auch wenn nur eines einen Hinweis oder einen Fehler hat. */
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 20px; align-items: end; }
+.form-grid > .form-full, .form-grid > fieldset, .form-grid > p, .form-grid > details { grid-column: 1 / -1; }
+.form-grid > p { margin: 0; }
+.form-grid > fieldset { min-width: 0; }
+/* Zeilen aus mehreren Feldern innerhalb des Rasters (Fristen, Adressen) richten sich genauso aus. */
+.form-grid .grid-2, .form-grid .grid-3 { align-items: end; }
+@media (min-width: 960px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card.form-wide { max-width: 960px; }
+}
+/* „Weitere Angaben“: selten gebrauchte Felder, zugeklappt, solange keines einen Wert oder einen
+   Fehler trägt (der Server setzt open). */
+details.form-more { padding-top: 12px; border-top: 1px solid var(--border); }
+details.form-more > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+details.form-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+details.form-more[open] > summary { margin-bottom: 12px; }
+/* Speichern-Leiste: bleibt am unteren Fensterrand, solange das Formular zu sehen ist. Die
+   Vorschlagsliste eines Auswahlfelds (.combo-list, z-index 20) liegt darüber. scroll-padding
+   hält ein Feld, das den Fokus bekommt, oberhalb der Leiste. Auf sehr niedrigen Fenstern
+   (Handy quer, Bildschirmtastatur) steht sie wieder am Ende des Formulars. */
+.form-bar {
+  position: sticky; bottom: 0; z-index: 4; margin-top: 0; padding: 10px 0;
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+html:has(.form-bar) { scroll-padding-bottom: 7rem; }
+@media (max-height: 480px) {
+  .form-bar { position: static; }
+  html:has(.form-bar) { scroll-padding-bottom: 0; }
+}
+/* Leiste einer Sammel-Zuordnung (.form-bar.bar-line): Bis 720 px stehen Felder und Knopf in
+   einer Zeile. Die Beschriftung (.bar-label) bleibt für Screenreader und steht, wo das Feld
+   einen tragen kann, als Platzhalter im Feld; eine Fehlermeldung steht weiter über dem Feld.
+   .bar-short ist der kurze Knopftext der schmalen Leiste. Darüber gilt die Beschriftung. */
+.bar-short { display: none; }
+@media (min-width: 721px) {
+  .form-bar.bar-line ::placeholder { color: transparent; }
+}
+@media (max-width: 720px) {
+  .form-bar.bar-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 6px; margin: 0; }
+  .form-bar.bar-line label { flex: 1 1 4.5rem; min-width: 0; margin: 0; }
+  .form-bar.bar-line input, .form-bar.bar-line select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .form-bar.bar-line .button { flex: none; padding-inline: 10px; }
+}
+/* Speichern-Leiste (.actions.form-bar) bis 720 px: Die Knöpfe stehen immer in einer Zeile.
+   Ein langer Knopftext trägt dafür eine Kurzform (Makro bar_text in _form.html): .bar-label ist
+   der volle Text und bleibt dort der zugängliche Name, .bar-short steht sichtbar im Knopf. */
+@media (max-width: 720px) {
+  .form-bar .bar-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .form-bar .bar-short { display: inline; }
+  /* Auf den Portalseiten ist .actions kein Flex-Kasten; hier ist es überall einer. */
+  .actions.form-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+  .actions.form-bar > * { flex: 0 1 auto; min-width: 0; }
+  .actions.form-bar .button {
+    max-width: 100%; padding-inline: 10px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}

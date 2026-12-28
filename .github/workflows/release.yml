@@ -1,0 +1,203 @@
+name: Release
+
+# Ein Release entsteht auf zwei Wegen:
+#   1. GitHub → Actions → "Release" → "Run workflow" (Branch main, Version eingeben).
+#      Der Workflow legt den Tag v<Version> selbst an.
+#   2. Tag v<Version> pushen (git tag v0.2.0 && git push origin v0.2.0).
+# Die Version muss vorher per Pull Request in src/infraportal/__init__.py angehoben worden sein.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version ohne v, z. B. 0.2.0 – muss mit src/infraportal/__init__.py übereinstimmen"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Version prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Releases werden nur von main erstellt (gewählt: $GITHUB_REF)."
+              exit 1
+            fi
+          else
+            version="${REF_NAME#v}"
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Ungültige Version '$version' (erwartet z. B. 0.2.0)."
+            exit 1
+          fi
+          code_version=$(sed -nE 's/^__version__ = "([^"]+)"$/\1/p' src/infraportal/__init__.py)
+          if [ "$code_version" != "$version" ]; then
+            echo "::error::Version $version passt nicht zu src/infraportal/__init__.py ($code_version). Version zuerst per Pull Request anheben."
+            exit 1
+          fi
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Release v$version existiert bereits."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: Prüfungen
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Veröffentlichen
+    needs: [prepare, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write   # Tag und Release anlegen
+      packages: write   # Docker-Image in die GitHub Container Registry
+      id-token: write   # Herkunftsnachweis: kurzlebiges Zertifikat von Sigstore
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Windows-Paket aus den Prüfungen übernehmen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: infraportal-windows-x64
+          path: dist
+
+      - name: Paketversion prüfen
+        run: |
+          test -f "dist/infraportal-windows-x64-$VERSION.zip"
+          (cd dist && sha256sum -c "infraportal-windows-x64-$VERSION.zip.sha256")
+
+      - name: Image-Namen bestimmen
+        id: image
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Docker-Image bauen und veröffentlichen
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ env.VERSION }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            BUILD_COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.image.outputs.build_date }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Stückliste (SBOM, CycloneDX): was im Image und im Windows-Paket steckt.
+      - name: Stückliste des Images
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        with:
+          image-ref: ${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}
+          format: cyclonedx
+          output: dist/infraportal-image-${{ env.VERSION }}.cdx.json
+
+      - name: Windows-Paket für die Stückliste entpacken
+        run: unzip -q "dist/infraportal-windows-x64-$VERSION.zip" -d "$RUNNER_TEMP/paket"
+
+      - name: Stückliste des Windows-Pakets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: rootfs
+          scan-ref: ${{ runner.temp }}/paket
+          format: cyclonedx
+          output: dist/infraportal-windows-x64-${{ env.VERSION }}.cdx.json
+
+      # Herkunftsnachweise gibt es bei GitHub nur für öffentliche Repositories. Prüfen mit
+      # gh attestation verify <Datei> --repo <Besitzer>/<Repository>
+      - name: Herkunftsnachweis des Images
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Herkunftsnachweis des Windows-Pakets und der Stücklisten
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/infraportal-windows-x64-${{ env.VERSION }}.zip
+            dist/infraportal-image-${{ env.VERSION }}.cdx.json
+            dist/infraportal-windows-x64-${{ env.VERSION }}.cdx.json
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ## Installation
+
+          **Docker:** \`$IMAGE:$VERSION\` (siehe README.md)
+
+          **Windows Server / IIS:** \`infraportal-windows-x64-$VERSION.zip\` herunterladen, Prüfsumme mit der \`.sha256\`-Datei vergleichen, entpacken und \`install.ps1\` ausführen (siehe deploy/windows-iis/README.md). Fehlen auf dem Server URL Rewrite und ARR (erste Installation), vorher \`iis\iis-module-laden.ps1\` ausführen; das Paket enthält die Installationsprogramme von Microsoft nicht. Für ein Update dasselbe mit dem neuen Paket.
+
+          EOF
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "infraportal $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes \
+            "dist/infraportal-windows-x64-$VERSION.zip" \
+            "dist/infraportal-windows-x64-$VERSION.zip.sha256" \
+            "dist/infraportal-windows-x64-$VERSION.cdx.json" \
+            "dist/infraportal-image-$VERSION.cdx.json"

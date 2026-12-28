@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Alle auf Offen setzen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ lists[checklist] }}, {{ system_title(system) }}: alle auf Offen setzen?</h1>
+  <p>{% if count == 1 %}Der eine Punkt dieser Checkliste für dieses System bekommt{% else %}Alle {{ count }} Punkte dieser Checkliste für dieses System bekommen{% endif %} den Status „Offen“. Finales Datum, Ticket und Aufgabe werden geleert. Beschreibung und Verantwortliche bleiben. Andere Systeme ändern sich nicht. Das lässt sich nicht rückgängig machen.</p>
+  <form method="post" action="{{ prefix }}/reset" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="list" value="{{ checklist }}">
+    <input type="hidden" name="system" value="{{ system }}">
+    <input type="hidden" name="confirm" value="1">
+    {% if choices %}
+    <fieldset class="tenant-choices">
+      <legend>Mandanten für die neue Runde <span class="optional">(optional)</span></legend>
+      <p class="hint">Die Auswahl ersetzt die Mandanten an jedem Punkt. Ohne Auswahl bleiben die bisherigen stehen.</p>
+      <ul>
+        {% for tenant in choices %}<li><label class="checkbox"><input type="checkbox" name="tenant" value="{{ tenant }}"> {{ tenant }}</label></li>{% endfor %}
+      </ul>
+    </fieldset>
+    {% endif %}
+    <div class="actions">
+      <button type="submit" class="button danger">Alle auf Offen setzen</button>
+      <a class="button" href="{{ list_url(checklist, system) }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

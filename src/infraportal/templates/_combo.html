@@ -1,0 +1,16 @@
+{# Auswahlfeld mit Vorschlagsliste und Freitext (wie certinv). options: Liste der Vorschläge.
+   multi: kommagetrennte Liste; die Auswahl wird angehängt. #}
+{# Fehler am Feld: "form_error" (Text oder FormError) und "error_key" (Feldname in den Fehlern,
+   Vorgabe name) – siehe _form.html. #}
+{% macro combo(name, title, value, options, placeholder="", hint="", multi=False, form_error=none, error_key="", required=False) -%}
+{%- set key = error_key or name -%}
+{%- set errs = field_errors(form_error) -%}
+<div class="field">
+  <label for="field-{{ name }}">{{ title }}{% if not required %} <span class="optional">(optional)</span>{% endif %}{% if hint %}<span class="hint">{{ hint[:1]|upper }}{{ hint[1:] }}</span>{% endif %}{% if errs.get(key) %}<span class="field-error" id="field-{{ name }}-error"><span class="visually-hidden">Fehler: </span>{{ errs[key] }}</span>{% endif %}</label>
+  <div class="combo">
+    <input type="text" id="field-{{ name }}" name="{{ name }}" value="{{ value }}" maxlength="{{ 2200 if multi else 200 }}"
+           list="{{ name }}-suggestions" autocomplete="off"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if multi %} data-multi{% endif %}{% if required %} required{% endif %}{% if errs.get(key) %} aria-invalid="true" aria-describedby="field-{{ name }}-error"{% endif %}>
+    <datalist id="{{ name }}-suggestions">{% for option in options %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+  </div>
+</div>
+{%- endmacro %}

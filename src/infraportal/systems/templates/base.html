@@ -1,0 +1,15 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Server / Systeme{% endblock %}
+{% block title %}Übersicht{% endblock %}
+{% block app_nav %}
+      {#- Seit 2.5.0 hier statt im Firewall-Management; nicht auf der eigenen Seite anbieten. -#}
+      {% if can_write and request.url.path != prefix ~ "/servers/new" %}<a class="button primary" href="{{ prefix }}/servers/new">Server anlegen</a>{% endif %}
+      {#- Seit 3.70.0 ein Knopf für Patch-Stand und Patch-Suche (Reiter, _patch_tabs.html). -#}
+      <a class="button" href="{{ prefix }}/patches"{% if request.url.path in (prefix ~ "/patches", prefix ~ "/patch-search") %} aria-current="page"{% endif %}>Patches</a>
+      <a class="button" href="{{ prefix }}/reifegrad"{% if request.url.path == prefix ~ "/reifegrad" %} aria-current="page"{% endif %}>Reifegrad</a>
+      <a class="button" href="{{ prefix }}/software"{% if request.url.path == prefix ~ "/software" %} aria-current="page"{% endif %}>Anwendung suchen</a>
+      {#- Seit 3.72.0: PHP, Java und .NET über alle Server. -#}
+      <a class="button" href="{{ prefix }}/runtimes"{% if request.url.path == prefix ~ "/runtimes" %} aria-current="page"{% endif %}>Laufzeiten</a>
+      {#- Seit 3.62.0: gepflegte Abhängigkeiten zwischen Diensten als Baum. -#}
+      <a class="button" href="{{ prefix }}/dependencies"{% if request.url.path == prefix ~ "/dependencies" %} aria-current="page"{% endif %}>Abhängigkeiten</a>
+{% endblock %}

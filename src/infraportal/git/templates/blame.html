@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% block title %}Blame · {{ parts[-1] }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "files") }}
+  {% call gx.bar(repo, parts, at) %}
+  <a class="button" href="{{ repo_href(repo, "blob", parts, at) }}">Zur Datei</a>
+  {% endcall %}
+  {% if refused %}
+  <p class="empty">Blame gibt es nur für Textdateien bis 512 KiB mit höchstens {{ max_steps }} Ständen.</p>
+  {% elif blocks %}
+  <p class="muted small">Je Abschnitt der Stand, der die Zeilen zuletzt geändert hat.</p>
+  <div class="git-code git-blame" role="region" aria-label="Blame von {{ parts[-1] }}" tabindex="0">
+    <table>
+      <caption class="visually-hidden">Zeilen von {{ parts[-1] }} mit dem Stand, der sie zuletzt geändert hat</caption>
+      <tbody>
+        {% for info, rows in blocks %}
+        {% for number, line in rows %}
+        <tr id="L{{ number }}"{% if loop.first %} class="git-blame-start"{% endif %}>
+          {% if loop.first %}<td class="git-blame-info" rowspan="{{ rows|length }}"><a href="{{ repo_href(repo, "commit/" ~ info.id) }}">{{ info.summary or "Stand ohne Kommentar" }}</a><span class="muted small">{{ info.author|person }} · {{ gx.when(info.at) }}</span></td>{% endif %}
+          <td class="git-ln" aria-hidden="true"><a href="#L{{ number }}" tabindex="-1">{{ number }}</a></td>
+          <td class="git-line">{{ line }}</td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Die Datei ist leer.</p>
+  {% endif %}
+</section>
+{% endblock %}

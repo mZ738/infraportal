@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% import "_git.html" as gx with context %}
+{% block title %}!{{ mr.number }} {{ mr.title }} · {{ repo.name }}{% endblock %}
+{% block content %}
+{% set labels = {"open": "offen", "merged": "gemergt", "closed": "geschlossen"} %}
+{% set here = repo_href(repo, "merge_requests/" ~ mr.number) %}
+<section class="card">
+  {{ gx.head(repo, "mrs") }}
+  <div class="git-mr-head">
+    <h2>{{ mr.title }} <span class="muted">!{{ mr.number }}</span></h2>
+    <p class="muted small"><span class="pill git-mr-{{ mr.state }}">{{ labels[mr.state] }}</span>
+      <span class="mono">{{ mr.source }}</span> → <span class="mono">{{ main }}</span> <span>· angelegt von {{ mr.author|person }} {{ gx.when(mr.created_at) }}</span></p>
+  </div>
+  <nav class="git-tabs git-subtabs" aria-label="Ansicht">
+    <a href="{{ here }}"{% if not tab %} aria-current="page"{% endif %}>Übersicht</a>
+    <a href="{{ here }}?tab=commits"{% if tab == "commits" %} aria-current="page"{% endif %}>Stände</a>
+    <a href="{{ here }}?tab=changes"{% if tab == "changes" %} aria-current="page"{% endif %}>Änderungen</a>
+  </nav>
+
+  {% if tab == "commits" %}
+  {% if not shown %}
+  <p class="empty">Den Branch gibt es nicht mehr; die Stände lassen sich nicht zeigen.</p>
+  {% elif commits %}
+  <ul class="git-branches">
+    {% for commit in commits %}
+    <li>
+      <span class="git-branch-text"><a href="{{ repo_href(repo, "commit/" ~ commit.id) }}">{{ commit.summary or "Stand ohne Kommentar" }}</a>
+        <span class="muted small">{{ commit.author|person }} · {{ gx.when(commit.at) }}</span></span>
+      <span class="git-branch-end">{{ gx.stand(commit, repo) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if more %}<p class="muted small">Es gibt weitere Stände; gezeigt sind die neuesten.</p>{% endif %}
+  {% else %}
+  <p class="empty">Der Branch hat keine Stände, die nicht schon in main sind.</p>
+  {% endif %}
+
+  {% elif tab == "changes" %}
+  {% if not shown %}
+  <p class="empty">Den Branch gibt es nicht mehr; die Änderungen lassen sich nicht zeigen.</p>
+  {% else %}
+  <p class="muted small">{% if mr.state == "merged" %}Was das Mergen nach main gebracht hat.{% else %}Was der Branch seit dem letzten gemeinsamen Stand mit main geändert hat.{% endif %}</p>
+  {{ gx.diff(changes) }}
+  {% endif %}
+
+  {% else %}
+  <div class="git-box">
+    <div class="git-box-body">
+      {% if description_html %}<div class="git-markdown">{{ description_html }}</div>{% else %}<p class="muted">Keine Beschreibung.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="git-box git-mr-state" role="status">
+    <div class="git-box-body">
+      {% if mr.state == "merged" %}
+      <p><strong>Gemergt</strong> von {{ mr.closed_by|person }} {{ gx.when(mr.closed_at) }}{% if mr.merge_commit %} als Stand <a class="mono" href="{{ repo_href(repo, "commit/" ~ mr.merge_commit) }}">{{ mr.merge_commit[:8] }}</a>{% endif %}.</p>
+      {% elif mr.state == "closed" %}
+      <p><strong>Geschlossen</strong> von {{ mr.closed_by|person }} {{ gx.when(mr.closed_at) }}, ohne zu mergen.</p>
+      {% if other_open %}<p class="muted small">Für diesen Branch ist inzwischen <a href="{{ repo_href(repo, "merge_requests/" ~ other_open.number) }}">!{{ other_open.number }}</a> offen.</p>{% endif %}
+      {% elif status == "bereit" %}
+      <p><strong>Bereit zum Mergen.</strong> main und der Branch haben keine Datei unterschiedlich geändert.</p>
+      {% elif status == "konflikt" %}
+      <p><strong>Nicht im Portal mergebar:</strong> main und der Branch haben dieselben Dateien geändert.</p>
+      <ul class="git-filelist">{% for path in conflicts %}<li class="mono">{{ path }}</li>{% endfor %}</ul>
+      <p class="muted small">Per git zusammenführen und den Branch pushen; danach lässt er sich hier mergen:</p>
+      <pre class="git-commands">git fetch origin
+git switch {{ mr.source }}
+git merge origin/main
+git push</pre>
+      {% elif status == "enthalten" %}
+      <p><strong>Nichts zu mergen:</strong> Der Branch ist schon vollständig in main. Der Merge Request lässt sich schließen.</p>
+      {% elif status == "fehlt" %}
+      <p><strong>Den Branch gibt es nicht mehr.</strong> Der Merge Request lässt sich nur noch schließen.</p>
+      {% elif status == "zu-groß" %}
+      <p><strong>Zu viele Änderungen</strong>, um sie im Portal zu mergen. Bitte per git mergen und pushen.</p>
+      {% endif %}
+    </div>
+    {% if may_write %}
+    <div class="git-box-foot actions">
+      {% if mr.state == "open" %}
+      {% if status == "bereit" and head %}
+      <form method="post" action="{{ here }}/merge">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="expected" value="{{ head }}">
+        <button type="submit" class="button primary">Mergen</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ here }}/close">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="button">Schließen</button>
+      </form>
+      {% elif mr.state == "closed" and branch_exists and not other_open %}
+      <form method="post" action="{{ here }}/reopen">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="button">Wieder öffnen</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <h3 id="kommentare">Kommentare{% if comments %} <span class="muted">({{ comments|length }})</span>{% endif %}</h3>
+  {% if comments %}
+  <ol class="git-comments">
+    {% for comment, html in comments %}
+    <li class="git-box">
+      <p class="git-box-head small"><strong>{{ comment.username|person }}</strong> <span class="muted">{{ gx.when(comment.at) }}</span></p>
+      <div class="git-box-body git-markdown">{{ html }}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted small">Noch kein Kommentar.</p>
+  {% endif %}
+  {% if may_write %}
+  <form method="post" action="{{ here }}/comment" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-mr-comment">Kommentar
+      <span class="hint">Markdown geht; die Beobachter des Repositorys bekommen eine Nachricht</span>
+      <textarea id="field-mr-comment" name="body" rows="4" maxlength="{{ max_text }}" required data-refs></textarea>
+    </label>
+    {{ ref_help() }}
+    <div class="actions"><button type="submit" class="button">Kommentieren</button></div>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+{% if not tab %}{{ task_backlinks_section("git/mr", mr.id) }}{% endif %}
+{% if may_write %}{{ ref_script() }}{% endif %}
+{% endblock %}

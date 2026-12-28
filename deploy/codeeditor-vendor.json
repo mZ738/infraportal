@@ -1,0 +1,191 @@
+{
+  "hinweis": "Fremde JavaScript-Module des Code-Editors der Anwendung Git. Gelesen und geschrieben von deploy/editor_vendor.py; integrity ist die Prüfsumme des Pakets in der npm-Registry, sha256 die der Datei unter src/infraportal/git/static/vendor/. @lezer/lr fehlt bewusst: Die Sprachen kommen als Legacy-Modes, kein Modul hier importiert es.",
+  "module": [
+    {
+      "name": "@marijn/find-cluster-break",
+      "version": "1.0.4",
+      "lizenz": "MIT",
+      "datei": "src/index.js",
+      "integrity": "sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==",
+      "sha256": "4e9e441fac9db54e09e4e3b1cb0b0393da207ebe943f2ff9efc577821fc03751"
+    },
+    {
+      "name": "crelt",
+      "version": "1.0.7",
+      "lizenz": "MIT",
+      "datei": "index.js",
+      "integrity": "sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==",
+      "sha256": "924800defa2bf95a0bfd16dde589ecebbcd9e36b03635274da84968c77a3721e"
+    },
+    {
+      "name": "style-mod",
+      "version": "4.1.5",
+      "lizenz": "MIT",
+      "datei": "src/style-mod.js",
+      "integrity": "sha512-WQ2llCZa9sZSkJA+aOwpg5DkfbAXFKGh//t3MRTBeruFiSBC+GXUmbBzrw3bXyboCWAbtCW9InDfBsXrRD/rAg==",
+      "sha256": "9ef4f1f242d438a2bb9ba8b7d580cc4aa7ea00734223468fcedecacbd961aa3b"
+    },
+    {
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "lizenz": "MIT",
+      "datei": "index.js",
+      "integrity": "sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==",
+      "sha256": "b649dec4f01c7c5eb05be4641b5b698c6938231ee50b38e17a2f0f822ca3df2e"
+    },
+    {
+      "name": "@lezer/common",
+      "version": "1.5.7",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==",
+      "sha256": "4abb5d4d85574df1b4f8c2e509c5d67fee4aa7b0ff4666b641481e7a5fe0f40f"
+    },
+    {
+      "name": "@lezer/highlight",
+      "version": "1.2.5",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w==",
+      "sha256": "402e05394f3504c37da9e5bebc3a2f5e40a061b29ff125a2c5c536a98d9b7530"
+    },
+    {
+      "name": "@codemirror/state",
+      "version": "6.7.6",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-kAz+AncRtKuIknedxT1bq4XwXv4UowhbkHU1myPrtVb/jZtImWuV5BXzv5vK6i3kYACsdiZiQKFQQ5Mq7elW8w==",
+      "sha256": "9fbfeb5f537f9a3f601287b9e5b68758c0aca367d1b7702b6f8d719b1b73be25"
+    },
+    {
+      "name": "@codemirror/view",
+      "version": "6.44.4",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-maYm2JmzsFS2M48pVUJrWpUFb3DSt8NrmQXOhkov0poun+2ZWfVMm+46DhBmafTW1vK52pxXD7CMBZfhNMr8lA==",
+      "sha256": "bd2cb5a0ce45f05c3d54e0935a8cfe5cb05d58796ac1996b7e03c837e90f4467"
+    },
+    {
+      "name": "@codemirror/streamparser",
+      "version": "6.0.0",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-JTFPF6xrfjt0mnfGPgzcLiMwYmvIyNaoizp8BYzv8FE8KrT6GBGDZ190rtt+O7Wke3gG/MFHyiY9YGNeimof4w==",
+      "sha256": "03b1109bc091c1f70e34abbd6161cd1675280a10ac5d26fffdede446076e4bb6"
+    },
+    {
+      "name": "@codemirror/language",
+      "version": "6.13.1",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-zfvU2r3TyylQLMj/te+5CnQ0rSqZi8B1oTCBbQkagcLW4Xc6imab6qN+pEJhsuNOLaJqiRyBXp9UhWA1DhVvDw==",
+      "sha256": "4c5352e63525c256e3a2034c3fdedbad405a50e29d3919577b147ad4fe0b3c51"
+    },
+    {
+      "name": "@codemirror/commands",
+      "version": "6.11.2",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg==",
+      "sha256": "e1eab6ad865e249c418fb1d21bf27adb55e7932121340e6d66cc04e0b7e34300"
+    },
+    {
+      "name": "@codemirror/search",
+      "version": "6.7.3",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-pD3bONMUhzkg4+cTpk3mkh3UAveJbZ5fhqPlRhYsP7mgBPEGhyy+8aUvy7Nggsc8MlZMkS1SKGzC7iFGh4YkUw==",
+      "sha256": "c56db03a5e3f660b654efc53b185e57408da8dcedf4d4088621d713cd5a36986"
+    },
+    {
+      "name": "@codemirror/lint",
+      "version": "6.9.8",
+      "lizenz": "MIT",
+      "datei": "dist/index.js",
+      "integrity": "sha512-qNvtcE73xUto/D1RvtgSRI4A1Hg8ekxlvtZpjHpdpisLBnhyu82EUEJMEgaxkjuQCA8vqnrylENWKOsEDCOHcw==",
+      "sha256": "3eedba074aae6fe4d902849cb548b3d9ca6287559cb81ea9500555fd1d531be4"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/simple-mode",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/simple-mode.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "8f4a77fbc64e952280e500578c864ab75468091a3c227dcca21017bb7f121410"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/yaml",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/yaml.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "2bdc9c3ee1960bf9584260e042bfae7e9935dfa6ab15fdab4e96e5a6fa39ab1e"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/powershell",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/powershell.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "f9a39a7be3bd683f52d0efe906d970413d2cf3bdfff6a930ccf12dc8ac6bfc99"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/xml",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/xml.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "7830e7f0ee77d00cd647d675d36dd1bcc526d02e023f9c346d2730364a1f2421"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/toml",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/toml.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "13cf6cba0d4c6d45d3199ee097ab6d7b592cc6c8d2e806b3e4e3b6fbbf8e3410"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/properties",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/properties.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "e9dfff7da26cd5847d703b719c363c52049e0428a03a75c4616d982bd6125221"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/sql",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/sql.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "b081b9f70a96a91d9a88ee62130247834348dcc9443186390a9f4b576c94a1e5"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/shell",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/shell.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "7a93ef93be37d3a0a9b5daf6ca1308395b141524e65a7e475843e86da4a44ef8"
+    },
+    {
+      "name": "@codemirror/legacy-modes",
+      "als": "@codemirror/legacy-modes/mode/python",
+      "version": "6.5.5",
+      "lizenz": "MIT",
+      "datei": "mode/python.js",
+      "integrity": "sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==",
+      "sha256": "f2b6a4951aa1eeccccd816dba5fda1a7e0cd8e1a080a6daa28311ac2397da258"
+    }
+  ],
+  "stile": []
+}

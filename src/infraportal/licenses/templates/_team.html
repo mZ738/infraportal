@@ -1,0 +1,17 @@
+{# Sachgebiet (seit 3.44.0): Feld mit Vorschlägen aus der gemeinsamen Liste und Filter der Listen. #}
+{% from "_form.html" import field_error, invalid %}
+{% macro team_field(values, error, readonly=False) -%}
+<label for="field-team"><span>{{ TERM.one }}<span class="hint">aus der Vorschlagsliste „{{ TERM.one }}“; bestimmt, wer den Eintrag sieht, wenn Benutzer auf {{ TERM.many }} eingeschränkt sind, und wer Benachrichtigungen dazu abonnieren kann</span>{{ field_error(error, "team") }}</span>
+  <input type="text" id="field-team" name="team" value="{{ values.team }}" maxlength="200" list="team-suggestions" autocomplete="off" required{% if readonly %} readonly{% endif %}{{ invalid(error, "team") }}>
+  <datalist id="team-suggestions">{% for option in team_choices() %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+</label>
+{%- endmacro %}
+{% macro team_select(filters, options) -%}
+{% if options %}
+<label class="visually-hidden" for="team">{{ TERM.one }}</label>
+<select id="team" name="team">
+  <option value="">Alle {{ TERM.many }}</option>
+  {% for option in options %}<option value="{{ option }}"{% if filters.team == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+</select>
+{% endif %}
+{%- endmacro %}

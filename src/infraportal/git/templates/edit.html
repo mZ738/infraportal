@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% import "_git.html" as gx with context %}
+{% block title %}{{ "Neue Datei" if new else "Bearbeiten · " ~ parts[-1] }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "files") }}
+  {{ gx.bar(repo, parts) }}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if problems %}
+  <div class="flash warning git-problems" role="alert">
+    <p><strong>{{ problems.language.label }}: {{ problems.problems|length }} Syntaxfehler</strong> – noch nicht gespeichert. Korrigieren und erneut {{ "anlegen" if new else "speichern" }}, oder „Trotzdem {{ "anlegen" if new else "speichern" }}“.</p>
+    <ul>
+      {% for p in problems.problems %}<li><a href="#field-content" data-goto-line="{{ p.line }}">Zeile {{ p.line }}, Spalte {{ p.column }}</a>: {{ p.message }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if secrets %}
+  <div class="flash warning git-problems" role="alert">
+    <p><strong>{{ secrets|length }} mögliche Zugangsdaten im Klartext</strong> – noch nicht gespeichert. Kennwörter und Token gehören nicht ins Repository; einmal gespeichert, stehen sie im Verlauf. Ist es kein echter Wert, „Trotzdem {{ "anlegen" if new else "speichern" }}“.</p>
+    <ul>
+      {% for s in secrets %}<li><a href="#field-content" data-goto-line="{{ s.line }}">Zeile {{ s.line }}, Spalte {{ s.column }}</a>: {{ s.kind }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <div class="flash info git-draft" data-draft-banner hidden>
+    <p data-draft-text></p>
+    <div class="actions">
+      <button type="button" class="button" data-draft-restore>Entwurf wiederherstellen</button>
+      <button type="button" class="button" data-draft-discard>Verwerfen</button>
+    </div>
+  </div>
+  {% set action = repo_href(repo, "new") if new else repo_href(repo, "edit", parts) %}
+  <form method="post" action="{{ action }}" class="stack git-edit">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="expected" value="{{ expected }}">
+    <input type="hidden" name="draft" value="{{ draft }}">
+    <div class="git-box">
+      <div class="git-box-head">
+        {% if new %}
+        <input type="hidden" name="folder" value="{{ parts|join("/") }}">
+        <label for="field-filename" class="git-filename"><span class="visually-hidden">Dateiname</span>
+          {% if parts %}<span class="muted mono">{{ parts|join("/") }}/</span>{% endif %}
+          <input type="text" id="field-filename" name="filename" value="{{ filename }}" class="mono" maxlength="255" required autocomplete="off" spellcheck="false" placeholder="Dateiname, z. B. Get-Info.ps1">
+        </label>
+        {% else %}
+        <span class="mono">{{ parts[-1] }}</span>
+        {% endif %}
+        <span class="git-lang muted" data-lang-label>{% if language %}{{ language.label }}{% if language.checks %} · mit Syntaxprüfung{% endif %}{% endif %}</span>
+      </div>
+      <label for="field-content" class="visually-hidden">Inhalt</label>
+      <textarea id="field-content" name="content" class="git-editor mono" rows="24" spellcheck="false" autocomplete="off" wrap="off" data-code-editor data-style="{{ prefix }}/static/code-editor.css?v={{ portal_nav.asset_version if portal_nav else "0" }}" data-check="{{ check_href }}" data-preview="{{ preview_href }}" data-languages="{{ languages }}" data-filename="{{ "" if new else parts|join("/") }}" data-folder="{{ parts|join("/") if new else "" }}"{% if returned %} data-dirty="1"{% endif %}>
+{{ content }}</textarea>
+      <p class="git-check-status" data-check-status aria-live="polite" hidden></p>
+      <p class="git-check-status muted small" data-lint-status aria-live="polite" hidden></p>
+    </div>
+    <section class="git-box git-preview" data-preview-panel hidden aria-labelledby="git-preview-head">
+      <h3 class="git-box-head" id="git-preview-head"><span>Änderungen gegenüber dem gespeicherten Stand</span> <span data-preview-counts></span></h3>
+      <p class="muted small git-box-note" data-preview-note></p>
+      <div class="diff" role="group" aria-label="Änderungen" data-preview-lines></div>
+    </section>
+    <p class="hint" id="git-editor-keys" hidden>Tab rückt ein; Esc und danach Tab verlässt den Editor. Suchen mit Strg+F, Ersetzen mit Strg+H. Ungespeicherte Änderungen hält der Browser als Entwurf fest.</p>
+    <p class="hint">Höchstens {{ max_kib }} KiB, UTF-8. {% if new %}Unterordner mit / im Namen; fehlende werden angelegt. Zeilenenden LF; PowerShell-Dateien bekommen CRLF und UTF-8 mit BOM (für Windows PowerShell 5.1), Batch-Dateien CRLF.{% else %}Diese Datei: {{ file_format }}. Zeilenenden und BOM bleiben, wie sie sind.{% endif %}</p>
+    {% if bom_offer %}
+    <div>
+      <label class="checkbox"><input type="checkbox" name="bom" value="1" aria-describedby="git-bom-hint"{% if bom_checked %} checked{% endif %}> Mit BOM speichern</label>
+      <p class="hint" id="git-bom-hint">Windows PowerShell 5.1 liest eine Datei ohne BOM als ANSI; Umlaute werden dann zu Zeichensalat. PowerShell 7 liest beides.</p>
+    </div>
+    {% endif %}
+    <div class="form-narrow stack">
+      <label for="field-comment">Kommentar zum Stand
+        <span class="hint">Was sich geändert hat und warum; steht im Verlauf</span>
+        <input type="text" id="field-comment" name="comment" value="{{ comment }}" maxlength="200" required autocomplete="off" data-refs>
+      </label>
+      {{ ref_help() }}
+      <div class="actions">
+        <button type="submit" class="button primary">{{ "Anlegen" if new else "Speichern" }}</button>
+        {% if problems or secrets %}<button type="submit" class="button" name="force" value="1">Trotzdem {{ "anlegen" if new else "speichern" }}</button>{% endif %}
+        <button type="button" class="button" data-check-now hidden>Prüfen</button>
+        <button type="button" class="button" data-preview-now aria-expanded="false" hidden>Änderungen ansehen</button>
+        <a class="button" href="{{ (repo_href(repo, "tree", parts) if parts else repo_href(repo)) if new else repo_href(repo, "blob", parts) }}">Abbrechen</a>
+      </div>
+    </div>
+  </form>
+</section>
+{{ ref_script() }}
+<script type="module" src="{{ prefix }}/static/code-editor.js?v={{ portal_nav.asset_version if portal_nav else "0" }}"></script>
+{% endblock %}

@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+
+<section class="card">
+  <h1>{{ product.name }}</h1>
+  {% if can_write %}
+  <div class="actions action-bar">
+      <form method="post" action="{{ prefix }}/products/{{ product.id }}/scan">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="button">Jetzt einlesen</button>
+      </form>
+      {% if not locked %}
+      <a class="button" href="{{ prefix }}/products/{{ product.id }}/edit">Bearbeiten</a>
+      <a class="button danger push-right" href="{{ prefix }}/products/{{ product.id }}/delete">Löschen</a>
+      {% endif %}
+  </div>
+  {% endif %}
+  <dl class="details">
+    <dt>{{ TERM.one }}</dt><dd>{% if product.team %}{{ product.team }}{% else %}Standard-Software <span class="muted small">(ohne {{ TERM.one }}, für alle sichtbar{% if locked %}; ändern nur Benutzer ohne Einschränkung{% endif %})</span>{% endif %}</dd>
+    <dt>Ordner</dt><dd class="mono break">{{ product.folder }}{% if from_root %} <span class="muted small">(aus dem Stammordner)</span>{% endif %}</dd>
+    <dt>Verfügbar</dt><dd>{% if latest %}{{ latest.version }} <span class="muted small">{{ kind_titles.get(latest.kind, latest.kind) }}, {{ latest.file_name }}</span>{% else %}<span class="muted">keine lesbare Datei</span>{% endif %}</dd>
+    <dt>Zuletzt eingelesen</dt><dd>{% if product.scanned_at %}{{ product.scanned_at|localdt }}{% else %}noch nicht{% endif %}{% if product.scan_error %}<br><span class="pill">Lesefehler</span> {{ product.scan_error }}{% endif %}</dd>
+  </dl>
+</section>
+{#- Der Kopf bleibt oben, die sechs Kästen darunter sind Reiter
+    (tabs.js; ohne Skript stehen sie untereinander). Die Kennungen sind die bisherigen
+    Sprungmarken (#installiert, #soll, #zuordnung, #dateien, #installation). Vorn steht
+    „Installiert auf“: Dafür wird die Seite geöffnet. Solange die Zuordnung fehlt, steht dort
+    nichts; dann ist „Zuordnung“ offen. Nach dem Speichern ist der Reiter des Formulars offen. -#}
+{%- set rs = required_state %}
+{%- set backlinks %}{{ task_backlinks_section("software/products", product.id) }}{% endset %}
+{%- set tabs = [("installiert", "Installiert auf"), ("soll", "Soll"), ("zuordnung", "Zuordnung"), ("dateien", "Dateien")] %}
+{%- set counts = {"installiert": installations|length, "dateien": product.files|length} %}
+{%- if product.has_requirement and rs and rs.checkable %}{% set _ = counts.update({"soll": rs.missing|length}) %}{% endif %}
+{%- if can_write %}{% set _ = tabs.append(("installation", "Installation")) %}{% endif %}
+{%- if backlinks|trim %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": backlink_count("software/products", product.id)|int}) %}{% endif %}
+{%- set msg = request.query_params.get("msg", "") %}
+{%- set front = {"rule": "zuordnung", "rule_reset": "zuordnung", "required": "soll", "required_invalid": "soll", "args": "installation", "args_invalid": "installation", "scanned": "dateien", "scan_failed": "dateien"}.get(msg, "" if product.is_assigned else "zuordnung") %}
+{{ tab_nav(tabs, "Bereiche des Produkts", active=front, counts=counts) }}
+{% call tab_panel("installiert") %}
+<section class="card">
+  <h2>Installiert auf <span class="muted">({{ installations|length }}{% if update_count %}, davon {{ update_count }} mit Update{% endif %})</span></h2>
+  {% if installations %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Server mit dieser Software</caption>
+    <thead><tr><th>Server</th><th>Anwendung</th><th>Installiert</th><th>Stand</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for i in installations %}
+      <tr>
+        <td data-label="Server">{% if systems_link %}<a class="cross-link" href="{{ systems_prefix }}/systems/{{ i.entry.system_id }}">{{ i.entry.system }}</a>{% else %}{{ i.entry.system }}{% endif %}</td>
+        <td data-label="Anwendung">{{ i.entry.name }}<br><span class="muted small">{{ i.entry.publisher }}</span></td>
+        <td data-label="Installiert">{{ i.entry.version or '—' }}</td>
+        <td data-label="Stand">{% if i.update %}<span class="pill">Update auf {{ i.available }}</span>{% elif i.newer %}neuer als der Ordner{% elif i.unknown %}<span class="muted">Version nicht vergleichbar</span>{% elif i.available %}aktuell{% else %}—{% endif %}</td>
+        {% if can_write %}<td data-label="Aktion">{% if i.update %}<a class="button" href="{{ prefix }}/products/{{ product.id }}/install?system={{ i.entry.system_id }}">Aktualisieren</a>{% else %}—{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif product.is_assigned %}
+  <p class="muted">Auf keinem inventarisierten Server gefunden.</p>
+  {% else %}
+  <p class="muted">Erst nach der Zuordnung.</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("soll") %}
+<section class="card">
+  <h2>Soll</h2>
+  {% if not product.has_requirement %}
+  <p class="muted">Kein Soll: Das Produkt muss auf keinem Server sein.</p>
+  {% else %}
+  <p>Pflicht {% if product.required_all %}auf <strong>allen Windows-Servern</strong>{% else %}{% if product.required_teams %}im {{ TERM.one }} <strong>{{ product.required_teams|join(", ") }}</strong>{% endif %}{% if product.required_teams and product.required_products %} und {% endif %}{% if product.required_products %}bei Produkt <strong>{{ product.required_products|join(", ") }}</strong>{% endif %}{% endif %}{% if rs %} – {{ rs.wanted }} Server{% endif %}.</p>
+  {% if rs and not rs.checkable %}
+  <p class="muted">Ob es dort installiert ist, lässt sich erst nach der Zuordnung prüfen.</p>
+  {% elif rs and rs.missing %}
+  <p><span class="pill">Fehlt auf {{ rs.missing|length }} Server{{ 'n' if rs.missing|length != 1 else '' }}</span> {% for g in rs.missing %}{{ g.system }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% if can_write and latest %}<div class="toolbar"><a class="button" href="{{ prefix }}/products/{{ product.id }}/install?{% for g in rs.missing[:100] %}system={{ g.system_id }}{% if not loop.last %}&amp;{% endif %}{% endfor %}">Nachinstallieren</a></div>{% endif %}
+  {% elif rs %}
+  <p>Auf allen {{ rs.wanted }} Servern installiert.</p>
+  {% endif %}
+  {% endif %}
+  {% if can_write and not locked %}
+  <details{% if not product.has_requirement %} open{% endif %}>
+    <summary>Soll ändern</summary>
+    <form method="post" action="{{ prefix }}/products/{{ product.id }}/required" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="check"><input type="checkbox" name="every" value="1"{% if product.required_all %} checked{% endif %}> auf allen Windows-Servern</label>
+      <label for="required-teams">Pflicht im {{ TERM.one }} <span class="muted">– mehrere mit Komma</span></label>
+      <input type="text" id="required-teams" name="teams" value="{{ product.required_teams|join(", ") }}" maxlength="2000" autocomplete="off">
+      <label for="required-products">Pflicht bei Produkt des Servers <span class="muted">– wie am Server im Firewall-Management eingetragen</span></label>
+      <input type="text" id="required-products" name="products" value="{{ product.required_products|join(", ") }}" maxlength="2000" autocomplete="off">
+      <div class="actions"><button type="submit" class="button">Soll speichern</button> <a class="button" href="{{ prefix }}/soll">Soll/Ist aller Produkte</a></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("zuordnung") %}
+<section class="card">
+  <h2>Zuordnung zur installierten Software</h2>
+  {% if product.upgrade_codes %}
+  <p>Über den UpgradeCode der MSI-Dateien: <span class="mono">{{ product.upgrade_codes|sort|join(', ') }}</span>. Er bleibt über Versionen gleich und gilt ohne Bestätigung.</p>
+  {% endif %}
+  {% if product.has_rule %}
+  <p>Bestätigte Regel: {% if product.match_key %}Uninstall-Schlüssel <span class="mono">{{ product.match_key }}</span>{% endif %}{% if product.match_key and product.match_name %} oder {% endif %}{% if product.match_name %}Name beginnt mit „{{ product.match_name }}“{% if product.match_publisher %}, Hersteller „{{ product.match_publisher }}“{% endif %}{% endif %}.</p>
+  {% elif not product.upgrade_codes %}
+  <p><span class="pill">Zuordnung prüfen</span> Ohne MSI-UpgradeCode zeigt das Portal erst Updates, wenn ein Admin eine Regel bestätigt hat.</p>
+  {% endif %}
+  {% if can_write and not locked %}
+    {% if proposals %}
+    <h3>Vorschläge aus dem Inventar</h3>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Vorschläge aus dem Inventar</caption>
+      <thead><tr><th>Uninstall-Schlüssel</th><th>Name beginnt mit</th><th>Hersteller</th><th class="num">Server</th><th class="hide-lt-1050">Beispiele</th><th><span class="visually-hidden">Aktion</span></th></tr></thead>
+      <tbody>
+      {% for p in proposals %}
+        <tr>
+          <td data-label="Uninstall-Schlüssel" class="mono">{{ p.uninstall_key or '—' }}</td>
+          <td data-label="Name beginnt mit">{{ p.name }}</td>
+          <td data-label="Hersteller">{{ p.publisher or '—' }}</td>
+          <td data-label="Server" class="num">{{ p.systems }}</td>
+          <td data-label="Beispiele" class="hide-lt-1050 small">{{ p.examples|join('; ') }}</td>
+          <td data-label="Aktion">
+            <form method="post" action="{{ prefix }}/products/{{ product.id }}/rule">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="key" value="{{ p.uninstall_key }}">
+              <input type="hidden" name="name" value="{{ p.name }}">
+              <input type="hidden" name="publisher" value="{{ p.publisher }}">
+              <button type="submit" class="button">Übernehmen<span class="visually-hidden">: {{ p.name }}</span></button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="muted small">„Übernehmen“ ordnet zu, was den Schlüssel trägt oder dessen Name so beginnt und vom Hersteller stammt.</p>
+    {% elif not product.is_assigned %}
+    <p class="muted">Im Inventar steht keine Anwendung, deren Name „{{ product.name }}“ oder den Produktnamen aus der Datei enthält.</p>
+    {% endif %}
+    <details{% if not product.is_assigned and not proposals %} open{% endif %}>
+      <summary>Regel von Hand</summary>
+      <form method="post" action="{{ prefix }}/products/{{ product.id }}/rule" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="rule-key">Uninstall-Schlüssel <span class="muted">– z. B. Notepad++, Git_is1</span></label>
+        <input type="text" id="rule-key" name="key" value="{{ product.match_key }}" maxlength="{{ max_rule }}" autocomplete="off" spellcheck="false">
+        <label for="rule-name">oder Name beginnt mit</label>
+        <input type="text" id="rule-name" name="name" value="{{ product.match_name }}" maxlength="{{ max_rule }}" autocomplete="off">
+        <label for="rule-publisher">Hersteller <span class="muted">– nur zusammen mit dem Namen, leer = beliebig</span></label>
+        <input type="text" id="rule-publisher" name="publisher" value="{{ product.match_publisher }}" maxlength="{{ max_rule }}" autocomplete="off">
+        <div class="actions"><button type="submit" class="button">Regel bestätigen</button></div>
+      </form>
+      {% if product.has_rule %}
+      <form method="post" action="{{ prefix }}/products/{{ product.id }}/rule" class="actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="reset" value="1">
+        <button type="submit" class="button">Regel zurücksetzen</button>
+      </form>
+      {% endif %}
+    </details>
+  {% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("dateien") %}
+<section class="card">
+  <h2>Dateien im Ordner <span class="muted">({{ product.files|length }})</span></h2>
+  {% if product.files %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Dateien im Ordner</caption>
+    <thead><tr><th>Datei</th><th>Version</th><th>Art</th><th class="hide-lt-1050">Produktname und Hersteller</th><th class="hide-lt-1250">Größe</th><th class="hide-lt-1450">SHA-256</th></tr></thead>
+    <tbody>
+    {% for f in product.files %}
+      <tr>
+        <td data-label="Datei" class="mono break">{{ f.file_name }}{% if latest and f.file_name == latest.file_name %} <span class="pill">verfügbar</span>{% endif %}</td>
+        <td data-label="Version">{% if f.error %}<span class="pill">{{ f.error }}</span>{% else %}{{ f.version }}{% endif %}</td>
+        <td data-label="Art">{{ kind_titles.get(f.kind, '—') if f.kind else '—' }}</td>
+        <td data-label="Produktname und Hersteller" class="hide-lt-1050">{{ f.product_name or '—' }}<br><span class="muted small">{{ f.publisher }}</span>{% if f.upgrade_code %}<br><span class="muted small mono">UpgradeCode {{ f.upgrade_code }}</span>{% endif %}</td>
+        <td data-label="Größe" class="hide-lt-1250 nowrap">{{ f.size_bytes|size }}</td>
+        <td data-label="SHA-256" class="hide-lt-1450 mono small break">{{ f.sha256 or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Keine .msi- oder .exe-Datei gefunden.</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% if can_write %}
+{% call tab_panel("installation") %}
+<section class="card">
+  <h2>Installation</h2>
+  {% if not latest %}
+  <p class="muted">Im Ordner liegt keine Datei mit lesbarer Version.</p>
+  {% else %}
+  {% set default_args = default_install_args.get(latest.kind) %}
+  <p>Installiert wird die oben unter „Verfügbar“ genannte Datei {% if product.install_args %}mit den eigenen Parametern{% elif default_args %}mit den Parametern der Art: <span class="mono">{{ default_args }}</span>{% else %}<span class="pill">erst mit eigenen Parametern</span>{% endif %}.</p>
+  {% set outdated = installations|selectattr("update")|list %}
+  <div class="toolbar">
+    <a class="button" href="{{ prefix }}/products/{{ product.id }}/install">Server wählen und installieren</a>
+    {% if outdated|length > 1 %}<a class="button" href="{{ prefix }}/products/{{ product.id }}/install?{% for i in outdated %}system={{ i.entry.system_id }}{% if not loop.last %}&amp;{% endif %}{% endfor %}">Alle {{ outdated|length }} Server mit Update vorwählen</a>{% endif %}
+    <a class="button" href="{{ prefix }}/jobs">Installationen</a>
+  </div>
+  <p class="muted small">Die nächste Seite zeigt den Aufruf, lässt einen oder mehrere Server wählen und fragt nach Konto und Passwort; erst dort beginnt die Installation.</p>
+  {% if not locked %}
+  <details{% if product.install_args or not default_args %} open{% endif %}>
+    <summary>Eigene Parameter</summary>
+    <form method="post" action="{{ prefix }}/products/{{ product.id }}/args" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="install-args">Parameter für die stille Installation <span class="muted">– leer = Vorgabe der Art</span></label>
+      <input type="text" id="install-args" name="args" value="{{ product.install_args }}" maxlength="{{ max_install_args }}" autocomplete="off" spellcheck="false" class="mono">
+      <p class="muted small">Bei MSI ergänzt das Portal <span class="mono">/i &lt;Datei&gt;</span> und ein Log; bitte <span class="mono">/norestart</span> beibehalten. Bei anderen Arten gehen die Parameter unverändert an die Datei.</p>
+      <div class="actions"><button type="submit" class="button">Parameter speichern</button></div>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+{% endcall %}
+{% endif %}
+{% if backlinks|trim %}{% call tab_panel("verweise") %}{{ backlinks }}
+{% endcall %}{% endif %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

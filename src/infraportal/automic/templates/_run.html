@@ -1,0 +1,17 @@
+{# Bausteine einer Zeile: Zustand als Markierung. #}
+{% macro state_pill(run) -%}
+{%- set s = state_of(run) -%}
+<span class="pill state-{{ s }}">{{ state_titles[s] }}</span>
+{%- endmacro %}
+{# Seit 4.13.0: Agent als Link auf seinen Server, darunter Person und Vertretung. Ohne
+   Zuordnung (oder ohne Recht auf den Server) nur der Name wie bisher. #}
+{% macro agent_cell(agent) -%}
+{%- set server = agent_server(agent) if agent else none -%}
+{%- if server -%}
+{#- Ein Element: In der Kartenansicht (schmal) ist jedes Kind der Zelle eine Rasterspalte. #}
+<div><a href="{{ systems_prefix }}/systems/{{ server.id }}" title="Server {{ server.name }}">{{ agent }}</a>
+<div class="muted small">{% if server.owner %}{{ server.owner }}{% if server.deputy %} · Vertretung {{ server.deputy }}{% endif %}{% elif server.deputy %}Vertretung {{ server.deputy }}{% else %}keine verantwortliche Person{% endif %}</div></div>
+{%- else -%}
+{{ agent or "—" }}
+{%- endif -%}
+{%- endmacro %}

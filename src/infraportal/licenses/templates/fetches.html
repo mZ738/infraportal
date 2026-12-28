@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Abrufe{% endblock %}
+{% block content %}
+<h1>Abrufe</h1>
+<p class="muted">Automatisch kommen Dienstkonten und die Konten der Anbindungen aus dem AD, und das PAT der Azure-DevOps-Anbindung. {% if hours %}Das Portal liest sie alle {{ hours }} Stunden.{% else %}Der Abruf im Hintergrund ist aus; es liest nur „Jetzt abrufen“.{% endif %}{% if running %} <strong>Gerade läuft ein Abruf.</strong>{% endif %}</p>
+<section class="card">
+  <h2>Quellen</h2>
+  <dl class="sources">
+    <dt>Dienstkonten im AD</dt>
+    <dd>{% if ad_ready and ad_selected %}eingerichtet{% elif ad_ready %}keine Auswahl (Verwaltung → Lizenzen und Zugänge: OUs, Gruppen oder Muster){% elif ad_selected %}Auswahl eingetragen, aber kein AD-Zugang (Verwaltung → Anbindungen → AD-Zugang){% else %}keine Auswahl (Verwaltung → Lizenzen und Zugänge: OUs, Gruppen oder Muster){% endif %}</dd>
+    <dt>Konten der Anbindungen im AD</dt>
+    <dd>{% if connections %}{{ connections|join(", ") }}{% if not ad_ready %} (kein AD-Zugang){% endif %}; ob sie im AD stehen, zeigt der letzte Abruf unten{% else %}keine (ausgeschaltet oder keine Anbindung mit Konto){% endif %}</dd>
+    <dt>PAT der Azure-DevOps-Anbindung</dt>
+    <dd>{% if azdo_ready %}eingerichtet{% else %}keine Azure-DevOps-Anbindung{% endif %}</dd>
+    <dt>Sperre der AD-Konten</dt>
+    <dd>{% if not lockout_minutes %}aus (Verwaltung → Lizenzen und Zugänge){% elif not ad_ready %}kein AD-Zugang{% else %}alle {{ lockout_minutes }} Minuten{% if lock_checked %}, zuletzt {{ lock_checked|localdt }}{% endif %}{% if lock_message %}: {{ lock_message }}{% endif %}{% endif %}</dd>
+  </dl>
+</section>
+{% if can_write %}
+<div class="toolbar">
+  <form method="post" action="{{ prefix }}/fetches/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button primary"{% if not sources_ready or running %} disabled{% endif %}>Jetzt abrufen</button></form>
+</div>
+{% endif %}
+{% if fetches %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Letzte Abrufe</caption>
+  <thead><tr><th>Beginn</th><th>Quelle</th><th>Ergebnis</th><th class="num">Einträge</th><th>Meldung</th></tr></thead>
+  <tbody>
+  {% for f in fetches %}
+    <tr>
+      <td data-label="Beginn">{{ f.started_at|localdt }}</td>
+      <td data-label="Quelle">{{ fetch_titles.get(f.source, f.source) }}</td>
+      <td data-label="Ergebnis"><div>{% if f.ok %}<span class="pill level-ok">in Ordnung</span>{% else %}<span class="pill level-critical">gescheitert</span>{% endif %}</div></td>
+      <td data-label="Einträge" class="num">{{ f.rows }}</td>
+      <td data-label="Meldung">{{ f.message }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Noch kein Abruf.</p></section>
+{% endif %}
+{% endblock %}

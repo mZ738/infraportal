@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_fields.html" import tabs, fields, options, export with context %}
+{% macro group_name(group, parts) -%}
+  {%- for part in parts %}{% if part.differs %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor -%}
+  {%- if group.indirect %} <span class="tag" title="geerbt über {{ group.via }}">indirekt</span>{% endif -%}
+{%- endmacro %}
+{% macro side_head(side) -%}
+  {%- if side.found %}<strong>{{ side.found.user.display_name }}</strong> <span class="muted mono small">{{ side.found.user.sam }}@{{ side.found.domain }}</span>{% endif -%}
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <h1>Gruppen prüfen und vergleichen</h1>
+{{ tabs("users") }}
+  <p class="muted">Ein Benutzer zeigt seine Gruppen. Zwei Benutzer stehen nebeneinander: Gruppen mit gleichem Namen und Gruppen, die sich nur in einer Nummer unterscheiden (etwa <span class="mono">app1-lesen-01</span> und <span class="mono">app1-lesen-02</span>), stehen in derselben Zeile.</p>
+  <form method="get" action="{{ prefix }}/" class="adv-form">
+    <div class="adv-users">
+{{ fields("a", left, "Benutzer 1", "Benutzer", "Konto oder Name", "suggest") }}
+{{ fields("b", right, "Benutzer 2 (optional)", "Benutzer", "Konto oder Name", "suggest") }}
+    </div>
+    {% if target and target.targets %}
+    <label for="field-vorlage" class="adv-target">Abgleich mit Sollvorlage <span class="hint">nur bei einem Benutzer</span>
+      <select id="field-vorlage" name="vorlage">
+        <option value="">keine</option>
+        {% for t in target.targets %}<option value="{{ t.id }}"{% if target.chosen and target.chosen.id == t.id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+{{ options("auch Gruppen zeigen, die über andere Gruppen geerbt sind") }}
+  </form>
+</section>
+
+{% for side in (left, right) %}{% if side.error %}
+<section class="card">
+  <p class="flash error" role="alert">{{ side.term }}: {{ side.error }}</p>
+  {% if side.candidates %}
+  <ul class="adv-candidates">
+    {% for candidate in side.candidates %}<li><span class="mono">{{ candidate.sam }}</span> {{ candidate.display_name }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}{% endfor %}
+
+{% if result.both %}
+<section class="card">
+  <div class="adv-head"><h2>Vergleich</h2>{{ export("export.csv") }}</div>
+  <p class="adv-summary" role="status">
+    <span class="pill">{{ result.totals.same }} gleich</span>
+    <span class="pill adv-number">{{ result.totals.number }} nur die Nummer weicht ab</span>
+    <span class="pill late">{{ result.totals.left }} nur links</span>
+    <span class="pill late">{{ result.totals.right }} nur rechts</span>
+  </p>
+  {% if left.found.truncated or right.found.truncated %}<p class="flash warning" role="alert">Eine der Listen ist unvollständig: Das AD hat mehr Gruppen geliefert, als das Portal liest.</p>{% endif %}
+  {% if result.rows %}
+  <div class="table-wrap">
+  <table class="data adv-table"><caption class="visually-hidden">Gruppen beider Benutzer</caption>
+    <thead><tr><th scope="col">{{ side_head(left) }}</th><th scope="col">{{ side_head(right) }}</th><th scope="col">Ergebnis</th></tr></thead>
+    <tbody>
+    {% for row in result.rows %}
+      <tr class="adv-{{ row.status }}">
+        <td data-label="Benutzer 1" class="mono">{% if row.left %}{{ group_name(row.left, row.left_parts) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td data-label="Benutzer 2" class="mono">{% if row.right %}{{ group_name(row.right, row.right_parts) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td data-label="Ergebnis">{{ row.title }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">{% if show == show_diff %}Keine Unterschiede: Beide Benutzer haben dieselben Gruppen.{% else %}Keiner der beiden ist in einer Gruppe.{% endif %}</p>{% endif %}
+</section>
+{% elif left.found %}
+{% if target and target.result %}
+{% set tr = target.result %}
+<section class="card" id="soll">
+  <h2>Abgleich mit „{{ tr.target.name }}“</h2>
+  <p class="adv-summary" role="status">
+    <span class="pill">{{ tr.rows|length - tr.missing|length }} vorhanden</span>
+    <span class="pill{% if tr.missing %} late{% endif %}">{{ tr.missing|length }} fehlen</span>
+  </p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Gruppen der Sollvorlage</caption>
+    <thead><tr><th scope="col">Gruppe</th><th scope="col">Stand</th></tr></thead>
+    <tbody>
+    {% for row in tr.rows %}
+      <tr class="{{ 'adv-left' if row.state == 'fehlt' else 'adv-same' }}">
+        <td data-label="Gruppe" class="mono">{{ row.group }}</td>
+        <td data-label="Stand">{% if row.state == "fehlt" %}<strong>fehlt</strong>{% if row.group|lower in target.already %} <span class="tag">schon beantragt</span>{% endif %}{% elif row.state == "geerbt" %}geerbt über <span class="mono">{{ row.via }}</span>{% else %}direkt{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if tr.missing and can_write %}
+    {% if ticket_url %}
+  {% if needs_pat(user) %}{% from "_pat.html" import pat_hint %}{{ pat_hint() }}{% endif %}
+  <form method="post" action="{{ prefix }}/vorlagen/{{ tr.target.id }}/beantragen" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="a" value="{{ left.found.user.sam }}">
+    <input type="hidden" name="da" value="{{ left.found.domain }}">
+    <button type="submit" class="button primary">{{ tr.missing|length }} fehlende Gruppe{{ 'n' if tr.missing|length != 1 else '' }} als ein Ticket beantragen</button>
+  </form>
+  <p class="muted small">Das Portal liest das AD vor dem Anlegen noch einmal und nimmt nur, was dann noch fehlt. Ins AD schreibt es nichts.</p>
+    {% else %}
+  <p class="muted small">Beantragen geht, sobald unter Verwaltung → AD-Vergleich ein Projekt für „Tickets für fehlende AD-Gruppen“ eingetragen ist.</p>
+    {% endif %}
+  {% endif %}
+  {% if target.requests %}
+  <h3>Bisher beantragt</h3>
+  <ul class="adv-list">
+    {% for r in target.requests %}<li>{{ r.created_at|localdt }} · {{ r.template_name }} · {{ r.groups|length }} Gruppe{{ 'n' if r.groups|length != 1 else '' }} · {{ r.created_by|person }}{% if r.work_item_id %} · {% if ticket_url %}<a href="{{ ticket_url(r.work_item_id) }}" target="_blank" rel="noopener">Ticket {{ r.work_item_id }}</a>{% else %}Ticket {{ r.work_item_id }}{% endif %}{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+<section class="card">
+  <div class="adv-head"><h2>Gruppen von {{ side_head(left) }}</h2>{{ export("export.csv") }}</div>
+  <p class="muted small" role="status">{{ result.single|length }} {{ "Gruppe" if result.single|length == 1 else "Gruppen" }}{% if not nested %}, ohne geerbte{% endif %}.</p>
+  {% if left.found.truncated %}<p class="flash warning" role="alert">Die Liste ist unvollständig: Das AD hat mehr Gruppen geliefert, als das Portal liest.</p>{% endif %}
+  {% if result.single %}
+  <ul class="adv-list">
+    {% for group in result.single %}<li class="mono">{{ group.name }}{% if group.domain != left.found.domain %} <span class="muted small">({{ group.domain }})</span>{% endif %}{% if group.indirect %} <span class="tag" title="geerbt über {{ group.via }}">indirekt über {{ group.via }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="empty">Der Benutzer ist in keiner Gruppe{% if not nested %} direkt{% endif %} Mitglied.</p>{% endif %}
+</section>
+{% endif %}
+<script src="{{ prefix }}/static/suggest.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<p class="muted small">Nicht enthalten: die primäre Gruppe eines Kontos (meist „Domänen-Benutzer“) und domänenlokale Gruppen anderer Domänen. Jede Abfrage steht im Änderungsprotokoll.</p>
+{% endblock %}

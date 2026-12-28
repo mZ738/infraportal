@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Ausrollen{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Zertifikat auf Server ausrollen</h1>
+  <p><strong>{{ cert.display_name }}</strong>
+    <span class="muted">· gültig bis {{ cert.not_after|localdt }}</span></p>
+  <p class="muted">Das Inventar speichert keinen privaten Schlüssel. Für den Rollout braucht das Portal deshalb die .pfx/.p12-Datei dieses Zertifikats noch einmal. Danach wählst du die IIS-Bindungen, die auf das Zertifikat umgestellt werden.</p>
+  <p class="muted small">Die Datei und ihr Passwort bleiben höchstens 30 Minuten im Arbeitsspeicher des Portals und werden nicht gespeichert. Am Inventar ändert dieser Schritt nichts.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="{{ prefix }}/certificates/{{ cert.id }}/rollout" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-file">Datei mit privatem Schlüssel{{ field_error(error, "file") }}
+      <input type="file" id="field-file" name="file"{{ invalid(error, "file") }} accept=".pfx,.p12" required>
+    </label>
+    <label for="field-file_password">Passwort der Datei <span class="optional">(optional)</span>{{ field_error(error, "file_password") }}
+      <input type="password" id="field-file_password" name="file_password"{{ invalid(error, "file_password") }} autocomplete="off" maxlength="1024">
+    </label>
+    <div class="actions">
+      <button type="submit" class="button primary">Weiter zur Auswahl der Bindungen</button>
+      <a class="button" href="{{ prefix }}/certificates/{{ cert.id }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Sitzungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<p class="back-link"><a href="/admin/users?q={{ target|urlencode }}">← Benutzer</a></p>
+<section class="card">
+  <h2>Sitzungen von {{ target|person_account }}</h2>
+  {% include "_sessions_table.html" %}
+  {% if sessions %}
+  <form method="post" action="/admin/users/sessions/end" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="username" value="{{ target }}">
+    <button type="submit" class="button danger">Alle beenden{% if target == user.username %} außer dieser{% endif %}</button>
+  </form>
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

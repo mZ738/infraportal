@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_icons.html" import app_icon %}
+{% from "_head.html" import head, notes with context %}
+{% macro count(value) -%}{% if value is none %}–{% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro delta(value) -%}
+  {%- if value is none %}–{% elif value > 0 %}+{{ value }}{% elif value < 0 %}−{{ -value }}{% else %}0{% endif -%}
+{%- endmacro %}
+{% block title %}Ticketbericht {{ period.title }}{% endblock %}
+{% block content %}
+{{ head("Ticketbericht", "Tickets je Status und Projekt, so wie der Abruf der Ticket-Übersicht sie je Tag gezählt hat. Die Status stammen je Projekt aus Azure DevOps. Personen kommen nicht vor.") }}
+
+{% if projects %}
+<p class="muted small report-foot">Beginn: Stand vom {{ start_day.strftime("%d.%m.%Y") }} · Ende: Stand vom {{ end_day.strftime("%d.%m.%Y") }}. „Offen“ sind alle Status außer abgeschlossenen und entfernten. „Abgeschlossen“ zählt Tickets, die heute in einem abgeschlossenen Status stehen und deren Status im Zeitraum zuletzt wechselte. Ein Zähler an der Grenze der Abfrage (20000) steht als „oder mehr“.</p>
+<div class="report-grid">
+{% for project in projects %}
+<section class="card report-section">
+  <h2><span class="report-icon tone-ticketboard">{{ app_icon("ticketboard") }}</span><a href="/ticketboard/?project={{ project.project | urlencode }}">{{ project.project }}</a></h2>
+  <div class="table-wrap">
+  <table class="data report-table"><caption class="visually-hidden">Tickets je Status in {{ project.project }}</caption>
+    <thead><tr><th scope="col">Status</th><th scope="col">Kategorie</th><th scope="col" class="num">Beginn</th><th scope="col" class="num">Ende</th><th scope="col" class="num">Änderung</th></tr></thead>
+    <tbody>
+    {% for state in project.states %}
+      <tr><th scope="row">{{ state.state }}</th><td class="muted">{{ state.category_title }}</td><td class="num">{{ count(state.start) }}</td><td class="num"><strong>{{ count(state.end) }}</strong>{% if state.capped %} <span class="muted small">oder mehr</span>{% endif %}</td><td class="num">{{ delta(state.change) }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row" colspan="2">Offen</th><td class="num">{{ count(project.open_start) }}</td><td class="num"><strong>{{ count(project.open_end) }}</strong></td><td class="num">{{ delta(project.open_change) }}</td></tr></tfoot>
+  </table>
+  </div>
+  <dl class="report-figures">
+    <div><dt>Abgeschlossen <span class="muted">{{ period.noun }}</span></dt><dd class="report-value">{{ count(project.done) }}</dd></div>
+  </dl>
+  {% if project.done is not none and not project.done_exact %}<p class="muted small">Gezählt über das Änderungsdatum, weil es das Feld für den Zustandswechsel in der Sammlung nicht gibt; eine spätere Änderung am abgeschlossenen Ticket verschiebt es auf den späteren Tag.</p>{% endif %}
+</section>
+{% endfor %}
+</div>
+<p class="muted small report-more"><a href="{{ prefix }}/?{{ period.query }}">Zur Übersicht aller Anwendungen</a></p>
+{% else %}
+<section class="card"><p class="empty">Für diesen Zeitraum gibt es keinen Stand der Tickets je Status. Der Abruf der Ticket-Übersicht hält ihn seit 3.28.0 je Tag fest.</p></section>
+{% endif %}
+{{ notes() }}
+{% endblock %}

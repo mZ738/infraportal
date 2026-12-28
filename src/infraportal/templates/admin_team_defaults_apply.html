@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Standard-Berechtigungen anwenden{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+  <h2>Auf Mitglieder anwenden: {{ team }}</h2>
+  {% if changes %}
+  <p>{{ changes|length }} von {{ members }} Mitglied{% if members != 1 %}ern{% endif %} bek{% if changes|length == 1 %}äme{% else %}ämen{% endif %} eine höhere Rolle. Wer hier fehlt, hat schon mindestens die Vorgaben des {{ TERM.genitive }} oder ist Admin. Niemand wird herabgestuft.</p>
+  <div class="table-wrap">
+  <table class="api cards"><caption class="visually-hidden">Rollen, die die Mitglieder von {{ team }} bekämen</caption>
+    <thead><tr><th scope="col">Benutzer</th><th scope="col">Anwendung</th><th scope="col">Bisher</th><th scope="col">Neu</th></tr></thead>
+    <tbody>
+    {% for change in changes %}{% for item in change.raises %}
+      <tr>
+        <td data-label="Benutzer">{{ change.user.display_name or change.user.username }}{% if change.user.display_name %} <span class="muted mono small">{{ change.user.username }}</span>{% endif %}{% if change.user.disabled %} <span class="tag danger">gesperrt</span>{% endif %}</td>
+        <td data-label="Anwendung">{{ app_titles.get(item.app, item.app) }}</td>
+        <td data-label="Bisher">{{ role_titles.get(item.before, item.before) }}</td>
+        <td data-label="Neu"><strong>{{ role_titles.get(item.role, item.role) }}</strong></td>
+      </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form method="post" action="{{ apply_path }}" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="team" value="{{ team }}">
+    <button type="submit" class="button primary">Rollen eintragen</button>
+    <a href="{{ back }}" class="button">Abbrechen</a>
+  </form>
+  <p class="muted small">Die Rollen gelten sofort und stehen je Benutzer im Änderungsprotokoll.</p>
+  {% else %}
+  <p>{% if members %}Alle {{ members }} Mitglieder haben schon mindestens die Vorgaben dieses {{ TERM.genitive }}.{% else %}Dieses {{ TERM.one }} hat keine Mitglieder.{% endif %}</p>
+  <p><a href="{{ back }}" class="button">Zurück</a></p>
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

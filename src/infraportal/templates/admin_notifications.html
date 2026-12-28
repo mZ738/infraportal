@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}Benachrichtigungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<h2>Benachrichtigungen</h2>
+<p class="page-lead">Eigene Ziele und Abonnements aller Benutzer, dazu die Abonnements an den Zielen des Monitorings. Ein Benutzer bekommt nur Alarme aus Bereichen, die er sehen darf; verliert er die Rolle, bleibt das Abonnement stehen, wird aber nicht ausgeliefert.</p>
+  {% if per_area %}<p>Abonnements je Bereich: {% for key, count in per_area.most_common() %}{{ notif_areas[key].title if key in notif_areas else key }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{#- Einheitlicher Seitenaufbau: Reiter (_tabs.html), ein Kasten je Reiter. -#}
+{{ tab_nav([("benutzer", "Benutzer"), ("monitoring-ziele", "Ziele des Monitorings"), ("eigene-ziele", "Eigene Ziele"), ("wochenuebersicht", "Wochenübersicht")], "Bereiche der Benachrichtigungen") }}
+{% call tab_panel("benutzer") %}
+<section class="card">
+  <h2>Benutzer</h2>
+  <div class="table-scroll" role="region" aria-label="Benutzer mit Benachrichtigungen" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Benutzer und ihre Abonnements</caption>
+    <thead><tr><th>Benutzer</th><th>Eigene Ziele</th><th>Abonnements</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
+    <tbody>
+    {% for user_id, recipient in users %}
+      <tr>
+        <td data-label="Benutzer">{{ recipient.username|person }}{% if recipient.disabled %} <span class="muted">(gesperrt)</span>{% endif %}</td>
+        <td data-label="Eigene Ziele">{{ user_receivers|selectattr("user_id", "equalto", user_id)|list|length }}</td>
+        <td data-label="Abonnements">{{ per_user.get(user_id, 0) }}</td>
+        <td class="actions"><a class="button small" href="/admin/notifications/users/{{ user_id }}">Ziele und Abonnements</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endcall %}
+{% call tab_panel("monitoring-ziele") %}
+<section class="card">
+  <h2>Ziele des Monitorings</h2>
+  <p>Ohne Abonnement bekommt ein Ziel alle Alarme nach seiner Stufe; mit Abonnement nur, was diese treffen. Ziele selbst pflegt man unter Monitoring → Ziele.</p>
+  {% if targets %}
+  <div class="table-scroll" role="region" aria-label="Ziele des Monitorings" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Ziele des Monitorings und ihre Abonnements</caption>
+    <thead><tr><th>Ziel</th><th>Art</th><th>Abonnements</th><th>Bekommt</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
+    <tbody>
+    {% for target in targets %}
+      <tr>
+        <td data-label="Ziel">{{ target.name }}{% if not target.enabled %} <span class="muted">(aus)</span>{% endif %}</td>
+        <td data-label="Art">{{ target.kind_title }}</td>
+        <td data-label="Abonnements">{{ per_target.get(target.id, 0) }}</td>
+        <td data-label="Bekommt">{% if target.id in narrowed %}nur Abonniertes{% else %}alles ({{ target.severity_title }}){% endif %}</td>
+        <td class="actions"><a class="button small" href="/admin/notifications/targets/{{ target.id }}">Abonnements</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Keine Ziele eingerichtet.</p>{% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("eigene-ziele") %}
+<section class="card">
+  <h2>Eigene Ziele aller Benutzer</h2>
+  {% if user_receivers %}
+  <div class="table-scroll" role="region" aria-label="Eigene Ziele aller Benutzer" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Eigene Ziele aller Benutzer</caption>
+    <thead><tr><th>Benutzer</th><th>Name</th><th>Art</th><th>Empfänger</th><th>Stand</th></tr></thead>
+    <tbody>
+    {% for receiver in user_receivers %}
+      <tr>
+        <td data-label="Benutzer"><a href="/admin/notifications/users/{{ receiver.user_id }}">{{ usernames.get(receiver.user_id, receiver.user_id)|person }}</a></td>
+        <td data-label="Name">{{ receiver.name }}</td>
+        <td data-label="Art">{{ receiver.kind_title }}</td>
+        <td data-label="Empfänger">{{ receiver.address or "Adresse verschlüsselt" }}</td>
+        <td data-label="Stand">{{ "aktiv" if receiver.enabled else "aus" }}{% if receiver.is_default %}, Standard{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Noch kein Benutzer hat ein eigenes Ziel.</p>{% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("wochenuebersicht") %}
+<section class="card">
+  <h2>Wochenübersicht</h2>
+  <p>Abonnements „wöchentlich“ bekommen je Ziel eine Nachricht: {{ weekly_schedule }} (nächste: {{ weekly_next.strftime("%d.%m.%Y %H:%M") }}), Ziele mit Abonnement „wöchentlich“: {{ weekly_targets }}. Scheitert der Versand, folgt am selben Tag alle 30 Minuten ein neuer Versuch. Tag und Uhrzeit: <a href="/admin/settings?app=monitoring">Verwaltung → Monitoring, Abschnitt „Benachrichtigung“</a>.</p>
+  <form method="post" action="/admin/notifications/weekly/send" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Jetzt an alle senden</button>
+    <span class="muted">Unabhängig vom Takt; der geplante Versand dieser Woche bleibt.</span>
+  </form>
+  {% if weekly_runs %}
+  <div class="table-scroll" role="region" aria-label="Versand der Wochenübersicht" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Letzte Versände der Wochenübersicht</caption>
+    <thead><tr><th>Zeit</th><th>Woche</th><th>Ziel</th><th>Ergebnis</th><th>Versuche</th></tr></thead>
+    <tbody>
+    {% for run in weekly_runs %}
+      <tr>
+        <td data-label="Zeit">{{ local_time(run.sent_at) }}</td>
+        <td data-label="Woche">{{ "jetzt gesendet" if run.week.startswith("manuell:") else run.week }}</td>
+        <td data-label="Ziel">{{ run.title }}</td>
+        <td data-label="Ergebnis">{% if not run.ok %}<strong>gescheitert:</strong> {% endif %}{{ run.summary }}</td>
+        <td data-label="Versuche">{{ run.attempts }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Noch kein Versand.</p>{% endif %}
+</section>
+{% endcall %}
+</div>
+</div>
+<script src="{{ static }}/tabs.js?v={{ asset_version }}" defer></script>
+{% endblock %}

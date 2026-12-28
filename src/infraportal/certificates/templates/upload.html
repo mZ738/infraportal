@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if replaces %}Ersetzen{% else %}Hochladen{% endif %}{% endblock %}
+{% block content %}
+<section class="card">
+  {% if replaces %}
+  <h1>Zertifikat ersetzen</h1>
+  <p>Bisher: <strong>{{ replaces.display_name }}</strong>
+    <span class="muted">· gültig bis {{ replaces.not_after|localdt }}</span></p>
+  <p class="muted">Nach dem Hochladen folgt eine Seite mit den ausgelesenen Daten. Die bisherigen Angaben werden übernommen und können angepasst werden. Das alte Zertifikat wird archiviert und mit dem neuen verknüpft.</p>
+  {% else %}
+  <h1>Zertifikat hochladen</h1>
+  <p class="muted">Nach dem Hochladen folgt eine Seite mit den ausgelesenen Daten und den Feldern zum Ausfüllen. Gespeichert wird erst nach Bestätigung.</p>
+  {% endif %}
+  <p class="muted small">PEM, DER (.crt/.cer), PKCS#7 (.p7b) oder PKCS#12 (.pfx/.p12). Bei einer Kette wird das erste Zertifikat übernommen. Aus .pfx/.p12 wird nur das Zertifikat übernommen; privater Schlüssel und Passwort werden verworfen und nicht gespeichert. PEM-Dateien mit privatem Schlüssel werden abgelehnt.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="{{ prefix }}/certificates/preview" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if replaces %}<input type="hidden" name="replaces_id" value="{{ replaces.id }}">{% endif %}
+    <label for="field-file">Zertifikatsdatei{{ field_error(error, "file") }}
+      <input type="file" id="field-file" name="file"{{ invalid(error, "file") }} accept=".pem,.crt,.cer,.der,.p7b,.p7c,.pfx,.p12" required>
+    </label>
+    <label for="field-file_password">Passwort <span class="optional">(optional)</span><span class="hint">Nur bei passwortgeschützten .pfx/.p12-Dateien</span>{{ field_error(error, "file_password") }}
+      <input type="password" id="field-file_password" name="file_password"{{ invalid(error, "file_password") }} autocomplete="off" maxlength="1024">
+    </label>
+    {% if rollout_link %}
+    <label class="checkbox wrap" for="field-rollout"><input type="checkbox" id="field-rollout" name="rollout" value="1"{% if rollout %} checked{% endif %}> <span>Danach auf Server ausrollen <span class="muted small">– nur mit .pfx/.p12 samt privatem Schlüssel. Nach dem Speichern wählst du die IIS-Bindungen, die auf das Zertifikat umgestellt werden. Die Datei und ihr Passwort bleiben dafür höchstens 30 Minuten im Arbeitsspeicher des Portals und werden nicht gespeichert.</span></span></label>
+    {% endif %}
+    <div class="actions">
+      <button type="submit" class="button primary">Hochladen &amp; auslesen</button>
+      <a class="button" href="{{ prefix }}{% if replaces %}/certificates/{{ replaces.id }}{% else %}/{% endif %}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

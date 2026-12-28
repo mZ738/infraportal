@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "_form.html" import day_input, error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Aufgabe anlegen{% endblock %}
+{% block content %}
+{{ error_summary(error) }}
+{% if origin %}<p class="flash info" role="status">Ticket zur Aufgabe <a href="/tasks/{{ origin[0] }}">{{ origin[1] }}</a>: Nach dem Anlegen steht es an der Aufgabe, und du kommst dorthin zurück. Das Formular bleibt leer; übernommen wird nichts.</p>{% endif %}
+{% if created %}<p class="flash success" role="status">Aufgabe <a href="{{ work_item_url(created.project, created.work_item_id) }}" target="_blank" rel="noopener noreferrer">#{{ created.work_item_id }} {{ created.title }}</a> ist angelegt (öffnet in einem neuen Tab).</p>{% endif %}
+<section class="card">
+  <h1>Aufgabe in Azure DevOps anlegen</h1>
+  {% if tree_error %}<p class="flash error" role="alert">Die Hierarchie ließ sich nicht lesen: {{ tree_error }}</p>{% endif %}
+  {% if tree %}
+  {% if tree.missing %}<p class="flash info" role="status">Nicht gefunden oder für das Zugriffstoken nicht sichtbar: {% for number in tree.missing %}#{{ number }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if tree.truncated %}<p class="flash info" role="status">Die Hierarchie ist sehr groß und nur zum Teil gelesen. Elemente können fehlen.</p>{% endif %}
+  <form method="get" action="{{ prefix }}/" class="level-form" id="selection">
+    {% if origin %}<input type="hidden" name="task" value="{{ origin[0] }}">{% endif %}
+    {% if epics.show_all %}<input type="hidden" name="all" value="1">{% endif %}
+    {% for level in levels %}{% set top = loop.first %}
+    <label for="field-l{{ loop.index0 }}">{{ level.label }}
+      <select id="field-l{{ loop.index0 }}" name="l{{ loop.index0 }}" data-autosubmit{% if loop.last and loop.index0 and not level.selected %} autofocus{% endif %}>
+        <option value="">– wählen –</option>
+        {% for node in level.options %}<option value="{{ node.id }}"{% if level.selected and node.id == level.selected.id %} selected{% endif %}>{{ node.label }}{% if levels|length and level.options|map(attribute="type")|unique|list|length > 1 %} ({{ node.type }}){% endif %}{% if top and epics.teams.get(node.id) %} · {{ epics.teams[node.id] }}{% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+    {# Ohne JavaScript lädt dieser Knopf die nächste Liste. #}
+    {% if levels %}<button type="submit" class="button" id="selection-submit">Weiter</button>{% endif %}
+    {% if parent and writable and not form_open %}<button type="submit" name="new" value="1" class="button primary" id="new-ticket">Neues Ticket</button>{% endif %}
+  </form>
+  {% if dead_end %}<p class="empty">Darunter gibt es kein offenes Element vom Typ {{ parent_types }}. Lege es in Azure DevOps an und lade die Hierarchie neu.</p>{% endif %}
+  {% if not levels and epics.teams and has_epics %}<p class="empty">Für deine {{ TERM.many }} ist kein Epic eingetragen.</p>
+  {% elif not levels and not tree.missing %}<p class="empty">Keine Epics zur Auswahl.</p>{% endif %}
+  {% if epics.others %}<p class="muted small">
+    {%- set task_query = "task=" ~ origin[0] if origin else "" -%}
+    {%- if epics.show_all %}Es stehen alle Epics zur Auswahl. <a href="{{ prefix }}/{{ "?" ~ task_query if task_query else "" }}">Nur eigene {{ TERM.many }}</a>
+    {%- else %}Es stehen die Epics deiner {{ TERM.many }} und die ohne {{ TERM.one }} zur Auswahl. <a href="{{ prefix }}/?all=1{{ "&" ~ task_query if task_query else "" }}">Alle Epics zeigen ({{ epics.others }} {{ "weiteres" if epics.others == 1 else "weitere" }})</a>
+    {%- endif %}</p>{% endif %}
+  <form method="post" action="{{ prefix }}/reload" class="reload-form">
+    {% if epics.show_all %}<input type="hidden" name="all" value="1">{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if origin %}<input type="hidden" name="task" value="{{ origin[0] }}">{% endif %}
+    {% for level in levels %}{% if level.selected %}<input type="hidden" name="l{{ loop.index0 }}" value="{{ level.selected.id }}">{% endif %}{% endfor %}
+    <button type="submit" class="button small">Hierarchie neu laden</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if parent %}
+<div class="{% if form_open %}columns{% endif %}">
+  {% if form_open %}
+  <section class="card">
+    <h2>Neues Ticket unter #{{ parent.id }}</h2>
+    <p class="muted small">{{ parent.type }} „{{ parent.title }}“ im Projekt {{ parent.project }}{% if parent.state %}, Zustand {{ parent.state }}{% endif %}. Typ der neuen Aufgabe: {{ task_type }}. Bereich und Iteration übernimmt sie von diesem Element.</p>
+    <p class="flash error" role="alert" id="task-error" tabindex="-1" hidden></p>
+    <form method="post" action="{{ prefix }}/create" class="stack" id="task" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if origin %}<input type="hidden" name="task" value="{{ origin[0] }}">{% endif %}
+      {% for level in levels %}{% if level.selected %}<input type="hidden" name="l{{ loop.index0 }}" value="{{ level.selected.id }}">{% endif %}{% endfor %}
+      <label for="field-title">Titel{{ field_error(error, "title") }}
+        <input type="text" id="field-title" name="title" value="{{ entered.title if entered else '' }}"{{ invalid(error, "title") }} maxlength="255" required autocomplete="off"{% if not error %} autofocus{% endif %}>
+      </label>
+      <label for="field-description">Beschreibung{{ field_error(error, "description") }}
+        <textarea id="field-description" name="description" class="description"{{ invalid(error, "description") }} maxlength="20000">{{ entered.description if entered else '' }}</textarea>
+      </label>
+      {# Seit 4.6.0. Ohne JavaScript genügt die Dateiauswahl; ticket.js ergänzt Strg+V, Vorschau und „Entfernen“. #}
+      <div class="image-field">
+        <label for="field-images">Bilder<span class="hint" id="field-images-hint">Screenshots als PNG, JPEG, GIF oder WebP, freiwillig: höchstens {{ max_images }}, je höchstens {{ max_image_bytes // 1048576 }} MiB, zusammen höchstens {{ max_images_bytes // 1048576 }} MiB. Im Ticket stehen die Bilder am Ende des Beschreibungstextes und zusätzlich als Anhang.</span>{{ field_error(error, "images") }}
+          <input type="file" id="field-images" name="images" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-describedby="field-images-hint{% if field_errors(error).get("images") %} field-images-error{% endif %}"{% if field_errors(error).get("images") %} aria-invalid="true"{% endif %} data-max-images="{{ max_images }}" data-max-bytes="{{ max_image_bytes }}" data-max-total="{{ max_images_bytes }}">
+        </label>
+        <p class="hint" id="images-paste" hidden>Strg+V fügt ein Bild aus der Zwischenablage hinzu. Lehnt das Portal die Eingabe ab, bleiben Text und Bilder stehen.</p>
+        <p class="image-status" id="images-status" role="status" aria-live="polite"></p>
+        <ul class="image-list" id="images-list" aria-label="Gewählte Bilder" hidden></ul>
+      </div>
+      <fieldset class="tenant-list" id="field-tenants"{% if field_errors(error).get("tenants") %} aria-describedby="field-tenants-error"{% endif %}>
+        <legend>Mandant (wird zum Tag){% if tenant_required %} <span class="hint">mindestens einer</span>{% endif %}</legend>
+        {{ field_error(error, "tenants") }}
+        {% for name in tenant_names %}<label class="checkbox"><input type="checkbox" name="tenants" value="{{ name }}"{% if picked and name in picked %} checked{% endif %}> {{ name }}</label>{% endfor %}
+        {% if not tenant_names %}<p class="empty">Die Vorschlagsliste „Mandant“ ist leer (Mehr → Vorschlagslisten).</p>{% endif %}
+      </fieldset>
+      {% if people %}
+      <label for="field-assigned_to">Zugewiesen an<span class="hint">Benutzer mit Konto in Azure DevOps (Verwaltung → Benutzer)</span>{{ field_error(error, "assigned_to") }}
+        <select id="field-assigned_to" name="assigned_to"{{ invalid(error, "assigned_to") }}>
+          <option value="">niemand</option>
+          {% for label, name in people %}<option value="{{ name }}"{% if entered and entered.assigned_to|lower == name|lower %} selected{% endif %}>{{ label }}{% if label != name %} ({{ name }}){% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      {% else %}
+      <label for="field-assigned_to">Zugewiesen an<span class="hint">leer lassen oder ein Konto, wie Azure DevOps es kennt</span>{{ field_error(error, "assigned_to") }}
+        <input type="text" id="field-assigned_to" name="assigned_to" value="{{ entered.assigned_to if entered else '' }}"{{ invalid(error, "assigned_to") }} maxlength="200" autocomplete="on">
+      </label>
+      {% endif %}
+      {% if due_enabled %}
+      <label for="field-due">Fälligkeit<span class="hint">TT.MM.JJJJ{% if not due_required %}, freiwillig{% endif %}</span>{{ field_error(error, "due") }}
+        {{ day_input("field-due", "due", entered.due if entered else '', error, required=due_required) }}
+      </label>
+      {% endif %}
+      {% if origin %}
+      <fieldset class="task-options">
+        <legend>An der Aufgabe „{{ origin[1] }}“</legend>
+        <label class="checkbox"><input type="checkbox" name="checklist" value="1"{% if entered and entered.checklist == "1" %} checked{% endif %}> Als Punkt in die Checkliste der Aufgabe <span class="hint">Der Punkt hakt sich ab, sobald das Ticket erledigt oder geschlossen ist.</span></label>
+        <label for="field-after">Wenn ein Ticket den letzten offenen Punkt abhakt<span class="hint">gilt für die ganze Aufgabe, auch bei mehreren Tickets</span>
+          <select id="field-after" name="after">
+            <option value="">wie an der Aufgabe eingestellt</option>
+            {% for value, title in after_choices %}<option value="{{ value }}"{% if entered and entered.after == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          </select>
+        </label>
+      </fieldset>
+      {% endif %}
+      <div class="actions">
+        <button type="submit" class="button primary"{% if not configured %} disabled{% endif %}>Aufgabe anlegen</button>
+        {% if not origin %}<a class="button" href="{{ close_url }}">Abbrechen</a>{% endif %}
+      </div>
+    </form>
+  </section>
+  {% endif %}
+  <section class="card">
+    <h2>Tickets unter #{{ parent.id }} ({{ tasks|length }})</h2>
+    {% if not form_open %}<p class="muted small">{{ parent.type }} „{{ parent.title }}“ im Projekt {{ parent.project }}{% if parent.state %}, Zustand {{ parent.state }}{% endif %}.</p>{% endif %}
+    {% if tasks_error %}<p class="flash error" role="alert">{{ tasks_error }}</p>
+    {% elif tasks %}
+    <ul class="task-list">
+      {% for task in tasks %}<li><a href="{{ work_item_url(task.project, task.id) }}" target="_blank" rel="noopener noreferrer">#{{ task.id }}</a> {{ task.title }} <span class="muted small">· {{ task.type }}{% if task.state %} · {{ task.state }}{% endif %}{% if task.tags %} · {{ task.tags|join(", ") }}{% endif %}{% if task.assigned_to %} · {{ task.assigned_to }}{% endif %}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="empty">Noch kein Ticket darunter.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+<script src="{{ prefix }}/static/ticket.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -1,0 +1,19 @@
+.env
+portal.env
+*.key
+install.config.psd1
+/dist/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+.testmondata*
+.ruff_cache/
+.grimp_cache/
+*.sqlite3*
+*.egg-info/
+.venv/
+build/
+# Entsteht beim Paketbau (deploy/handbuch.py).
+src/infraportal/betriebshandbuch.pdf
+node_modules/

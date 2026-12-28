@@ -1,0 +1,181 @@
+{#- Bausteine der Anwendung Aufgaben. Aufruf mit Kontext: {% import "_tasks.html" as tx with context %}
+    Die Karte ist in allen Ansichten gleich: Titel, Nummer, Fälligkeit, verantwortliche Person,
+    Mandant, Checkliste, Fortschritt und Mitwirkende. -#}
+{%- from "_icons.html" import ui_icon -%}
+
+{#- Seit 4.2.0: die Nummer der Aufgabe hinter dem Titel. Nur Anzeige: Der Verweis heißt
+    „#tasks/12“, und der Text hier läuft nie durch ref_html oder ref_plain. -#}
+{% macro number(task_id) -%}
+<span class="task-no"><span class="visually-hidden">Nummer {{ task_id }}</span><span aria-hidden="true">#{{ task_id }}</span></span>
+{%- endmacro %}
+
+{#- Warndreieck für „ohne Verantwortlichen“: eigene Zeichnung im Stil der übrigen Symbole. -#}
+{% macro warn_icon() -%}
+<svg class="app-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="M128 40 236 216H20Z" opacity="0.2"/><path d="M128 40 236 216H20Z" fill="none" stroke="currentColor" stroke-width="16" stroke-linejoin="round"/><path d="M128 104v52" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><circle cx="128" cy="186" r="11"/></svg>
+{%- endmacro %}
+
+{#- Aufgabe ohne verantwortliche Person (Altbestand, gelöschter Benutzer): Symbol und Text. -#}
+{% macro unassigned() -%}
+<span class="flag-warn">{{ warn_icon() }}ohne Verantwortlichen</span>
+{%- endmacro %}
+
+{#- Die Person ist gesperrt; ihre Aufgaben bleiben bei ihr und sind so gekennzeichnet. -#}
+{% macro locked(person_id) -%}
+{%- if person_id is not none and folk.get(person_id) and folk[person_id].disabled %} <span class="flag-warn">{{ ui_icon("security") }}gesperrt</span>{% endif -%}
+{%- endmacro %}
+
+{#- Verantwortliche Person einer Aufgabe mit ihren Hinweisen. -#}
+{% macro lead(task, hint=true) -%}
+{%- if task.assignee_id is none %}{{ unassigned() }}{% else %}{{ task.assignee_name }}{{ locked(task.assignee_id) }}{% if hint %}{{ no_channel(task.assignee_id) }}{% endif %}{% endif -%}
+{%- endmacro %}
+
+{#- Fortschritt: Balken und Zahl, nie nur der Balken. -#}
+{% macro progress(task) -%}
+<span class="progress"><progress max="100" value="{{ task.percent }}" aria-label="Fortschritt von „{{ task.title }}“: {{ task.percent }} Prozent"></progress><span class="progress-num">{{ task.percent }} %</span></span>
+{%- endmacro %}
+
+{#- Mitwirkende auf der Karte: Kürzel, der volle Name als title und als Text für Bildschirmleser. -#}
+{% macro contributors(task) -%}
+{%- set helpers = contributors_of(task) -%}
+{%- if helpers %}<span class="contribs"><span class="visually-hidden">Mitwirkende: {{ helpers|map(attribute="label")|join(", ") }}</span><span aria-hidden="true">mit</span>{% for person in helpers %}<abbr class="initials" title="{{ person.label }}" aria-hidden="true">{{ person.label|initials }}</abbr>{% endfor %}</span>{% endif -%}
+{%- endmacro %}
+
+{#- Hinweis „erhält keine Benachrichtigung“: Symbol und Text, nie nur Farbe. Nur solange Monitoring
+    läuft; sonst steht oben ein Hinweis für alle. -#}
+{% macro no_channel(person_id) -%}
+{%- if notify_on and person_id is not none and person_id not in channels -%}
+<span class="no-channel">{{ ui_icon("bell-slash") }}erhält keine Benachrichtigung</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro no_channel_text(person_id) -%}
+{%- if notify_on and person_id is not none and person_id not in channels %} – erhält keine Benachrichtigung{% endif -%}
+{%- endmacro %}
+
+{% macro due(task) -%}
+{%- if task.due_on -%}
+{%- if task.overdue(today) -%}<span class="due overdue"><strong>überfällig</strong> seit {{ task.due_on|day }}</span>
+{%- elif task.due_on == today and not task.is_done -%}<span class="due today"><strong>heute fällig</strong></span>
+{%- else -%}<span class="due">fällig {{ task.due_on|day }}</span>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}
+
+{#- Wiederkehrende Aufgabe (Stufe 4): Symbol und Text, nie nur Farbe. Hat sie ihre Folgeaufgabe
+    schon, steht das Zeichen nur noch an der Folgeaufgabe. -#}
+{% macro recurs(task) -%}
+{%- if task.recurrence and not task.recurred_at %}<span class="recurs" title="Wiederholung: {{ task.recurrence_title }}. Beim Erledigen entsteht die Folgeaufgabe.">{{ ui_icon("repeat") }}{{ task.recurrence_title }}</span>{% endif -%}
+{%- endmacro %}
+
+{#- Aufgabe aus einem Ablauf (tasks/expiry.py): Marke als Wort, nie nur Farbe. -#}
+{% macro auto_mark(task) -%}
+{%- if task.automatic %} <span class="pill auto" title="Vom Portal angelegt, weil ein Eintrag abläuft">automatisch angelegt</span>{% endif -%}
+{%- endmacro %}
+
+{#- Seit 3.65.0: blockiert. Symbol und Wort „Blockiert“, nie nur die gelbe Farbe; der Grund mit
+    Namen statt #-Verweisen, die abhängigen Aufgaben ebenso. -#}
+{% macro blocked_line(task, tag="p") -%}
+{%- if task.blocked %}<{{ tag }} class="task-blocked">{{ warn_icon() }}<span><strong>Blockiert:</strong> {{ ref_plain(task.blocked_reason) }}
+{%- if task.blocker_ids %} <span class="blocked-by">· abhängig von {{ ref_plain("#tasks/" ~ task.blocker_ids|join(", #tasks/")) }}</span>{% endif %}</span></{{ tag }}>{% endif -%}
+{%- endmacro %}
+
+{% macro checklist_count(task) -%}
+{%- if task.items_total %}<span class="checks" title="Checkliste: {{ task.items_done }} von {{ task.items_total }} erledigt">Checkliste {{ task.items_done }}/{{ task.items_total }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro may_act(task) -%}{{ "1" if can_write or (user and task.assignee_id == user.id) else "" }}{%- endmacro %}
+
+{#- Seit 3.65.0: was die Status bedeuten und wie sich „Blockiert“ abgrenzt.
+    on_page: auf der Seite der Aufgabe, wo das Blockieren im Reiter „Angaben“ steht. -#}
+{% macro status_hint(on_page) -%}
+<p id="status-hint" class="hint"><strong>Offen:</strong> noch nicht begonnen. <strong>In Arbeit:</strong> wird bearbeitet. <strong>Wartet:</strong> Der Ball liegt woanders, etwa bei Kunde, Lieferant, Freigabe oder Ticket; worauf, steht in „Wartet auf“. <strong>Erledigt:</strong> fertig. <strong>Blockiert</strong> ist kein Status und kommt zu jedem nicht erledigten hinzu: Man würde weiterarbeiten, kann aber nicht{% if on_page %} (Reiter „Angaben“, „Blockiert“){% else %}; gesetzt wird es auf der Seite der Aufgabe{% endif %}.</p>
+{%- endmacro %}
+
+{#- Status ändern, ohne Skript: Auswahl und Knopf. -#}
+{% macro status_form(task, back, suffix="") -%}
+<form method="post" action="{{ prefix }}/{{ task.id }}/status" class="mini-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label for="status-{{ task.id }}{{ suffix }}" class="visually-hidden">Status von „{{ task.title }}“</label>
+  <select id="status-{{ task.id }}{{ suffix }}" name="status">
+    {%- for key, title in status_titles.items() %}<option value="{{ key }}"{% if key == task.status %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button">Status setzen</button>
+</form>
+{%- endmacro %}
+
+{#- Verantwortliche Person ändern (nur Rolle „Benutzer“). candidates: wählbare Personen des
+    Sachgebiets. „Niemand“ gibt es nicht mehr: Eine Aufgabe ohne Person verlangt die Wahl. -#}
+{% macro assign_form(task, back, candidates, suffix="") -%}
+<form method="post" action="{{ prefix }}/{{ task.id }}/assign" class="mini-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label for="assignee-{{ task.id }}{{ suffix }}" class="visually-hidden">Verantwortlich für „{{ task.title }}“</label>
+  <select id="assignee-{{ task.id }}{{ suffix }}" name="assignee" required>
+    {%- if task.assignee_id is none %}<option value="" selected>Bitte wählen</option>{% endif %}
+    {%- set ns = namespace(found=false) %}
+    {%- for person in candidates %}{% if person.id == task.assignee_id %}{% set ns.found = true %}{% endif %}<option value="{{ person.id }}"{% if person.id == task.assignee_id %} selected{% endif %}>{{ person.label }}{{ no_channel_text(person.id) }}</option>{% endfor %}
+    {%- if task.assignee_id is not none and not ns.found %}<option value="{{ task.assignee_id }}" selected>{{ task.assignee_name }} ({{ "gesperrt" if folk.get(task.assignee_id) and folk[task.assignee_id].disabled else "nicht mehr wählbar" }})</option>{% endif %}
+  </select>
+  <button type="submit" class="button">Zuweisen</button>
+</form>
+{%- endmacro %}
+
+{#- show_team und assign (seit 3.63.0): das Kanban „Meine Aufgaben“ zeigt das Sachgebiet statt
+    der Person und kein Zuweisen an der Karte. -#}
+{% macro card(task, back, candidates, show_person=true, show_team=false, assign=true) -%}
+{#- data-*: Ziehen der Karten (static/board.js, seit Stufe 2); ohne Skript bleiben sie wirkungslos. -#}
+<article class="task-card{% if task.high %} high{% endif %}{% if task.overdue(today) %} late{% endif %}{% if task.blocked %} blocked{% endif %}" data-task="{{ task.id }}" data-title="{{ task.title }}" data-status="{{ task.status }}" data-person="{{ task.assignee_id if task.assignee_id is not none else '' }}" data-contributors="{{ task.contributor_ids|join(',') }}"{% if task.due_on and task.due_on < today %} data-late="1"{% endif %}{% if may_act(task) %} data-movable="1"{% endif %}>
+  <p class="task-title"><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ number(task.id) }}{% if task.high %} <span class="pill prio">Priorität hoch</span>{% endif %}{{ auto_mark(task) }}</p>
+  <p class="task-meta">
+    {{ due(task) }}
+    {%- if show_person %}<span class="person">{{ lead(task) }}</span>{% endif %}
+    {%- if show_team %}<span class="person">{{ task.team }}</span>{% endif %}
+    {%- if task.tenants %}<span>Mandant: {{ task.tenants }}</span>{% endif %}
+    {{- recurs(task) }}
+    {{- checklist_count(task) }}
+    {%- if task.status == "wartet" and task.waiting_for %}<span>wartet auf: {{ task.waiting_for }}</span>{% endif %}
+  </p>
+  {{ blocked_line(task) }}
+  <p class="task-progress">{{ progress(task) }}{{ contributors(task) }}</p>
+  {% if may_act(task) %}
+  <details class="card-change">
+    <summary>Ändern<span class="visually-hidden">: {{ task.title }}</span></summary>
+    {{ status_form(task, back, "-card") }}
+    {% if can_write and assign %}{{ assign_form(task, back, candidates, "-card") }}{% endif %}
+  </details>
+  {% endif %}
+</article>
+{%- endmacro %}
+
+{#- Seit 3.51.0: Umschalter der Darstellungen eines Sachgebiets. „Auslastung“ nur für Admins und
+    die Leitung des Sachgebiets (may_load). -#}
+{% macro views(team, current) -%}
+<span class="view-switch" role="group" aria-label="Darstellung">
+  <a class="button" href="{{ prefix }}/board?team={{ team|urlencode }}"{% if current == "zeilen" %} aria-current="page"{% endif %}>Zeilen je Person</a>
+  <a class="button" href="{{ prefix }}/board?team={{ team|urlencode }}&amp;view=kanban"{% if current == "kanban" %} aria-current="page"{% endif %}>Kanban</a>
+  <a class="button" href="{{ prefix }}/timeline?team={{ team|urlencode }}"{% if current == "zeitstrahl" %} aria-current="page"{% endif %}>Zeitstrahl</a>
+  <a class="button" href="{{ prefix }}/calendar?team={{ team|urlencode }}"{% if current == "kalender" %} aria-current="page"{% endif %}>Kalender</a>
+  {% if may_load %}<a class="button" href="{{ prefix }}/load?team={{ team|urlencode }}"{% if current == "auslastung" %} aria-current="page"{% endif %}>Auslastung</a>{% endif %}
+</span>
+{%- endmacro %}
+
+{#- Auswahl des Sachgebiets und Umschalter für Zeitstrahl, Kalender und Auslastung. -#}
+{% macro plan_toolbar(path) -%}
+{% if teams %}
+<form class="toolbar" method="get" action="{{ prefix }}/{{ path }}">
+  <label for="plan-team">{{ TERM.one }}</label>
+  <select id="plan-team" name="team">
+    {% for name in teams %}<option value="{{ name }}"{% if name == team %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button">Anzeigen</button>
+  {{ views(team, view) }}
+</form>
+{% else %}
+<section class="card"><p>Noch kein {{ TERM.one }} mit Aufgaben.</p></section>
+{% endif %}
+{%- endmacro %}
+
+{% macro load_cell(cell) -%}
+{%- if cell.own %}{{ cell.own }}{% elif not cell.helping %}<span class="muted">–</span>{% endif %}{% if cell.helping %} <span class="load-help">(+{{ cell.helping }})</span>{% endif -%}
+{%- endmacro %}

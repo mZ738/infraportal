@@ -1,0 +1,19 @@
+{% extends "_app_base.html" %}
+{% from "_pat.html" import pat_hint %}
+{% block app_title %}Tickets{% endblock %}
+{% block title %}Aufgabe anlegen{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/orders"{% if request.url.path == prefix ~ "/orders" %} aria-current="page"{% endif %}>Angelegt</a>
+      {% if can_write %}<a class="button" href="{{ prefix }}/special"{% if request.url.path.startswith(prefix ~ "/special") %} aria-current="page"{% endif %}>Spezialfunktionen</a>{% endif %}
+      {% if is_admin %}<a class="button" href="{{ prefix }}/check"{% if request.url.path.startswith(prefix ~ "/check") %} aria-current="page"{% endif %}>Epics und Prüfung</a>{% endif %}
+{% endblock %}
+{% block app_notice %}
+    {% if pat_notice %}<p class="flash warning" role="status"><strong>{{ pat_notice }}</strong> <a href="/account#devops">Neues Token im Konto eintragen</a></p>{% endif %}
+    {#- Kein Ticket ohne eigenes Zugriffstoken: Wo man anlegt (Formular,
+        Spezialfunktionen), sperrt ein Pop-up die Seite; wo man nur liest, bleibt es ein Hinweis. -#}
+    {% if pat_missing %}{% set path = request.url.path[prefix|length:] %}
+    {% if path in ("", "/", "/create") or path.startswith("/special") %}{% from "_gate.html" import gate with context %}{{ gate("pat-fehlt", "Kein eigenes Zugriffstoken (PAT) für Azure DevOps hinterlegt", "Ein Ticket legst du im Portal nur mit deinem eigenen Zugriffstoken an. Hinterlege es unter Konto im Abschnitt Azure DevOps; das Portal liest dabei dein Konto in Azure DevOps.", "Token hinterlegen", "/account#devops", "Angelegte Tickets ansehen", prefix ~ "/orders") }}
+    {% else %}{{ pat_hint() }}{% endif %}{% endif %}
+    {% if not configured %}<p class="flash info" role="status">Azure DevOps ist nicht eingerichtet. Adresse und Zugriffstoken stehen in der Verwaltung unter „Anbindungen“, Abschnitt „Azure DevOps“.</p>
+    {% elif not has_epics %}<p class="flash info" role="status">Noch keine Epics eingetragen. Die Nummern stehen in der Verwaltung unter „Tickets“.</p>{% endif %}
+{% endblock %}

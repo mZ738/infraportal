@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% block title %}{{ entry.title }}{% endblock %}
+{% block content %}
+{#- Aufbau: links der Ordnerbaum, rechts der Kopf des Dokuments
+    (Titel, Marken, Aktionen) und darunter Reiter (dx.tabs). Die frühere rechte Spalte mit fünf
+    Kästen steckt in den Reitern; das Inhaltsverzeichnis steht neben dem Text. -#}
+{%- set toc = body.headings|length > 2 %}
+<div class="docs-layout two">
+  {{ dx.sidebar() }}
+  <div class="docs-main">
+    <div class="card doc doc-head">
+      {{ dx.crumbs() }}
+      <h1>{{ entry.title }}</h1>
+      <p class="doc-marks">
+        {% if outside %}<span class="pill doc-outside">außerhalb geändert</span>
+        {% elif versions %}<span class="pill doc-version">Version {{ versions[0].number }}</span>
+        {% else %}<span class="pill doc-none">noch ohne Version</span>{% endif %}
+        {{ dx.marks() }}
+      </p>
+      <p class="muted small">Zuletzt geändert {{ document.modified|localdt }}{% if not outside and versions %} von {{ versions[0].author|person }}{% endif %}</p>
+      <p class="actions">
+        {% if can_write %}<a class="button" href="{{ doc_href(entry.rel, "edit") }}">{{ "Änderung vorschlagen" if approval and not may_lead else "Bearbeiten" }}</a>{% endif %}
+        <a class="button" href="{{ doc_href(entry.rel, "history") }}">Verlauf</a>
+        <a class="button" href="{{ doc_href(entry.rel, "raw") }}">Herunterladen</a>
+      </p>
+      {% if outside %}<p class="flash warning">Diese Datei wurde direkt auf der Freigabe geändert, nicht über das Portal. Der Stand unten ist der der Datei. Beim nächsten Speichern im Portal kommt er als Version von „extern“ in den Verlauf.</p>{% endif %}
+      {{ dx.archived_note() }}
+      {{ dx.change_note() }}
+    </div>
+    {% call dx.tabs(refs) %}
+    <div class="doc-body{% if toc %} with-toc{% endif %}">
+      <article class="card doc">
+        <div class="md">{{ body.html }}</div>
+      </article>
+      {% if toc %}
+      <nav class="card doc-toc" aria-label="Inhalt des Dokuments">
+        <h2>Inhalt</h2>
+        <ul class="toc">
+          {% for heading in body.headings %}<li class="toc-{{ heading.level }}"><a href="#{{ heading.anchor }}">{{ heading.text }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
+    </div>
+    {% endcall %}
+  </div>
+</div>
+{% endblock %}

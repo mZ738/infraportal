@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_create.html" import create_fold %}
+{% block title %}{% if error %}Fehler: {% endif %}Überwachung{% endblock %}
+{% block content %}
+
+{{ error_summary(error) }}
+
+<section class="card">
+  <h1>Überwachung der Adressen</h1>
+  <p class="muted">Das Portal fragt an jeder Adresse ab, welches Zertifikat sie ausliefert, und vergleicht es mit dem Inventar. Ziele entstehen automatisch aus den DNS-Namen und IP-Adressen der Zertifikate (Port 443, ohne <span class="mono">localhost</span>, <span class="mono">*.localdomain</span>, Loopback und Link-Local) oder werden hier von Hand eingetragen. Ausgenommen sind archivierte, ersetzte und CA-Zertifikate sowie Status {{ config.skip_statuses|join(', ') or '—' }}. Wildcard-Namen lassen sich nicht abfragen; dafür die konkreten Hosts eintragen.</p>
+  <dl class="details">
+    <dt>Abstand</dt><dd>jedes Ziel alle {{ config.interval_hours }} Stunde(n)</dd>
+    <dt>Pausieren</dt><dd>nach {{ config.pause_after_days }} Tag(en) ohne Erfolg{% if config.retry_days %}, danach alle {{ config.retry_days }} Tage ein neuer Versuch{% else %}, danach kein neuer Versuch{% endif %}</dd>
+    <dt>Erlaubte Adressen</dt><dd>private Netze ohne Loopback{% if config.extra_networks %} und <span class="mono">{{ config.extra_networks|join(', ') }}</span>{% endif %} <span class="muted">(Einstellung <span class="mono">MONITOR_ALLOWED_NETWORKS</span>)</span></dd>
+    <dt>Letzter Lauf</dt><dd>{% if running %}<strong>läuft gerade</strong> <span class="muted">– <a href="{{ prefix }}/monitoring">neu laden</a></span>{% elif last_run %}{{ last_run.finished_at|localdt }}: {% if not last_run.ok %}<span class="badge critical">fehlgeschlagen</span> {% endif %}{{ last_run.summary }}{% else %}noch keiner{% endif %}</dd>
+  </dl>
+  <form method="post" action="{{ prefix }}/monitoring/run" class="actions write-only">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button"{% if running %} disabled{% endif %}>Jetzt alle aktiven Ziele prüfen</button>
+    <span class="muted small">läuft im Hintergrund</span>
+    <a class="button" href="{{ prefix }}/monitoring/scan">Liste scannen …</a>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Ziele ({{ views|length }})</h2>
+  {#- „Ziel eintragen“ ist ein Knopf über der
+      Liste, offen ohne Ziel und nach einem Fehler im Formular. -#}
+  <div class="write-only">
+  {% call create_fold("Ziel eintragen", open=not views or error, id="ziel-neu") %}
+  <form method="post" action="{{ prefix }}/monitoring/targets" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-host">Host oder IP-Adresse{{ field_error(error, "host") }}<input type="text" id="field-host" name="host" required maxlength="253" autocomplete="off"{% if host_suggestions %} list="host-suggestions"{% endif %}{{ invalid(error, "host") }}></label>
+    {#- Seit 1.31.0: vollständige Namen der in „Systeme“ gemeldeten Systeme als Vorschlag. -#}
+    {% if host_suggestions %}<datalist id="host-suggestions">{% for name in host_suggestions %}<option value="{{ name }}"></option>{% endfor %}</datalist>{% endif %}
+    <label for="field-port">Port{{ field_error(error, "port") }}<input type="text" id="field-port" name="port" inputmode="numeric" pattern="[0-9]{1,5}" value="443" size="6"{{ invalid(error, "port") }}></label>
+    <button type="submit" class="button primary">Eintragen</button>
+  </form>
+  <p class="muted small">Nur Adressen in privaten oder freigegebenen Netzen werden geprüft. Ein Ziel, das {{ config.pause_after_days }} Tage nie erreichbar war, wird pausiert.</p>
+  {% endcall %}
+  </div>
+  {% if counts %}
+  {%- set parts = [] %}
+  {%- for key, title in [('ok', 'passt'), ('other', 'anderes Zertifikat'), ('unknown', 'nicht im Inventar'), ('unreachable', 'nicht erreichbar'), ('blocked', 'nicht erlaubt'), ('paused', 'pausiert'), ('new', 'noch nicht geprüft')] %}
+  {%- if counts.get(key) %}{% set _ = parts.append(title ~ ': ' ~ counts[key]) %}{% endif %}
+  {%- endfor %}
+  <p class="muted small">{{ parts|join(' · ') }}</p>
+  {% endif %}
+  {% if views %}
+  <div class="table-wrap">
+  <table class="certs"><caption class="visually-hidden">Überwachungsziele</caption>
+    <thead><tr><th>Status</th><th>Adresse</th>{% if servers is not none %}<th>Server</th>{% endif %}<th>Ausgeliefert</th><th>Erwartet</th><th>Letzte Prüfung</th><th class="write-only">Aktion</th></tr></thead>
+    <tbody>
+    {% for view in views %}
+    {% set t = view.target %}
+      <tr>
+        <td data-label="Status" class="nowrap"><span class="badge {{ {'ok': 'ok', 'other': 'warning', 'unknown': 'warning', 'unreachable': 'critical', 'blocked': 'archived', 'paused': 'archived', 'new': 'archived'}[view.status] }}">{{ view.label }}</span></td>
+        <td data-label="Adresse" class="mono break">{{ t.endpoint }}{% if t.origin == 'manual' %} <span class="pill" title="von Hand eingetragen{% if t.created_by %} von {{ t.created_by|person_name }}{% endif %}">manuell</span>{% endif %}
+          {% if t.address and t.address != t.host %}<br><span class="muted small">{{ t.address }}</span>{% endif %}
+          <br><span class="muted small">{{ TERM.one }}: {{ view.team or "fehlt" }}</span></td>
+        {% if servers is not none %}
+        <td data-label="Server">
+          {%- for server, reason in servers.get(t.id, []) %}<a href="/{{ firewall_app }}/servers/{{ server.id }}" title="Zuordnung über {{ reason }}">{{ server.name }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">—</span>{% endfor -%}
+        </td>
+        {% endif %}
+        <td data-label="Ausgeliefert">
+          {%- if t.result == 'ok' -%}
+            {% if view.served_id %}<a href="{{ prefix }}/certificates/{{ view.served_id }}">{{ view.served_name or 'Zertifikat ' ~ view.served_id }}</a>{% else %}<span class="break">{{ view.served_name }}</span>{% endif %}
+            {% if t.served_not_after %}<br><span class="muted small">gültig bis {{ t.served_not_after|localdt }} ({{ days_until(t.served_not_after) }} Tage)</span>{% endif %}
+          {%- elif t.error -%}
+            <span class="muted">{{ t.error }}</span>
+            {% if t.failing_since and t.result == 'unreachable' %}<br><span class="muted small">seit {{ t.failing_since|localdt }}</span>{% endif %}
+          {%- else -%}—{%- endif -%}
+        </td>
+        <td data-label="Erwartet">
+          {%- for cert in view.expected %}<a href="{{ prefix }}/certificates/{{ cert.id }}">{{ cert.name }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">—</span>{% endfor -%}
+        </td>
+        <td data-label="Letzte Prüfung" class="nowrap">{% if t.last_check_at %}{{ t.last_check_at|localdt }}{% else %}—{% endif %}
+          {% if t.paused %}<br><span class="muted small">pausiert {{ t.paused_at|localdt }}{% if t.paused_by %} ({{ t.paused_by|person }}){% endif %}</span>{% endif %}</td>
+        <td data-label="Aktion" class="nowrap write-only">
+          <form method="post" action="{{ prefix }}/monitoring/targets/{{ t.id }}/{{ 'resume' if t.paused else 'pause' }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="link">{{ 'Aktivieren' if t.paused else 'Pausieren' }}<span class="visually-hidden">: {{ t.address }}</span></button>
+          </form>
+          {% if t.origin == 'manual' %}
+          · <details class="confirm-delete"><summary>Löschen<span class="visually-hidden">: {{ t.endpoint }}</span></summary>
+            <form method="post" action="{{ prefix }}/monitoring/targets/{{ t.id }}/delete">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label><input type="checkbox" name="confirm" value="1" required> Ziel {{ t.endpoint }} löschen</label>
+              <button type="submit" class="button danger">Löschen</button>
+            </form>
+          </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Noch keine Ziele. Sie entstehen beim nächsten Lauf aus den DNS-Namen der Zertifikate.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Ergebnis{% endblock %}
+{% block content %}
+{% if result.csv_file %}
+<p class="flash success" role="status">{{ result.changed|length }} Auftrag/Aufträge abgelegt: <span class="mono">{{ result.csv_file }}</span></p>
+{% elif result.nested and not result.changed %}
+<p class="flash warning" role="status">Nichts abgelegt: Die Benutzer sind nur über verschachtelte Gruppen Mitglied.</p>
+{% else %}
+<p class="flash info" role="status">Keine Änderungen notwendig.</p>
+{% endif %}
+{% if result.problems %}
+<section class="card">
+  <h2>Nicht eindeutig aufgelöst ({{ result.problems|length }})</h2>
+  <ul>
+    {% for r in result.problems %}
+    <li><span class="mono">{{ r.term }}</span> → {% if r.status == 'ambiguous' %}mehrdeutig: {{ r.candidates|map(attribute='label')|join(', ') }}{% else %}nicht gefunden{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="card">
+  <h2>{{ 'Hinzufügen' if result.action == 'ADD' else 'Entfernen' }} · {{ tenant.name }} · {{ group.name }}</h2>
+  {% if result.changed %}<h3>Beantragt</h3><ul class="mono">{% for u in result.changed %}<li>{{ u.label }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.nested %}<h3>Nicht entfernbar</h3><p class="muted small">Nur über eine verschachtelte Gruppe Mitglied; entfernen geht nur dort:</p><ul class="mono">{% for u in result.nested %}<li class="nested">{{ u.label }} <span class="muted">über {{ u.via }}</span></li>{% endfor %}</ul>{% endif %}
+  {% if result.unchanged %}<h3>Ohne Änderung</h3><p class="muted small">{{ 'Schon Mitglied' if result.action == 'ADD' else 'Kein Mitglied' }}:</p><ul class="mono">{% for u in result.unchanged %}<li>{{ u.label }}</li>{% endfor %}</ul>{% endif %}
+  <p><a class="button primary" href="{{ prefix }}/?tenant={{ tenant.id }}&amp;application={{ application.id }}&amp;group={{ group.id }}">Weitere Berechtigungen vergeben</a> <a class="button" href="{{ prefix }}/orders">Aufträge</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% block title %}Änderungsantrag: {{ change.doc_title }}{% endblock %}
+{% block content %}
+<p><a href="{{ doc_href(rel) }}">← Zum Dokument</a></p>
+<section class="card">
+  <h1>Änderungsantrag: {{ change.doc_title }} <span class="pill doc-change-{{ change.status }}">{{ change.status_title }}</span></h1>
+  <p class="muted small">Von {{ change.author|person }} am {{ change.created_at|localdt }} · {{ change.team }}</p>
+  {% if change.comment %}<p><strong>Was wurde geändert?</strong> {{ change.comment }}</p>{% endif %}
+  {% if not change.is_open %}
+  <p class="muted">{{ change.status_title|capitalize }} von {{ change.decided_by|person }}{% if change.decided_at %} am {{ change.decided_at|localdt }}{% endif %}{% if change.decision_note %}: {{ change.decision_note }}{% endif %}</p>
+  {% else %}
+  {% if outdated %}<p class="flash warning">Das Dokument wurde geändert, seit dieser Antrag gestellt wurde. Der Vergleich unten zeigt den Antrag gegen den heutigen Stand: Annehmen ersetzt den ganzen Text durch den vorgeschlagenen.</p>{% endif %}
+  <h2>Vorgeschlagene Änderungen gegenüber dem aktuellen Stand</h2>
+  {% if lines %}{{ dx.difflines(lines) }}{% else %}<p class="muted">Kein Unterschied zum aktuellen Stand.</p>{% endif %}
+  {% if may_decide %}
+  <form method="post" action="{{ prefix }}/change/{{ change.id }}" class="stack change-decide">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-note"><span>Anmerkung <span class="muted">(optional, beim Ablehnen die Begründung)</span></span></label>
+    <input type="text" id="field-note" name="note" maxlength="300" autocomplete="off">
+    <div class="actions">
+      <button type="submit" class="button primary" name="action" value="accept">Annehmen</button>
+      <button type="submit" class="button danger" name="action" value="reject">Ablehnen</button>
+    </div>
+    <span class="hint">Annehmen schreibt den Text als neue Version von {{ change.author|person }} und gilt als Prüfung des Inhalts.</span>
+  </form>
+  {% else %}
+  <p class="muted">Über den Antrag entscheidet die Leitung des {{ TERM.genitive }} {{ change.team }}.</p>
+  {% endif %}
+  {% if may_withdraw %}
+  <form method="post" action="{{ prefix }}/change/{{ change.id }}" class="doc-archive">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button" name="action" value="withdraw">Antrag zurückziehen</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

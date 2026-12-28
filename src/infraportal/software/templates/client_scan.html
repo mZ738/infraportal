@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_form.html" import bar_text, error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}SCCM neu abfragen{% if kb %}: {{ kb }}{% endif %}{% endblock %}
+{% block content %}
+{% if systems_link %}<p><a href="{{ systems_prefix }}/patch-search{% if kb %}?q={{ kb|urlencode }}{% endif %}">← Zur Patch-Suche</a></p>{% endif %}
+<section class="card form-wide">
+  <h1>SCCM neu abfragen{% if kb %} <span class="muted">wegen <span class="mono">{{ kb }}</span></span>{% endif %}</h1>
+  <p class="page-lead muted">Der Client des Configuration Manager (SCCM) auf dem Server scannt neu und bewertet seine Bereitstellungen neu ({{ actions|join(", ") }}), wie „Aktionen“ in der Systemsteuerung des Clients. Installiert wird dabei nichts.</p>
+  {% if not total %}
+  <p class="empty">{% if kb %}An keinem Windows-Server fehlt {{ kb }} oder ist nicht gefunden. Stand: die letzte volle Abfrage je Server.{% else %}Kein Windows-Server hat Daten gemeldet.{% endif %}</p>
+  {% else %}
+  {% if product_choices or environment_choices %}
+  <form method="get" action="{{ prefix }}/sccm-scan" class="toolbar" aria-label="Server eingrenzen">
+    {% if article %}<input type="hidden" name="article" value="{{ article }}">{% endif %}
+    {% if product_choices %}
+    <label for="filter-product">Produkt</label>
+    <select id="filter-product" name="product">
+      <option value="">alle</option>
+      {% for name in product_choices %}<option value="{{ name }}"{% if name == product %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% if environment_choices %}
+    <label for="filter-environment">Umgebung</label>
+    <select id="filter-environment" name="environment">
+      <option value="">alle</option>
+      {% for name in environment_choices %}<option value="{{ name }}"{% if name == environment %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="button">Eingrenzen</button>
+    {% if product or environment %}<a class="button" href="{{ prefix }}/sccm-scan{% if article %}?article={{ article }}{% endif %}">Alle zeigen</a>{% endif %}
+  </form>
+  <p class="muted small" role="status">{% if product or environment %}{{ systems|length }} von {{ total }} Servern{% if product %}, Produkt „{{ product }}“{% endif %}{% if environment %}, Umgebung „{{ environment }}“{% endif %}.{% if kb %} Eingrenzen wählt neu vor: alle gezeigten Server, an denen der Patch fehlt.{% endif %}{% else %}{{ total }} Server. Produkt und Umgebung stehen am Server unter „Server / Systeme“.{% endif %}</p>
+  {% endif %}
+  {{ error_summary(error, titles=titles) }}
+  {% if not systems %}<p class="empty">Kein Server mit diesem Produkt und dieser Umgebung steht zur Wahl.</p>{% endif %}
+  <form method="post" action="{{ prefix }}/sccm-scan{% if query %}?{{ query }}{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+    <fieldset id="field-system" class="choices"{{ invalid(error, "system") }}>
+      <legend>Server <span class="muted">– {% if kb %}an denen der Patch fehlt oder nicht gefunden wurde{% else %}Windows-Server mit einer Meldung{% endif %}; höchstens {{ max_servers }} je Start</span></legend>
+      {{ field_error(error, "system") }}
+      <div class="choice-search" data-choice-search hidden>
+        <label for="system-search">Server suchen</label>
+        <input type="search" id="system-search" autocomplete="off" spellcheck="false" aria-describedby="system-search-status">
+        <p id="system-search-status" class="muted small" role="status" data-choice-status></p>
+      </div>
+      {% for system in systems %}
+      <label class="choice"><input type="checkbox" name="system" value="{{ system.id }}"{% if system.id|string in chosen %} checked{% endif %}> {{ system.name }}{% if server_products.get(system.id) or states.get(system.id) %} <span class="muted small">{{ server_products.get(system.id, "") }}{% if server_products.get(system.id) and states.get(system.id) %} · {% endif %}{{ states.get(system.id, "") }}</span>{% endif %}</label>
+      {% endfor %}
+      {% if kb %}<p class="muted small">„Nicht gefunden“ ist nicht „fehlt“: Der Client nennt den Patch an diesem Server gar nicht. Ein neuer Scan kann das ändern, muss es aber nicht (ersetzte oder nicht zutreffende Patches bleiben ungenannt). Vorgewählt sind deshalb nur die Server, an denen er fehlt.</p>{% endif %}
+    </fieldset>
+    <label for="field-account"><span>Konto<span class="hint">Braucht lokale Administratorrechte auf dem Server. Als <span class="mono">DOMÄNE\benutzer</span> oder <span class="mono">benutzer@domäne</span>; ein lokales Konto des Servers als <span class="mono">SERVERNAME\benutzer</span>.</span>{{ field_error(error, "account") }}</span>
+      <input type="text" id="field-account" name="account" value="{{ account }}" maxlength="200" required autocomplete="off" spellcheck="false"{{ invalid(error, "account") }}>
+    </label>
+    <label for="field-password"><span>Passwort dieses Kontos{{ field_error(error, "password") }}</span>
+      <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
+    </label>
+    <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen Auftrag und speichert das Passwort nicht. Es meldet sich per WinRM am Server an; der Start erfolgt sofort, ein Installationsfenster gilt hier nicht. Mehrere Server kommen nacheinander an die Reihe; weist ein Server die Anmeldung ab, starten die übrigen nicht. {% if requery %}Der Client braucht für Scan und Bewertung einige Minuten: Das Portal fragt jeden Server {{ wait_minutes }} Minuten nach dem Anstoßen voll neu ab, erst danach zeigt die Patch-Suche den neuen Stand.{% else %}Das Portal fragt Server nicht selbst ab: Den neuen Stand zeigt die Patch-Suche nach der nächsten Meldung des Servers.{% endif %}</p>
+    </div>
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{{ bar_text("Auf den gewählten Servern neu abfragen", "Neu abfragen") }}</button>
+      {% if systems_link %}<a class="button" href="{{ systems_prefix }}/patch-search{% if kb %}?q={{ kb|urlencode }}{% endif %}">Abbrechen</a>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+</section>
+<script src="{{ prefix }}/static/choices.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_combo.html" import combo %}
+{% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{#- Seit 3.37.0: Client-Netz anlegen oder bearbeiten. Ein Netz, für das Freischaltungen gelten,
+    dessen Bereich aber oft niemand kennt; es steht nur im Firewall-Management.
+    Sechs Felder: zweispaltig und mit Speichern-Leiste, aber ohne „Weitere Angaben“. -#}
+{% block title %}{% if error %}Fehler: {% endif %}{% if server %}{{ server.name }} bearbeiten{% else %}Client-Netz anlegen{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ cancel_url }}">← {% if server %}Zurück zum Client-Netz{% else %}Zurück{% endif %}</a></p>
+<section class="card form-wide">
+  <h1>{% if server %}Client-Netz bearbeiten{% else %}Client-Netz anlegen{% endif %}</h1>
+  <p class="page-lead muted small">Für Freischaltungen, die für ein ganzes Netz gelten, auch wenn sein Bereich noch unbekannt ist. Ein Client-Netz steht nur im Firewall-Management, nicht in Server / Systeme, und hat keine Inventarisierung.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="{{ form_action }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      <label for="field-name"><span>Name<span class="hint">frei, z. B. „Clients Standort Nord“</span>{{ field_error(error, "name") }}</span>
+        <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="253" required autofocus{{ invalid(error, "name") }}>
+      </label>
+      <label for="field-address"><span>IP oder Netz <span class="optional">(optional)</span><span class="hint">leer lassen, solange der Bereich unbekannt ist</span>{{ field_error(error, "address") }}</span>
+        <input type="text" id="field-address" name="address" value="{{ values.address }}" maxlength="64" class="mono" placeholder="z. B. 10.20.0.0/16" autocomplete="off" spellcheck="false"{{ invalid(error, "address") }}>
+      </label>
+      {{ combo("net_type", "Art des Netzes", values.net_type, lists.get("net_type", []), "z. B. VPN", form_error=error) }}
+      {{ combo("owner", "Verantwortlich", values.owner, lists.get("owner", []), "Team, Dienstleister oder Ansprechpartner", form_error=error) }}
+      {{ combo("tenants", "Mandant", values.tenants, lists.get("tenants", []), "z. B. Mandant A, Mandant B", "mehrere mit Komma trennen", multi=True, form_error=error) }}
+      <label for="field-description" class="form-full"><span>Notizen <span class="optional">(optional)</span><span class="hint">z. B. wo der Bereich zu erfragen ist</span>{{ field_error(error, "description") }}</span>
+        <textarea id="field-description" name="description" rows="4" maxlength="20000" data-refs{{ invalid(error, "description") }}>{{ values.description }}</textarea>
+      </label>
+      {{ ref_help() }}
+    </div>
+    {{ ref_script() }}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{% if server %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ cancel_url }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

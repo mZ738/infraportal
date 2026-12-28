@@ -1,0 +1,9 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Lizenzen und Zugänge{% endblock %}
+{% block title %}Übersicht{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/licenses"{% if request.url.path.startswith(prefix ~ "/licenses") %} aria-current="page"{% endif %}>Lizenzen</a>
+      <a class="button" href="{{ prefix }}/pools"{% if request.url.path.startswith(prefix ~ "/pools") %} aria-current="page"{% endif %}>Pools</a>
+      <a class="button" href="{{ prefix }}/credentials"{% if request.url.path.startswith(prefix ~ "/credentials") %} aria-current="page"{% endif %}>Zugänge</a>
+      <a class="button" href="{{ prefix }}/fetches"{% if request.url.path.startswith(prefix ~ "/fetches") %} aria-current="page"{% endif %}>Abrufe</a>
+{% endblock %}

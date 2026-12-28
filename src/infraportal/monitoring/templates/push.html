@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_bell.html" import bell with context %}
+{% block title %}Gemeldete Prüfungen{% endblock %}
+{% block head_extra %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Gemeldete Prüfungen <span class="muted">({{ rows|length }})</span></h1>
+<p class="muted">Skripte melden hier per API den Stand eigener Prüfungen, etwa ob ein geplanter Lauf erfolgreich war (<code>POST /api/v1/monitoring/checks</code>, Beschreibung unter <a href="/api">API</a>). Angelegt wird eine Prüfung mit ihrer ersten Meldung. Veraltet ist sie, wenn die Meldung das Anderthalbfache des erwarteten Abstands ausbleibt; ohne eigenen Abstand gelten {{ default_minutes }} Minuten. Die Seite lädt jede Minute neu.</p>
+{% if rows %}
+<ul class="stats" aria-label="Gemeldete Prüfungen nach Stand">
+  <li class="{{ "bad" if counts.critical else "" }}"><strong>{{ counts.critical }}</strong> kritisch</li>
+  <li class="{{ "bad" if counts.stale else "" }}"><strong>{{ counts.stale }}</strong> veraltet</li>
+  <li class="{{ "warn" if counts.warning else "" }}"><strong>{{ counts.warning }}</strong> Warnung</li>
+  <li><strong>{{ counts.ok }}</strong> in Ordnung</li>
+</ul>
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Gemeldete Prüfungen mit letzter Meldung, Befunde zuerst</caption>
+  <thead><tr><th>Prüfung</th><th>Stand</th><th>Meldung</th><th>{{ TERM.one }}</th><th>Letzte Meldung</th><th class="hide-lt-1050">Seit</th><th class="hide-lt-1050">Abstand</th><th class="hide-lt-1050">Gemeldet von</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for check, state in rows %}
+    <tr>
+      <td data-label="Prüfung" class="break"><a href="{{ prefix }}/push/{{ check.id }}">{{ check.name }}</a>{{ bell("push", "pruefung", check.id, check.name) }}</td>
+      <td data-label="Stand"><div><span class="pill state-{{ state }}">{{ state_titles[state] }}</span>{% if state == "stale" %} <span class="muted small">zuletzt {{ state_titles[check.status] }}</span>{% endif %}</div></td>
+      <td data-label="Meldung" class="break">{{ check.message or "—" }}</td>
+      <td data-label="{{ TERM.one }}">{{ check.team or "fehlt" }}</td>
+      <td data-label="Letzte Meldung">{{ check.reported_at|localdt }}</td>
+      <td data-label="Seit" class="hide-lt-1050">{{ check.status_since|localdt }}</td>
+      <td data-label="Abstand" class="hide-lt-1050">{{ check.expected_minutes(default_minutes) }} min{% if not check.interval_minutes %} <span class="muted small">(Vorgabe)</span>{% endif %}</td>
+      <td data-label="Gemeldet von" class="hide-lt-1050">{{ check.collector }}</td>
+      {% if can_write %}<td data-label="Aktion"><form method="post" action="{{ prefix }}/push/{{ check.id }}/delete" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button danger" aria-label="Gemeldete Prüfung {{ check.name }} löschen">Löschen</button></form></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">Löschen entfernt die Prüfung samt Alarm. Meldet das Skript sie weiter, entsteht sie mit der nächsten Meldung neu; also erst das Skript ändern.</p>
+{% else %}
+<section class="empty"><p>Noch keine gemeldete Prüfung. Die erste entsteht, sobald ein Skript an <code>/api/v1/monitoring/checks</code> meldet.</p></section>
+{% endif %}
+{% endblock %}

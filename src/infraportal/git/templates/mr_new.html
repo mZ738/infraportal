@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% import "_git.html" as gx with context %}
+{% block title %}Neuer Merge Request · {{ repo.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "mrs") }}
+  <h2>Neuer Merge Request</h2>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if not has_main %}
+  <p class="empty">Es gibt noch keinen Branch <span class="mono">main</span>, in den sich etwas übernehmen ließe.</p>
+  {% elif not branches %}
+  <p class="empty">Es gibt außer <span class="mono">main</span> keinen Branch. Branches entstehen per git, z. B. <span class="mono">git switch -c mein-branch</span> und <span class="mono">git push -u origin mein-branch</span>.</p>
+  {% else %}
+  <form method="post" action="{{ repo_href(repo, "merge_requests/new") }}" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-mr-source">Branch
+      <span class="hint">Wird nach <span class="mono">main</span> übernommen</span>
+      <select id="field-mr-source" name="source" required>
+        {% if not values.source %}<option value="">Bitte wählen</option>{% endif %}
+        {% for name in branches %}<option value="{{ name }}"{% if name == values.source %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if apart %}<p class="muted small">{{ apart[0] }} {{ "Stand" if apart[0] == 1 else "Stände" }} vor, {{ apart[1] }} hinter <span class="mono">main</span>.{% if apart[0] %} <a href="{{ repo_href(repo, "compare") }}?a=main&amp;b={{ values.source|urlencode }}">Mit main vergleichen</a>{% endif %}</p>{% endif %}
+    <label for="field-mr-title">Titel
+      <input type="text" id="field-mr-title" name="title" value="{{ values.title }}" maxlength="{{ max_title }}" required autocomplete="off">
+    </label>
+    <label for="field-mr-description"><span>Beschreibung <span class="optional">(optional)</span></span>
+      <span class="hint">Was sich ändert und warum; Markdown geht</span>
+      <textarea id="field-mr-description" name="description" rows="8" maxlength="{{ max_text }}" data-refs>
+{{ values.description }}</textarea>
+    </label>
+    {{ ref_help() }}
+    <div class="actions">
+      <button type="submit" class="button primary">Anlegen</button>
+      <a class="button" href="{{ repo_href(repo, "merge_requests") }}">Abbrechen</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{{ ref_script() }}
+{% endblock %}

@@ -1,0 +1,76 @@
+{# Fehler am Feld (seit 1.24.0, Muster des GOV.UK Design Systems). "error" ist ein Text oder eine
+   Ausnahme mit Feldfehlern (fielderrors.FormError). Eingabefelder tragen die id prefix ~ name. #}
+
+{# Oben im Formular: Übersicht mit Sprunglinks; ein Fehler ohne Feld als Meldung. #}
+{% macro error_summary(error, prefix="field-", titles={}) -%}
+{%- set errors = field_errors(error) -%}
+{%- if errors -%}
+<div class="error-summary" role="alert" aria-labelledby="error-summary-title">
+  <h2 id="error-summary-title">Bitte korrigieren</h2>
+  <ul>
+    {%- for name, message in errors.items() %}
+    <li><a href="#{{ prefix }}{{ name }}">{% if titles.get(name) %}{{ titles[name] }}: {% endif %}{{ message }}</a></li>
+    {%- endfor %}
+  </ul>
+</div>
+{%- elif error -%}
+<p class="flash error" role="alert">{{ error }}</p>
+{%- endif -%}
+{%- endmacro %}
+
+{# Meldung unter dem Feldnamen. #}
+{% macro field_error(error, name, prefix="field-") -%}
+{%- set message = field_errors(error).get(name) -%}
+{%- if message %}<span class="field-error" id="{{ prefix }}{{ name }}-error"><span class="visually-hidden">Fehler: </span>{{ message }}</span>{% endif -%}
+{%- endmacro %}
+
+{# Attribute für das Eingabefeld: aria-invalid und Verweis auf die Meldung. describedby nennt
+   Kennungen, die das Feld immer beschreiben; sie stehen im selben Attribut vor der Meldung. #}
+{% macro invalid(error, name, prefix="field-", describedby="") -%}
+{%- if field_errors(error).get(name) %} aria-invalid="true" aria-describedby="{{ (describedby ~ " ") if describedby }}{{ prefix }}{{ name }}-error"{% elif describedby %} aria-describedby="{{ describedby }}"{% endif -%}
+{%- endmacro %}
+
+{# Datumsfeld (seit 3.41.1): Text mit festem TT.MM.JJJJ statt type="date", dessen Anzeige der
+   Browsersprache folgt. Der Server nimmt auch JJJJ-MM-TT an (infraportal.dates). #}
+{% macro day_input(id, name, value, error=None, prefix="field-", readonly=False, required=False) -%}
+<input type="text" id="{{ id }}" name="{{ name }}" value="{{ value }}" placeholder="TT.MM.JJJJ" inputmode="numeric" maxlength="10" autocomplete="off" pattern="\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}" title="Datum als TT.MM.JJJJ"{% if readonly %} readonly{% endif %}{% if required %} required{% endif %}{{ invalid(error, name, prefix) }}>
+{%- endmacro %}
+
+{# Knopftext einer Speichern-Leiste mit Kurzform (base.css, .bar-label/.bar-short): Bis 720 px
+   zeigt der Knopf "short"; "full" bleibt dort der zugängliche Name und steht darüber sichtbar. #}
+{% macro bar_text(full, short) -%}
+<span class="bar-label">{{ full }}</span><span class="bar-short" aria-hidden="true">{{ short }}</span>
+{%- endmacro %}
+
+{# Lange Formulare.
+   Stile in base.css: .form-grid, details.form-more, .form-bar.
+
+   Die Vorlage nennt ihre Felder an EINER Stelle in zwei Listen und rendert sie über ein Makro
+   cell(name):
+
+     {% set form_top = ["title", "team", …] %}      oben, immer sichtbar
+     {% set form_rare = ["start_on", "tenants"] %}  unter „Weitere Angaben“
+     …
+     <div class="form-grid">{% for name in form_top %}{{ cell(name) }}{% endfor %}</div>
+     {% call form_more(more_open(error, values, form_rare, filled, groups)) %}
+     {% for name in form_rare %}{{ cell(name) }}{% endfor %}
+     {% endcall %}
+     <div class="actions form-bar">…Speichern…</div>
+
+   Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. more_open
+   (infraportal.fielderrors) öffnet den Bereich, sobald eines seiner Felder einen Wert trägt oder
+   einen Fehler meldet.
+
+   Eine Zelle von .form-grid ist ein <label> oder <div class="field">, und das Eingabefeld ist ihr
+   LETZTES Element: Hinweis und Fehlermeldung stehen im Feldnamen darüber. Nur so stehen die
+   Felder einer Zeile auf gleicher Höhe (die Zellen richten sich am unteren Rand aus). Was über
+   die ganze Breite geht (textarea, Zeilen aus mehreren Feldern), trägt form-full; fieldset, p
+   und details tun das von selbst. #}
+{% macro form_more(open=false, label="Weitere Angaben", id="weitere-angaben") -%}
+<details class="form-more" id="{{ id }}"{% if open %} open{% endif %}>
+  <summary>{{ label }}</summary>
+  <div class="form-grid">
+{{ caller() }}
+  </div>
+</details>
+{%- endmacro %}

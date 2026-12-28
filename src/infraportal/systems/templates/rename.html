@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Umbenennen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Server umbenennen</h1>
+  <p><strong>{{ system.name }}</strong></p>
+  <p>Der Name ist der vollständige Name (FQDN). Ein Kurzname wird über das DNS ergänzt. Der Name gilt auch im Firewall-Management. Gibt es den neuen Namen schon als Server, werden beide zu einem.</p>
+  {{ error_summary(error, titles={"name": "Neuer Name"}) }}
+  <form method="post" action="{{ prefix }}/systems/{{ system.id }}/rename" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-name">Neuer Name</label>
+    {{ field_error(error, "name") }}
+    <input type="text" id="field-name" name="name" value="{{ value }}" maxlength="253" required autocomplete="off" spellcheck="false" placeholder="server01.example.org"{{ invalid(error, "name") }}>
+    <div class="actions">
+      <button type="submit" class="button">Umbenennen</button>
+      <a class="button" href="{{ prefix }}/systems/{{ system.id }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

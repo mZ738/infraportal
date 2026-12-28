@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% block title %}{{ host.name }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% import "_finding.html" as fx with context %}
+{% block content %}
+<h1>{{ host.name }} <span class="muted">({{ open_findings|length }} offen)</span></h1>
+<dl class="details">
+  <dt>Adresse</dt><dd class="mono">{{ host.ip or "—" }}</dd>
+  <dt>Betriebssystem</dt><dd>{{ host.os or "—" }}</dd>
+  <dt>Im Portal</dt><dd>{% if host.system_id %}{% if systems_link %}<a href="{{ systems_prefix }}/systems/{{ host.system_id }}">Server öffnen</a>{% else %}zugeordnet{% endif %} <span class="muted small">({{ host.match_title }})</span>{% else %}{{ host.match_title or "nicht zugeordnet" }}{% endif %}</dd>
+</dl>
+<section class="card">
+  <h2>Offene Funde</h2>
+  {% if open_findings %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Offene Funde auf {{ host.name }}</caption>
+    <thead><tr><th>Schwachstelle</th><th>Schweregrad</th><th>Behebung</th><th class="hide-lt-1050">Erste Sichtung</th><th>Frist</th></tr></thead>
+    <tbody>
+    {% for f in open_findings %}
+      <tr>
+        <td data-label="Schwachstelle"><div><a href="{{ prefix }}/plugins/{{ f.plugin_id }}">{{ f.plugin_name }}</a>{% if f.port %} <span class="muted small">{{ f.protocol }}/{{ f.port }}</span>{% endif %}{{ fx.output(f) }}</div></td>
+        <td data-label="Schweregrad"><div>{{ fx.severity(f.severity) }}{{ fx.marks(f) }}</div></td>
+        <td data-label="Behebung">{{ "automatisch" if f.automatic else "manuell" }}</td>
+        <td data-label="Erste Sichtung" class="hide-lt-1050">{% if f.first_seen %}{{ f.first_seen|day }}{% else %}—{% endif %}</td>
+        <td data-label="Frist"><div>{{ fx.due(f, now) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine offenen Funde.</p>{% endif %}
+</section>
+{% if fixed_findings %}
+<details class="card fold" data-fold="vuln-host-fixed">
+  <summary><h2>Behoben <span class="muted">({{ fixed_findings|length }})</span></h2></summary>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Behobene Funde auf {{ host.name }}</caption>
+    <thead><tr><th>Schwachstelle</th><th>Schweregrad</th><th>Behebung</th><th>Behoben am</th></tr></thead>
+    <tbody>
+    {% for f in fixed_findings %}
+      <tr>
+        <td data-label="Schwachstelle"><a href="{{ prefix }}/plugins/{{ f.plugin_id }}">{{ f.plugin_name }}</a></td>
+        <td data-label="Schweregrad"><div>{{ fx.severity(f.severity) }}</div></td>
+        <td data-label="Behebung">{{ "automatisch" if f.automatic else "manuell" }}</td>
+        <td data-label="Behoben am"><div>{{ fx.due(f, now) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+<script src="/-/static/fold.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endif %}
+{{ task_backlinks_section("vulnerabilities/hosts", host.id) }}
+{% endblock %}

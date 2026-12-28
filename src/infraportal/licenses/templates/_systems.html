@@ -1,0 +1,13 @@
+{% from "_form.html" import field_error, invalid %}
+{#- Server/Systeme aus dem Inventar, mehrere mit Komma. Wie das Auswahlfeld _combo.html (combobox.js
+    braucht das Feld in div.combo), aber mit „(optional)“ hinter der Überschrift wie die übrigen
+    Felder des Formulars. -#}
+{% macro systems_field(values, choices, error, hint) -%}
+<div class="field systems-field">
+  <label for="field-systems"><span>Server/Systeme <span class="optional">(optional)</span><span class="hint">{{ hint }}</span>{{ field_error(error, "systems") }}</span></label>
+  <div class="combo">
+    <input type="text" id="field-systems" name="systems" value="{{ values.systems }}" maxlength="4000" list="systems-suggestions" autocomplete="off" placeholder="Namen aus „Server / Systeme“" data-multi{{ invalid(error, "systems") }}>
+    <datalist id="systems-suggestions">{% for option in choices %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+  </div>
+</div>
+{%- endmacro %}

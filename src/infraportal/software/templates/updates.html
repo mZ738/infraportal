@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Verfügbare Updates{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% block content %}
+<h1>Verfügbare Updates <span class="muted">({{ total }} auf {{ systems }} Server{{ 'n' if systems != 1 else '' }})</span></h1>
+<p class="muted">Installiert ist eine ältere Version als die höchste im Ordner des Produkts. Grundlage ist die letzte Inventarisierung des Servers.</p>
+{% if updates %}
+<div class="toolbar"><a class="button" href="{{ prefix }}/updates.csv">CSV exportieren</a></div>
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Verfügbare Updates</caption>
+  <thead><tr><th>Server</th><th>Produkt</th><th>Installiert</th><th>Verfügbar</th><th class="hide-lt-1050">Datei</th></tr></thead>
+  <tbody>
+  {% for u in updates %}
+    <tr>
+      <td data-label="Server">{% if systems_link %}<a class="cross-link" href="{{ systems_prefix }}/systems/{{ u.system_id }}">{{ u.system }}</a>{% else %}{{ u.system }}{% endif %}</td>
+      <td data-label="Produkt"><a href="{{ prefix }}/products/{{ u.product_id }}">{{ u.product }}</a><br><span class="muted small">{{ u.installed_name }}</span></td>
+      <td data-label="Installiert">{{ u.installed }}</td>
+      <td data-label="Verfügbar">{{ u.available }}</td>
+      <td data-label="Datei" class="hide-lt-1050 mono">{{ u.file_name }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.pages > 1 %}<p class="muted small">{{ range_text(page, "Updates") }}</p>{% endif %}
+{{ pager(page, page_url, "Seiten der Updates", prefix ~ "/updates") }}
+{% else %}
+<section class="card"><p>Keine Updates verfügbar.</p></section>
+{% endif %}
+{% if unassigned %}
+<section class="card">
+  <h2>Ohne Zuordnung</h2>
+  <p class="muted">Für diese Produkte zeigt das Portal noch keine Updates, weil die Zuordnung zur installierten Software nicht bestätigt ist:</p>
+  <ul>{% for p in unassigned %}<li><a href="{{ prefix }}/products/{{ p.id }}#zuordnung">{{ p.name }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Kalender-Abo{% endblock %}
+{% block content %}
+<p><a href="{{ back }}">← Zurück zum Kalender</a></p>
+<section class="card">
+  <h1>Kalender-Abo: {{ title }}</h1>
+  <p>Der Link ist erzeugt. Er wird <strong>nur jetzt</strong> angezeigt; gespeichert ist nur ein Prüfwert. Geht er verloren, einfach einen neuen erzeugen.</p>
+  <div class="field">
+    <label for="feed-url">Abo-Link</label>
+    <input id="feed-url" class="mono" type="text" value="{{ url }}" readonly data-permalink>
+    <button type="button" class="button" data-copy="feed-url" hidden>Link kopieren</button>
+  </div>
+  {% if links %}
+  <h2>Mehrere Kalender aus einem Link</h2>
+  <p>Derselbe Link nimmt einen Zusatz an und lässt sich so mehrfach abonnieren: je Thema ein eigener Kalender im Kalenderprogramm, jeder mit eigenem Namen und eigener Farbe. Alle Links gehören zu diesem einen Abo; ein neuer Link oder „Abo beenden“ gilt für alle zusammen.</p>
+  <div class="stack">
+  {% for link in links %}
+  <div class="field">
+    <label for="feed-url-{{ link.key }}">{{ link.label }}</label>
+    <input id="feed-url-{{ link.key }}" class="mono" type="text" value="{{ link.url }}" readonly data-permalink>
+    <button type="button" class="button" data-copy="feed-url-{{ link.key }}" hidden>Link kopieren</button>
+  </div>
+  {% endfor %}
+  </div>
+  <p class="muted small">Der Zusatz lässt sich auch von Hand anhängen: <span class="mono">?nur=</span> mit einer oder mehreren Quellen (mit Komma), <span class="mono">?aus=</span> für alles außer diesen, <span class="mono">team=</span> für ein {{ TERM.one }}. Ein Filter engt nur ein; was du im Portal nicht siehst, steht auch damit nicht im Kalender.</p>
+  {% endif %}
+  {% if plain_http %}<p class="flash warning">Das Portal läuft hier ohne HTTPS: Der Link würde unverschlüsselt übertragen. Für den Betrieb <span class="mono">BASE_URL</span> mit https setzen.</p>{% endif %}
+  <h2>Einrichten</h2>
+  <ul>
+    <li><strong>Outlook (neu und Web):</strong> Kalender → Kalender hinzufügen → Aus dem Internet abonnieren → Link einfügen.</li>
+    <li><strong>Outlook (klassisch):</strong> Kalender öffnen → Kalender hinzufügen → Aus dem Internet → Link einfügen.</li>
+    <li><strong>Thunderbird:</strong> Neuer Kalender → Im Netzwerk → Link einfügen, Format ICS.</li>
+    <li><strong>iPhone, Android:</strong> Kalender-App → Abonnement hinzufügen, oder über das Outlook-Konto.</li>
+  </ul>
+  <p class="muted small">Jedes Programm lädt das Abo selbst neu, meist alle paar Stunden. Ein neuer Eintrag erscheint deshalb nicht sofort. In Outlook steht der Link zum Eintrag im Text des Termins („Im Portal öffnen“). Der Link zeigt immer genau das, was du im Portal siehst; wird dein Konto gesperrt oder verlierst du den Zugang zur Anwendung, liefert er nichts mehr.</p>
+</section>
+<script src="/-/static/permalink.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

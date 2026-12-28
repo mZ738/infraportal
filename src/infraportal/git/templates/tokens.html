@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_create.html" import create_fold %}
+{% block title %}Meine Token{% endblock %}
+{% block content %}
+{% if new_token %}
+<section class="card git-new-token" role="status">
+  <h1>Dein neues Token</h1>
+  <p>Kopiere es jetzt. Das Portal speichert nur eine Prüfsumme und kann es später nicht mehr anzeigen.</p>
+  <p><label for="field-new-token" class="visually-hidden">Neues Token</label>
+    <input type="text" id="field-new-token" class="mono git-token" value="{{ new_token }}" readonly autocomplete="off" spellcheck="false"></p>
+  <p class="muted small">git fragt beim Klonen nach Benutzername und Passwort: Benutzername ist <span class="mono">{{ username }}</span>, als Passwort trägst du das Token ein.</p>
+</section>
+{% endif %}
+<section class="card">
+  <h{{ 2 if new_token else 1 }}>Meine Token</h{{ 2 if new_token else 1 }}>
+  <p class="muted">Mit einem Token meldet sich git am Portal an, statt mit deinem Passwort. Ein Token gilt für alle Repositories, die du im Portal siehst, und kann nie mehr als du selbst. Adresse zum Klonen: <span class="mono">{{ example }}</span></p>
+  {#- „Token anlegen“ ist ein Knopf über der Liste und klappt
+      dort auf (_create.html); offen, solange es kein Token gibt oder die Eingabe abgewiesen wurde.
+      Vorher ein Kasten darunter. -#}
+  {% call create_fold("Token anlegen", open=not tokens or request.query_params.get("msg", "") in ("token-bad", "token-many"), id="token-neu") %}
+  <form method="post" action="{{ prefix }}/tokens/new" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-token-name">Name
+      <span class="hint">Wofür du es brauchst, z. B. der Rechner, auf dem es liegt</span>
+      <input type="text" id="field-token-name" name="name" maxlength="60" required autocomplete="off">
+    </label>
+    <label for="field-token-days">Gültig für
+      <span class="hint">„Läuft nicht ab“ nur für Aufträge, die unbeaufsichtigt laufen: Ein verlorenes Token gilt, bis du es widerrufst</span>
+      <select id="field-token-days" name="days">
+        {% for days in token_days %}<option value="{{ days }}"{% if days == 90 %} selected{% endif %}>{{ days }} Tage</option>
+        {% endfor %}<option value="0">läuft nicht ab</option>
+      </select>
+    </label>
+    {% if can_write %}
+    <label class="checkbox" for="field-token-write"><input type="checkbox" id="field-token-write" name="write" value="1"> Darf auch pushen (schreiben)</label>
+    {% else %}
+    <p class="muted small">Dein Konto darf in dieser Anwendung nur lesen; das Token kann klonen, aber nicht pushen.</p>
+    {% endif %}
+    <div class="actions"><button type="submit" class="button primary">Token anlegen</button></div>
+  </form>
+  {% endcall %}
+  {% if tokens %}
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="visually-hidden">Meine Token</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Endet auf</th><th scope="col">Darf</th><th scope="col">Angelegt</th><th scope="col">Gültig bis</th><th scope="col">Zuletzt benutzt</th><th scope="col">Zustand</th></tr></thead>
+      <tbody>
+        {% for token in tokens %}
+        <tr>
+          <th scope="row">{{ token.name }}</th>
+          <td class="mono">…{{ token.hint }}</td>
+          <td>{{ "lesen und schreiben" if token.can_write else "lesen" }}</td>
+          <td>{{ token.created_at|localdt }}</td>
+          <td>{% if token.expires_at %}{{ token.expires_at|localdt }}{% else %}läuft nicht ab{% endif %}</td>
+          <td>{% if token.last_used_at %}{{ token.last_used_at|localdt }}{% else %}<span class="muted">nie</span>{% endif %}</td>
+          <td>
+            {% if token.revoked_at %}<span class="pill git-off">widerrufen</span>
+            {% elif token.expired(now) %}<span class="pill git-off">abgelaufen</span>
+            {% else %}
+            <form method="post" action="{{ prefix }}/tokens/{{ token.id }}/revoke" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="button danger small" aria-label="Token {{ token.name }} widerrufen">Widerrufen</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Du hast noch kein Token.</p>
+  {% endif %}
+</section>
+{% endblock %}

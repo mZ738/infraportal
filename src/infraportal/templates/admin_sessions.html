@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager, range_text %}
+{% block title %}Sitzungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+  <h2>Offene Sitzungen</h2>
+  <p class="muted small">{{ page.total }} Sitzung{{ '' if page.total == 1 else 'en' }} von {{ session_users }} Benutzer{{ '' if session_users == 1 else 'n' }}, die zuletzt aktive zuerst. „Zuletzt aktiv“ ist auf die Minute genau. Beenden meldet den Benutzer auf diesem Gerät ab; die eigene Sitzung lässt sich hier nicht beenden.</p>
+  {% if page.pages > 1 %}<p class="muted small">{{ range_text(page, "Sitzungen") }}</p>{% endif %}
+  {% set show_user = true %}
+  {% set end_action = "/admin/sessions/end" %}
+  {% include "_sessions_table.html" %}
+  {{ pager(page, page_url, "Seiten der Sitzungen") }}
+</section>
+</div>
+</div>
+{% endblock %}

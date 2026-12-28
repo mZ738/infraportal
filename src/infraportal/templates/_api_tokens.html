@@ -1,0 +1,111 @@
+{#- Reiter „Tokens“ der Seite API (seit 4.0.0, nur für Admins): API-Tokens je Client. Der Wert
+    eines Tokens steht nur in `revealed`, also nach „Anlegen“ und „Anzeigen“. -#}
+<h2 class="endpoints-title">Tokens</h2>
+{% if revealed %}
+{%- set shown, shown_value, shown_new = revealed -%}
+<section class="card token-shown" role="status">
+  <h3>{% if shown_new %}Neues Token für {{ shown.client }}{% else %}Token von {{ shown.client }}{% endif %}</h3>
+  <p><label for="field-token-value" class="visually-hidden">Token von {{ shown.client }}</label>
+    <input type="text" id="field-token-value" class="mono token-value" value="{{ shown_value }}" readonly autocomplete="off" spellcheck="false"></p>
+  <p class="muted small">Im Skript als Datei hinterlegen, die nur das Dienstkonto lesen darf. Die Anzeige steht im Änderungsprotokoll. Admins können das Token hier jederzeit wieder anzeigen.</p>
+</section>
+{% endif %}
+{% if token_view.inherited %}
+<p class="flash warning" role="status"><strong>Übernommen aus 3.x:</strong> Die Tokens „übernommen (…)“ sind die bisherigen <span class="mono">API_TOKEN</span> und <span class="mono">API_READ_TOKEN</span>. Sie gelten wie bisher für alle Anwendungen, damit kein Skript ausfällt, und laufen {{ token_legacy_days }} Tage nach dem Update ab. Bis dahin für jeden Client ein eigenes Token anlegen, im Skript eintragen und das übernommene löschen.</p>
+{% endif %}
+{% if token_view.expired %}
+<p class="flash error" role="status">Abgelaufene Tokens: {{ token_view.expired }}. Die API lehnt sie mit 401 ab.</p>
+{% endif %}
+{#- Seit 2026-12-23: „Token anlegen“ ist ein Knopf über der Liste, das Formular klappt dort
+    auf (<details class="create-fold">). Offen ist es ohne Token und nach einem Fehler. -#}
+{%- set form = token_form or {} %}
+<section class="card">
+  <details class="create-fold" id="token-anlegen"{% if error or not token_view.rows %} open{% endif %}>
+    <summary class="button primary">Token anlegen</summary>
+    <div class="create-fold-body">
+  {{ error_summary(error, "field-token-", {"client": "Client", "kind": "Art", "apps": "Anwendungen", "expires_days": "Ablauf"}) }}
+  <form method="post" action="/admin/api-tokens" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-token-client">Client
+      <span class="hint">Welches Skript oder System das Token benutzt, z. B. inventar-skript. Der Name steht im Änderungsprotokoll.</span>
+      {{ field_error(error, "client", "field-token-") }}
+      <input type="text" id="field-token-client" name="client" value="{{ form.get('client', '') }}" maxlength="{{ token_max_client }}" required autocomplete="off"{{ invalid(error, "client", "field-token-") }}>
+    </label>
+    <fieldset class="choices" id="field-token-kind"{{ invalid(error, "kind", "field-token-") }}>
+      <legend>Art</legend>
+      {{ field_error(error, "kind", "field-token-") }}
+      {% for kind, title in token_kinds.items() %}
+      <label class="checkbox" for="field-token-kind-{{ kind }}"><input type="radio" id="field-token-kind-{{ kind }}" name="kind" value="{{ kind }}"{% if form.get('kind', 'read') == kind %} checked{% endif %}> {{ title }}</label>
+      {% endfor %}
+      <span class="hint">„Nur schreiben“ reicht für Skripte, die melden (auch für die Prüfaufträge der Zulieferer); „nur lesen“ für Dashboards und Auswertungen.</span>
+    </fieldset>
+    <fieldset class="choices" id="field-token-apps"{{ invalid(error, "apps", "field-token-") }}>
+      <legend>Anwendungen</legend>
+      {{ field_error(error, "apps", "field-token-") }}
+      {% for scope, title in token_scopes.items() %}
+      <label class="checkbox" for="field-token-app-{{ scope }}"><input type="checkbox" id="field-token-app-{{ scope }}" name="app-{{ scope }}" value="1"{% if scope in form.get('apps', []) %} checked{% endif %}> {{ title }} <span class="muted mono small">{{ api_prefix }}/{% if scope == 'portal' %}overview, /suggestions{% else %}{{ scope }}{% endif %}</span></label>
+      {% endfor %}
+    </fieldset>
+    <label for="field-token-expires_days">Ablauf in Tagen
+      <span class="hint">Vorgabe {{ token_default_days }} Tage. Leer heißt: kein Ablauf.</span>
+      {{ field_error(error, "expires_days", "field-token-") }}
+      <input type="text" id="field-token-expires_days" name="expires_days" value="{{ form.get('expires_days', token_default_days) }}" inputmode="numeric" maxlength="5" autocomplete="off" class="token-days"{{ invalid(error, "expires_days", "field-token-") }}>
+    </label>
+    <div class="actions"><button type="submit" class="button primary">Token anlegen</button></div>
+  </form>
+    </div>
+  </details>
+  {% if token_view.rows %}
+  <div class="table-scroll" tabindex="0">
+  <table class="api tokens"><caption class="visually-hidden">API-Tokens je Client</caption>
+    <thead><tr><th scope="col">Client</th><th scope="col">Art</th><th scope="col">Anwendungen</th><th scope="col">Ablauf</th><th scope="col">Zuletzt benutzt</th><th scope="col">Angelegt</th><th scope="col">Aktionen</th></tr></thead>
+    <tbody>
+    {% for row in token_view.rows %}
+    {%- set token = row.token %}
+      <tr>
+        <th scope="row">{{ token.client }}{% if token.inherited %} <span class="tag warn">übernommen</span>{% endif %}</th>
+        <td>{{ token.kind_title }}</td>
+        <td>{{ row.apps|join(", ") }}</td>
+        <td>
+          {%- if row.state == token_states.off %}<span class="tag danger">gesperrt</span> <span class="muted small">{{ local_time(token.revoked_at) }}{% if token.revoked_by %} von {{ token.revoked_by|person }}{% endif %}</span>
+          {%- elif row.state == token_states.expired %}<span class="tag danger">abgelaufen</span> <span class="muted small">{{ local_time(token.expires_at) }}</span>
+          {%- elif row.state == token_states.expiring %}<span class="tag warn">läuft {% if row.days_left == 0 %}heute{% elif row.days_left == 1 %}in 1 Tag{% else %}in {{ row.days_left }} Tagen{% endif %} ab</span> <span class="muted small">{{ local_time(token.expires_at) }}</span>
+          {%- elif token.expires_at %}{{ local_time(token.expires_at) }}
+          {%- else %}<span class="muted">kein Ablauf</span>{% endif -%}
+        </td>
+        <td>{% if token.last_used_at %}{{ local_time(token.last_used_at) }}{% else %}<span class="muted">nie</span>{% endif %}</td>
+        <td>{{ local_time(token.created_at) }}<br><span class="muted small">{{ token.created_by|person }}</span></td>
+        <td class="token-actions">
+          <form method="post" action="/admin/api-tokens/{{ token.id }}/show" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="button small" aria-label="Token von {{ token.client }} anzeigen">Anzeigen</button>
+          </form>
+          {% if row.state != token_states.off %}
+          <details class="confirm-delete">
+            <summary>Sperren<span class="visually-hidden">: {{ token.client }}</span></summary>
+            <form method="post" action="/admin/api-tokens/{{ token.id }}/revoke" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label class="checkbox wrap"><input type="checkbox" name="confirm" value="1" required> Token von {{ token.client }} ab sofort sperren</label>
+              <button type="submit" class="button danger">Sperren</button>
+            </form>
+          </details>
+          {% endif %}
+          <details class="confirm-delete">
+            <summary>Löschen<span class="visually-hidden">: {{ token.client }}</span></summary>
+            <form method="post" action="/admin/api-tokens/{{ token.id }}/delete" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label class="checkbox wrap"><input type="checkbox" name="confirm" value="1" required> Token von {{ token.client }} endgültig löschen</label>
+              <button type="submit" class="button danger">Löschen</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">„Sperren“ lässt das Token stehen, die API lehnt es ab sofort ab (401, <span class="mono">token_revoked</span>). „Zuletzt benutzt“ wird höchstens alle fünf Minuten fortgeschrieben. {{ token_warn_days }} Tage vor dem Ablauf steht hier ein Hinweis; mit der Anwendung Monitoring kommt dazu der Alarm „ApiTokenLaeuftAb“.</p>
+  {% else %}
+  <p class="empty">Es gibt noch kein Token.</p>
+  {% endif %}
+</section>

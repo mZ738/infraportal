@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% block title %}{{ entry.name }}{% endblock %}
+{#- Der herausgelesene Text eines PDF: was Suche und Prüfung „Für Maschinen“ sehen. limit kürzt
+    für die Fassung der schmalen Bildschirme. -#}
+{% macro pdf_text_block(limit=0) -%}
+{#- Seit der Texterkennung für gescannte PDF (scan.py): sagt, wie viel des Textes erkannt und
+    nicht herausgelesen ist. -#}
+{% if pdf_scan and pdf_scan.scanned and pdf_text and pdf_text[0] %}
+{% if pdf_scan.recognized %}
+<p class="small doc-scan-note"><strong>Texterkennung:</strong> Der Text von {{ pdf_scan.recognized }} von {{ pdf_scan.pages }} {{ "Seite" if pdf_scan.pages == 1 else "Seiten" }} stammt aus der Texterkennung auf diesem Server. Die Erkennung macht Fehler: vor dem Verwenden mit dem PDF vergleichen.{% if pdf_scan.note %} Nicht erkannt: {{ pdf_scan.note }}.{% endif %}</p>
+{% else %}
+<p class="small doc-scan-note"><strong>Texterkennung:</strong> {{ pdf_scan.scanned }} von {{ pdf_scan.pages }} {{ "Seite" if pdf_scan.pages == 1 else "Seiten" }} gescannt und nicht erkannt: {{ pdf_scan.note }}.</p>
+{% endif %}
+{% endif %}
+{% if pdf_text is none %}
+<p class="muted">Noch nicht gelesen. Neue und geänderte Dokumente liest das Portal einmal in der Stunde.</p>
+{% elif pdf_text[1] %}
+<p class="muted">Kein Text zu gewinnen: {{ pdf_text[1] }}.</p>
+{% elif not pdf_text[0] %}
+<p class="muted">Dieses PDF enthält keinen Text.</p>
+{% elif limit and pdf_text[0]|length > limit %}
+<p class="doc-text">{{ pdf_text[0][:limit] }} …</p>
+<p class="muted small">Gekürzt. <a href="{{ doc_href(entry.rel) }}?ansicht=text">Den ganzen Text zeigen</a></p>
+{% else %}
+<p class="doc-text">{{ pdf_text[0] }}</p>
+{% endif %}
+{%- endmacro %}
+{% block content %}
+{#- Aufbau wie document.html: Kopf, darunter Reiter (dx.tabs).
+    Eine Datei ohne Dokument (Bild, Vorlage) hat keine Reiter. -#}
+<div class="docs-layout two">
+  {{ dx.sidebar() }}
+  <div class="docs-main">
+    <div class="card doc doc-head">
+      {{ dx.crumbs() }}
+      <h1>{{ entry.name }} {{ dx.kind(entry) }}</h1>
+      {% if doc and votes is defined %}<p class="doc-marks">{{ dx.marks() }}</p>{% endif %}
+      <p class="muted small">Zuletzt geändert {{ entry.modified|localdt }}{% if not doc %} · {{ dx.size(entry.size) }}{% endif %}</p>
+      <p class="actions"><a class="button primary" href="{{ doc_href(entry.rel, "raw") }}">{% if entry.is_image %}In voller Größe öffnen{% else %}Herunterladen{% endif %}</a></p>
+      {% if problem is defined and problem %}<p class="flash warning">{{ problem }}</p>{% endif %}
+      {{ dx.archived_note() }}
+    </div>
+    {% call dx.tabs() %}
+    <section class="card doc" aria-label="Inhalt der Datei">
+    {% if entry.is_image %}
+    <p><img class="preview" src="{{ doc_href(entry.rel, "raw") }}" alt="Vorschau von {{ entry.name }}"></p>
+    <h2 id="erkannter-text">Erkannter Text</h2>
+    {% if image_text and image_text.text %}
+    <pre class="ocr-text">{{ image_text.text }}</pre>
+    <p class="muted small">Erkannt am {{ image_text.recognized_at|localdt }}, auf diesem Server. Die Erkennung macht Fehler: vor dem Verwenden mit dem Bild vergleichen.</p>
+    {% elif image_text and image_text.problem %}
+    <p class="muted">{{ image_text.problem[:1]|upper }}{{ image_text.problem[1:] }} ({{ image_text.recognized_at|localdt }}).</p>
+    {% elif not ocr_ready %}
+    <p class="muted">Die Texterkennung ist auf diesem Server nicht eingerichtet.</p>
+    {% else %}
+    <p class="muted">Noch nicht gelesen. Neue Bilder liest das Portal einmal in der Stunde.</p>
+    {% endif %}
+    {% if can_write and (ocr_ready or (image_text and image_text.text)) %}
+    <div class="actions">
+      {% if image_text and image_text.text %}
+      <form method="post" action="{{ doc_href(entry.rel, "ocr-draft") }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button primary">Als Dokument übernehmen</button></form>
+      {% endif %}
+      {% if ocr_ready %}
+      <form method="post" action="{{ doc_href(entry.rel, "ocr") }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">{{ "Neu erkennen" if image_text else "Text jetzt erkennen" }}</button></form>
+      {% endif %}
+    </div>
+    {% if ocr_ready %}<p class="muted small">Texterkennung auf diesem Server: {{ ocr_way }}.</p>{% endif %}
+    {% if image_text and image_text.text %}<p class="muted small">„Als Dokument übernehmen“ legt neben dem Bild ein Dokument mit dem Bild und diesem Text an und öffnet es zum Bearbeiten.</p>{% endif %}
+    {% endif %}
+    {% elif pdf is defined and pdf %}
+    {#- PDF: der Betrachter des Browsers im Rahmen, der herausgelesene Text als
+        zweite Ansicht. Die Wahl steht in der Adresse (?ansicht=text) und braucht kein Skript.
+        Schmal (bis 720 px) zeigt die Ansicht „PDF“ statt des Rahmens den Text: Dort bettet
+        nicht jeder Browser ein PDF ein, und der Betrachter ist kaum bedienbar (style.css). -#}
+    <div class="toolbar doc-pdf-bar">
+      <span class="view-switch" role="group" aria-label="Ansicht">
+        <a class="button" href="{{ doc_href(entry.rel) }}"{% if pdf_show == "pdf" %} aria-current="page"{% endif %}>PDF</a>
+        <a class="button" href="{{ doc_href(entry.rel) }}?ansicht=text"{% if pdf_show == "text" %} aria-current="page"{% endif %}>Text</a>
+      </span>
+      <a class="button" href="{{ doc_href(entry.rel, "pdf") }}" target="_blank" rel="noopener">PDF in neuem Tab öffnen</a>
+    </div>
+    {% if pdf_show == "text" %}
+    <p class="muted small">Der herausgelesene Text: Ihn findet die Suche, und ihn bewertet die Prüfung „Für Maschinen“. Aufbau, Bilder und Seiten des PDF fehlen darin.</p>
+    {{ pdf_text_block() }}
+    {% else %}
+    <iframe class="doc-pdf-frame" src="{{ doc_href(entry.rel, "pdf") }}" title="PDF-Ansicht von {{ entry.name }}" loading="lazy"></iframe>
+    <p class="muted small doc-pdf-wide">Bleibt der Rahmen leer, zeigt dieser Browser kein PDF in der Seite: dann „PDF in neuem Tab öffnen“ oder die Ansicht „Text“.</p>
+    <div class="doc-pdf-narrow">
+      <p class="muted small">Auf schmalen Bildschirmen steht hier der herausgelesene Text; das PDF selbst öffnet der Knopf darüber.</p>
+      {{ pdf_text_block(narrow_chars) }}
+    </div>
+    {% endif %}
+    {% elif word is defined and word %}
+    <p class="muted small">Ansicht aus Word, nur lesend und vereinfacht: Schrift, Farben, Seitenränder, Kopf- und Fußzeilen fehlen. Bearbeitet wird die Datei in Word.{% if word.images_left_out %} {{ word.images_left_out }} {{ "Bild fehlt" if word.images_left_out == 1 else "Bilder fehlen" }} (Format oder Größe).{% endif %}</p>
+    <div class="md doc-word">{{ word.html }}</div>
+    {% elif word_problem is defined and word_problem %}
+    <p class="muted">Diese Word-Datei kann das Portal nicht anzeigen: {{ word_problem }}. Herunterladen und in Word öffnen.</p>
+    {% elif not entry.is_markdown %}
+    <p class="muted">Diese Datei zeigt das Portal nicht an. Bearbeitet wird sie wie bisher direkt auf der Freigabe.</p>
+    {% else %}
+    <p class="muted">Der Inhalt lässt sich nicht anzeigen; der Grund steht oben.</p>
+    {% endif %}
+    </section>
+    {% endcall %}
+  </div>
+</div>
+{% endblock %}

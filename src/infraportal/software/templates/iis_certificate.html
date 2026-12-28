@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Zertifikat ausrollen{% if held %}: {{ held.common_name or held.thumbprint }}{% endif %}{% endblock %}
+{% block content %}
+{% if back %}<p><a href="{{ back }}">← Zum Zertifikat</a></p>{% endif %}
+<section class="card narrow">
+  <h1>Zertifikat ausrollen</h1>
+  {% if not held %}
+  {{ error_summary(error, titles=titles) }}
+  <p class="empty">Für dieses Zertifikat liegt keine Datei mit privatem Schlüssel vor. Das Portal hält sie nach dem Hochladen höchstens 30 Minuten und nur im Arbeitsspeicher; ein Neustart des Portals verwirft sie.</p>
+  <div class="actions">
+    {% if upload_again %}<a class="button primary" href="{{ upload_again }}">Datei erneut hochladen</a>{% endif %}
+    {% if back %}<a class="button" href="{{ back }}">Zum Zertifikat</a>{% endif %}
+  </div>
+  {% else %}
+  <dl class="details">
+    <dt>Neues Zertifikat</dt><dd>{{ held.common_name or "ohne Namen" }} <span class="muted small">gültig bis {{ held.not_after|localdt }}</span></dd>
+    <dt>Fingerabdruck (SHA-1)</dt><dd class="mono break small">{{ held.thumbprint }}</dd>
+  </dl>
+  <p class="muted">Das Portal importiert die Datei auf jedem gewählten Server in den Computerspeicher „Eigene Zertifikate“ und stellt die gewählten IIS-Bindungen auf das neue Zertifikat um. Zur Wahl stehen HTTPS-Bindungen aus der letzten Abfrage der Server.</p>
+  {% if not old_choices %}
+  <p class="empty">Kein Windows-Server hat eine HTTPS-Bindung mit einem Zertifikat aus „Eigene Zertifikate“ gemeldet. Die Bindungen kommen aus der Abfrage der Server; IIS liest sie nur mit Administratorrechten. Steht auf der Seite des Servers „IIS (nicht lesbar)“, fehlen dem abfragenden Konto diese Rechte.</p>
+  {% else %}
+  <form method="get" action="{{ prefix }}/iis-certificate" class="toolbar" aria-label="Abzulösendes Zertifikat wählen">
+    {% for key, value in [("cert", held.fingerprint_sha256|replace(":", "")), ("certificate", certificate_id)] %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    <label for="filter-old">Löst ab</label>
+    <select id="filter-old" name="old"{{ invalid(error, "old") }}>
+      <option value="">bitte wählen</option>
+      {% for thumb, label, count in old_choices %}<option value="{{ thumb }}"{% if thumb == old %} selected{% endif %}>{{ label }} · {{ count }} {{ "Bindung" if count == 1 else "Bindungen" }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Bindungen zeigen</button>
+  </form>
+  {% endif %}
+  {{ error_summary(error, titles=titles) }}
+  {% if old and rows %}
+  <p class="muted small" role="status">{{ rows|length }} {{ "Bindung" if rows|length == 1 else "Bindungen" }} auf {{ servers }} {{ "Server" if servers == 1 else "Servern" }} tragen das abzulösende Zertifikat <span class="mono">{{ old }}</span>.</p>
+  <form method="post" action="{{ prefix }}/iis-certificate?{{ action_query }}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset id="field-binding" class="choices"{{ invalid(error, "binding") }}>
+      <legend>Bindungen <span class="muted">– höchstens {{ max_servers }} Server je Start</span></legend>
+      {{ field_error(error, "binding") }}
+      {% for row in rows %}
+      <label class="choice"><input type="checkbox" name="binding" value="{{ row.value }}"{% if row.value in chosen %} checked{% endif %}> {{ row.system.name }} <span class="muted small">Site „{{ row.binding.site }}“ · <span class="mono">{{ row.binding.binding }}</span>{% if row.binding.site_state and row.binding.site_state|lower != "started" %} · {{ row.binding.site_state }}{% endif %}</span></label>
+      {% endfor %}
+    </fieldset>
+    {#- Seit 4.2.0: Neustart der Sites nur auf Wunsch; die Vorgabe bleibt der Wechsel im laufenden Betrieb. -#}
+    <fieldset id="field-restart_sites" class="choices">
+      <legend>Neustart der Sites</legend>
+      <label class="choice"><input type="checkbox" name="restart_sites" value="1"{% if restart_sites %} checked{% endif %}> Sites danach neu starten <span class="muted small">jede Site, an der eine Bindung umgestellt wurde, einmal stoppen und starten. Offene Verbindungen brechen dabei kurz ab. Für das Zertifikat ist das nicht nötig: Es gilt auch ohne Neustart sofort für neue Verbindungen.</span></label>
+      <p class="muted small">Neu gestartet wird nur die Site, nicht der Anwendungspool und nicht der IIS-Dienst. Eine gestoppte Site bleibt gestoppt.</p>
+    </fieldset>
+    <fieldset id="field-remove_old" class="choices">
+      <legend>Altes Zertifikat</legend>
+      <label class="choice"><input type="checkbox" name="remove_old" value="1"{% if remove_old %} checked{% endif %}> Danach vom Server entfernen <span class="muted small">samt privatem Schlüssel; nur wenn alle gewählten Bindungen umgestellt sind und keine IIS-Bindung des Servers es mehr nutzt. Danach gibt es ohne die alte Datei keinen Rückweg.</span></label>
+      <p class="muted small">Ohne Haken bleibt es im Speicher des Servers; der Rückweg ist dann, die Bindung zurückzustellen.</p>
+    </fieldset>
+    <label for="field-account">Konto <span class="muted">– braucht lokale Administratorrechte auf dem Server</span></label>
+    <span class="muted small" id="field-account-hint">Als <span class="mono">DOMÄNE\benutzer</span> oder <span class="mono">benutzer@domäne</span>; ein lokales Konto des Servers als <span class="mono">SERVERNAME\benutzer</span>.</span>
+    {{ field_error(error, "account") }}
+    <input type="text" id="field-account" name="account" value="{{ account }}" maxlength="200" required autocomplete="off" spellcheck="false" aria-describedby="field-account-hint"{{ invalid(error, "account") }}>
+    <label for="field-password">Passwort dieses Kontos</label>
+    {{ field_error(error, "password") }}
+    <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
+    <p class="muted small">Das Portal nutzt Konto, Passwort und die Zertifikatsdatei nur für diesen Auftrag und speichert nichts davon. Es kopiert die Datei über die Freigabe <span class="mono">C$</span> nach <span class="mono">C:\Windows\Temp</span>, importiert sie per WinRM und löscht sie wieder; der Start erfolgt sofort, ein Installationsfenster gilt hier nicht. Mehrere Server kommen nacheinander an die Reihe; weist ein Server die Anmeldung ab, starten die übrigen nicht. Trägt eine Bindung inzwischen ein anderes Zertifikat, bleibt sie unverändert. Danach fragt das Portal den Server neu ab.</p>
+    <div class="actions">
+      <button type="submit" class="button primary" aria-describedby="restart-note">Importieren und Bindungen umstellen</button>
+      <span id="restart-note"><strong>Ohne den Haken „Sites danach neu starten“ wird keine Site neu gestartet.</strong> Die Bindung wechselt im laufenden Betrieb.</span>
+    </div>
+  </form>
+  {% elif old_choices %}
+  <p class="empty">{% if old %}Keine Bindung trägt dieses Zertifikat.{% else %}Bitte oben das Zertifikat wählen, das abgelöst wird.{% endif %}</p>
+  {% endif %}
+  <form method="post" action="{{ prefix }}/iis-certificate/discard?{{ query }}" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button">Nicht ausrollen, Datei verwerfen</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

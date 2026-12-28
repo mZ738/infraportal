@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Ergebnis{% endblock %}
+{% block content %}
+<h1>Ergebnis</h1>
+{% set count = outcome.done|length %}
+<p class="flash {{ "info" if count else "error" }}" role="status">{% if count %}{{ count }} von {{ total }} Alarmen {{ "ist" if count == 1 else "sind" }} {{ done_title }}{% if outcome.notes %}; die Ziele bekommen einen Hinweis{% endif %}. {% if outcome.failed|length == 1 %}Einer bleibt, wie er war{% else %}{{ outcome.failed|length }} bleiben, wie sie waren{% endif %}:{% else %}Kein Alarm ist {{ done_title }}.{% endif %}</p>
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Alarme, die unverändert geblieben sind</caption>
+  <thead><tr><th>Alarm</th><th>Server</th><th>Warum nicht</th></tr></thead>
+  <tbody>
+  {% for name, server, reason in outcome.failed %}
+    <tr><td data-label="Alarm">{{ name }}</td><td data-label="Server">{{ server or "—" }}</td><td data-label="Warum nicht">{{ reason }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><a class="button primary" href="{{ prefix }}{{ back }}">Zurück zu den Alarmen</a></p>
+{% endblock %}

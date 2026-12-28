@@ -1,0 +1,58 @@
+<!doctype html>
+{%- set bg = background_of(user) if user else "" -%}
+<html lang="de"{% if user and user.theme %} data-theme="{{ user.theme }}"{% endif %}{% if user and user.accent %} data-accent="{{ user.accent }}"{% endif %}{% if user and user.motion %} data-motion="{{ user.motion }}"{% endif %}{% if bg %} data-bg="{{ bg }}"{% if user.background == "bundled" %} data-bg-src="bundled"{% endif %}{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Start{% endblock %} · {{ portal_title }}</title>
+  <link rel="icon" href="{{ static }}/favicon.svg?v={{ asset_version }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ static }}/base.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ static }}/style.css?v={{ asset_version }}">
+  {#- Skripte nur nach der Anmeldung; ohne sie sendet das Portal eine Richtlinie ohne script-src. -#}
+  {#- Die Blöcke bar_scripts, portalbar und topbar ersetzt nur der Einrichtungs-Dialog
+      (account_setup.html, seit 4.10.0): Er steht ohne Portalleiste da. -#}
+  {% block bar_scripts %}
+  {% if user %}
+  <script src="{{ static }}/back.js?v={{ asset_version }}" defer></script>
+  <script src="{{ static }}/menus.js?v={{ asset_version }}" defer></script>
+  <script src="{{ static }}/news.js?v={{ asset_version }}" defer></script>
+  {% endif %}
+  {% endblock %}
+</head>
+<body{% if user and not user.can_write %} class="read-only"{% endif %}>
+  {% block portalbar %}{% if portal_nav %}{% include "_portalbar.html" %}{% endif %}{% endblock %}
+  {#- Kopfleiste: auf Unterseiten der Bereich, auf Start und ohne Anmeldung der Portalname. -#}
+  {%- set areas = {"admin": "Verwaltung", "audit": "Verwaltung", "suggestions": "Vorschlagslisten", "account": "Konto", "info": "Info", "about": "Hinweise", "api": "API", "news": "Neuigkeiten", "calendar": "Kalender", "requests": "Anfragen"} %}
+  {% block topbar %}
+  <header class="topbar">
+    <div class="topbar-start">
+      {#- Zurück-Knopf (seit 3.5.0). Seit 3.5.1 mit back.js zur vorher geöffneten Seite; die
+          Adresse hier (Startseite) gilt ohne Skript und ohne vorherige Seite im Portal. -#}
+      {% if request is defined and request.url.path != "/" and (user or request.url.path == "/about") %}<a class="button back" href="/" aria-label="Zurück zur Startseite">← Zurück</a>{% endif %}
+      <a class="brand" href="/">{% block area %}{{ areas.get(active, portal_title) if active is defined else portal_title }}{% endblock %}</a>
+    </div>
+  </header>
+  {% endblock %}
+  <main id="inhalt" tabindex="-1"{% block main_class %}{% endblock %}>
+    {% if flash %}
+    <p class="flash {{ flash[0] }}" role="status">{{ flash[1] }}</p>
+    {% endif %}
+    {#- Ergebnis der eigenen Anfrage auf ein Sachgebiet (web/team_requests.py): genau einmal,
+        auf der ersten Seite des Portals nach der Entscheidung. Der Aufruf merkt sie als gesehen. -#}
+    {% if user and team_notices is defined and team_notices %}
+    {% for note in team_notices() %}
+    {% if note.status == "approved" %}
+    <p class="flash success" role="status">Deine Anfrage ist genehmigt{% if note.decided_by %} (von {{ note.decided_by|person }}){% endif %}: Du gehörst jetzt zum {{ TERM.one }} <strong>{{ note.team }}</strong>.</p>
+    {% elif note.status == "rejected" %}
+    <p class="flash warning" role="status">Deine Anfrage für das {{ TERM.one }} <strong>{{ note.team }}</strong> wurde abgelehnt{% if note.decided_by %} (von {{ note.decided_by|person }}){% endif %}.{% if note.reason %} Grund: {{ note.reason }}.{% endif %} Unter <a href="/account#team">Konto → {{ TERM.one }}</a> kannst du erneut anfragen.</p>
+    {% else %}
+    <p class="flash warning" role="status">Deine Anfrage für das {{ TERM.one }} <strong>{{ note.team }}</strong> ist verfallen: Das {{ TERM.one }} gibt es nicht mehr. Unter <a href="/account#team">Konto → {{ TERM.one }}</a> kannst du ein anderes anfragen.</p>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block footer %}{% if user %}<footer class="portal-footer">{{ portal_title }} · Version {{ portal_version }}{% if portal_environment %} · Umgebung: {{ portal_environment }}{% endif %} · <a href="/info">Info</a> · <a href="/info/licenses">Lizenzen</a>{% if portal_about %} · <a href="/about">Hinweise</a>{% endif %}</footer>{% endif %}{% endblock %}
+</body>
+</html>

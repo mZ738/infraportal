@@ -1,0 +1,56 @@
+{#- „Aufgaben, die hierauf verweisen“ auf der Seite eines Eintrags (seit 3.47.0).
+    Aufruf mit Kontext: {% from "_task_backlinks.html" import task_backlinks_section with context %}
+    ref_prefix ist der Teil des Verweises zwischen # und Nummer (tasklinks.TARGETS), z. B. "systems".
+    Der Abschnitt fehlt, wenn die Anwendung Aufgaben aus ist oder der Benutzer sie nicht öffnen
+    darf; gezeigt werden nur Aufgaben, die er sehen darf (Einschränkung nach Sachgebiet). -#}
+{#- fold=true (seit 3.51.0, Seite eines Servers): Der Abschnitt lässt sich ein- und ausklappen. -#}
+{#- Seit 3.52.0 folgt „Dokumente, die hierauf verweisen“ (Anwendung Dokumentation), wenn es
+    welche gibt, die der Benutzer sehen darf. only_docs=true zeigt nur diesen Abschnitt. -#}
+{% macro task_backlinks_section(ref_prefix, target_id, also_prefix="", also_ids=(), fold=false, only_docs=false) -%}
+{%- set view = task_backlinks(request, ref_prefix, target_id, also_prefix, also_ids) if task_backlinks else none -%}
+{%- if view is not none and view.tasks is not none and not only_docs %}
+<section class="card" id="aufgaben-verweise" aria-labelledby="task-backlinks-title">
+  {% if fold %}<details class="fold" data-fold="aufgaben-verweise">
+  <summary>{% endif %}<h2 id="task-backlinks-title">Aufgaben, die hierauf verweisen <span class="muted">({{ view.tasks|length }})</span></h2>{% if fold %}</summary>{% endif %}
+  {% if view.tasks %}
+  <ul class="task-backlinks">
+    {% for task in view.tasks %}
+    <li><a href="/tasks/{{ task.id }}">{{ view.titles.get(task.id, task.title) }}</a> <span class="muted small"><span class="visually-hidden">Nummer {{ task.id }}</span><span aria-hidden="true">#{{ task.id }}</span> · {{ task.status_title }} · {{ task.assignee_name or "ohne Verantwortlichen" }}{% if task.due_on %} · fällig {{ task.due_on.strftime("%d.%m.%Y") }}{% endif %} · {{ task.team }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Keine Aufgabe verweist auf diesen Eintrag.</p>
+  {% endif %}
+  {% if view.new_href %}<p class="backlink-actions"><a class="button" href="{{ view.new_href }}">Aufgabe anlegen</a> <span class="muted small">öffnet das Formular der Anwendung Aufgaben mit dem Verweis <span class="mono">#{{ ref_prefix }}/{{ target_id }}</span> in der Beschreibung</span></p>{% endif %}
+  {% if fold %}</details>{% endif %}
+</section>
+{%- endif %}
+{%- if view is not none and view.docs %}
+<section class="card" id="dokument-verweise" aria-labelledby="doc-backlinks-title">
+  <h2 id="doc-backlinks-title">Dokumente, die hierauf verweisen <span class="muted">({{ view.docs|length }})</span></h2>
+  <ul class="task-backlinks">
+    {% for item in view.docs %}
+    <li><a href="/docs/{{ item.id }}">{{ item.title }}</a> <span class="muted small">{{ item.team }}{% if item.parts|length > 2 %} · {{ item.parts[1:-1]|join(" / ") }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{%- endif %}
+{#- Seit 3.57.0: Notizen anderer Anwendungen und aktive Quittierungen im Monitoring. -#}
+{%- if view is not none and view.others %}
+<section class="card" id="weitere-verweise" aria-labelledby="other-backlinks-title">
+  <h2 id="other-backlinks-title">Weitere Einträge, die hierauf verweisen <span class="muted">({{ view.others|length }})</span></h2>
+  <ul class="task-backlinks">
+    {% for item in view.others %}
+    <li><span class="muted small">{{ item.label }}:</span> <a href="{{ item.href }}">{{ item.name }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{%- endif %}
+{%- endmacro %}
+{#- Zahl der Verweise für den Zähler am Reiter „Verweise“:
+    Aufgaben, Dokumente und weitere Einträge, die task_backlinks_section zeigt. Aufruf mit
+    Kontext; das Ergebnis ist Text: {{ backlink_count("systems", id)|int }}. -#}
+{% macro backlink_count(ref_prefix, target_id, also_prefix="", also_ids=()) -%}
+{%- set view = task_backlinks(request, ref_prefix, target_id, also_prefix, also_ids) if task_backlinks else none -%}
+{{- ((view.tasks|length if view.tasks is not none else 0) + view.docs|length + view.others|length) if view is not none else 0 -}}
+{%- endmacro %}

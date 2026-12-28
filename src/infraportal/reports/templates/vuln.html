@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_icons.html" import app_icon %}
+{% from "_head.html" import head, spark_line, trend_line, notes with context %}
+{% macro count(value) -%}{% if value is none %}–{% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro delta(value) -%}
+  {%- if value is none %}–{% elif value > 0 %}<span class="report-up">+{{ value }}</span>{% elif value < 0 %}<span class="report-down">−{{ -value }}</span>{% else %}0{% endif -%}
+{%- endmacro %}
+{% block title %}Schwachstellenbericht {{ period.title }}{% endblock %}
+{% block content %}
+{{ head("Schwachstellenbericht", "Stand der Anwendung Schwachstellen, so wie die Abrufe aus dem Security Center ihn gebracht haben. Akzeptierte Funde fehlen in den Ranglisten.") }}
+
+<section class="card report-section">
+  <h2><span class="report-icon tone-vulnerabilities">{{ app_icon("vulnerabilities") }}</span>Offene Funde je Schweregrad</h2>
+  {% set h = report.history_hidden %}
+  {% if report.days or h %}
+  <div class="table-wrap">
+  <table class="data report-table"><caption class="visually-hidden">Offene Funde je Schweregrad zu Beginn und am Ende des Zeitraums</caption>
+    <thead><tr><th scope="col">Schweregrad</th>{% if not h %}<th scope="col" class="num">Beginn</th><th scope="col" class="num">Ende</th>{% endif %}<th scope="col" class="num">davon unverändert</th>{% if not h %}<th scope="col" class="num">Änderung</th><th scope="col" class="num">neu</th><th scope="col" class="num">geschlossen</th>{% endif %}<th scope="col" class="num">erstmals gesehen</th><th scope="col" class="num">behoben</th></tr></thead>
+    <tbody>
+    {% for row in report.rows %}
+      <tr><th scope="row">{{ row.title }}</th>{% if not h %}<td class="num">{{ count(row.start) }}</td><td class="num"><strong>{{ count(row.end) }}</strong></td>{% endif %}<td class="num">{{ row.unchanged }}</td>{% if not h %}<td class="num">{{ delta(row.change) }}</td><td class="num">{{ row.new }}</td><td class="num">{{ row.closed }}</td>{% endif %}<td class="num">{{ row.found }}</td><td class="num">{{ row.fixed }}</td></tr>
+    {% endfor %}
+    </tbody>
+    {% set total = report.total %}
+    <tfoot><tr><th scope="row">{{ total.title }}</th>{% if not h %}<td class="num">{{ count(total.start) }}</td><td class="num"><strong>{{ count(total.end) }}</strong></td>{% endif %}<td class="num">{{ total.unchanged }}</td>{% if not h %}<td class="num">{{ delta(total.change) }}</td><td class="num">{{ total.new }}</td><td class="num">{{ total.closed }}</td>{% endif %}<td class="num">{{ total.found }}</td><td class="num">{{ total.fixed }}</td></tr></tfoot>
+  </table>
+  </div>
+  {% if h %}<p class="muted small">Stand zu Beginn und am Ende, „neu“ und „geschlossen“ fehlen: {{ report.note }} „erstmals gesehen“ und „behoben“ zählen die Funde Ihrer {{ TERM.many }}; „davon unverändert“ sind die Funde, die schon vor dem Zeitraum zum ersten Mal gesehen wurden und am Ende noch offen sind.</p>{% else %}
+  <p class="muted small">Beginn und Ende sind der erste und der letzte Tag mit einem Stand im Zeitraum ({{ report.days }} {{ "Tag" if report.days == 1 else "Tage" }}). „neu“ und „geschlossen“ zählen die Abrufe, „erstmals gesehen“ und „behoben“ die Funde selbst; die Zahlen können voneinander abweichen. „davon unverändert“ sind die Funde, die schon vor dem Zeitraum zum ersten Mal gesehen wurden und am Ende noch offen sind.</p>{% endif %}
+  {% else %}<p class="empty">Für diesen Zeitraum gibt es keinen Stand der Schwachstellen.</p>{% endif %}
+</section>
+
+{% set total = report.total %}
+{% if total.aged %}
+<section class="card report-section">
+  <h2>Wie lange offen</h2>
+  <div class="table-wrap">
+  <table class="data report-table"><caption class="visually-hidden">Am Ende des Zeitraums offene Funde je Schweregrad nach Alter seit der ersten Sichtung</caption>
+    <thead><tr><th scope="col">Schweregrad</th>{% for title in report.age_titles %}<th scope="col" class="num">{{ title }}</th>{% endfor %}{% if total.ages[3] %}<th scope="col" class="num">ohne Datum</th>{% endif %}<th scope="col" class="num">zusammen</th></tr></thead>
+    <tbody>
+    {% for row in report.rows %}
+      <tr><th scope="row">{{ row.title }}</th>{% for n in row.ages[:3] %}<td class="num">{{ n }}</td>{% endfor %}{% if total.ages[3] %}<td class="num">{{ row.ages[3] }}</td>{% endif %}<td class="num"><strong>{{ row.aged }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">{{ total.title }}</th>{% for n in total.ages[:3] %}<td class="num">{{ n }}</td>{% endfor %}{% if total.ages[3] %}<td class="num">{{ total.ages[3] }}</td>{% endif %}<td class="num"><strong>{{ total.aged }}</strong></td></tr></tfoot>
+  </table>
+  </div>
+  <p class="muted small">Die am {{ period.last.strftime("%d.%m.%Y") }} offenen Funde, gezählt ab dem Tag, an dem der Scanner die Schwachstelle auf dem Server zum ersten Mal gesehen hat. Das Datum je Fund steht in der Anwendung Schwachstellen unter „Erste Sichtung“.{% if not period.running %} Behobene Funde bleiben nur begrenzt gespeichert; für länger zurückliegende Zeiträume fallen diese Tabelle und „davon unverändert“ zu niedrig aus.{% endif %}</p>
+</section>
+{% endif %}
+
+{% if report.series %}
+<section class="card report-section">
+  <h2>Verlauf im Zeitraum</h2>
+  <div class="report-pair">{% for series in report.series %}<div><h3>{{ series.label }}</h3>{{ trend_line(series.trend(period.start_noun)) }}{{ spark_line(series) }}</div>{% endfor %}</div>
+</section>
+{% endif %}
+
+<div class="report-grid">
+<section class="card report-section">
+  <h2>Am weitesten verbreitet</h2>
+  {% if report.plugins %}
+  <div class="table-wrap">
+  <table class="data report-table"><caption class="visually-hidden">Kritische und hohe Schwachstellen nach Zahl der betroffenen Hosts</caption>
+    <thead><tr><th scope="col">Schwachstelle</th><th scope="col">Schweregrad</th><th scope="col" class="num">Hosts</th></tr></thead>
+    <tbody>{% for item in report.plugins %}<tr><th scope="row"><a href="/vulnerabilities/plugins/{{ item.plugin_id }}">{{ item.name }}</a>{% if item.cve %}<div class="muted small mono">{{ item.cve }}</div>{% endif %}</th><td>{{ item.severity_title }}</td><td class="num">{{ item.hosts }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Kein offener Fund der Stufen Kritisch oder Hoch.</p>{% endif %}
+</section>
+<section class="card report-section">
+  <h2>Am stärksten betroffene Hosts</h2>
+  {% if report.hosts %}
+  <div class="table-wrap">
+  <table class="data report-table"><caption class="visually-hidden">Hosts nach offenen kritischen und hohen Funden</caption>
+    <thead><tr><th scope="col">Host</th><th scope="col" class="num">kritisch</th><th scope="col" class="num">hoch</th></tr></thead>
+    <tbody>{% for item in report.hosts %}<tr><th scope="row"><a href="/vulnerabilities/hosts/{{ item.id }}">{{ item.name }}</a></th><td class="num">{{ item.critical }}</td><td class="num">{{ item.high }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Kein Host mit offenen kritischen oder hohen Funden.</p>{% endif %}
+</section>
+</div>
+<p class="muted small report-foot">Die beiden Ranglisten zeigen den heutigen Stand, nicht den am Ende des Zeitraums. <a href="{{ prefix }}/?{{ period.query }}">Zur Übersicht aller Anwendungen</a></p>
+{{ notes() }}
+{% endblock %}

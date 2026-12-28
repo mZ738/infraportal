@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if post %}Beitrag bearbeiten{% else %}Neuer Beitrag{% endif %}{% endblock %}
+{% block content %}
+<h1>{% if post %}Beitrag bearbeiten{% else %}Neuer Beitrag{% endif %}</h1>
+{{ error_summary(error, titles={"topic": "Thema", "title": "Titel", "body": "Text"}) }}
+<section class="card">
+  <form method="post" action="{% if post %}/admin/news/{{ post.id }}/edit{% else %}/admin/news/new{% endif %}" class="stack news-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-topic">Thema<span class="hint" id="field-topic-hint">Einen Beitrag zu einer Anwendung sieht nur, wer sie öffnen darf. „Portal allgemein“ sehen alle.</span>
+      {{ field_error(error, "topic") }}
+      <select id="field-topic" name="topic" aria-describedby="field-topic-hint"{{ invalid(error, "topic") }}>
+        {% for entry in topics %}<option value="{{ entry.key }}"{% if entry.key == values.topic %} selected{% endif %}>{{ entry.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="field-title">Titel
+      {{ field_error(error, "title") }}
+      <input type="text" id="field-title" name="title" value="{{ values.title }}" maxlength="{{ max_title }}" required autocomplete="off"{{ invalid(error, "title") }}>
+    </label>
+    <label for="field-body">Text<span class="hint" id="field-body-hint">Höchstens {{ max_body }} Zeichen. Leerzeile = neuer Absatz, Zeilen mit „- “ = Aufzählung, **fett**, `Code`, Link als [Text](https://…).</span>
+      {{ field_error(error, "body") }}
+      <textarea id="field-body" name="body" rows="10" maxlength="{{ max_body }}" required aria-describedby="field-body-hint"{{ invalid(error, "body") }}>{{ values.body }}</textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="button primary" name="action" value="publish">Veröffentlichen</button>
+      <button type="submit" class="button" name="action" value="draft">Als Entwurf speichern</button>
+      <a href="/news">Abbrechen</a>
+    </div>
+    {% if post %}<p class="muted small">{% if post.draft %}Dieser Beitrag ist ein Entwurf: Nur Admins sehen ihn.{% else %}Dieser Beitrag ist veröffentlicht. „Als Entwurf speichern“ nimmt ihn zurück; sein Datum bleibt beim Ändern gleich.{% endif %}</p>{% endif %}
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_combo.html" import combo %}
+{% from "_create.html" import create_fold %}
+{% block title %}{{ "Archiv" if archived else "Repositories" }}{% endblock %}
+{% block content %}
+<section class="card">
+  <header class="git-head">
+    <div class="git-head-title">
+      <h1>{{ "Archivierte Repositories" if archived else "Repositories" }}</h1>
+      {% if not archived %}<p class="muted">Skripte und andere Dateien mit Verlauf: im Browser hoch- und herunterladen oder mit git klonen und pushen. Jedes Repository gehört zu einem {{ TERM.one }}; das bestimmt, wer es sieht.</p>{% endif %}
+    </div>
+  </header>
+  <nav class="git-tabs" aria-label="Auswahl">
+    <a href="{{ prefix }}/"{% if not archived %} aria-current="page"{% endif %}>Aktiv</a>
+    <a href="{{ prefix }}/?archived=1"{% if archived %} aria-current="page"{% endif %}>Archiv</a>
+  </nav>
+  {% if can_write and not archived %}
+  {#- „Repository anlegen“ ist ein Knopf über
+      der Liste (vorher ein Kasten darunter und ein Sprung dorthin). Offen ohne Repository
+      und nach einem Fehler; die Sprungmarke #neu bleibt. -#}
+  {% call create_fold("Repository anlegen", open=not repos or error, id="neu") %}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ prefix }}/new" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer das Repository sieht", required=True) }}
+    <label for="field-name">Name
+      <span class="hint">Steht in der Adresse: Kleinbuchstaben, Ziffern, Punkt, Minus, Unterstrich; z. B. betrieb-skripte</span>
+      <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="63" required autocomplete="off" pattern="[a-z0-9][a-z0-9._\-]*">
+    </label>
+    <label for="field-description"><span>Beschreibung <span class="optional">(optional)</span></span>
+      <input type="text" id="field-description" name="description" value="{{ values.description }}" maxlength="300" autocomplete="off">
+    </label>
+    <div class="actions"><button type="submit" class="button primary">Anlegen</button></div>
+  </form>
+  {% endcall %}
+  {% endif %}
+  {% if repos %}
+  <ul class="git-projects">
+    {% for repo in repos %}
+    <li>
+      <span class="git-project-text">
+        <a class="git-project-name" href="{{ repo_href(repo) }}"><span class="muted">{{ repo.team }} /</span> {{ repo.name }}</a>{% if repo.id in watched %} <span class="pill git-watch">beobachtet</span>{% endif %}
+        {% if repo.description %}<span class="muted small">{{ repo.description }}</span>{% endif %}
+      </span>
+      <span class="git-project-end muted small">{% if repo.changed_at %}Geändert <time datetime="{{ repo.changed_at.isoformat() }}" title="{{ repo.changed_at|localdt }}">{{ repo.changed_at|ago }}</time>{% else %}leer{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">{% if archived %}Es gibt kein archiviertes Repository, das du sehen darfst.{% else %}Hier gibt es noch kein Repository, das du sehen darfst.{% endif %}</p>
+  {% endif %}
+  <p class="muted small">Für git brauchst du ein persönliches Token: <a href="{{ prefix }}/tokens">Meine Token</a></p>
+</section>
+{% if can_write and not archived %}
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endif %}
+{% endblock %}

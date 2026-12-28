@@ -1,0 +1,214 @@
+/* Nur was hier abweicht oder dazukommt; die Grundlage steht in /-/static/base.css. */
+
+/* Übersichten mit vielen Spalten nutzen die Fensterbreite. Reicht sie nicht, entfallen zuerst die
+   weniger wichtigen Spalten (Klasse hide-lt-<Breite>); die Angaben stehen weiter auf der Detailseite.
+   Unter 721px gilt die Kartenansicht, dort sind wieder alle Angaben sichtbar. */
+
+@media (min-width: 721px) and (max-width: 1699px) { .hide-lt-1700 { display: none; } }
+
+input[type="text"], input[type="password"], input[type="search"], textarea, input[type="file"] {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+table.certs {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+table.certs th, table.certs td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+table.certs th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+
+/* Archiviert: eigener Zeilenhintergrund statt Transparenz (Kontrast bleibt bei 4,5:1). */
+table.certs tr.archived td { background: var(--arch-bg); }
+
+table.certs th.num, table.certs td.num { text-align: right; }
+
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
+
+.badge.warning { background: var(--warn-bg); color: var(--warn-fg); }
+
+.badge.critical { background: var(--crit-bg); color: var(--crit-fg); }
+
+.badge.expired { background: var(--exp-bg); color: var(--exp-fg); }
+
+.badge.archived { background: var(--arch-bg); color: var(--arch-fg); }
+
+.tag {
+  font-size: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.title-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+
+.title-row h1 { margin: 0; }
+
+@media (max-width: 720px) {
+  
+  
+
+  table.certs thead { display: none; }
+  table.certs, table.certs tbody, table.certs tr, table.certs td { display: block; width: 100%; }
+  table.certs { border: 0; background: none; }
+  table.certs tr {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+    padding: 6px 0;
+  }
+  table.certs td { border: 0; padding: 4px 14px; display: flex; justify-content: space-between; gap: 12px; }
+  /* flex: sonst bricht die Bezeichnung bei langem Wert Zeichen für Zeichen um (wie table.data). */
+  table.certs td::before { flex: 0 0 auto; content: attr(data-label); color: var(--muted); font-size: 0.85rem; }
+  table.certs td.num { text-align: left; }
+  .notes-preview { max-width: none; }
+}
+
+/* --- Dialoge (ohne JavaScript: serverseitig geöffnet) ------------------------------------- */
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+
+legend { font-weight: 700; margin-bottom: 4px; }
+
+/* Seit 1.27.1: Eingabefelder auf einer Linie, auch bei unterschiedlich hohen Beschriftungen. */
+.grid-2 { align-items: end; }
+
+details.facts { margin-top: 16px; }
+
+details.facts summary { cursor: pointer; font-weight: 700; }
+
+@media (max-width: 720px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+h3 { font-size: 0.95rem; margin: 18px 0 8px; }
+
+/* --- Auswahlfelder mit Vorschlägen (Combobox) -------------------------------------------- */
+/* Feldname, „(optional)“ und Hinweis: der Name in einer Zeile, der Hinweis darunter. Ohne das
+   stand „(optional)“ als eigene Zeile unter dem Namen, und die Felder einer Zeile begannen
+   unterschiedlich hoch. */
+.stack .field > label { display: block; }
+
+/* --- Direktlink ------------------------------------------------------------------------- */
+
+/* --- Externe Abhängigkeit ------------------------------------------------------------------ */
+.field-checkbox { white-space: normal; font-weight: 600; }
+
+.field-checkbox .muted { font-weight: 400; }
+
+.pill.external { border-color: var(--warn-fg); color: var(--warn-fg); background: var(--warn-bg); }
+
+/* --- Querverweis Firewall-Management, aktiver Filter ------------------------------------- */
+.cross-link { margin-left: 8px; font-size: 0.9rem; white-space: nowrap; }
+
+/* Nur-Lesen: Schreibwege ausblenden. Durchgesetzt wird das auf dem Server. */
+.read-only main form[method="post"]:not(.keep-writable),
+.read-only main a[href*="/new"],
+.read-only main a[href*="/edit"],
+.read-only main a[href*="/delete"],
+.read-only main a[href*="/replace"],
+.read-only .topbar nav .button:not(.view),
+.read-only .write-only { display: none; }
+
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+
+.inline-form label { display: flex; flex-direction: column; gap: 4px; }
+
+/* Kalender (seit 3.68.0): Zeitstrahl über zwölf Monate und Monatsraster. Farben der Einträge wie
+   die Status-Abzeichen; Name und Text bleiben lesbar, die Farbe ist nur ein zusätzlicher Hinweis. */
+.cal-strip-wrap { overflow-x: auto; }
+.cal-strip { display: block; width: 100%; min-width: 560px; max-width: 900px; height: auto; }
+.cal-axis { stroke: var(--border); stroke-width: 1; }
+.cal-hit { fill: transparent; }
+.cal-bar { fill: var(--tone-certmanager); }
+.cal-bar-selected { fill: var(--accent); }
+.cal-strip a:hover .cal-bar, .cal-strip a:focus-visible .cal-bar { fill: var(--accent); }
+.cal-strip a:focus-visible .cal-hit { stroke: var(--accent); stroke-width: 2; }
+.cal-count { fill: var(--text); font-size: 13px; font-weight: 600; }
+.cal-zero { fill: var(--muted); font-weight: 400; }
+.cal-month { fill: var(--muted); font-size: 12px; }
+.cal-month-selected { fill: var(--text); font-weight: 600; }
+
+.cal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cal-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+
+table.cal-grid { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 12px; }
+table.cal-grid th { font-size: 0.85rem; color: var(--muted); font-weight: 600; padding: 6px; text-align: left; }
+table.cal-grid td { border: 1px solid var(--border); vertical-align: top; height: 92px; padding: 6px; }
+table.cal-grid td.cal-out { background: var(--bg); }
+table.cal-grid td.cal-today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day { font-size: 0.85rem; color: var(--muted); }
+.cal-today .cal-day { color: var(--text); font-weight: 700; }
+.cal-day-long { display: none; }
+.cal-items { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.cal-item {
+  display: block;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  border-left: 4px solid transparent;
+}
+.cal-item:hover { text-decoration: underline; }
+.cal-expired { background: var(--exp-bg); color: var(--exp-fg); border-left-color: var(--exp-fg); }
+.cal-critical { background: var(--crit-bg); color: var(--crit-fg); border-left-color: var(--crit-fg); }
+.cal-warning { background: var(--warn-bg); color: var(--warn-fg); border-left-color: var(--warn-fg); }
+.cal-ok { background: var(--ok-bg); color: var(--ok-fg); border-left-color: var(--ok-fg); }
+.cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cal-key { display: inline-block; width: 18px; height: 14px; border-radius: 3px; border-left-width: 4px; border-left-style: solid; }
+
+/* Schmal: statt Raster eine Liste der Tage mit Abläufen. */
+@media (max-width: 720px) {
+  table.cal-grid, table.cal-grid tbody, table.cal-grid tr, table.cal-grid td { display: block; }
+  table.cal-grid thead { display: none; }
+  table.cal-grid td { height: auto; border-width: 0 0 1px; padding: 8px 0; }
+  table.cal-grid td.cal-empty, table.cal-grid td.cal-out { display: none; }
+  .cal-day-long { display: inline; }
+  .cal-day { color: var(--text); font-weight: 600; }
+}
+
+/* CSR-Vorlage (seit 3.68.0): Inhalt der erzeugten Datei, scrollbar statt umgebrochen. */
+pre.csr-text {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+code.mono { overflow-wrap: anywhere; }

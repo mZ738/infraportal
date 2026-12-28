@@ -1,0 +1,195 @@
+# Infrastruktur-Portal: Portal, dazu seit 3.0.0 Prometheus und Alertmanager für das Monitoring
+# und seit 3.9.0 der Blackbox Exporter für die aktiven Prüfungen der Erreichbarkeit. Seit 3.38.0
+# auf Wunsch Grafana mit Anmeldung über das Portal (Profil "grafana", siehe beim Dienst).
+#
+#   cp portal.env.example portal.env && chmod 600 portal.env
+#   docker compose up -d
+#
+# Die Version ist hier festgelegt (ein Test hält sie an der Programmversion) und lässt sich über
+# PORTAL_VERSION in .env übersteuern. Prometheus und Alertmanager sind nur im Netz "apps"
+# erreichbar; ihre Oberfläche ist die Anwendung Monitoring des Portals. Das Portal schreibt ihre
+# Konfiguration in das Volume monitoring-config.
+name: apps
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  # Dasselbe Konto wie das Portal: Es schreibt die Konfiguration, die beiden lesen sie.
+  user: "10001:10001"
+  networks:
+    - apps
+
+services:
+  portal:
+    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-5.0.0}
+    container_name: portal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # scrypt: bis zu 4 parallele Passwortprüfungen à ~128 MiB
+    mem_limit: 1g
+    pids_limit: 256
+    networks:
+      - apps
+    env_file: portal.env
+    # Ticket-Vorlagen bearbeitet ein Admin seit 1.16.0 im Portal, nicht mehr als Datei.
+    environment:
+      # Reverse Proxy auf dem Host = Gateway des Netzes "apps".
+      FORWARDED_ALLOW_IPS: ${APPS_GATEWAY:-172.31.250.1}
+      MONITORING_CONFIG_DIR: /monitoring
+      MONITORING_PROMETHEUS_URL: http://prometheus:9090
+      MONITORING_ALERTMANAGER_URL: http://alertmanager:9093
+      MONITORING_SCRAPE_URL: http://portal:8080/api/v1/monitoring/metrics
+      MONITORING_BLACKBOX_URL: http://blackbox:9115
+      # Seit 3.38.0: Grafana. Ohne GRAFANA_PUBLIC_URL (HTTPS-Adresse am Proxy) bleibt es aus.
+      MONITORING_GRAFANA_URL: http://grafana:3000
+      MONITORING_GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-}
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-8090}:8080"
+    volumes:
+      - portal-data:/data
+      - monitoring-config:/monitoring
+    depends_on:
+      monitoring-init:
+        condition: service_completed_successfully
+
+  # Einmal beim Start: Volumes dem Konto 10001 geben (neue Volumes gehören root). Nutzt das Image
+  # des Portals, damit kein weiteres Image dazukommt. Seit 3.38.2 /grafana nur den Ordner selbst:
+  # Grafana legt darin Ordner an, die nur sein Konto lesen darf. root ohne DAC_READ_SEARCH kommt
+  # dort nicht hinein, "chown -R" endete mit Exit 1, und das Portal startete nicht mehr.
+  monitoring-init:
+    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-5.0.0}
+    user: "0:0"
+    entrypoint:
+      - sh
+      - -c
+      - chown -R 10001:10001 /monitoring /prometheus /alertmanager && chown 10001:10001 /grafana
+    restart: "no"
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    volumes:
+      - monitoring-config:/monitoring
+      - prometheus-data:/prometheus
+      - alertmanager-data:/alertmanager
+      - grafana-data:/grafana
+
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    container_name: prometheus
+    command:
+      - --config.file=/monitoring/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Verfügbarkeitsbericht über 30 Tage braucht etwas mehr Verlauf.
+      - --storage.tsdb.retention.time=40d
+      - --web.enable-lifecycle
+      - --web.listen-address=:9090
+      # Seit 3.3.0: Anmeldung mit Benutzer "portal"; das Passwort erzeugt das Portal
+      # (monitoring-config, secrets/prometheus-password), hier steht nur sein Hash.
+      - --web.config.file=/monitoring/prometheus/web.yml
+    mem_limit: 1g
+    volumes:
+      - monitoring-config:/monitoring:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      monitoring-init:
+        condition: service_completed_successfully
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    container_name: alertmanager
+    command:
+      - --config.file=/monitoring/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+      # Ein einzelner Alertmanager: kein Cluster.
+      - --cluster.listen-address=
+    mem_limit: 256m
+    volumes:
+      - monitoring-config:/monitoring:ro
+      - alertmanager-data:/alertmanager
+    depends_on:
+      monitoring-init:
+        condition: service_completed_successfully
+
+  # Seit 3.9.0: prüft Heartbeat, Ports, HTTP(S) und Ping der Server mit Inventarisierung
+  # "automatisch". Ziele und Module schreibt das Portal. Ping geht ohne zusätzliche Rechte:
+  # Docker erlaubt unprivilegierte ICMP-Sockets (net.ipv4.ping_group_range), auch mit
+  # cap_drop ALL und einem Konto ohne Rechte.
+  blackbox:
+    <<: *hardened
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
+    container_name: blackbox
+    command:
+      - --config.file=/monitoring/blackbox/blackbox.yml
+      - --web.listen-address=:9115
+    mem_limit: 128m
+    volumes:
+      - monitoring-config:/monitoring:ro
+    depends_on:
+      monitoring-init:
+        condition: service_completed_successfully
+
+  # Seit 3.38.0: Grafana mit den Dashboards des Portals, Datenquellen Prometheus und
+  # Alertmanager und Anmeldung über das Portal (jede Person ist Viewer). Konfiguration, Datenquellen
+  # und Dashboards schreibt das Portal nach monitoring-config/grafana; die Dashboards kommen so mit
+  # jedem Update. Einschalten: in .env COMPOSE_PROFILES=grafana und GRAFANA_PUBLIC_URL=https://…
+  # setzen; der Proxy auf dem Host leitet diese Adresse an 127.0.0.1:${GRAFANA_PORT:-3000} weiter.
+  # Seit 3.39.0 auch als Unterseite (https://<Portal>/grafana): Der Proxy reicht /grafana/
+  # unverändert weiter, ohne den Pfad abzuschneiden.
+  # Ändert sich grafana.ini (Seite Zustand), "docker compose restart grafana".
+  grafana:
+    <<: *hardened
+    profiles: ["grafana"]
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    container_name: grafana
+    environment:
+      GF_PATHS_CONFIG: /monitoring/grafana/grafana.ini
+      GF_PATHS_PROVISIONING: /monitoring/grafana/provisioning
+      GF_PATHS_DATA: /grafana
+      GF_PATHS_LOGS: /grafana/log
+      GF_PATHS_PLUGINS: /grafana/plugins
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - monitoring-config:/monitoring:ro
+      - grafana-data:/grafana
+    depends_on:
+      monitoring-init:
+        condition: service_completed_successfully
+      # Das Portal schreibt grafana.ini beim ersten Abgleich nach dem Start.
+      portal:
+        condition: service_healthy
+
+volumes:
+  portal-data:
+  monitoring-config:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+
+# Festes Subnetz, damit das Gateway bekannt ist und in FORWARDED_ALLOW_IPS eingetragen werden kann.
+networks:
+  apps:
+    ipam:
+      config:
+        - subnet: ${APPS_SUBNET:-172.31.250.0/24}

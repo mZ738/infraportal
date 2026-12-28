@@ -1,0 +1,52 @@
+{# Grundvorlage aller Anwendungen (seit 1.45.0; bis dahin fünf fast gleiche base.html).
+   Die base.html einer Anwendung erweitert diese Vorlage und setzt nur:
+     app_title   Name in Titel und Kopfzeile
+     title       Vorgabe für den Seitentitel (die Seiten überschreiben ihn)
+     app_nav     Knöpfe der Kopfzeile
+     app_notice  Hinweis über dem Inhalt (optional)
+   Die Seiten setzen wie bisher title, main_class und content. #}
+{# Ohne Leiste des Portals fehlt die Kennung der Dateiversion; dann kein ?v=, denn Adressen mit
+   v= cacht der Browser ein Jahr. #}
+{%- from "_icons.html" import app_icon -%}
+{%- set asset = ("?v=" ~ portal_nav.asset_version) if portal_nav else "" -%}
+<!doctype html>
+<html lang="de"{% if portal_nav and portal_nav.theme %} data-theme="{{ portal_nav.theme }}"{% endif %}{% if portal_nav and portal_nav.accent %} data-accent="{{ portal_nav.accent }}"{% endif %}{% if portal_nav and portal_nav.motion %} data-motion="{{ portal_nav.motion }}"{% endif %}{% if portal_nav and portal_nav.background %} data-bg="{{ portal_nav.background }}"{% if portal_nav.background_source == "bundled" %} data-bg-src="bundled"{% endif %}{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} · {% block app_title %}{% endblock %}</title>
+  <link rel="icon" href="/-/static/favicon.svg{{ asset }}" type="image/svg+xml">
+  <link rel="stylesheet" href="/-/static/base.css{{ asset }}">
+  <link rel="stylesheet" href="/-/static/app.css{{ asset }}">
+  <link rel="stylesheet" href="{{ prefix }}/static/style.css{{ asset }}">
+  <script src="/-/static/back.js{{ asset }}" defer></script>
+  <script src="/-/static/menus.js{{ asset }}" defer></script>
+  {% if portal_nav %}<script src="/-/static/news.js{{ asset }}" defer></script>{% endif %}
+  {%- block head_extra %}{% endblock %}
+</head>
+<body{% if portal_nav and not portal_nav.can_write %} class="read-only"{% endif %}>
+  {% if portal_nav %}{% include "_portalbar.html" %}{% endif %}
+  <header class="topbar">
+    {#- Zurück-Knopf (seit 3.5.0). Seit 3.5.1 führt er mit back.js zur vorher geöffneten Seite;
+        die Adresse hier (eine Ebene höher) gilt ohne Skript und ohne vorherige Seite im Portal. -#}
+    <div class="topbar-start">
+      {% if request.url.path.rstrip("/") == prefix -%}
+      <a class="button back" href="/" aria-label="Zurück zum Portal">← Zurück</a>
+      {%- else -%}
+      <a class="button back" href="{{ prefix }}/" aria-label="Zurück zu {{ self.app_title() }}">← Zurück</a>
+      {%- endif %}
+      <a class="brand tone-{{ prefix.strip('/') }}" href="{{ prefix }}/">{{ app_icon(prefix.strip('/')) }}{{ self.app_title() }}</a>
+    </div>
+    <nav>
+      {%- block app_nav %}{% endblock %}
+    </nav>
+  </header>
+  <main id="inhalt" tabindex="-1"{% block main_class %}{% endblock %}>
+    {% if flash %}<p class="flash {{ flash[0] }}" role="status">{{ flash[1] }}{% if request.query_params.get("msg") in ("pat_required", "rules_saved_pat_required") %} <a href="/account#devops">Token im Konto hinterlegen</a>{% endif %}</p>{% endif %}
+    {%- block app_notice %}{% endblock %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if portal_nav %}<footer class="portal-footer">Version {{ portal_nav.version }}{% if portal_nav.environment %} · Umgebung: {{ portal_nav.environment }}{% endif %} · <a href="{{ portal_nav.info }}">Info</a>{% if portal_nav.about %} · <a href="{{ portal_nav.about }}">Hinweise</a>{% endif %}</footer>{% endif %}
+</body>
+</html>

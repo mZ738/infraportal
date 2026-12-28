@@ -1,0 +1,23 @@
+{
+  "modules": [
+    {
+      "name": "URL Rewrite",
+      "globalModule": "RewriteModule",
+      "file": "rewrite_amd64_en-US.msi",
+      "url": "https://download.microsoft.com/download/1/2/8/128E2E22-C1B9-44A4-BE2A-5859ED1D4592/rewrite_amd64_en-US.msi",
+      "productName": "IIS URL Rewrite Module 2",
+      "productVersion": "7.2.1993",
+      "sha256": "37342ff2f585f263f34f48e9de59eb1051d61015a8e967dbde4075716230a32a"
+    },
+    {
+      "name": "Application Request Routing",
+      "globalModule": "ApplicationRequestRouting",
+      "file": "requestRouter_amd64.msi",
+      "url": "https://download.microsoft.com/download/E/9/8/E9849D6A-020E-47E4-9FD0-A023E99B54EB/requestRouter_amd64.msi",
+      "productName": "Microsoft Application Request Routing 3.0",
+      "productVersion": "3.0.05311",
+      "sha256": "fb61fdb7101795a34d5129cb37eee43ab675c7ed76ba3a3b23b039d8c90c2a4b"
+    }
+  ],
+  "signer": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+}

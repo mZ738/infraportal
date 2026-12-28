@@ -1,0 +1,23 @@
+# Dashboards des Infrastruktur-Portals als Provisioning für Grafana (seit 3.38.0), z. B.
+# /etc/grafana/provisioning/dashboards/infrastruktur-portal.yaml. Grafana liest die JSON-Dateien
+# aus "path" und prüft sie regelmäßig auf Änderungen: Nach einem Update des Portals die neuen
+# portal-*.json dorthin kopieren, Grafana zieht sie ohne Import nach. Einrichtung: README.md,
+# "Provisioning statt Import".
+apiVersion: 1
+
+providers:
+  - name: infrastruktur-portal
+    orgId: 1
+    folder: Infrastruktur-Portal
+    folderUid: infrastruktur-portal
+    type: file
+    # Schreibgeschützt: Wer ein Dashboard ändern will, speichert eine Kopie unter neuem Namen.
+    # Die überschreibt ein Update nicht.
+    allowUiUpdates: false
+    # Ein Dashboard, das es im Paket nicht mehr gibt, verschwindet mit dem Update.
+    disableDeletion: false
+    # Über 10 Sekunden fragt Grafana den Ordner ab, statt auf Ereignisse des Dateisystems zu
+    # warten; die kommen über Docker-Volumes und Netzlaufwerke nicht immer an.
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards/infrastruktur-portal

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Gruppenmitglieder vergleichen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_fields.html" import tabs, fields, options, export with context %}
+{% macro member(user) -%}
+  <span class="mono">{{ user.sam }}</span> {{ user.display_name }}{% if user.via %} <span class="tag" title="geerbt über {{ user.via }}">indirekt</span>{% endif -%}
+{%- endmacro %}
+{% macro side_head(side) -%}
+  {%- if side.group %}<strong>{{ side.group.name }}</strong> <span class="muted mono small">{{ side.group.domain }}</span>{% endif -%}
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <h1>Gruppen prüfen und vergleichen</h1>
+{{ tabs("groups") }}
+  <p class="muted">Eine Gruppe zeigt ihre Mitglieder. Zwei Gruppen stehen nebeneinander, etwa <span class="mono">app1-lesen-01</span> und <span class="mono">app1-lesen-02</span>: wer in beiden ist und wer nur in einer. Verglichen wird der Kontoname.</p>
+  <form method="get" action="{{ prefix }}/gruppen" class="adv-form">
+    <div class="adv-users">
+{{ fields("a", left, "Gruppe 1", "Gruppe", "genauer Name", "suggest-groups") }}
+{{ fields("b", right, "Gruppe 2 (optional)", "Gruppe", "genauer Name", "suggest-groups") }}
+    </div>
+{{ options("auch Mitglieder zeigen, die über andere Gruppen geerbt sind") }}
+  </form>
+</section>
+
+{% for side in (left, right) %}{% if side.error %}
+<section class="card">
+  <p class="flash error" role="alert">{{ side.term }}: {{ side.error }}</p>
+</section>
+{% endif %}{% endfor %}
+
+{% if result.both %}
+<section class="card">
+  <div class="adv-head"><h2>Vergleich</h2>{{ export("gruppen/export.csv") }}</div>
+  <p class="adv-summary" role="status">
+    <span class="pill">{{ result.totals.same }} in beiden</span>
+    <span class="pill late">{{ result.totals.left }} nur links</span>
+    <span class="pill late">{{ result.totals.right }} nur rechts</span>
+  </p>
+  {% if left.group.domain != right.group.domain %}<p class="muted small">Die Gruppen liegen in verschiedenen Domänen. Gleiche Kontonamen gelten hier als dasselbe Mitglied; ob es dieselbe Person ist, prüft das Portal nicht.</p>{% endif %}
+  {% if result.rows %}
+  <div class="table-wrap">
+  <table class="data adv-table"><caption class="visually-hidden">Mitglieder beider Gruppen</caption>
+    <thead><tr><th scope="col">{{ side_head(left) }}</th><th scope="col">{{ side_head(right) }}</th><th scope="col">Ergebnis</th></tr></thead>
+    <tbody>
+    {% for row in result.rows %}
+      <tr class="adv-{{ row.status }}">
+        <td data-label="Gruppe 1">{% if row.left %}{{ member(row.left) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td data-label="Gruppe 2">{% if row.right %}{{ member(row.right) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td data-label="Ergebnis">{{ row.title }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">{% if show == show_diff %}Keine Unterschiede: Beide Gruppen haben dieselben Mitglieder.{% else %}Keine der beiden Gruppen hat Mitglieder.{% endif %}</p>{% endif %}
+</section>
+{% elif left.group %}
+<section class="card">
+  <div class="adv-head"><h2>Mitglieder von {{ side_head(left) }}</h2>{{ export("gruppen/export.csv") }}</div>
+  <p class="muted small" role="status">{{ result.single|length }} {{ "Mitglied" if result.single|length == 1 else "Mitglieder" }}{% if not nested %}, ohne geerbte{% endif %}.</p>
+  {% if result.single %}
+  <ul class="adv-list">
+    {% for user in result.single %}<li><span class="mono">{{ user.sam }}</span> {{ user.display_name }}{% if user.via %} <span class="tag" title="geerbt über {{ user.via }}">indirekt über {{ user.via }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="empty">Die Gruppe hat keine Benutzer als{% if not nested %} direkte{% endif %} Mitglieder.</p>{% endif %}
+</section>
+{% endif %}
+<script src="{{ prefix }}/static/suggest.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<p class="muted small">Gezählt werden Benutzerkonten; Rechner und Mitglieder aus anderen Domänen, die sich nicht nachschlagen lassen, fehlen. Jede Abfrage steht im Änderungsprotokoll.</p>
+{% endblock %}

@@ -1,0 +1,48 @@
+{# Adresse in einer Regel; ist sie die IP eines erfassten Servers, wird dieser verlinkt.
+   exclude_id: Server, dem die Regel gehört (nicht auf sich selbst verlinken).
+   Seit 3.33.0 kann das Gegenstück Freitext sein (IP oder Netz unbekannt): ohne Festbreitenschrift,
+   mit Kennzeichen. #}
+{#- own: die eigene Seite der Regel. Beim Client-Netz ohne Bereich ist das sein Name (seit 3.37.0);
+    der steht ohne das Kennzeichen „IP unbekannt“ da, das zu einem Freitext-Gegenstück gehört. -#}
+{% macro address(value, peer_servers, exclude_id, own="") -%}
+{% if own and value == own and not is_address(value) %}<span class="peer-text">{{ value }}</span>{% elif not is_address(value) %}<span class="peer-text">{{ value }}</span> <span class="tag warn" title="IP oder Netz waren beim Eintragen unbekannt">IP unbekannt</span>{% else -%}
+<span class="mono">{{ value }}</span>
+{%- for link in peer_servers.get(value, []) if link.id != exclude_id %}
+<a class="peer-link" href="{{ prefix }}/servers/{{ link.id }}" title="Erfasster Server">{{ link.name }}</a>
+{%- endfor %}
+{%- endif %}
+{%- endmacro %}
+
+
+{# Werte einer kommagetrennten Liste als Chips; leer = Gedankenstrich. #}
+{% macro chips(values) -%}
+{% if values %}<span class="chips">{% for value in values %}<span class="chip">{{ value }}</span>{% endfor %}</span>{% else %}—{% endif %}
+{%- endmacro %}
+
+{# Ticket-Nr. und Formular-Link einer Regel. Der Link ist beim Speichern auf http(s) geprüft. #}
+{% macro ticket(rule) -%}
+{% if rule.ticket_reference or rule.ticket_ids or rule.form_url -%}
+<span class="ticket">
+{%- if rule.ticket_reference and ticket_url and rule.ticket_reference.isdecimal() and rule.ticket_reference.isascii() %}<a class="mono" href="{{ ticket_url(rule.ticket_reference|int) }}" target="_blank" rel="noopener noreferrer">{{ rule.ticket_reference }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>
+{%- elif rule.ticket_reference %}<span class="mono">{{ rule.ticket_reference }}</span>{% endif -%}
+{%- for number in rule.ticket_ids %} {% if ticket_url %}<a class="mono" href="{{ ticket_url(number) }}" target="_blank" rel="noopener noreferrer">{{ number }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% else %}<span class="mono">{{ number }}</span>{% endif %}{% endfor -%}
+{%- if rule.form_url %} <a class="form-link" href="{{ rule.form_url }}" target="_blank" rel="noopener noreferrer" title="{{ rule.form_url }}">Formular&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% endif -%}
+</span>
+{%- else %}—{% endif %}
+{%- endmacro %}
+
+{# Portprüfung einer Regel (seit 3.68.0): Stand, letzte Prüfung, Knopf „Prüfen“.
+   back: "ports" führt nach dem Prüfen zurück zur Übersicht. locked (seit 4.7.0): ohne
+   Knopf, die Regel gehört zu einem Client-Netz, das der Benutzer nur liest. #}
+{% macro port_check(check, server_id, rule_id, back="", locked=false) -%}
+<span class="tag port-status {{ check.status }}">{{ check.title }}</span>
+{%- if check.state %}<span class="hint">{{ check.state.detail }} · {{ check.state.checked_at|localdt }}</span>
+{%- elif not check.testable %}<span class="hint">{{ check.reason }}</span>{% endif %}
+{%- if check.testable and can_write and not locked %}
+<form method="post" action="{{ prefix }}/servers/{{ server_id }}/rules/{{ rule_id }}/check" class="inline port-check-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {%- if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <button type="submit" class="button small">{{ "Erneut prüfen" if check.state else "Jetzt prüfen" }}<span class="visually-hidden">: Regel {{ rule_id }}</span></button>
+</form>
+{%- endif %}
+{%- endmacro %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_followups.html" import followups_notice %}
+{% from "_confirm.html" import delete_actions with context %}
+{% block title %}Löschen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  {% if rule %}
+  <h1>Regel löschen?</h1>
+  <p><span class="mono">{{ rule.source(server.own_label) }} → {{ rule.destination(server.own_label) }}</span><br>
+  <span class="muted">{{ rule.protocol.title }} {{ rule.ports }}{% if rule.description %} · {{ rule.description }}{% endif %}</span></p>
+  <p>Die Regel wird endgültig entfernt.</p>
+  {% set action = "/servers/" ~ server.id ~ "/rules/" ~ rule.id ~ "/delete" %}
+  {% set cancel = "/servers/" ~ server.id ~ "#rules" %}
+  {% else %}
+  <h1>Server löschen?</h1>
+  <p><strong>{{ server.name }}</strong><br>
+  {% for a in server.addresses %}<span class="muted mono">{{ a.label }}</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted mono">{{ server.ip_address }}</span>{% endfor %}</p>
+  <p>Der Server und {% if server.rule_count == 1 %}seine Firewall-Regel{% else %}alle {{ server.rule_count }} Firewall-Regeln{% endif %} werden endgültig entfernt.</p>
+  {% set action = "/servers/" ~ server.id ~ "/delete" %}
+  {% set cancel = "/servers/" ~ server.id %}
+  {% endif %}
+  {{ followups_notice(followup) }}
+  {{ delete_actions(prefix ~ action, prefix ~ cancel) }}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+# Regeln für gitleaks (Secrets in der Historie); Aufruf in deploy/release-local.ps1 und in
+# .github/workflows/security.yml. Stand der Ausnahmen: 2026-12-28, gitleaks 8.30.1.
+title = "infraportal"
+
+[extend]
+useDefault = true
+
+# Tests legen erfundene Passwörter, Tokens und Schlüssel an. Nur die beiden unscharfen Regeln
+# sind dort abgeschaltet; die Regeln für bestimmte Anbieter (GitHub, Azure, AWS, ...) gelten
+# auch in tests/.
+[[allowlists]]
+description = "Erfundene Werte in den Tests"
+targetRules = ["generic-api-key", "private-key"]
+paths = ['''^tests/''']

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% import "_git.html" as gx with context %}
+{% block title %}{{ parts[-1] }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "files") }}
+  {% if at and not branch %}
+  <p class="flash info">Du siehst die Datei im früheren Stand <span class="mono">{{ at[:8] }}</span>. <a href="{{ repo_href(repo, "blob", parts) }}">Zum aktuellen Stand</a></p>
+  {% endif %}
+  {% call gx.bar(repo, parts, at) %}
+  <a class="button" href="{{ repo_href(repo, "find", at=branch) }}">Datei finden</a>
+  <a class="button" href="{{ repo_href(repo, "history", at=branch) }}{{ "&amp;" if branch else "?" }}path={{ parts|join("/")|urlencode }}">Verlauf der Datei</a>
+  {% endcall %}
+  {% if last %}<div class="git-box">{{ gx.last_commit(last, repo, "Zuletzt geändert") }}</div>{% endif %}
+  <div class="git-box">
+    <div class="git-box-head git-file-head">
+      <span><span class="mono">{{ parts[-1] }}</span> <span class="muted small">{{ content.data|length|size }}{% if lines %} · {{ lines|length }} {{ "Zeile" if lines|length == 1 else "Zeilen" }}{% endif %}</span></span>
+      <span class="git-file-actions">
+        {% if markdown %}<span class="git-toggle" role="group" aria-label="Darstellung">
+          <a class="button" href="{{ repo_href(repo, "blob", parts, at) }}"{% if rendered %} aria-current="true"{% endif %}>Ansicht</a><a class="button" href="{{ repo_href(repo, "blob", parts, at) }}{{ "&amp;" if at else "?" }}plain=1"{% if not rendered %} aria-current="true"{% endif %}>Quelltext</a>
+        </span>{% endif %}
+        {% if lines %}<a class="button" href="{{ repo_href(repo, "blame", parts, at) }}">Blame</a>{% endif %}
+        {% if may_write and not at and editable %}<a class="button" href="{{ repo_href(repo, "edit", parts) }}">Bearbeiten</a>{% endif %}
+        <a class="button primary" href="{{ repo_href(repo, "raw", parts, at) }}" download>Herunterladen</a>
+      </span>
+    </div>
+    {% if rendered %}
+    <div class="git-box-body git-markdown">{{ rendered }}</div>
+    {% elif lines %}
+    <div class="git-code" role="region" aria-label="Inhalt von {{ parts[-1] }}" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Inhalt von {{ parts[-1] }}, Zeile für Zeile</caption>
+        <tbody>
+          {# Zeilennummer als Link (seit 3.56.0): #L12 markiert die Zeile und lässt sich teilen. #}
+          {% for line in lines %}<tr id="L{{ loop.index }}"><td class="git-ln" aria-hidden="true"><a href="#L{{ loop.index }}" tabindex="-1">{{ loop.index }}</a></td><td class="git-line">{{ line }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif content.data %}
+    <p class="empty git-box-body">Diese Datei zeigt das Portal nicht an (Binärdatei oder größer als 512 KiB). Herunterladen geht.</p>
+    {% else %}
+    <p class="empty git-box-body">Die Datei ist leer.</p>
+    {% endif %}
+  </div>
+</section>
+{% if may_write and not branch %}
+<section class="card">
+  {% if at and at != head %}
+  <h2>Diesen Stand wiederherstellen</h2>
+  <form method="post" action="{{ repo_href(repo, "restore") }}" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="path" value="{{ parts|join("/") }}">
+    <input type="hidden" name="at" value="{{ at }}">
+    <input type="hidden" name="expected" value="{{ head or "" }}">
+    <label for="field-restore-comment"><span>Kommentar <span class="optional">(optional)</span></span>
+      <span class="hint">Der frühere Inhalt wird als neuer Stand abgelegt; der Verlauf bleibt</span>
+      <input type="text" id="field-restore-comment" name="comment" maxlength="200" autocomplete="off" data-refs>
+    </label>
+    {{ ref_help() }}
+    <div class="actions"><button type="submit" class="button">Wiederherstellen</button></div>
+  </form>
+  {% elif not at %}
+  <details class="fold">
+    <summary><h2>Datei löschen</h2></summary>
+    <form method="post" action="{{ repo_href(repo, "delete") }}" class="stack form-narrow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="path" value="{{ parts|join("/") }}">
+      <input type="hidden" name="expected" value="{{ head or "" }}">
+      <label for="field-delete-comment">Kommentar zum Stand
+        <span class="hint">Warum die Datei wegfällt. Frühere Stände bleiben im Verlauf und lassen sich wiederherstellen</span>
+        <input type="text" id="field-delete-comment" name="comment" maxlength="200" required autocomplete="off" data-refs>
+      </label>
+      {{ ref_help() }}
+      <div class="actions"><button type="submit" class="button danger">Löschen</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{{ ref_script() }}
+{% if request.query_params.get("saved") %}<script src="{{ prefix }}/static/draft-clear.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% block title %}Verlauf: {{ entry.title }}{% endblock %}
+{% block content %}
+<div class="docs-layout two">
+  {{ dx.sidebar() }}
+  <section class="card">
+    {{ dx.crumbs() }}
+    <h1>Verlauf: {{ entry.title }}</h1>
+    <p><a href="{{ doc_href(entry.rel) }}">← Zum Dokument</a></p>
+    {% if outside and versions %}<p class="flash warning">Die Datei wurde am {{ document.modified|localdt }} direkt auf der Freigabe geändert. Dieser Stand steht noch nicht im Verlauf; er kommt beim nächsten Speichern im Portal als Version von „extern“ dazu.</p>{% endif %}
+    {% if versions %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Versionen von {{ entry.name }}, die neueste zuerst</caption>
+        <thead><tr><th scope="col">Version</th><th scope="col">Zeitpunkt</th><th scope="col">Von</th><th scope="col">Anmerkung</th><th scope="col" class="num">Größe</th></tr></thead>
+        <tbody>
+          {% for version in versions %}
+          <tr>
+            <th scope="row"><a href="{{ doc_href(entry.rel, "history") }}?v={{ version.name|urlencode }}">Version {{ version.number }}</a>{% if loop.first and not outside %} <span class="pill doc-version">aktuell</span>{% endif %}</th>
+            <td>{{ version.at|localdt }}</td>
+            <td>{% if version.external %}<span class="pill doc-outside">extern</span> <span class="muted small">direkt auf der Freigabe</span>{% else %}{{ version.author|person }}{% endif %}</td>
+            <td>{{ comments.get(version.name, "") }}</td>
+            <td class="num">{{ dx.size(version.size) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Die Versionen liegen als Dateien in <span class="mono">{{ versions_label }}</span>.</p>
+    {% else %}
+    <p class="empty">Noch keine Version. Die erste entsteht, sobald das Dokument im Portal gespeichert wird; der bisherige Stand der Datei wird dabei mit abgelegt.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

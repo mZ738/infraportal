@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, form_more, invalid %}
+{#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
+    „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
+{% set form_top = ["name", "kind", "address", "url", "min_severity", "enabled", "note"] %}
+{% set form_rare = ["token", "watchdog"] %}
+{#- Trägt das Feld einen Wert? Nur für Felder, bei denen values das nicht sagt: Adresse und Token
+    kommen nie zurück in die Seite, „Aktiv“ ist die Vorgabe. -#}
+{% set form_filled = {
+  "kind": true,
+  "min_severity": true,
+  "enabled": not values.enabled,
+  "url": receiver and receiver.has_secret,
+  "token": receiver and receiver.has_token,
+  "note": false,
+} %}
+{% set form_groups = {} %}
+{% macro cell(name) -%}
+{%- if name == "name" %}
+<div class="field">
+  <label for="field-name"><span>Name{{ field_error(error, "name") }}</span></label>
+  <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="80" required autocomplete="off"{{ invalid(error, "name") }}>
+</div>
+{%- elif name == "kind" %}
+<div class="field">
+  <label for="field-kind"><span>Art{% if not smtp %}<span class="hint">Für E-Mail fehlt der SMTP-Server (Verwaltung → Anbindungen → Mailserver).</span>{% endif %}{{ field_error(error, "kind") }}</span></label>
+  <select id="field-kind" name="kind"{{ invalid(error, "kind") }}>
+    {% for value, title in kind_titles.items() %}<option value="{{ value }}"{% if value == values.kind %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "address" %}
+<div class="field">
+  <label for="field-address"><span>E-Mail-Adressen<span class="hint">nur bei E-Mail, mit Komma getrennt</span>{{ field_error(error, "address") }}</span></label>
+  <input type="text" id="field-address" name="address" value="{{ values.address }}" maxlength="2000" autocomplete="off"{{ invalid(error, "address") }}>
+</div>
+{%- elif name == "url" %}
+<div class="field">
+  <label for="field-url"><span>Adresse<span class="hint">Teams-Workflow oder Webhook{% if receiver and receiver.has_secret %}; leer lassen = bisherige behalten{% endif %}</span>{{ field_error(error, "url") }}</span></label>
+  <input type="password" id="field-url" name="url" value="" maxlength="2000" autocomplete="off" spellcheck="false"{{ invalid(error, "url") }}>
+</div>
+{%- elif name == "token" %}
+<div class="field">
+  <label for="field-token"><span>Token <span class="optional">(optional)</span><span class="hint">nur Webhook, als Bearer{% if receiver and receiver.has_token %}; leer = bisheriges behalten{% endif %}</span></span></label>
+  <input type="password" id="field-token" name="token" value="" maxlength="500" autocomplete="off">
+</div>
+{% if receiver and receiver.has_token %}<label class="checkbox form-full"><input type="checkbox" name="drop_token" value="1"> Token entfernen</label>{% endif %}
+{%- elif name == "min_severity" %}
+<div class="field">
+  <label for="field-min_severity"><span>Bekommt{{ field_error(error, "min_severity") }}</span></label>
+  <select id="field-min_severity" name="min_severity">
+    {% for value, title in severity_titles.items() %}<option value="{{ value }}"{% if value == values.min_severity %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "watchdog" %}
+<label class="checkbox wrap form-full"><input type="checkbox" name="watchdog" value="1"{% if values.watchdog %} checked{% endif %}> Lebenszeichen „Überwachung läuft“ einmal am Tag</label>
+{%- elif name == "enabled" %}
+<label class="checkbox form-full"><input type="checkbox" name="enabled" value="1"{% if values.enabled %} checked{% endif %}> Aktiv</label>
+{%- elif name == "note" %}
+<p class="muted small">Adresse und Token werden verschlüsselt gespeichert und nie wieder angezeigt. Der Alertmanager liest sie aus einer Datei im Ordner des Bündels.</p>
+{%- endif %}
+{%- endmacro %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if receiver %}Ziel bearbeiten{% else %}Ziel anlegen{% endif %}{% endblock %}
+{% block content %}
+<section class="card form-wide">
+  <h1>{% if receiver %}Ziel bearbeiten{% else %}Ziel anlegen{% endif %}</h1>
+  {{ error_summary(error, titles=titles) }}
+  <form method="post" action="{{ prefix }}/receivers/{% if receiver %}{{ receiver.id }}{% else %}new{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      {% for name in form_top %}{{ cell(name) }}
+      {% endfor %}
+    </div>
+    {% if form_rare %}
+    {% call form_more(more_open(error, values, form_rare, form_filled, form_groups)) %}
+    {% for name in form_rare %}{{ cell(name) }}
+    {% endfor %}
+    {% endcall %}
+    {% endif %}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{% if receiver %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ prefix }}/receivers">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% if receiver %}
+<section class="card form-wide">
+  <h2>Testen und löschen</h2>
+  <div class="actions">
+    {% if bundle_enabled %}<form method="post" action="{{ prefix }}/receivers/{{ receiver.id }}/test"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Testnachricht senden</button></form>{% endif %}
+    <form method="post" action="{{ prefix }}/receivers/{{ receiver.id }}/delete" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="checkbox"><input type="checkbox" name="confirm" value="1" required> Wirklich löschen</label><button type="submit" class="button danger">Löschen</button></form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

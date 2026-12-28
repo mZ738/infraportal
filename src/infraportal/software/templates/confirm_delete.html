@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_followups.html" import followups_notice %}
+{% from "_confirm.html" import delete_actions with context %}
+{% block title %}Löschen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Produkt löschen?</h1>
+  <p><strong>{{ product.name }}</strong><br>
+  <span class="muted mono break">{{ product.folder }}</span></p>
+  <p>Das Produkt, die gelesenen Angaben zu seinen Dateien und die Zuordnung werden gelöscht. Die Dateien im Ordner bleiben unberührt.{% if from_root %} Das Produkt stammt aus dem Stammordner und bleibt ausgeblendet, bis es wieder angelegt wird.{% endif %}</p>
+  {{ followups_notice(followup) }}
+  {{ delete_actions(prefix ~ "/products/" ~ product.id ~ "/delete", prefix ~ "/products/" ~ product.id) }}
+</section>
+{% endblock %}

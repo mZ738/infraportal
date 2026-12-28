@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Abhängigkeiten{% if focus %}: {{ focus.title }}{% endif %}{% endblock %}
+{% macro node_line(node, own=false) -%}
+<span class="dep-node">{% if node.running %}<span class="dep-state">läuft</span>{% else %}<span class="pill">{{ status_titles.get(node.status, node.status) }}</span>{% endif %}
+ {% if own %}<strong>{{ node.title }}</strong>{% else %}<a href="{{ prefix }}/dependencies?system={{ node.system_id }}&amp;name={{ node.name|urlencode }}" title="Baum dieses Dienstes">{{ node.title }}</a>{% endif %}
+ <span class="muted small">auf <a href="{{ prefix }}/systems/{{ node.system_id }}#services">{{ node.server }}</a>{% if node.title != node.name %} · <span class="mono">{{ node.name }}</span>{% endif %}</span></span>
+{%- endmacro %}
+{% macro branches(items) -%}
+<ul>
+  {% for item in items %}
+  <li>{% if item.children %}<details open><summary>{{ node_line(item.node) }}</summary>{{ branches(item.children) }}</details>{% else %}{{ node_line(item.node) }}{% if item.cut %} <span class="muted small">… geht weiter; den Dienst anklicken</span>{% endif %}{% endif %}</li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+{% block content %}
+{% if focus %}
+<p><a href="{{ prefix }}/dependencies">← Alle Abhängigkeiten</a></p>
+<section class="card">
+  <h1>Abhängigkeiten eines Dienstes</h1>
+  <p>{{ node_line(focus, own=true) }}{% if can_write %} <a class="button small" href="{{ prefix }}/systems/{{ focus.system_id }}/services/dependencies?name={{ focus.name|urlencode }}">Pflegen</a>{% endif %}</p>
+  <h2>Braucht</h2>
+  {% if down and down.children %}<div class="dep-tree">{{ branches(down.children) }}</div>{% else %}<p class="muted">Für diesen Dienst ist keine Abhängigkeit gepflegt.</p>{% endif %}
+  <h2>Wird gebraucht von</h2>
+  {% if up and up.children %}<div class="dep-tree">{{ branches(up.children) }}</div>{% else %}<p class="muted">Kein anderer Dienst nennt diesen als Abhängigkeit.</p>{% endif %}
+</section>
+{% else %}
+<section class="card">
+  <h1>Abhängigkeiten zwischen Diensten</h1>
+  <p class="muted">Was je Dienst gepflegt ist: Oben steht ein Dienst, den kein anderer braucht, darunter eingerückt, was er braucht. Der Stand ist der der letzten Abfrage des jeweiligen Servers. Ein Klick auf einen Dienst zeigt auch, wer ihn braucht.</p>
+  {% if servers %}
+  <form method="get" action="{{ prefix }}/dependencies" class="toolbar">
+    <label for="filter-system">Server</label>
+    <select id="filter-system" name="system">
+      <option value="">alle</option>
+      {% for id, name in servers %}<option value="{{ id }}"{% if id == system_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Anzeigen</button>
+    {% if system_id %}<a class="button" href="{{ prefix }}/dependencies">Zurücksetzen</a>{% endif %}
+  </form>
+  {% endif %}
+  {% if trees %}
+  <p class="muted small">{{ trees|length }} {{ 'Baum' if trees|length == 1 else 'Bäume' }}, {{ total }} {{ 'Abhängigkeit' if total == 1 else 'Abhängigkeiten' }} insgesamt{% if system_id %}; gezeigt sind die Bäume, in denen der gewählte Server vorkommt{% endif %}.</p>
+  <div class="dep-tree">
+    <ul>
+    {% for tree in trees %}
+      <li><details open><summary>{{ node_line(tree.node) }}</summary>{{ branches(tree.children) }}</details></li>
+    {% endfor %}
+    </ul>
+  </div>
+  {% elif total %}
+  <p class="muted">In keinem Baum kommt dieser Server vor.</p>
+  {% else %}
+  <p class="muted">Noch ist keine Abhängigkeit gepflegt. Auf der Seite eines Servers steht in der Liste der Dienste je Dienst „pflegen“.</p>
+  {% endif %}
+</section>
+{% if sap_enabled %}
+<section class="card" id="sap">
+  <h2>SAP-Systeme und ihre Server</h2>
+  <p class="muted">Wo die HANA-Datenbanken eines SAP-Systems laufen, wie sie das Skript meldet. Ist der Host eindeutig ein Server im Portal, hängt das SAP-System von ihm ab: Fällt der Server oder ein Server, von dem er abhängt, aus, schweigen die Alarme des SAP-Systems.</p>
+  {% if sap %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">SAP-Datenbanken je Server</caption>
+    <thead><tr><th>SAP-System</th><th>Datenbank</th><th>Host</th><th>Server</th></tr></thead>
+    <tbody>
+    {% for item in sap %}
+      <tr>
+        <td data-label="SAP-System"><a class="cross-link" href="/sap/systems/{{ item.sid|urlencode }}">{{ item.sid }}</a></td>
+        <td data-label="Datenbank">{{ item.database }}</td>
+        <td data-label="Host" class="mono">{{ item.host }}</td>
+        <td data-label="Server">{% if item.system_id %}<a href="{{ prefix }}/systems/{{ item.system_id }}">{{ item.system }}</a>{% else %}<span class="pill">kein eindeutiger Server</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{% if system_id %}Auf diesem Server läuft keine gemeldete HANA-Datenbank.{% else %}Noch hat keine HANA-Datenbank einen Host gemeldet.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

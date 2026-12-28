@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{# Übersicht mit vielen Spalten: nutzt die Breite des Fensters. #}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_macros.html" import address, chips, ticket %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_table.html" import sortable with context %}
+{% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">Server</h1>
+<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q team product application tenant vlan kind known regeln">
+  <input type="search" name="q" value="{{ query }}" placeholder="Suche: Server / System, VLAN, Produkt, Mandant, Ticket-Nr. … oder IP/Netz, z. B. 10.0.20.7" maxlength="200" aria-label="Suche">
+  {% for column, title in (("team", TERM.one), ("product", "Produkt"), ("application", "Anwendung"), ("tenant", "Mandant"), ("vlan", "VLAN")) %}
+  {% if filter_options[column] %}
+  <select name="{{ column }}" aria-label="{{ title }}">
+    <option value="">{{ title }}: alle</option>
+    {% for option in filter_options[column] %}
+    <option value="{{ option }}"{% if filters[column] == option %} selected{% endif %}>{{ option }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+  {% endfor %}
+  {#- Seit 3.37.0: Server oder Client-Netze, und ob der Bereich eines Netzes bekannt ist. -#}
+  {% if has_nets or filters.kind or filters.known %}
+  <select name="kind" aria-label="Art">
+    <option value="">Server und Client-Netze</option>
+    {% for value, title in kind_filters.items() %}<option value="{{ value }}"{% if filters.kind == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <select name="known" aria-label="Bereich des Netzes">
+    <option value="">Bereich: alle</option>
+    {% for value, title in known_filters.items() %}<option value="{{ value }}"{% if filters.known == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {#- Seit 3.70.0: Vorgabe „mit Regeln“; Server/Systeme legt jeden Server auch hier an. -#}
+  <select name="regeln" aria-label="Regeln">
+    {% for value, title in rule_filters.items() %}<option value="{{ value }}"{% if filters.regeln == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  {% if sort != default_sort or descending %}
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="hidden" name="dir" value="{{ 'desc' if descending else 'asc' }}">
+  {% endif %}
+  {# Ohne JavaScript nötig; mit JavaScript wirken Änderungen sofort (/-/static/filters.js). #}
+  <button type="submit" class="button" data-filter-submit>Suchen</button>
+  <a class="button" href="{{ prefix }}/{{ reset_url }}" data-filter-reset{% if not filters_active %} hidden{% endif %}>Filter zurücksetzen</a>
+  <a class="button" href="{{ prefix }}/export/rules.csv{% if query %}?q={{ query|urlencode }}{% endif %}">CSV exportieren</a>
+</form>
+
+<p id="filter-status" class="visually-hidden" role="status"></p>
+<div id="results">
+{% set with_rules, without_rules = rule_counts %}
+{% if with_rules or without_rules %}
+<p class="muted small" id="rule-counts">{{ with_rules }} mit Regeln, {{ without_rules }} ohne Regeln{% if not filters.regeln and without_rules %} · ohne Regeln ausgeblendet: <a href="{{ prefix }}/{{ all_url }}">alle zeigen</a>{% endif %}</p>
+{% endif %}
+
+{% if network %}
+<section class="card" id="matches">
+  <h2>Regeln, die <span class="mono">{{ network }}</span> betreffen <span class="muted">({{ match_total }})</span></h2>
+  <p class="muted small">Gegenstück enthält {% if '/' in network %}bzw. überschneidet sich mit diesem Netz{% else %}diese Adresse{% endif %}, oder die IP-Adresse des Servers liegt darin.</p>
+  {% if matches %}
+  {% if can_write %}{{ bulk_bar(prefix ~ "/rules/bulk", bulk_fields.rules, bulk_modes, dict(filters, q=query), match_total, group="rules", title="Regeln bearbeiten") }}{% endif %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Regeln, die {{ network }} betreffen</caption>
+    <thead>
+      <tr>
+        {% if can_write %}{{ select_head("rules") }}{% endif %}
+        <th>Server / System</th>
+        <th>Server ist</th>
+        <th>Quelle</th>
+        <th>Ziel</th>
+        <th>Protokoll</th>
+        <th>Port</th>
+        <th>Mandant</th>
+        <th class="hide-lt-1050">Ticket-Nr. / Formular</th>
+        <th class="hide-lt-1250">Zweck</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for match in matches %}
+      {% set server, rule = match.server, match.rule %}
+      <tr>
+        {% if can_write %}{{ select_cell(rule.id, server.name ~ " " ~ rule.ports, "rules") }}{% endif %}
+        <td data-label="Server / System"><a href="{{ prefix }}/servers/{{ server.id }}#rules">{{ server.name }}</a></td>
+        <td data-label="Server ist"><span class="pill {{ rule.server_role.value }}">{{ rule.server_role.title }}</span></td>
+        <td data-label="Quelle"{% if rule.server_role.value == 'source' %} class="self"{% endif %}>{{ address(rule.source(server.own_label), peer_servers, server.id, server.own_label) }}</td>
+        <td data-label="Ziel"{% if rule.server_role.value == 'destination' %} class="self"{% endif %}>{{ address(rule.destination(server.own_label), peer_servers, server.id, server.own_label) }}</td>
+        <td data-label="Protokoll">{{ rule.protocol.title }}</td>
+        <td data-label="Port" class="mono">{{ rule.ports }}</td>
+        <td data-label="Mandant">{{ chips(rule.tenant_list) }}</td>
+        <td data-label="Ticket-Nr. / Formular" class="hide-lt-1050">{{ ticket(rule) }}</td>
+        <td data-label="Zweck" class="hide-lt-1250">{{ rule.description or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if rule_page.pages > 1 %}<p class="muted small">{{ range_text(rule_page, "Regeln") }}</p>{% endif %}
+  {{ pager(rule_page, rule_page_url, "Seiten der Regeln zu " ~ network, prefix ~ "/") }}
+  {% else %}
+  <p class="muted">Keine Regel betrifft {{ network }}.</p>
+  {% endif %}
+</section>
+{% if servers %}<h2>Server <span class="muted">({{ server_total }})</span></h2>{% endif %}
+{% endif %}
+
+{% if servers %}
+{% if can_write %}{{ bulk_bar(prefix ~ "/servers/bulk", bulk_fields.servers, bulk_modes, dict(filters, q=query), server_total, title="Server bearbeiten" if network else "Auswahl bearbeiten") }}{% endif %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Server</caption>
+  <thead>
+    <tr>
+      {% if can_write %}{{ select_head() }}{% endif %}
+      {{ sortable("Server / System", "name") }}
+      {{ sortable("IP-Adresse", "ip_address") }}
+      {{ sortable("Netz", "network", "hide-lt-1050") }}
+      {{ sortable("VLAN", "vlan", "num") }}
+      {{ sortable(TERM.one, "team") }}
+      {{ sortable("Produkte", "products") }}
+      {{ sortable("Anwendung", "applications") }}
+      {{ sortable("Regeln", "rules", "num") }}
+      <th class="hide-lt-1250">Notizen</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for server in servers %}
+    <tr>
+      {% if can_write %}{{ select_cell(server.id, server.name) }}{% endif %}
+      <td data-label="Server / System"><a href="{{ prefix }}/servers/{{ server.id }}">{{ server.name }}</a>{% if server.is_client_net %} <span class="chip net-chip">Client-Netz</span>{% endif %}</td>
+      {#- Seit 1.27.0 alle Adressen, je eine Zeile, Netz und VLAN daneben in derselben Reihenfolge.
+          Seit 3.37.0 beim Client-Netz sein Bereich, oder „unbekannt“. -#}
+      {% if server.is_client_net %}
+      <td data-label="IP-Adresse" class="mono">{% if server.net_known %}{{ server.ip_address }}{% else %}<span class="tag warn">unbekannt</span>{% endif %}</td>
+      <td data-label="Netz" class="mono hide-lt-1050">—</td>
+      <td data-label="VLAN" class="num mono">—</td>
+      {#- Seit 3.39.0 mit Vorsilbe: Die Spalten heißen nach den Feldern eines Servers. -#}
+      <td data-label="Art"><span class="cell-key">Art:</span> {{ server.net_type or '—' }}</td>
+      <td data-label="Verantwortlich"><span class="cell-key">Verantwortlich:</span> {{ server.owner or '—' }}</td>
+      <td data-label="Mandant"><span class="cell-key">Mandant:</span> {{ server.net_tenant_list|join(', ') or '—' }}</td>
+      {% else %}
+      <td data-label="IP-Adresse" class="mono">{% for a in server.addresses %}{{ a.ip_address }}{% if not loop.last %}<br>{% endif %}{% else %}{{ server.ip_address }}{% endfor %}</td>
+      <td data-label="Netz" class="mono hide-lt-1050">{% for a in server.addresses %}{{ a.network or '—' }}{% if not loop.last %}<br>{% endif %}{% else %}{{ server.network or '—' }}{% endfor %}</td>
+      <td data-label="VLAN" class="num mono">{% for a in server.addresses %}{{ a.vlan if a.vlan is not none else '—' }}{% if not loop.last %}<br>{% endif %}{% else %}{{ server.vlan if server.vlan is not none else '—' }}{% endfor %}</td>
+      <td data-label="{{ TERM.one }}">{{ server.team or '—' }}</td>
+      <td data-label="Produkte">{{ server.product_list|join(', ') or '—' }}</td>
+      <td data-label="Anwendung">{{ server.application_list|join(', ') or '—' }}</td>
+      {% endif %}
+      <td data-label="Regeln" class="num">{{ server.rule_count }}</td>
+      <td data-label="Notizen" class="notes-preview hide-lt-1250">{{ server.description|truncate(80) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ range_text(page, "Server") }}</p>
+{{ pager(page, page_url, "Seiten der Serverliste", prefix ~ "/") }}
+{% elif (query or filters_active) and not network %}
+<p class="empty">Keine Treffer für die gewählte Suche bzw. Filter. <a href="{{ prefix }}/">Zurücksetzen</a></p>
+{% elif not query and without_rules %}
+<p class="empty">Noch hat kein Server Regeln. <a href="{{ prefix }}/{{ all_url }}">Alle {{ without_rules }} Server zeigen</a></p>
+{% elif not query %}
+<section class="empty">
+  <p>Noch keine Server erfasst.</p>
+  
+  <a class="button primary" href="{{ prefix }}/servers/new">Ersten Server anlegen</a>
+  
+</section>
+{% endif %}
+</div>
+<script src="/-/static/filters.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Software{% endblock %}
+{% block title %}Produkte{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/updates"{% if request.url.path == prefix ~ "/updates" %} aria-current="page"{% endif %}>Verfügbare Updates</a>
+      <a class="button" href="{{ prefix }}/soll"{% if request.url.path == prefix ~ "/soll" %} aria-current="page"{% endif %}>Soll/Ist</a>
+      <a class="button" href="{{ prefix }}/jobs"{% if request.url.path == prefix ~ "/jobs" %} aria-current="page"{% endif %}>Installationen</a>
+{% endblock %}

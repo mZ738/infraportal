@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Reifegrad{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{#- Blättern bleibt im Reiter „Server“. -#}
+{% macro server_page(number) %}{{ page_url(number) }}#server{% endmacro %}
+{% block content %}
+<h1>Reifegrad</h1>
+<p class="muted">Je Server der Anteil erfüllter Prüfungen an denen, die sich auf ihn anwenden lassen. Die Prüfungen stammen aus dem, was das Portal ohnehin auswertet; alle zählen gleich. Eine Prüfung ohne Daten zählt nicht mit, weder dafür noch dagegen.</p>
+
+<section class="card">
+  <div class="mt-stats">
+    <div class="mt-stat"><span class="mt-value">{% if summary.average is not none %}{{ summary.average }} %{% else %}–{% endif %}</span><span class="mt-label">Durchschnitt über {{ summary.rated }} bewertete Server</span></div>
+    {% for key in ("gut", "mittel", "schwach") %}
+    <a class="mt-stat{% if band == key %} current{% endif %}" href="{{ prefix }}/{{ link(band="" if band == key else key) }}#server"{% if band == key %} aria-current="true"{% endif %}><span class="mt-value">{{ summary.bands[key] }}</span><span class="mt-label">{{ band_titles[key] }}</span></a>
+    {% endfor %}
+    {% if summary.bands["ohne"] %}<div class="mt-stat"><span class="mt-value">{{ summary.bands["ohne"] }}</span><span class="mt-label">ohne Bewertung (keine Prüfung anwendbar)</span></div>{% endif %}
+  </div>
+</section>
+
+{#- Die Kennzahlen bleiben oben; „Prüfungen“,
+    „Server“ und „Verlauf“ sind Reiter (tabs.js; ohne Skript stehen sie untereinander). Vorn
+    steht „Prüfungen“; mit Filter oder beim Blättern „Server“, denn dort steht das Ergebnis. -#}
+{%- set tabs = [("pruefungen", "Prüfungen"), ("server", "Server")] + ([("verlauf", "Verlauf")] if history or history_note else []) %}
+{%- set on_servers = band or check or request.query_params.get("page") %}
+{{ tab_nav(tabs, "Bereiche der Seite Reifegrad", active="server" if on_servers else "", counts={"server": page.total}) }}
+{% call tab_panel("pruefungen") %}
+<section class="card">
+  <h2>Prüfungen</h2>
+  <div class="table-wrap">
+  <table class="data mt-checks"><caption class="visually-hidden">Erfüllung je Prüfung über alle Server</caption>
+    <thead><tr><th scope="col">Prüfung</th><th scope="col">Erfüllt</th><th scope="col" class="mt-num">erfüllt</th><th scope="col" class="mt-num">nicht erfüllt</th><th scope="col" class="mt-num">nicht anwendbar</th></tr></thead>
+    <tbody>
+    {% for item in summary.checks %}
+      <tr{% if check == item.key %} class="mt-current"{% endif %}>
+        <th scope="row">{{ item.title }}<div class="muted small mt-hint">{{ item.hint }}</div></th>
+        <td data-label="Erfüllt">{% if item.percent is not none %}<progress max="100" value="{{ item.percent }}" aria-label="{{ item.title }}: {{ item.percent }} Prozent erfüllt"></progress> <span class="mt-percent">{{ item.percent }} %</span>{% else %}<span class="muted">keine Daten</span>{% endif %}</td>
+        <td data-label="erfüllt" class="mt-num">{{ item.passed }}</td>
+        <td data-label="nicht erfüllt" class="mt-num">{% if item.failed %}<a href="{{ prefix }}/{{ link(check="" if check == item.key else item.key) }}#server">{{ item.failed }}</a>{% else %}0{% endif %}</td>
+        <td data-label="nicht anwendbar" class="mt-num">{{ item.skipped }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Die Zahl unter „nicht erfüllt“ filtert die Liste im Reiter „Server“ auf diese Prüfung.</p>
+</section>
+{% endcall %}
+{% call tab_panel("server") %}
+<section class="card">
+  <div class="mt-head">
+    <h2>Server{% if band %}: {{ band_titles[band] }}{% endif %}{% if check %}, nicht erfüllt: {{ check_titles[check] }}{% endif %}</h2>
+    <nav class="toolbar" aria-label="Liste">
+      {% if band or check %}<a class="button" href="{{ prefix }}/reifegrad#server">Alle anzeigen</a>{% endif %}
+      <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
+    </nav>
+  </div>
+  {% if rows %}
+  <p class="muted small">{{ range_text(page, "Server") }}, die schwächsten zuerst.</p>
+  <div class="table-wrap">
+  <table class="data mt-servers"><caption class="visually-hidden">Reifegrad je Server</caption>
+    <thead><tr><th scope="col">Server</th><th scope="col">Reifegrad</th><th scope="col" class="mt-num">Erfüllt</th><th scope="col">Nicht erfüllt</th></tr></thead>
+    <tbody>
+    {% for rating in rows %}
+      <tr>
+        <th scope="row"><a href="{{ prefix }}/systems/{{ rating.system.id }}">{{ rating.system.name }}</a></th>
+        <td data-label="Reifegrad">{% if rating.score is not none %}<progress max="100" value="{{ rating.score }}" aria-label="{{ rating.score }} Prozent"></progress> <span class="mt-percent">{{ rating.score }} %</span> <span class="pill mt-{{ rating.band }}">{{ rating.band }}</span>{% else %}<span class="muted">keine Prüfung anwendbar</span>{% endif %}</td>
+        <td data-label="Erfüllt" class="mt-num">{{ rating.passed }} von {{ rating.applicable }}</td>
+        <td data-label="Nicht erfüllt">{% for key in rating.failed %}<span class="pill mt-fail">{{ check_titles[key] }}{% if key == "verantwortung" and rating.missing_details %}: {{ rating.missing_details|join(", ") }} fehlt{% endif %}</span> {% else %}<span class="muted">–</span>{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager(page, server_page, "Seiten der Server", prefix ~ "/reifegrad") }}
+  {% else %}<p class="empty">{% if summary.servers %}Kein Server passt auf den Filter.{% else %}Noch kein Server im Portal.{% endif %}</p>{% endif %}
+</section>
+{% endcall %}
+{% if history or history_note %}{% call tab_panel("verlauf") %}
+{% if history %}
+<section class="card">
+  <h2>Verlauf</h2>
+  <p class="muted small">Ein Wert je Tag, an dem das Portal lief; höchstens 90 Tage.</p>
+  <details{% if history | length <= 14 %} open{% endif %}>
+    <summary>Werte als Tabelle</summary>
+    <div class="table-wrap">
+    <table class="data mt-history"><caption class="visually-hidden">Durchschnittlicher Reifegrad je Tag</caption>
+      <thead><tr><th scope="col">Tag</th><th scope="col" class="mt-num">Durchschnitt</th><th scope="col" class="mt-num">bewertete Server</th></tr></thead>
+      <tbody>{% for day, average, rated in history %}<tr><th scope="row">{{ day.strftime("%d.%m.%Y") }}</th><td class="mt-num">{% if average is not none %}{{ average }} %{% else %}–{% endif %}</td><td class="mt-num">{{ rated }}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+  </details>
+</section>
+{% elif history_note %}
+<section class="card">
+  <h2>Verlauf</h2>
+  <p class="muted">{{ history_note }}</p>
+</section>
+{% endif %}
+{% endcall %}{% endif %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

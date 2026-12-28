@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Neuigkeiten{% endblock %}
+{% from "_news_post.html" import news_post with context %}
+{% from "_pager.html" import pager %}
+{% block content %}
+<div class="news-head">
+  <h1>Neuigkeiten</h1>
+  {% if user.is_admin %}<a class="button primary" href="/admin/news/new">Neuer Beitrag</a>{% endif %}
+</div>
+<p class="muted">Was sich im Portal und in deinen Anwendungen geändert hat. Jede Änderung je Version steht in den <a href="/info/changes">Release-Notizen</a> unter Info.</p>
+{% if filters %}
+<nav class="news-filter" aria-label="Nach Thema filtern">
+  <a href="/news"{% if not topic %} aria-current="true"{% endif %}>Alle <span class="count">{{ total }}</span></a>
+  {% for key, title, count in filters %}
+  <a href="/news?thema={{ key | urlencode }}"{% if topic == key %} aria-current="true"{% endif %}>{{ title }} <span class="count">{{ count }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if not posts %}
+<section class="card">
+  <p>Noch keine Neuigkeiten.{% if user.is_admin %} Mit „Neuer Beitrag“ schreibst du den ersten.{% endif %}</p>
+</section>
+{% endif %}
+{% for post in posts %}
+<section class="card news-card">
+{{ news_post(post, tag="h2", actions=true) }}
+</section>
+{% endfor %}
+{{ pager(pager_page, page_url, "Seiten der Neuigkeiten") }}
+{% endblock %}

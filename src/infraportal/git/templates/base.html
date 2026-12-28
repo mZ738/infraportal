@@ -1,0 +1,7 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Git{% endblock %}
+{% block title %}Repositories{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/"{% if request.url.path.rstrip("/") == prefix %} aria-current="page"{% endif %}>Repositories</a>
+      <a class="button" href="{{ prefix }}/tokens"{% if request.url.path == prefix ~ "/tokens" %} aria-current="page"{% endif %}>Meine Token</a>
+{% endblock %}

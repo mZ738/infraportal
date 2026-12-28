@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}API{% endblock %}
+{% block content %}
+{#- Aufbau: Kopf, darunter Reiter (Adresse ?tab=, ohne JavaScript), ein Kasten
+    je Reiter. Bis dahin standen die Anmeldung über den Reitern und jeder Endpunkt als eigener
+    Kasten untereinander. -#}
+<div class="page-head"><h1>API für Skripte</h1></div>
+<p class="muted">Alle Endpunkte liegen unter <span class="mono">{{ api_prefix }}</span>. Ein Skript meldet sich mit seinem Token an, nicht mit Benutzername und Passwort.</p>
+{% if not api_enabled %}
+<p class="flash info" role="status">Die API ist aus: Es gibt noch kein API-Token. Alle Endpunkte antworten bis dahin mit 404.{% if token_view %} Ein Token legst du im Reiter „Tokens“ an.{% else %} Ein Admin legt Tokens auf dieser Seite an.{% endif %}</p>
+{% endif %}
+{#- Seit 4.0.0, nur für Admins und auf jedem Reiter: übernommene und bald ablaufende Tokens. -#}
+{% if token_view and tab != 'tokens' %}
+{% if token_view.inherited %}
+<p class="flash warning" role="status">Aus 3.x übernommene Tokens: {{ token_view.inherited }}. Sie gelten für alle Anwendungen und laufen {{ token_legacy_days }} Tage nach dem Update ab. <a href="/api?tab=tokens">Tokens je Client anlegen</a></p>
+{% endif %}
+{% if token_view.expiring %}
+<p class="flash warning" role="status">Tokens, die in den nächsten {{ token_warn_days }} Tagen ablaufen: {{ token_view.expiring }}. <a href="/api?tab=tokens">Zu den Tokens</a></p>
+{% endif %}
+{% endif %}
+
+{#- Seit 4.0.0 nach Anwendung wie die Tokens: ein Abschnitt je Geltungsbereich, jeder Endpunkt mit
+    dem Recht, das seine Prüfung verlangt. Bis 3.x zwei Reiter „Funktionale API“ (alles außer GET)
+    und „Monitoring-API“ (GET). Für Admins dazu der Reiter „Tokens“. -#}
+<nav class="tabs link-tabs" aria-label="Bereiche der Seite API">
+  <a href="/api"{% if tab not in ('tokens', tab_start) %} aria-current="page"{% endif %}>Endpunkte <span class="tab-count">{{ endpoint_count }}</span></a>
+  <a href="/api?tab={{ tab_start }}"{% if tab == tab_start %} aria-current="page"{% endif %}>Anmeldung und Fehler</a>
+  {% if token_view %}<a href="/api?tab=tokens"{% if tab == 'tokens' %} aria-current="page"{% endif %}>Tokens <span class="tab-count">{{ token_view.rows|length }}</span></a>{% endif %}
+</nav>
+{% if tab == 'tokens' and token_view %}
+{% include "_api_tokens.html" %}
+{% elif tab == tab_start %}
+<section class="card">
+  <h2 class="endpoints-title">Anmeldung und Fehler</h2>
+  <p>Jeder Client hat ein eigenes Token: Es gilt für die gewählten Anwendungen und darf nur lesen, nur schreiben oder beides. Das Skript schickt es bei jedem Aufruf im Kopf mit:</p>
+  <pre class="code">Authorization: Bearer &lt;Token&gt;</pre>
+  <p class="muted small">Nach zehn Fehlversuchen in 15 Minuten sperrt das Portal die Adresse des Aufrufers für diese Zeit. Maschinenlesbare Beschreibung (OpenAPI): <a href="/api/openapi.json">/api/openapi.json</a></p>
+  <h3>Fehler: ein Format für alle Antworten</h3>
+  <p>Jeder Fehler ist ein Objekt nach RFC 9457 (<span class="mono">application/problem+json</span>). <span class="mono">detail</span> ist ein Text für Menschen, <span class="mono">code</span> eine feste Kennung für Skripte; bei einer ungültigen Anfrage nennt <span class="mono">errors</span> zusätzlich die Felder.</p>
+  <pre class="code">{"type": "about:blank", "title": "Unauthorized", "status": 401, "code": "token_expired", "detail": "Dieses Token ist abgelaufen"}</pre>
+  <div class="table-scroll" tabindex="0">
+  <table class="api"><caption class="visually-hidden">Kennungen der Fehler</caption>
+    <thead><tr><th scope="col">code</th><th scope="col">Bedeutung</th></tr></thead>
+    <tbody>
+    {% for code, text in error_codes.items() %}
+      <tr><td class="mono">{{ code }}</td><td>{{ text }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+{#- Je Anwendung eine Zeile (<details>), darin je Endpunkt eine Zeile; ohne JavaScript.
+    ?open=all öffnet alle. Gibt es nur eine Anwendung, steht sie offen. fold.js öffnet die
+    Anwendung, auf die die Adresse zeigt (#api-monitoring), und merkt sich je Sitzung, welche
+    offen war; mit ?open=all bleibt es außen vor (kein data-fold), damit „Alle zuklappen“ danach
+    wirklich alle schließt. Keine Überschrift in <summary>: Manche Screenreader verlieren sie
+    dort (MDN, <summary>). -#}
+{%- set all_open = open_all|default(false) %}
+<section class="card">
+  <h2 class="endpoints-title">Endpunkte nach Anwendung</h2>
+  <p>Je Anwendung eine Zeile, in derselben Reihenfolge wie bei den Tokens; ein Klick zeigt ihre Endpunkte. Ein Endpunkt, der <strong>liest</strong>, braucht ein Token der Art „nur lesen“ oder „lesen und schreiben“, einer, der <strong>schreibt</strong>, eines der Art „nur schreiben“ oder „lesen und schreiben“, jeweils für diese Anwendung; sonst antwortet er mit 403. Fertige Grafana-Dashboards liegen dem Portal bei: Ordner <span class="mono">grafana</span> im Windows-Paket, <span class="mono">deploy/grafana</span> im Repository, mit Anleitung.</p>
+  <p class="tree-tools small">{{ endpoint_count }} Endpunkte in {{ endpoint_groups|length }} {{ "Anwendung" if endpoint_groups|length == 1 else "Anwendungen" }} · {% if all_open %}<a href="/api">Alle zuklappen</a>{% else %}<a href="/api?open=all">Alle aufklappen</a>{% endif %}</p>
+  <div class="api-apps">
+  {% for group in endpoint_groups %}
+  <section class="api-app" id="api-{{ group.scope }}">
+    <details class="api-app-fold"{% if not all_open %} data-fold="api-{{ group.scope }}"{% endif %}{% if all_open or endpoint_groups|length == 1 %} open{% endif %}>
+      <summary><span class="endpoint-head"><span class="api-app-title">{{ group.title }}</span> <span class="tab-count">{{ group.endpoints|length }}</span> <span class="mono muted small break">{{ group.paths }}</span></span></summary>
+      {% for endpoint in group.endpoints %}
+      <details class="endpoint"{% if all_open %} open{% endif %}>
+        <summary><span class="endpoint-head"><span class="method method-{{ endpoint.method|lower }}">{{ endpoint.method }}</span> <span class="access access-{{ endpoint.access }}">{{ "schreibt" if endpoint.access == "write" else "liest" }}</span> <span class="mono break endpoint-path">{{ endpoint.path }}</span> <span class="endpoint-summary">{{ endpoint.summary }}{% if endpoint.tag and endpoint.tag != group.title %} <span class="muted">· {{ endpoint.tag }}</span>{% endif %}</span></span></summary>
+        <div class="endpoint-body">
+        {% if endpoint.description %}<p>{{ endpoint.description }}</p>{% endif %}
+
+        {% if endpoint.parameters %}
+        <h4>Parameter</h4>
+        <div class="table-scroll" tabindex="0">
+        <table class="api"><caption class="visually-hidden">Parameter</caption>
+          <thead><tr><th>Name</th><th>Ort</th><th>Typ</th><th>Bedeutung</th></tr></thead>
+          <tbody>
+          {% for parameter in endpoint.parameters %}
+            <tr>
+              <td class="mono">{{ parameter.name }}</td>
+              <td>{{ parameter.location }}{% if parameter.required %}, Pflicht{% endif %}</td>
+              <td class="mono">{{ parameter.type }}{% if parameter.default is not none %} = {{ parameter.default|lower }}{% endif %}</td>
+              <td>{{ parameter.description }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        {% endif %}
+
+        <h4>Antworten</h4>
+        <table class="api"><caption class="visually-hidden">Antworten</caption>
+          <thead><tr><th>Status</th><th>Bedeutung</th></tr></thead>
+          <tbody>
+          {% for response in endpoint.responses %}
+            <tr><td class="mono">{{ response.status }}</td><td>{{ response.description }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+
+        <h4>Beispiel</h4>
+        <pre class="code">curl -X {{ endpoint.method }} -H "Authorization: Bearer $TOKEN" "{{ example_base }}{{ endpoint.path }}"</pre>
+        <pre class="code">Invoke-RestMethod -Method {{ endpoint.method|capitalize }} -Uri "{{ example_base }}{{ endpoint.path }}" -Headers @{ Authorization = "Bearer $token" }</pre>
+        </div>
+      </details>
+      {% endfor %}
+    </details>
+  </section>
+  {% endfor %}
+  </div>
+</section>
+<script src="{{ static }}/fold.js?v={{ asset_version }}" defer></script>
+{% endif %}
+{% endblock %}

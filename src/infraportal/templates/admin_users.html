@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_pager.html" import pager %}
+{% from "_create.html" import create_fold %}
+{% from "_icons.html" import app_icon %}
+{% block title %}{% if error %}Fehler: {% endif %}Benutzer{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+{{ error_summary(error) }}
+<section class="card">
+  <h2>Benutzer</h2>
+  {#- Anlegen steht oben und klappt auf (_create.html); offen, wenn das Formular mit einem
+      Fehler zurückkommt oder es noch keinen Benutzer gibt. -#}
+  {% call create_fold("Benutzer anlegen", open=new_user or all_total == 0, id="benutzer-neu") %}
+  <form method="post" action="/admin/users/new" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-username">Benutzername{{ field_error(error, "username") }}
+      <input type="text" id="field-username" name="username" value="{{ new_user.get('username', '') }}" required minlength="3" maxlength="64" autocomplete="off"{{ invalid(error, "username") }}>
+    </label>
+    <label for="field-password">Passwort<span class="hint">Mindestens {{ min_password_length }} Zeichen</span>{{ field_error(error, "password") }}
+      <input type="password" id="field-password" name="password" autocomplete="new-password" required minlength="{{ min_password_length }}" maxlength="1024"{{ invalid(error, "password") }}>
+    </label>
+    {% set chosen_role = new_user.get("role", "user") %}
+    <label for="field-role">Rolle{{ field_error(error, "role") }}
+      <select id="field-role" name="role"{{ invalid(error, "role") }}>
+        {% for value, title in role_titles.items() %}<option value="{{ value }}"{% if value == chosen_role %} selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="checkbox"><input type="checkbox" name="must_change" value="1" checked> Passwort bei der ersten Anmeldung ändern</label>
+    <button type="submit" class="button primary">Anlegen</button>
+  </form>
+  <p class="muted small">Admin: alles, auch Benutzer und Protokoll. Benutzer: arbeitet mit den Anwendungen. Nur-Lesen: sieht alles, ändert nichts außer dem eigenen Passwort. Ein neuer Benutzer bekommt seine Rolle in allen Anwendungen; in der Liste darunter lässt sie sich je Anwendung ändern oder entziehen. Sperren statt Löschen behält das Konto mit seinem Namen im Änderungsprotokoll und in den AD-Aufträgen; es kann sich nur nicht mehr anmelden.</p>
+  {% endcall %}
+  <form method="get" action="/admin/users" class="user-search" role="search">
+    <label for="user-q">Suchen</label>
+    <input id="user-q" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Name, Benutzername oder AD-Konto" autocomplete="off">
+    {% include "_user_filter.html" %}
+    <button type="submit" class="button">Suchen</button>
+    {% if q or team or gap %}<a href="/admin/users">Alle zeigen</a>{% endif %}
+  </form>
+  <p class="muted small" role="status">
+    {% if total == 0 %}{% if q or team or gap %}Kein Benutzer passt{% if q %} zu „{{ q }}“{% endif %}{% if team or gap %} {% if q %}und {% endif %}zum Filter{% endif %}.{% else %}Noch keine Benutzer.{% endif %}
+    {% else %}{{ first_index }}–{{ last_index }} von {{ total }} Benutzer{% if total != 1 %}n{% endif %}{% if q %} für „{{ q }}“{% endif %}{% if team %}, {{ TERM.one }} {{ team }}{% endif %}{% if gap %}, {{ user_gaps[gap] }}{% endif %}{% if all_total != total %} (insgesamt {{ all_total }}){% endif %}{% endif %}
+  </p>
+  {#- Was für jeden Benutzer gleich gilt, steht einmal hier und
+      nicht mehr in jedem aufgeklappten Eintrag. Am Benutzer bleibt, was nur für ihn gilt. -#}
+  <details class="fold user-help" id="hinweise">
+    <summary>Was {{ TERM.many }}, „Leitung“ und das Azure-DevOps-Konto bewirken</summary>
+    <p class="muted small">In der Anwendung Aufgaben ist ein Benutzer nur in seinen {{ TERM.dative }} als verantwortlich oder mitwirkend wählbar und steht nur dort im Board.</p>
+    <p class="muted small">„Leitung“ (seit 3.51.0) setzt die Zugehörigkeit voraus: Wer ein {{ TERM.one }} leitet, sieht in Aufgaben dessen Auslastung und darf dessen Aufgaben anlegen, zuweisen und bearbeiten, auch mit der Rolle „Nur-Lesen“.</p>
+    <p class="muted small">Ob ein {{ TERM.one }} seine Mitglieder einschränkt, legt <a href="/admin/teams">Verwaltung → {{ TERM.many }}</a> fest. Eingeschränkt ist ein Benutzer nur, wenn alle seine {{ TERM.many }} eingeschränkt sind.</p>
+    <p class="muted small">Seit 4.6.0: Kommt ein {{ TERM.one }} neu dazu, trägt das Portal dessen <a href="/admin/team/standard">Standard-Berechtigungen</a> beim Benutzer ein. Es hebt nur an und nimmt nichts weg, auch nicht, wenn das {{ TERM.one }} später entfällt.</p>
+    <p class="muted small">Das Azure-DevOps-Konto liest das Portal mit dem Zugriffstoken, das der Benutzer unter „Konto“ hinterlegt; von Hand lässt es sich nicht eintragen. Mit Konto ist der Benutzer in der Anwendung Tickets unter „Zugewiesen an“ wählbar, „Konto leeren“ nimmt ihn heraus.</p>
+  </details>
+  <ul class="user-list">
+  {% for row in users %}
+    <li>
+      <details class="user-item"{% if row.username == open_user %} open{% endif %}>
+        <summary>
+          <span class="user-name"><strong>{{ row.display_name or row.username }}</strong>{% if row.display_name %} <span class="muted mono small">{{ row.username }}</span>{% endif %}{% if row.username == user.username %} <span class="muted">(du)</span>{% endif %}</span>
+          <span class="user-meta muted small">{{ role_titles[row.role] }} · {% if row.ad_label %}AD{% else %}lokal{% endif %} · {% if row.last_login_at %}zuletzt {{ local_time(row.last_login_at) }}{% else %}nie angemeldet{% endif %}</span>
+          <span class="user-flags">{% if row.disabled %}<span class="tag danger">gesperrt</span>{% endif %}{% if row.must_change_password %}<span class="tag">muss Passwort ändern</span>{% endif %}{% if row.role != "admin" and not row.app_roles %}<span class="tag">ohne Anwendung</span>{% endif %}{#- Seit 4.7.0 im Wortlaut unterscheidbar: Zugehörigkeit („Mitglied“) gegen Einschränkung. -#}
+            {% if row.teams is not none %}<span class="tag warn">eingeschränkt auf {{ row.teams|join(", ") }}</span>{% elif row.member_teams %}<span class="tag">Mitglied: {{ row.member_teams|join(", ") }}</span>{% if row.role != "admin" %}<span class="tag">sieht alle {{ TERM.many }}</span>{% endif %}{% endif %}</span>
+        </summary>
+        <div class="user-body">
+          <div class="user-facts">
+            {% if row.ad_label %}<p><span class="muted">AD-Konto</span> <span class="mono">{{ row.ad_label }}</span></p>
+            <p><span class="muted">Zugangsgruppe{{ 'n' if row.ad_groups|length > 1 }}</span> {% if row.ad_groups %}<span class="mono">{{ row.ad_groups|join(", ") }}</span>{% else %}<em>noch nicht erfasst</em> <span class="muted small">(nach der nächsten Anmeldung oder Sitzungsprüfung)</span>{% endif %}</p>{% endif %}
+            <p><span class="muted">Angelegt</span> {{ local_time(row.created_at) }}</p>
+            <p><span class="muted">Letzte Anmeldung</span> {% if row.last_login_at %}{{ local_time(row.last_login_at) }}{% else %}nie{% endif %} · <a href="/admin/users/sessions?username={{ row.username|urlencode }}">{{ row.sessions }} Sitzung{% if row.sessions != 1 %}en{% endif %}</a></p>
+            {% if row.disabled %}<p><strong>gesperrt</strong> <span class="muted small">seit {{ local_time(row.disabled_at) }}{% if row.disabled_reason %}, {{ row.disabled_reason }}{% endif %}</span></p>{% endif %}
+          </div>
+          <div class="user-apps">
+            <h3>Anwendungen</h3>
+            {% if row.role == "admin" %}<p class="muted">Admin: alle</p>
+            {% else %}
+            {#- Seit 3.18.0 nach den Gruppen der Anwendungen, mit Symbol. Viele auf einmal:
+                Verwaltung → Berechtigungen. -#}
+            {% for group in all_app_groups %}
+            {% if all_app_groups|length > 1 %}<p class="app-role-group muted small">{{ group.name }}</p>{% endif %}
+            {% for target in group.apps %}
+            <form method="post" action="/admin/users/app-role" class="inline app-role">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+              <input type="hidden" name="app" value="{{ target.id }}">
+{% include "_user_list_state.html" %}
+              <label><span class="app-role-name tone-{{ target.id }}">{{ app_icon(target.id) }}{{ target.title }}</span>
+                <select id="app-role-{{ row.username }}-{{ target.id }}" name="role">
+                  {% for value, title in app_role_titles.items() %}<option value="{{ value }}"{% if value == row.role_for(target.id) %} selected{% endif %}>{{ title }}</option>{% endfor %}
+                </select>
+              </label>
+              <button type="submit" class="button">Setzen</button>
+            </form>
+            {% endfor %}
+            {% endfor %}
+            {% endif %}
+            {#- Seit 3.48.0 für jeden Benutzer: Sachgebiete als Zugehörigkeit; die Einschränkung
+                (seit 3.45.0, teamscope.py) ist eine eigene Auswahl (seit 4.7.0 zwei Knöpfe statt
+                eines Hakens) und fehlt bei Admins. -#}
+            <h3>{{ TERM.many }}</h3>
+            <form method="post" action="/admin/users/teams" class="stack user-teams">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              <fieldset><legend class="muted small">Gehört zu diesen {{ TERM.dative }}</legend>
+              {% set own = row.member_teams %}
+              {% for team in (team_options + own|list)|unique(case_sensitive=false)|sort(case_sensitive=false) %}
+              <div class="team-choice"><label class="checkbox"><input type="checkbox" name="team-{{ loop.index }}" value="{{ team }}"{% if team in own %} checked{% endif %}> {{ team }}</label> <label class="checkbox lead"><input type="checkbox" name="lead-{{ loop.index }}" value="{{ team }}"{% if team in row.lead_teams %} checked{% endif %} aria-label="Leitung im {{ TERM.one }} {{ team }}"> Leitung</label></div>
+              {% else %}<p class="muted small">Die Liste „{{ TERM.one }}“ ist leer.</p>
+              {% endfor %}
+              </fieldset>
+              {#- Die Einschränkung steht nicht mehr am Benutzer: Sie folgt aus den Schaltern
+                  seiner Sachgebiete (Verwaltung → Teams). Hier steht nur die Wirkung. -#}
+              {% if row.role == "admin" %}
+              <p class="muted small">Administratoren sehen immer alles.</p>
+              {% elif row.teams is not none %}
+              <p class="muted small"><strong>Eingeschränkt auf {{ row.teams|join(", ") }}.</strong> Alle {{ TERM.many }} des Benutzers sind eingeschränkt: Er sieht in allen Anwendungen nur Einträge dieser {{ TERM.many }}, Einträge ohne {{ TERM.one }} nie (Verwaltung → {{ TERM.one }} fehlt), und legt neue Einträge nur dort an. Grafana und die API zeigen weiter alles.</p>
+              {% elif row.member_teams %}
+              <p class="muted small"><strong>Sieht alle {{ TERM.many }}.</strong> Mindestens eines seiner {{ TERM.many }} ist offen.</p>
+              {% else %}
+              <p class="muted small"><strong>Sieht alle {{ TERM.many }}.</strong> Ohne {{ TERM.one }} ist niemand eingeschränkt; es zählen die Rollen.</p>
+              {% endif %}
+              <button type="submit" class="button">Setzen</button>
+            </form>
+            {% if not row.ad_label %}{# AD-Benutzer: Konto kommt aus der Anmeldung (seit 1.25.1) #}
+            <form method="post" action="/admin/users/ad-account" class="inline app-role">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              <label>AD-Konto
+                <input type="text" id="ad-account-{{ row.username }}" name="ad_account" value="{{ row.ad_account }}" maxlength="104" size="12" autocomplete="off" title="Kontoname im AD; steht in AD-Aufträgen als StartUser">
+              </label>
+              <button type="submit" class="button">Setzen</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/admin/users/azdo-name" class="inline app-role">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              <span id="azdo-name-{{ row.username }}">Azure DevOps: {% if row.azdo_name %}<span class="mono">{{ row.azdo_name }}</span>{% else %}<span class="muted">kein Konto</span>{% endif %}</span>
+              {% if row.azdo_name %}<button type="submit" class="button">Konto leeren</button>{% endif %}
+            </form>
+          </div>
+          <div class="user-actions">
+            <h3>Konto</h3>
+            {% if row.ad_label %}<p class="muted small">Anmeldung und Passwort über das AD; AD-Konto und Passwort sind hier nicht änderbar.</p>{% endif %}
+            {% if row.username != user.username %}
+            <form method="post" action="/admin/users/role" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              <label>Rolle
+                <select id="role-{{ row.username }}" name="role">
+                  {% for value, title in role_titles.items() %}<option value="{{ value }}"{% if value == row.role %} selected{% endif %}>{{ title }}</option>{% endfor %}
+                </select>
+              </label>
+              <button type="submit" class="button">Rolle setzen</button>
+            </form>
+            {% if not row.ad_label %}{# AD-Benutzer haben kein Portal-Passwort (seit 1.25.1) #}
+            <form method="post" action="/admin/users/password" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              <label>Neues Passwort
+                <input type="password" id="password-{{ row.username }}" name="password" autocomplete="new-password" required minlength="{{ min_password_length }}" maxlength="1024">
+              </label>
+              <label class="checkbox"><input type="checkbox" name="must_change" value="1" checked> bei nächster Anmeldung ändern</label>
+              <button type="submit" class="button">Setzen</button>
+            </form>
+            <form method="post" action="/admin/users/must-change" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              {% if row.must_change_password %}
+              <input type="hidden" name="required" value="0">
+              <button type="submit" class="button">Passwortänderung aufheben</button>
+              {% else %}
+              <input type="hidden" name="required" value="1">
+              <button type="submit" class="button">Passwortänderung verlangen</button>
+              {% endif %}
+            </form>
+            {% elif row.must_change_password %}
+            <form method="post" action="/admin/users/must-change" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              <input type="hidden" name="required" value="0">
+              <button type="submit" class="button">Passwortänderung aufheben</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/admin/users/disable" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+              {% if row.disabled %}
+              <input type="hidden" name="disabled" value="0">
+              <button type="submit" class="button">Freigeben</button>
+              {% else %}
+              <input type="hidden" name="disabled" value="1">
+              <button type="submit" class="button">Sperren</button>
+              {% endif %}
+            </form>
+            <details class="confirm-delete">
+              <summary>Löschen<span class="visually-hidden">: {{ row.username }}</span></summary>
+              <form method="post" action="/admin/users/delete" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="username" value="{{ row.username }}">
+{% include "_user_list_state.html" %}
+                <label class="checkbox"><input type="checkbox" name="confirm" value="1" required> Benutzer {{ row.username }} endgültig löschen</label>
+                <button type="submit" class="button danger">Löschen</button>
+              </form>
+            </details>
+            {% else %}
+            <a href="/account">Eigenes Passwort ändern</a>
+            {% endif %}
+          </div>
+        </div>
+      </details>
+    </li>
+  {% endfor %}
+  </ul>
+  {{ pager(pager_page, page_url, "Seiten der Benutzerliste") }}
+</section>
+</div>
+</div>
+{% endblock %}

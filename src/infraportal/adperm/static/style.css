@@ -1,0 +1,70 @@
+/* Nur was hier abweicht oder dazukommt; die Grundlage steht in /-/static/base.css. */
+
+/* Nur was hier abweicht oder dazukommt; die Grundlage steht in /-/static/base.css. */
+
+/* Archiviert: eigener Zeilenhintergrund statt Transparenz (Kontrast bleibt bei 4,5:1). */
+table.data tr.archived td { background: var(--arch-bg); }
+
+/* --- Formulare ------------------------------------------------------------------------------ */
+fieldset { border: 0; margin: 0; padding: 0; }
+
+legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+
+fieldset.role { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+
+fieldset.role legend { width: 100%; }
+
+.stack label.checkbox { flex-direction: row; font-weight: 400; }
+
+h3 { font-size: 1rem; margin: 24px 0 12px; }
+
+table.data td.self { font-weight: 700; }
+
+.field > label .muted { font-weight: 400; }
+
+/* Auswahlfelder in Formularen: Titel und Hinweis in einer Zeile; Eingabe + Button nebeneinander. */
+.stack .field > label { display: block; }
+
+input[type="url"] {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+/* Nur-Lesen: Schreibwege ausblenden. Durchgesetzt wird das auf dem Server. */
+.read-only main form[method="post"]:not(.keep-writable),
+.read-only main a[href*="/new"],
+.read-only main a[href*="/edit"],
+.read-only main a[href*="/delete"],
+.read-only main a[href*="/replace"],
+.read-only .topbar nav .button { display: none; }
+
+/* AD-Berechtigungen */
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+
+.member-list { max-height: 420px; overflow: auto; margin: 0; padding-left: 18px; }
+
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+
+.inline-form label { display: flex; flex-direction: column; gap: 4px; }
+
+textarea.users { width: 100%; min-height: 220px; font-family: var(--mono); }
+
+textarea.users.valid { background: var(--ok-bg); }
+
+textarea.users.invalid { background: var(--exp-bg); }
+
+.check-list { margin: 6px 0 0; padding-left: 18px; font-size: 0.9em; }
+
+.read-only .write-only { display: none; }
+
+.check-list li.nochange { color: var(--warn-fg); }
+
+/* Mitglied über eine verschachtelte Gruppe (seit 1.24.0): orange, Gruppe im Tooltip. */
+.member-list li.nested, .check-list li.nested, li.nested { color: var(--crit-fg); }
+.member-list li.nested { cursor: help; }
+.nested-key { color: var(--crit-fg); }

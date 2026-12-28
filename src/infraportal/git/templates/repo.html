@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% import "_git.html" as gx with context %}
+{% block title %}{{ parts[-1] if parts else repo.name }}{% endblock %}
+{% block content %}
+{% set here = repo_href(repo, "tree", parts) if parts else repo_href(repo) %}
+<section class="card">
+  {% call gx.head(repo, "files") %}
+  <form method="post" action="{{ repo_href(repo, "watch") }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="on" value="{{ 0 if watching else 1 }}">
+    <button type="submit" class="button" aria-describedby="watch-hint">{{ "Nicht mehr beobachten" if watching else "Beobachten" }}</button>
+    <span id="watch-hint" class="visually-hidden">{% if watching %}Du bekommst eine Nachricht bei jedem neuen Stand auf main.{% else %}Nachricht bei jedem neuen Stand auf main, an dein Standardziel unter Mein Konto → Benachrichtigungen.{% endif %}</span>
+  </form>
+  <details class="git-menu">
+    <summary class="button primary">Code</summary>
+    <div class="git-menu-panel">
+      <label for="field-clone">Mit HTTPS klonen</label>
+      <div class="git-copy">
+        <input type="text" id="field-clone" class="mono" value="{{ clone_url }}" readonly spellcheck="false">
+        <button type="button" class="button" data-copy="field-clone">Kopieren</button>
+      </div>
+      <p class="muted small">git fragt nach Benutzername und Passwort: dein Benutzername im Portal und ein persönliches Token (<a href="{{ prefix }}/tokens">Meine Token</a>), nicht dein Passwort. Ein Push darf höchstens {{ max_mb }} MiB groß sein.{% if size %} Belegt auf dem Server: {{ size|size }}.{% endif %}</p>
+      {% if shown %}
+      <p><a class="button" href="{{ repo_href(repo, "zip") }}?path={{ parts|join("/")|urlencode }}{% if at %}&amp;at={{ at|urlencode }}{% endif %}" download>{{ "Diesen Ordner" if parts else "Alles" }} als ZIP herunterladen</a></p>
+      {% endif %}
+    </div>
+  </details>
+  {% endcall %}
+
+  {% if branch %}
+  <p class="muted small git-branch-info">Branch <span class="mono">{{ branch }}</span>{% if ahead %}: {{ ahead[0] }} {{ "Stand" if ahead[0] == 1 else "Stände" }} vor, {{ ahead[1] }} hinter <span class="mono">main</span>{% endif %}. Hochladen geht nur auf <span class="mono">main</span>; dieser Branch ändert sich per git.{% if ahead and ahead[0] %} <a href="{{ repo_href(repo, "compare") }}?a=main&amp;b={{ branch|urlencode }}">Mit main vergleichen</a>{% if may_write %} · <a href="{{ repo_href(repo, "merge_requests/new") }}?source={{ branch|urlencode }}">Merge Request anlegen</a>{% endif %}{% endif %}</p>
+  {% elif at %}
+  <p class="flash info">Du siehst den früheren Stand {{ gx.stand(shown, repo) }} vom {{ shown.at|localdt }}. <a href="{{ here }}">Zum aktuellen Stand</a></p>
+  {% endif %}
+
+  {% call gx.bar(repo, parts, at) %}
+  {% if may_write and not at %}
+  <details class="git-menu">
+    <summary class="button">Hinzufügen</summary>
+    <div class="git-menu-panel git-menu-list">
+      <a href="{{ repo_href(repo, "new") }}{% if parts %}?in={{ parts|join("/")|urlencode }}{% endif %}">Neue Datei</a>
+      <a href="{{ here }}?add=files#hochladen">Dateien hochladen</a>
+      <a href="{{ here }}?add=folder#hochladen">Ordner hochladen</a>
+    </div>
+  </details>
+  {% endif %}
+  {% if shown %}<a class="button" href="{{ repo_href(repo, "find", at=branch or at) }}">Datei finden</a>{% endif %}
+  {% if shown and (branch or not at) %}<a class="button" href="{{ repo_href(repo, "history", at=branch) }}{% if parts %}{{ "&amp;" if branch else "?" }}path={{ parts|join("/")|urlencode }}{% endif %}">Verlauf</a>{% endif %}
+  {% endcall %}
+
+  {% if may_write and not at and add %}
+  <section class="git-box" id="hochladen" aria-labelledby="add-title">
+    {% if add == "files" %}
+    <h2 class="git-box-head" id="add-title">Dateien hochladen</h2>
+    <form method="post" action="{{ repo_href(repo, "upload") }}?in={{ parts|join("/")|urlencode }}" enctype="multipart/form-data" class="stack form-narrow git-box-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="expected" value="{{ shown.id if shown else "" }}">
+      <label for="field-files">Dateien
+        <span class="hint">Eine oder mehrere; zusammen ergeben sie einen Stand. Eine Datei gleichen Namens wird ersetzt. Höchstens {{ max_mb }} MiB</span>
+        <input type="file" id="field-files" name="files" multiple required>
+      </label>
+      <label for="field-folder"><span>Ordner <span class="optional">(optional)</span></span>
+        <span class="hint">Leer: oberste Ebene. Unterordner mit / trennen; fehlende werden angelegt</span>
+        <input type="text" id="field-folder" name="folder" value="{{ parts|join("/") }}" maxlength="400" autocomplete="off">
+      </label>
+      <label for="field-comment">Kommentar zum Stand
+        <span class="hint">Was sich geändert hat und warum; steht im Verlauf</span>
+        <input type="text" id="field-comment" name="comment" maxlength="200" required autocomplete="off" data-refs>
+      </label>
+      {{ ref_help() }}
+      <div class="actions"><button type="submit" class="button primary">Hochladen</button> <a class="button" href="{{ here }}">Abbrechen</a></div>
+    </form>
+    {% else %}
+    <h2 class="git-box-head" id="add-title">Ordner hochladen</h2>
+    {# Braucht folder-upload.js (Pfade der Unterordner); ohne Skript bleibt das Formular verborgen. #}
+    <noscript><p class="git-box-body">Ordner hochladen braucht JavaScript. Ohne JavaScript geht <a href="{{ here }}?add=files#hochladen">Dateien hochladen</a>.</p></noscript>
+    <div id="folder-upload" hidden data-max-files="{{ max_folder_files }}" data-max-bytes="{{ max_mb * 1024 * 1024 }}">
+      <form method="post" action="{{ repo_href(repo, "upload") }}?in={{ parts|join("/")|urlencode }}" enctype="multipart/form-data" class="stack form-narrow git-box-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="expected" value="{{ shown.id if shown else "" }}">
+        <input type="hidden" name="tree" value="1">
+        <input type="hidden" name="git_skipped" value="0">
+        <div class="git-drop" data-folder-drop>
+          <label for="field-tree">Ordner
+            <span class="hint">Wählen oder hierher ziehen. Der Ordner kommt mit allen Unterordnern, höchstens {{ max_folder_files }} Dateien und zusammen {{ max_mb }} MiB. Gleichnamige Dateien werden ersetzt; Ordner namens .git bleiben weg</span>
+            <input type="file" id="field-tree" class="visually-hidden" webkitdirectory multiple tabindex="-1">
+          </label>
+          {# Eigener Knopf: Der des Browsers heißt „Dateien auswählen“ und zählt auch .git mit. #}
+          <p><button type="button" class="button" data-folder-pick>Ordner auswählen</button></p>
+          <p class="muted small" data-folder-status aria-live="polite">Noch kein Ordner gewählt.</p>
+        </div>
+        <label for="field-tree-folder"><span>Ziel <span class="optional">(optional)</span></span>
+          <span class="hint">Leer: oberste Ebene. Unterordner mit / trennen; fehlende werden angelegt</span>
+          <input type="text" id="field-tree-folder" name="folder" value="{{ parts|join("/") }}" maxlength="400" autocomplete="off">
+        </label>
+        <label for="field-tree-comment">Kommentar zum Stand
+          <span class="hint">Was sich geändert hat und warum; steht im Verlauf</span>
+          <input type="text" id="field-tree-comment" name="comment" maxlength="200" required autocomplete="off" data-refs>
+        </label>
+        {{ ref_help() }}
+        <div class="actions"><button type="submit" class="button primary">Ordner hochladen</button> <a class="button" href="{{ here }}">Abbrechen</a></div>
+      </form>
+    </div>
+    <script src="{{ prefix }}/static/folder-upload.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if entries %}
+  <div class="git-box">
+    {% if shown and (branch or not at) %}{{ gx.last_commit(shown, repo, "Letzter Stand") }}{% endif %}
+    <div class="table-wrap">
+      <table class="git-files">
+        <caption class="visually-hidden">Inhalt von {{ parts[-1] if parts else repo.name }}</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="git-col-commit">Letzte Änderung</th><th scope="col" class="num git-col-size">Größe</th><th scope="col" class="num">Geändert</th></tr></thead>
+        <tbody>
+          {% if parts %}
+          <tr><td colspan="4"><a href="{{ repo_href(repo, "tree", parts[:-1], at) if parts|length > 1 else repo_href(repo, at=at) }}" aria-label="Übergeordneter Ordner">..</a></td></tr>
+          {% endif %}
+          {% for item in entries %}
+          {% set change = last.get(item.name) %}
+          <tr>
+            <th scope="row"><a class="{{ "git-dir" if item.is_dir else "git-file" }}" href="{{ repo_href(repo, "tree" if item.is_dir else "blob", item.parts, at) }}">{{ item.name }}{% if item.is_dir %}<span aria-hidden="true">/</span><span class="visually-hidden"> (Ordner)</span>{% endif %}</a>{% if item.kind == "link" %} <span class="pill">Verknüpfung</span>{% elif item.kind == "modul" %} <span class="pill">Verweis auf ein anderes Repository</span>{% endif %}</th>
+            <td class="git-col-commit">{% if change %}<a class="muted" href="{{ repo_href(repo, "commit/" ~ change.id) }}">{{ change.summary or "Stand ohne Kommentar" }}</a>{% endif %}</td>
+            <td class="num git-col-size muted">{% if not item.is_dir and item.kind != "modul" %}{{ item.size|size }}{% endif %}</td>
+            <td class="num muted">{% if change %}{{ gx.when(change.at) }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% elif shown %}
+  <p class="empty">Dieser Ordner ist leer.</p>
+  {% else %}
+  <div class="git-box git-empty">
+    <h2 class="git-box-head">Das Repository ist noch leer</h2>
+    <div class="git-box-body">
+      {% if may_write %}
+      <p>Lade die ersten Dateien im Browser hoch:</p>
+      <p class="actions"><a class="button primary" href="{{ here }}?add=files#hochladen">Dateien hochladen</a> <a class="button" href="{{ repo_href(repo, "new") }}">Neue Datei</a> <a class="button" href="{{ here }}?add=folder#hochladen">Ordner hochladen</a></p>
+      {% endif %}
+      <p>Oder schiebe einen vorhandenen Ordner mit git hinein:</p>
+      <pre class="git-pre">cd mein-ordner
+git init --initial-branch=main
+git remote add origin {{ clone_url }}
+git add .
+git commit -m "Erster Stand"
+git push -u origin main</pre>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+{% if readme %}
+<section class="card git-readme" aria-labelledby="readme-title">
+  <h2 class="git-readme-head" id="readme-title"><a href="{{ repo_href(repo, "blob", readme.parts, at) }}">{{ readme.name }}</a></h2>
+  {% if readme_html %}<div class="git-markdown">{{ readme_html }}</div>{% else %}<pre class="git-pre">{{ readme_plain }}</pre>{% endif %}
+</section>
+{% endif %}
+<script src="{{ prefix }}/static/git.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{{ ref_script() }}
+{% endblock %}

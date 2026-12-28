@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% block title %}{{ TERM.many }}{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+  <h2>{{ TERM.many }}</h2>
+  <p class="muted small">Ein eingeschränktes {{ TERM.one }} zeigt seinen Mitgliedern nur die Einträge dieses {{ TERM.genitive }}. Wer in mehreren {{ TERM.dative }} ist, ist erst eingeschränkt, wenn <strong>alle</strong> seine {{ TERM.many }} eingeschränkt sind: Ein offenes {{ TERM.one }} gewinnt, dann sieht die Person alles. Benutzer ohne {{ TERM.one }} und Admins sind nie eingeschränkt. Die Zuordnung der Benutzer steht unter <a href="/admin/users">Benutzer</a>.</p>
+  <p class="muted small">Neue {{ TERM.many }} sind offen. Bis Version 4.10 stand der Schalter am einzelnen Benutzer; beim Update sind alle {{ TERM.many }} offen, bisher eingeschränkte Benutzer sehen also alles, bis ihr {{ TERM.one }} hier eingeschränkt wird.</p>
+  {% if lines %}
+  <form method="post" action="{{ path }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="table-wrap">
+    <table class="api cards"><caption class="visually-hidden">Einschränkung je {{ TERM.one }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ TERM.one }}</th>
+          <th scope="col">Eingeschränkt</th>
+          <th scope="col">Mitglieder</th>
+          <th scope="col">Wirkung</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+        <tr>
+          <td data-label="{{ TERM.one }}"><input type="hidden" name="team:{{ loop.index0 }}" value="{{ line.team }}"><strong>{{ line.team }}</strong></td>
+          <td data-label="Eingeschränkt"><label class="checkbox"><input type="checkbox" name="restricted:{{ loop.index0 }}" value="1"{% if line.restricted %} checked{% endif %}> <span>eingeschränkt<span class="visually-hidden">: {{ line.team }}</span></span></label></td>
+          <td data-label="Mitglieder">{{ line.members }}</td>
+          <td data-label="Wirkung" class="muted small">{% if line.members == 0 %}keine Mitglieder{% elif not line.restricted %}offen{% elif line.limited == line.members %}alle Mitglieder eingeschränkt{% elif line.limited == 0 %}kein Mitglied eingeschränkt (Admin oder weiteres, offenes {{ TERM.one }}){% else %}{{ line.limited }} von {{ line.members }} eingeschränkt, die übrigen sind Admin oder haben ein offenes {{ TERM.one }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="card-footer">
+      <p class="muted small">Speichert den Schalter aller {{ TERM.many }}. Die Änderung gilt ab dem nächsten Seitenaufruf der Mitglieder.</p>
+      <button type="submit" class="button primary">{{ TERM.many }} speichern</button>
+    </div>
+  </form>
+  {% else %}
+  <p>Es gibt noch kein {{ TERM.one }}. {{ TERM.many }} entstehen in der Liste „{{ TERM.one }}“ oder bei einem Benutzer.</p>
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

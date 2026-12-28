@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_followups.html" import followups_notice %}
+{% from "_confirm.html" import delete_actions with context %}
+{% block title %}Löschen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ title }}</h1>
+  <p>Das lässt sich nicht rückgängig machen. Die Zuordnung zu Servern geht mit.{{ extra or "" }}</p>
+  {{ followups_notice(followup) }}
+  {{ delete_actions(action, cancel) }}
+</section>
+{% endblock %}

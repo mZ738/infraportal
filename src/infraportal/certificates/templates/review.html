@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_form.html" import bar_text, error_summary %}
+{% block title %}{% if error %}Fehler: {% endif %}Prüfen &amp; speichern{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="page-head">
+    <h1>{% if replaces %}Zertifikat ersetzen{% elif back is not none %}Zertifikat vom Server übernehmen{% if position %} <span class="muted">({{ position[0] }} von {{ position[1] }})</span>{% endif %}{% else %}Neues Zertifikat{% if position %} <span class="muted">({{ position[0] }} von {{ position[1] }})</span>{% endif %}{% endif %}</h1>
+    {% set days = days_until(parsed.not_after) %}
+    <span class="badge {{ status_of(parsed.not_after) }}">
+      {%- if days < 0 %}bereits abgelaufen{% else %}noch {{ days }} Tag(e){% endif -%}
+    </span>
+  </div>
+
+  {{ error_summary(error) }}
+  {% if chain_count > 1 %}
+  <p class="flash info">Die Datei enthielt {{ chain_count }} Zertifikate; übernommen wird das erste.</p>
+  {% endif %}
+  {% if rollout %}
+  <p class="flash info">Nach dem Speichern geht es weiter zum Rollout auf Server. Die Datei mit dem privaten Schlüssel liegt dafür bis zu 30 Minuten im Arbeitsspeicher des Portals; gespeichert wird nur das Zertifikat.</p>
+  {% elif key_discarded %}
+  <p class="flash info">Die Datei enthielt einen privaten Schlüssel. Übernommen wird nur das Zertifikat; Schlüssel und Passwort wurden verworfen.</p>
+  {% endif %}
+  {% if back is not none %}
+  <p class="flash info">Aus {{ source }}. Vorausgefüllt sind der Server und, falls am Server eingetragen, {{ TERM.one }}, Produkte und Anwendung.</p>
+  {% elif source and source.startswith("Scan ") %}
+  <p class="flash info">Gefunden beim {{ source }}.</p>
+  {% endif %}
+  {% if replaces %}
+  <p class="flash info">Ersetzt <strong>{{ replaces.display_name }}</strong> (gültig bis {{ replaces.not_after|localdt }}). Die bisherigen Angaben sind vorausgefüllt.</p>
+  {% endif %}
+
+  <form method="post" action="{{ prefix }}/uploads/{{ token }}" class="stack" id="review-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {#- Eine Warteschlange gibt es beim Übernehmen vom Server (2.17.0) und aus dem Scan (3.68.0). -#}
+    {% if back is not none or queue %}<input type="hidden" name="then" value="{{ queue }}">{% if back is not none %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<input type="hidden" name="of" value="{{ position[1] if position else 1 }}">{% endif %}
+    <fieldset>
+      <legend>Angaben</legend>
+      {% with values=values, placeholder_label=parsed.common_name %}{% include "_metadata_fields.html" %}{% endwith %}
+    </fieldset>
+  </form>
+
+  <details class="facts" open>
+    <summary>Aus dem Zertifikat ausgelesen</summary>
+    {% with c=parsed %}{% include "_facts.html" %}{% endwith %}
+  </details>
+
+  <div class="actions form-bar">
+    <button type="submit" form="review-form" class="button primary">{% if replaces %}{{ bar_text("Ersetzen & speichern", "Ersetzen") }}{% else %}Speichern{% endif %}</button>
+    {% if queue %}
+    <form method="post" action="{{ prefix }}/uploads/{{ token }}/cancel" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="then" value="{{ queue }}">{% if back is not none %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<input type="hidden" name="of" value="{{ position[1] if position else 1 }}">
+      <input type="hidden" name="skip" value="1">
+      <button type="submit" class="button">Überspringen</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ prefix }}/uploads/{{ token }}/cancel" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if back is not none or queue %}<input type="hidden" name="then" value="{{ queue }}">{% if back is not none %}<input type="hidden" name="back" value="{{ back }}">{% endif %}{% endif %}
+      <button type="submit" class="button">{% if queue %}Alle abbrechen{% else %}Abbrechen{% endif %}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

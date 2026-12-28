@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Funde{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% import "_finding.html" as fx with context %}
+{% block content %}
+<h1>Funde <span class="muted">({{ total }})</span></h1>
+<nav class="tabs" aria-label="Art der Funde">
+  {% for key, title in tabs.items() %}<a href="{{ prefix }}/findings?{{ tab_query(key) }}"{% if key == tab %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}
+</nav>
+<form class="toolbar" method="get" action="{{ prefix }}/findings" role="search">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <label class="visually-hidden" for="q">Suche</label>
+  <input type="search" id="q" name="q" value="{{ filters.get("q", "") }}" maxlength="200" placeholder="Server, Schwachstelle, CVE oder Pfad in der Ausgabe">
+  <label class="visually-hidden" for="severity">Schweregrad</label>
+  <select id="severity" name="severity">
+    <option value="">Alle Schweregrade</option>
+    {% for level in severities %}<option value="{{ level }}"{% if filters.get("severity") == level|string %} selected{% endif %}>{{ severity_titles[level] }}</option>{% endfor %}
+  </select>
+  {% if tab != "fixed" %}<label class="check"><input type="checkbox" name="overdue" value="1"{% if filters.get("overdue") %} checked{% endif %}> überfällig</label>{% endif %}
+  <label class="check"><input type="checkbox" name="exploit" value="1"{% if filters.get("exploit") %} checked{% endif %}> Exploit bekannt</label>
+  <label class="check"><input type="checkbox" name="external" value="1"{% if filters.get("external") %} checked{% endif %}> extern erreichbar</label>
+  <button type="submit" class="button primary">Filtern</button>
+  <a class="button" href="{{ prefix }}/findings?tab={{ tab }}">Zurücksetzen</a>
+  <a class="button" href="{{ prefix }}/findings.csv?{{ export_query }}">CSV exportieren</a>
+</form>
+{% if findings %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">{{ tabs[tab] }}</caption>
+  <thead><tr><th>Schwachstelle</th><th>Server</th><th>Schweregrad</th><th class="hide-lt-1250">Produkte</th><th class="hide-lt-1050">Umgebung</th><th class="hide-lt-1250">Erste Sichtung</th><th>{{ "Behoben am" if tab == "fixed" else "Frist" }}</th></tr></thead>
+  <tbody>
+  {% for f in findings %}
+    <tr>
+      <td data-label="Schwachstelle"><div><a href="{{ prefix }}/plugins/{{ f.plugin_id }}">{{ f.plugin_name }}</a>{% if f.port %} <span class="muted small">{{ f.protocol }}/{{ f.port }}</span>{% endif %}{% if f.cve %}<br><span class="muted small">{{ f.cve|replace(",", ", ")|truncate(90) }}</span>{% endif %}</div></td>
+      <td data-label="Server"><div>{{ fx.host_link(f, systems_link) }}</div></td>
+      <td data-label="Schweregrad"><div>{{ fx.severity(f.severity) }}{{ fx.marks(f) }}</div></td>
+      <td data-label="Produkte" class="hide-lt-1250">{{ f.products or "—" }}</td>
+      <td data-label="Umgebung" class="hide-lt-1050">{{ f.environment or "—" }}</td>
+      <td data-label="Erste Sichtung" class="hide-lt-1250">{% if f.first_seen %}{{ f.first_seen|day }}{% else %}—{% endif %}</td>
+      <td data-label="{{ "Behoben am" if tab == "fixed" else "Frist" }}"><div>{{ fx.due(f, now) }}</div></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.pages > 1 %}<p class="muted small">{{ range_text(page, "Funde") }}</p>{% endif %}
+{{ pager(page, page_url, "Seiten der Funde", prefix ~ "/findings") }}
+{% else %}
+<section class="card"><p>Keine Funde{% if filters|length > 1 %} für diese Filter{% endif %}.</p></section>
+{% endif %}
+{% endblock %}

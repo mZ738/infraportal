@@ -1,0 +1,11 @@
+{#- Bestätigungsseiten „Löschen“ (bis 4.11.0 je Anwendung eine Kopie des Formulars, die der
+    Lizenzen mit anderem Knopf). Aufruf mit Kontext, das Formular braucht csrf_token:
+    {% from "_confirm.html" import delete_actions with context %}
+    action und cancel sind fertige Adressen, mit dem Präfix der Anwendung. -#}
+{% macro delete_actions(action, cancel) -%}
+<form method="post" action="{{ action }}" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button danger solid">Endgültig löschen</button>
+    <a class="button" href="{{ cancel }}">Abbrechen</a>
+  </form>
+{%- endmacro %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_combo.html" import combo %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if preset %}Checklisten-Vorlage bearbeiten{% else %}Checklisten-Vorlage anlegen{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/templates{% if values.team %}?team={{ values.team|urlencode }}{% endif %}#checklisten">← Zu den Vorlagen</a></p>
+<section class="card form-card">
+  <h1>{% if preset %}Checklisten-Vorlage bearbeiten{% else %}Checklisten-Vorlage anlegen{% endif %}</h1>
+  {% if preset and preset.used_by %}<p class="muted">{{ preset.used_by }} {{ "Aufgabenvorlage verweist" if preset.used_by == 1 else "Aufgabenvorlagen verweisen" }} auf diese Checkliste: Neue Aufgaben daraus bekommen die geänderten Punkte. Bestehende Aufgaben bleiben, wie sie sind.{% if preset.used_by %} Wechselt das {{ TERM.one }}, fällt der Verweis dort weg.{% endif %}</p>{% endif %}
+  {{ error_summary(error, titles=titles) }}
+  <form method="post" action="{{ prefix }}/templates/checklists/{% if preset %}{{ preset.id }}/edit{% else %}new{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-name"><span>Name der Vorlage<span class="hint">je {{ TERM.one }} eindeutig</span>{{ field_error(error, "name") }}</span></label>
+    <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="{{ max_name }}" required autocomplete="off"{% if not preset %} autofocus{% endif %}{{ invalid(error, "name") }}>
+    {{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer die Vorlage sieht und pflegt", form_error=error, required=True) }}
+    <label for="field-items"><span>Punkte<span class="hint">je Zeile ein Punkt, in dieser Reihenfolge; höchstens {{ max_items }} Punkte, je höchstens {{ max_item }} Zeichen; leere Zeilen zählen nicht</span>{{ field_error(error, "items") }}</span></label>
+    <textarea id="field-items" name="items" rows="12" required{{ invalid(error, "items") }}>{{ values["items"] }}</textarea>
+    <div class="actions">
+      <button type="submit" class="button primary">{% if preset %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ prefix }}/templates{% if values.team %}?team={{ values.team|urlencode }}{% endif %}#checklisten">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Ziele{% endblock %}
+{% block content %}
+<h1>Ziele der Benachrichtigung</h1>
+{% for p in problems %}<p class="flash error" role="alert">{{ p }}</p>{% endfor %}
+{% if can_change %}<div class="actions"><a class="button" href="{{ prefix }}/receivers/new">Ziel anlegen</a></div>{% endif %}
+{% if receivers %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Ziele</caption>
+  <thead><tr><th>Name</th><th>Art</th><th>Bekommt</th><th>Lebenszeichen</th><th>Aktiv</th></tr></thead>
+  <tbody>
+  {% for r in receivers %}
+    <tr>
+      <td data-label="Name">{% if can_change %}<a href="{{ prefix }}/receivers/{{ r.id }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+      <td data-label="Art">{{ r.kind_title }}{% if r.kind == "email" %}<br><span class="muted small">{{ r.address }}</span>{% endif %}</td>
+      <td data-label="Bekommt">{% if r.id in subscribed %}nur Abonniertes{% else %}{{ r.severity_title }}{% endif %}{% if user and user.is_admin %}<br><a class="small" href="/admin/notifications/targets/{{ r.id }}">Abonnements</a>{% endif %}</td>
+      <td data-label="Lebenszeichen">{% if r.watchdog %}ja{% else %}—{% endif %}</td>
+      <td data-label="Aktiv">{% if r.enabled %}ja{% else %}<span class="pill">aus</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="empty"><p>Noch kein Ziel. Ohne Ziel verschickt der Alertmanager nichts.</p></section>
+{% endif %}
+<p class="muted small">Seit 3.44.0 lassen sich einzelne Bereiche abonnieren: Ein Ziel mit Abonnements bekommt nur noch, was diese treffen. Benutzer legen eigene Ziele unter Mein Konto → Benachrichtigungen an{% if user and user.is_admin %}; alles zusammen unter <a href="/admin/notifications">Verwaltung → Benachrichtigungen</a>{% endif %}.</p>
+<p class="muted small">Teams: Im Kanal oder Gruppenchat einen Workflow „Beim Empfang einer Teams-Webhook-Anforderung“ → „Karte in einem Chat oder Kanal veröffentlichen“ anlegen und dessen Adresse hier eintragen. Das „Lebenszeichen“ kommt einmal am Tag („Überwachung läuft“); bleibt es aus, ist die Überwachung gestört.</p>
+{% endblock %}

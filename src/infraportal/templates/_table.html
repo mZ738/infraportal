@@ -1,0 +1,10 @@
+{# Gemeinsames für Tabellen der Anwendungen (seit 1.45.0; bis dahin je einmal in Zertifikaten und
+   Firewall-Management). Einbinden mit: {% from "_table.html" import sortable with context %} #}
+
+{# Spaltenkopf zum Sortieren. Braucht im Kontext: sort, descending, sort_url, prefix. #}
+{% macro sortable(title, column, css="") -%}
+{%- set active = sort == column -%}
+<th{% if css %} class="{{ css }}"{% endif %}{% if active %} aria-sort="{{ 'descending' if descending else 'ascending' }}"{% endif %}>
+  <a class="sort{% if active %} active{% endif %}" href="{{ prefix }}/{{ sort_url(column) }}" title="Nach {{ title }} sortieren">{{ title }}{% if active %}<span class="sort-dir" aria-hidden="true">{{ ' ▼' if descending else ' ▲' }}</span>{% endif %}</a>
+</th>
+{%- endmacro %}

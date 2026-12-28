@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Kein Zugriff{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Kein Zugriff auf {{ app_title }}</h1>
+  <p>Dein Konto {% if user.display_name %}<strong>{{ user.label }}</strong> (Kontoname <strong>{{ user.username }}</strong>){% else %}<strong>{{ user.username }}</strong>{% endif %} ist für diese Anwendung noch nicht freigeschaltet. Ein Admin vergibt die Rechte unter Verwaltung → Benutzer; nenne ihm dafür deinen Kontonamen.</p>
+  {% if apps %}
+  <p>Diese Anwendungen kannst du nutzen:</p>
+  <ul>
+    {% for app in apps %}<li><a href="{{ app.path }}/">{{ app.title }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p><a href="/">Zur Startseite</a></p>
+</section>
+{% endblock %}

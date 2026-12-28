@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Starten{% endblock %}
+{% block content %}
+<h1>Objekte starten</h1>
+{% if result %}<p class="flash {{ "success" if result[0] else "error" }}" role="status">{{ result[1] }}</p>{% endif %}
+<p class="muted">Aus dem Portal lassen sich nur die Objekte der Freigabeliste starten, sofort und ohne Eingaben. Abbrechen und Neustart gehen seit 3.67.0 auf der Seite eines Laufs. Jeder Start steht im Änderungsprotokoll.</p>
+{% if is_admin and startable %}<p class="muted small">Als Admin tragen Sie hier je Objekt eine Beschreibung ein, die alle sehen; leer gespeichert entfernt sie.</p>{% endif %}
+{% if startable %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Startbare Objekte</caption>
+  <thead><tr><th>Beschreibung</th><th>Objekt</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for name in startable %}
+    <tr>
+      <td data-label="Beschreibung">{% set text = descriptions.get(name, "") if descriptions else "" %}
+        {% if is_admin %}<form method="post" action="{{ prefix }}/start/description" class="describe">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="name" value="{{ name }}">
+          <label class="visually-hidden" for="description-{{ loop.index }}">Beschreibung von {{ name }}</label>
+          <input type="text" id="description-{{ loop.index }}" name="description" value="{{ text }}" maxlength="300" size="40" placeholder="Was das Objekt tut" autocomplete="off">
+          <button type="submit" class="button">Speichern</button>
+        </form>{% else %}{{ text or "—" }}{% endif %}</td>
+      <td data-label="Objekt" class="mono">{{ name }}</td>
+      {% if can_write %}<td data-label="Aktion"><a class="button{{ " disabled" if not configured else "" }}" href="{{ prefix }}/start?name={{ name|urlencode }}"{% if not configured %} aria-disabled="true"{% endif %}>Starten …</a></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif startable_hidden %}
+<section class="card"><p>In der Freigabeliste steht kein Objekt Ihrer {{ TERM.many }}.</p></section>
+{% else %}
+<section class="card"><p>Die Freigabeliste ist leer. Ein Admin trägt startbare Objekte in der Verwaltung unter „Automic“ ein.</p></section>
+{% endif %}
+{% endblock %}

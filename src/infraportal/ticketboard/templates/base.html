@@ -1,0 +1,6 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Ticket-Übersicht{% endblock %}
+{% block title %}Liegengebliebene Tickets{% endblock %}
+{% block app_notice %}
+    {% if not configured %}<p class="flash info" role="status">Azure DevOps ist nicht eingerichtet. Adresse und Zugriffstoken stehen in der Verwaltung unter „Anbindungen“, Abschnitt „Azure DevOps“.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Zustand{% endblock %}
+{% block content %}
+<h1>Zustand des Bündels</h1>
+<section class="card">
+  <h2>Abgleich der Konfiguration</h2>
+  <dl class="details">
+    <dt>Letzter Abgleich</dt><dd>{% if state.at %}{{ state.at|localdt }} · Stand {{ state.digest }}{% else %}noch keiner{% endif %}</dd>
+    <dt>Ordner</dt><dd class="mono break">{{ monitoring.config_dir or "—" }}</dd>
+    <dt>Fehler</dt><dd>{% if state.errors %}{% for e in state.errors %}<span class="pill">Fehler</span> {{ e }}<br>{% endfor %}{% else %}keine{% endif %}</dd>
+    <dt>Hinweise</dt><dd>{% if state.problems %}{% for p in state.problems %}{{ p }}<br>{% endfor %}{% else %}keine{% endif %}</dd>
+  </dl>
+  {% if can_sync and bundle_enabled %}<form method="post" action="{{ prefix }}/status/sync" class="actions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Jetzt abgleichen und neu laden</button></form>{% endif %}
+</section>
+<section class="card">
+  <h2>Prometheus</h2>
+  {% if prom_error %}<p class="flash error" role="alert">{{ prom_error }}</p>{% endif %}
+  {% if prom %}
+  <dl class="details">
+    <dt>Version</dt><dd>{{ prom.version }}</dd>
+    <dt>Konfiguration geladen</dt><dd>{% if prom.reload_ok %}ja{% elif prom.reload_ok is none %}—{% else %}<span class="pill">nein</span>{% endif %}{% if prom.last_reload %} · {{ prom.last_reload|localdt }}{% endif %}</dd>
+    <dt>Abfrage des Portals</dt><dd>{% if prom.portal_up %}erreichbar{% elif prom.portal_up is none %}noch keine{% else %}<span class="pill">scheitert</span> Einzelheiten im Protokoll von Prometheus{% endif %}</dd>
+  </dl>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Alertmanager</h2>
+  {% if am_error %}<p class="flash error" role="alert">{{ am_error }}</p>{% else %}
+  <dl class="details">
+    <dt>Version</dt><dd>{{ am_version or "—" }}</dd>
+    <dt>Läuft seit</dt><dd>{% if am_started %}{{ am_started|localdt }}{% else %}—{% endif %}</dd>
+  </dl>
+  {% endif %}
+</section>
+{% if watch %}
+<section class="card">
+  <h2>Wächter der Dienste</h2>
+  {% if not watch.enabled %}<p class="muted">Abgeschaltet (Verwaltung → Monitoring). Ein ausgefallener Dienst bleibt aus, bis jemand seine Aufgabe startet.</p>{% else %}
+  <p class="muted">Lauscht ein Dienst bei zwei Prüfungen hintereinander nicht auf seinem Port, startet das Portal seine geplante Aufgabe neu.</p>
+  <dl class="details">
+    {% for line in watch.lines %}
+    <dt>{{ line.title }}</dt>
+    <dd>{% if line.note.given_up %}<span class="pill">Neustart gescheitert</span> {{ line.note.problem.rstrip('. ') }}. Kein weiterer Versuch, bis der Dienst wieder antwortet; Aufgabe <span class="mono">{{ line.task }}</span> prüfen
+      {%- elif line.note.down and line.note.problem %}<span class="pill">Neustart gescheitert</span> {{ line.note.problem.rstrip('. ') }} (Versuch {{ line.note.attempts }} von {{ watch_attempts }})
+      {%- elif line.note.down and line.note.started_at %}antwortet nicht; Aufgabe am {{ line.note.started_at|localdt }} gestartet (Versuch {{ line.note.attempts }} von {{ watch_attempts }})
+      {%- elif line.note.down %}antwortet nicht
+      {%- elif line.note.restarted_at %}antwortet; am {{ line.note.restarted_at|localdt }} von selbst neu gestartet
+      {%- else %}antwortet{% endif %}</dd>
+    {% endfor %}
+  </dl>
+  {% endif %}
+</section>
+{% endif %}
+{% if grafana_state %}
+<section class="card">
+  <h2>Grafana</h2>
+  {% if grafana_state.error %}<p class="flash error" role="alert">{{ grafana_state.error }}</p>{% else %}
+  <dl class="details">
+    <dt>Version</dt><dd>{{ grafana_state.version or "—" }}</dd>
+    <dt>Datenbank</dt><dd>{% if grafana_state.database == "ok" %}ok{% else %}<span class="pill">{{ grafana_state.database or "—" }}</span>{% endif %}</dd>
+    <dt>Adresse</dt><dd class="mono break">{{ monitoring.grafana_public_url }}</dd>
+    <dt>Konfiguration</dt><dd>{% if grafana_restart %}<span class="pill">Neustart nötig</span> {{ grafana_restart_hint }}{% else %}aktuell{% endif %}</dd>
+  </dl>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Übersicht{% endblock %}
+{% import "_level.html" as lx with context %}
+{% block content %}
+<h1>Lizenzen und Zugänge</h1>
+<p class="muted">Warnung {{ defaults[0] }} Tage, kritisch {{ defaults[1] }} Tage vor dem Ablauf (je Eintrag änderbar). Gemeldet wird über das Monitoring.</p>
+{% if failures %}
+<p class="flash error" role="alert">Eine automatische Quelle scheitert: {% for source, count in failures.items() %}{{ fetch_titles.get(source, source) }} {{ count }}-mal in Folge{% if not loop.last %}, {% endif %}{% endfor %}. Details unter <a href="{{ prefix }}/fetches">Abrufe</a>.</p>
+{% endif %}
+<section class="card">
+  <h2>Stand</h2>
+  <ul class="stats">
+    <li><a href="{{ prefix }}/licenses"><strong>{{ result.licenses|length }}</strong> Lizenzen</a></li>
+    {% if result.pools %}<li><a href="{{ prefix }}/pools"><strong>{{ result.pools|length }}</strong> Pools</a></li>{% endif %}
+    <li><a href="{{ prefix }}/credentials"><strong>{{ result.credentials|length }}</strong> Zugänge</a></li>
+    <li class="{{ "warn" if result.count("warning") else "" }}"><a href="#faellig"><strong>{{ result.count("warning") }}</strong> Warnung</a></li>
+    <li class="{{ "bad" if result.count("critical") else "" }}"><a href="#faellig"><strong>{{ result.count("critical") }}</strong> kritisch</a></li>
+    <li class="{{ "bad" if result.expired else "" }}"><a href="#faellig"><strong>{{ result.expired }}</strong> abgelaufen</a></li>
+    <li class="{{ "bad" if result.overbooked else "" }}"><a href="#auslastung"><strong>{{ result.overbooked }}</strong> überbucht</a></li>
+    <li class="{{ "bad" if result.locked_credentials else "" }}"><a href="{{ prefix }}/credentials?locked=1"><strong>{{ result.locked_credentials|length }}</strong> gesperrt</a></li>
+    {% if result.licenses|selectattr("report")|list %}<li class="{{ "warn" if result.stale_licenses else "" }}"><a href="#meldungen"><strong>{{ result.stale_licenses|length }}</strong> Meldung veraltet</a></li>{% endif %}
+  </ul>
+</section>
+{% if result.locked_credentials %}
+<section class="card" id="gesperrt">
+  <h2>Gesperrt <span class="muted">({{ result.locked_credentials|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Gesperrte AD-Konten</caption>
+    <thead><tr><th>Konto</th><th>Gesperrt seit</th><th class="hide-lt-1050">System bzw. Dienst</th><th class="hide-lt-1050">Besitzer</th><th class="hide-lt-1050">Server/Systeme</th></tr></thead>
+    <tbody>
+    {% for item in result.locked_credentials %}
+      <tr>
+        <td data-label="Konto"><div><a class="mono" href="{{ prefix }}/credentials/{{ item.id }}">{{ item.name }}</a> <span class="pill level-critical">gesperrt</span></div></td>
+        <td data-label="Gesperrt seit">{{ item.locked_since|localdt if item.locked_since else "—" }}</td>
+        <td data-label="System bzw. Dienst" class="hide-lt-1050">{{ item.service or "—" }}</td>
+        <td data-label="Besitzer" class="hide-lt-1050">{{ item.owner or "—" }}</td>
+        <td data-label="Server/Systeme" class="hide-lt-1050"><div>{{ lx.servers(item) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% if result.stale_licenses %}
+<section class="card" id="meldungen">
+  <h2>Meldung veraltet <span class="muted">({{ result.stale_licenses|length }})</span></h2>
+  <p class="muted small">Diese Lizenzen meldet ein Skript per API; seit mehr als {{ stale_minutes }} Minuten kam keine Meldung, die Zahlen sind auf dem alten Stand. Ob das Skript selbst einen Fehler meldet, zeigt Monitoring unter „Gemeldete Prüfungen“.</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Gemeldete Lizenzen ohne aktuelle Meldung</caption>
+    <thead><tr><th>Lizenz</th><th>Letzte Meldung</th><th>Herkunft</th><th class="num">Gekauft</th><th class="num">Genutzt</th><th class="hide-lt-1050">Zuständig</th></tr></thead>
+    <tbody>
+    {% for view in result.stale_licenses %}
+      <tr>
+        <td data-label="Lizenz"><div><a href="{{ prefix }}/licenses/{{ view.item.id }}">{{ view.item.label }}</a> <span class="pill level-warning">veraltet</span></div></td>
+        <td data-label="Letzte Meldung">{{ view.item.reported_at|localdt if view.item.reported_at else "—" }}</td>
+        <td data-label="Herkunft">{{ view.item.source }}</td>
+        <td data-label="Gekauft" class="num">{{ view.item.purchased if view.item.purchased is not none else "—" }}</td>
+        <td data-label="Genutzt" class="num">{{ view.item.used if view.item.used is not none else "—" }}</td>
+        <td data-label="Zuständig" class="hide-lt-1050">{{ view.item.responsible or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+<section class="card" id="faellig">
+  <h2>Läuft ab <span class="muted">({{ due|length }})</span></h2>
+  {% if due %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Lizenzen und Zugänge in der Frist oder abgelaufen</caption>
+    <thead><tr><th>Eintrag</th><th>Art</th><th>Ablauf</th><th>Stufe</th><th class="hide-lt-1050">Zuständig</th><th class="hide-lt-1050">Server/Systeme</th></tr></thead>
+    <tbody>
+    {% for view in due %}
+      {% set lic = view.item.product is defined %}
+      <tr>
+        <td data-label="Eintrag"><div>{% if lic %}<a href="{{ prefix }}/licenses/{{ view.item.id }}">{{ view.item.label }}</a>{% else %}<a href="{{ prefix }}/credentials/{{ view.item.id }}">{{ view.item.name }}</a>{% endif %}</div></td>
+        <td data-label="Art">{% if lic %}Lizenz{% else %}{{ view.item.kind_title }}{% endif %}</td>
+        <td data-label="Ablauf"><div>{{ (view.item.ends_on if lic else view.item.expires_on)|day }} <span class="muted small">{{ lx.days(view.due) }}</span></div></td>
+        <td data-label="Stufe"><div>{{ lx.level_pill(view.due.level) }}</div></td>
+        <td data-label="Zuständig" class="hide-lt-1050">{{ (view.item.responsible if lic else view.item.owner) or "—" }}</td>
+        <td data-label="Server/Systeme" class="hide-lt-1050"><div>{{ lx.servers(view.item) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Nichts in der Frist.</p>{% endif %}
+</section>
+<section class="card" id="auslastung">
+  <h2>Auslastung <span class="muted">({{ usage|length + result.usage_pools|length }})</span></h2>
+  {% if usage or result.usage_pools %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Lizenzen und Lizenzpools, die fast aufgebraucht oder überbucht sind</caption>
+    <thead><tr><th>Lizenz bzw. Pool</th><th class="num">Gekauft</th><th class="num">Genutzt</th><th>Stufe</th><th class="hide-lt-1050">Zuständig</th></tr></thead>
+    <tbody>
+    {% for view in result.usage_pools %}
+      <tr>
+        <td data-label="Pool"><div><a href="{{ prefix }}/pools/{{ view.item.id }}">{{ view.item.name }}</a> <span class="muted small">Pool, {{ view.members|length }} Lizenzen</span></div></td>
+        <td data-label="Gekauft" class="num">{{ view.purchased if view.purchased is not none else "—" }}</td>
+        <td data-label="Genutzt" class="num"><div>{{ view.used if view.used is not none else "—" }}{% if view.usage.percent is not none %} <span class="muted small">({{ view.usage.percent }} %)</span>{% endif %}</div></td>
+        <td data-label="Stufe"><div>{{ lx.level_pill(view.level) }}{% if view.usage.level == "critical" %} <span class="small">überbucht</span>{% endif %}{% if view.mismatch %} <span class="small">gekauft uneinheitlich</span>{% endif %}</div></td>
+        <td data-label="Zuständig" class="hide-lt-1050">{{ view.item.responsible or "—" }}</td>
+      </tr>
+    {% endfor %}
+    {% for view in usage %}
+      <tr>
+        <td data-label="Lizenz"><div><a href="{{ prefix }}/licenses/{{ view.item.id }}">{{ view.item.label }}</a></div></td>
+        <td data-label="Gekauft" class="num">{{ view.item.purchased }}</td>
+        <td data-label="Genutzt" class="num"><div>{{ view.item.used }} <span class="muted small">({{ view.usage.percent }} %)</span></div></td>
+        <td data-label="Stufe"><div>{{ lx.level_pill(view.usage.level) }}{% if view.usage.level == "critical" %} <span class="small">überbucht</span>{% endif %}</div></td>
+        <td data-label="Zuständig" class="hide-lt-1050">{{ view.item.responsible or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine Lizenz und kein Pool ist fast aufgebraucht oder überbucht.</p>{% endif %}
+</section>
+{% endblock %}

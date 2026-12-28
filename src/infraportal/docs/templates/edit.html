@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% from "_refs.html" import ref_help with context %}
+{% block title %}{% if problem %}Fehler: {% endif %}{{ doc_name }} bearbeiten{% endblock %}
+{% block content %}
+<p><a href="{{ doc_href(rel) }}">← Zum Dokument</a></p>
+<section class="card doc-form">
+  <h1>{{ doc_name }} bearbeiten</h1>
+  {% if problem %}<p class="flash error" role="alert">{{ problem }}{% if conflict is defined and conflict %} Dein Text steht unten. <a href="{{ doc_href(rel) }}" target="_blank" rel="noopener">Den aktuellen Stand ansehen</a> (neues Fenster); ein erneutes Speichern ersetzt ihn durch deinen Text, er bleibt als Version im Verlauf.{% endif %}</p>{% endif %}
+  {% if approval is defined and approval %}<p class="flash info">In diesem Ordner gibt die Leitung des {{ TERM.genitive }} Änderungen frei. Dein Text wird als Änderungsantrag gespeichert; das Dokument bleibt bis zur Freigabe, wie es ist.</p>{% endif %}
+  <form method="post" action="{{ doc_href(rel, "edit") }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="digest" value="{{ digest }}">
+    <label for="field-text"><span>Text <span class="muted">(Markdown)</span></span></label>
+    <div class="md-mode" role="group" aria-label="Ansicht des Editors" data-wysiwyg-switch hidden>
+      <button type="button" class="button" data-mode="rich" aria-pressed="false" title="Schreiben wie in einer Textverarbeitung; gespeichert wird Markdown">Formatiert</button>
+      <button type="button" class="button" data-mode="source" aria-pressed="true" title="Den Text als Markdown bearbeiten">Quelltext</button>
+    </div>
+    <div class="md-toolbar" role="toolbar" aria-label="Text formatieren" aria-controls="field-text" data-md-toolbar hidden>
+      <button type="button" class="button" data-md="bold" title="Fett (Strg+B)"><strong>Fett</strong></button>
+      <button type="button" class="button" data-md="italic" title="Kursiv (Strg+I)"><em>Kursiv</em></button>
+      <button type="button" class="button" data-md="strike" title="Durchgestrichen"><s>Gestrichen</s></button>
+      <span class="md-toolbar-gap" aria-hidden="true"></span>
+      <button type="button" class="button" data-md="h1" title="Große Überschrift">Überschrift 1</button>
+      <button type="button" class="button" data-md="h2" title="Mittlere Überschrift">Überschrift 2</button>
+      <button type="button" class="button" data-md="h3" title="Kleine Überschrift">Überschrift 3</button>
+      <span class="md-toolbar-gap" aria-hidden="true"></span>
+      <button type="button" class="button" data-md="list" title="Liste mit Punkten">Liste</button>
+      <button type="button" class="button" data-md="numbered" title="Nummerierte Liste">1. 2. 3.</button>
+      <button type="button" class="button" data-md="check" title="Liste mit Kästchen">☐ Kästchen</button>
+      <span class="md-toolbar-gap" aria-hidden="true"></span>
+      <button type="button" class="button" data-md="link" title="Link auf eine Datei oder Adresse (Strg+K)">Link</button>
+      <button type="button" class="button" data-image-toggle data-source-only aria-expanded="false" aria-controls="image-panel" title="Bild hochladen und an der Schreibmarke einfügen" hidden>Bild</button>
+      <button type="button" class="button" data-md="code" title="Code oder Befehl"><span class="mono">Code</span></button>
+      <button type="button" class="button" data-md="table" title="Tabelle einfügen">Tabelle</button>
+      <button type="button" class="button" data-md="note" title="Hinweisbox einfügen">Hinweisbox</button>
+      <span class="md-toolbar-group" data-md-table hidden>
+        <span class="md-toolbar-gap" aria-hidden="true"></span>
+        <button type="button" class="button" data-md="row-add" title="Zeile unter der Schreibmarke einfügen">+ Zeile</button>
+        <button type="button" class="button" data-md="row-delete" title="Zeile der Schreibmarke löschen">− Zeile</button>
+        <button type="button" class="button" data-md="column-add" title="Spalte rechts der Schreibmarke einfügen">+ Spalte</button>
+        <button type="button" class="button" data-md="column-delete" title="Spalte der Schreibmarke löschen">− Spalte</button>
+        <button type="button" class="button" data-md="table-delete" title="Ganze Tabelle löschen">Tabelle löschen</button>
+      </span>
+    </div>
+    <div class="md-image" id="image-panel" data-image-panel data-field="field-text" data-folders="{{ doc_href(rel, "image-folders") }}" data-upload="{{ doc_href(rel, "upload") }}" data-max="{{ max_image_bytes }}" hidden>
+      <label for="image-folder"><span>Ablage für neue Bilder</span></label>
+      <select id="image-folder"><option value="">Ordner „Bilder“ neben dem Dokument</option></select>
+      <label for="image-file"><span>Bilddatei <span class="muted">(PNG, JPEG, GIF oder WebP, höchstens {{ max_image_bytes // 1048576 }} MiB)</span></span></label>
+      <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.gif,.webp,image/png,image/jpeg,image/gif,image/webp" multiple>
+      <div class="actions"><button type="button" class="button" data-image-upload>Hochladen und einfügen</button></div>
+      <span class="hint">Ein Bild aus der Zwischenablage (Strg+V) oder eine ins Textfeld gezogene Bilddatei landet ebenfalls in diesem Ordner. Eingefügt wird an der Schreibmarke.</span>
+    </div>
+    <div class="wysiwyg" data-wysiwyg data-field="field-text" data-raw="{{ doc_href(rel, "raw") }}" data-raw-root="{{ prefix }}/raw" hidden></div>
+    <textarea id="field-text" name="text" rows="24" spellcheck="true" autofocus data-refs data-images="{{ doc_href(rel, "images") }}">{{ text }}</textarea>
+    <p class="hint md-image-status" data-image-status role="status" aria-live="polite"></p>
+    <span class="hint" data-rich-only hidden>Schreiben wie in einer Textverarbeitung: Eingabe beginnt einen neuen Absatz, Umschalt+Eingabe eine neue Zeile im selben Absatz. Text markieren und oben einen Knopf wählen. Auch <span class="mono"># </span>, <span class="mono">- </span>, <span class="mono">1. </span> und <span class="mono">[ ] </span> am Zeilenanfang wirken sofort. Gespeichert wird Markdown; was du nicht änderst, bleibt Zeichen für Zeichen stehen. „#“ öffnet die Auswahl für einen Verweis. Bilder lädst du unter „Quelltext“ hoch.</span>
+    <span class="hint" data-source-only>Text markieren und oben einen Knopf wählen, oder direkt schreiben: <span class="mono"># Überschrift</span>, <span class="mono">- Liste</span>, <span class="mono">1. Schritt</span>, <span class="mono">**fett**</span>, <span class="mono">`Code`</span>, <span class="mono">[Text](Datei.pdf)</span> für eine Datei im selben Ordner, <span class="mono">![Beschreibung](Bild.jpg)</span> für ein Bild. <span class="mono">#Bilder/</span> und ein Teil des Pfads sucht ein Bild aus der Ablage dieses {{ TERM.genitive }} heraus. Hinweisbox: <span class="mono">&gt; [!HINWEIS]</span>, <span class="mono">[!TIPP]</span>, <span class="mono">[!WICHTIG]</span>, <span class="mono">[!WARNUNG]</span> oder <span class="mono">[!ACHTUNG]</span> in der ersten Zeile eines Zitats.</span>
+    {{ ref_help(ref_targets) }}
+    <label for="field-comment"><span>Was wurde geändert? <span class="muted">(optional)</span></span></label>
+    <input type="text" id="field-comment" name="comment" maxlength="200" autocomplete="off" value="{{ comment if comment is defined else "" }}">
+    <span class="hint">Steht im Verlauf neben der Version.</span>
+    <div class="actions">
+      <button type="submit" class="button primary">{{ "Als Antrag einreichen" if approval is defined and approval else "Speichern" }}</button>
+      <button type="submit" class="button" name="action" value="preview">Vorschau</button>
+      <a class="button" href="{{ doc_href(rel) }}">Abbrechen</a>
+    </div>
+    <span class="hint">Jedes Speichern legt den Stand als Version ab. Die Vorschau speichert nichts.</span>
+  </form>
+</section>
+{% if preview is defined and preview %}
+<section class="card" id="vorschau" aria-labelledby="preview-title">
+  <h2 id="preview-title">Vorschau <span class="muted">(noch nicht gespeichert)</span></h2>
+  <div class="md doc-preview">{{ preview.html }}</div>
+</section>
+{% endif %}
+<script src="{{ prefix }}/static/editor.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<script src="/-/static/refs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<link rel="stylesheet" href="{{ prefix }}/static/vendor/prosemirror-view-1.45.0.css">
+<link rel="stylesheet" href="{{ prefix }}/static/vendor/prosemirror-tables-1.8.5.css">
+<link rel="stylesheet" href="{{ prefix }}/static/vendor/prosemirror-gapcursor-1.4.1.css">
+<script type="module" src="{{ prefix }}/static/wysiwyg.js?v={{ portal_nav.asset_version if portal_nav else "0" }}"></script>
+<script src="{{ prefix }}/static/images.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

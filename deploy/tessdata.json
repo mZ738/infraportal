@@ -1,0 +1,13 @@
+{
+  "hinweis": "Sprachdaten der Texterkennung (Anwendung Dokumentation): tessdata_best, Apache-2.0. deploy/fetch_tessdata.py lädt jede Datei und prüft den SHA-256.",
+  "repo": "tesseract-ocr/tessdata_best",
+  "version": "4.1.0",
+  "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/{version}/{file}",
+  "files": [
+    {
+      "file": "deu.traineddata",
+      "bytes": 8628461,
+      "sha256": "8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e"
+    }
+  ]
+}

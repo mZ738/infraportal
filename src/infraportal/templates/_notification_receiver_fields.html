@@ -1,0 +1,18 @@
+{#- Felder eines eigenen Ziels (seit 3.44.0); braucht values, error, receiver (oder None).
+    Jedes Feld endet mit seiner Eingabe, die Haken tragen form-full: In einem .form-grid
+    („Ziel bearbeiten“) stehen die Felder zweispaltig, sonst wie bisher untereinander. -#}
+<label for="field-name">Name{{ field_error(error, "name") }}
+  <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="80" required autocomplete="off"{{ invalid(error, "name") }}></label>
+<label for="field-kind">Art{{ field_error(error, "kind") }}
+  <select id="field-kind" name="kind"{{ invalid(error, "kind") }}>
+    {% for value, title in kind_titles.items() %}<option value="{{ value }}"{% if value == values.kind %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select></label>
+<label for="field-address">E-Mail-Adressen<span class="hint">nur bei E-Mail, mit Komma getrennt</span>{{ field_error(error, "address") }}
+  <input type="text" id="field-address" name="address" value="{{ values.address }}" maxlength="2000" autocomplete="off"{{ invalid(error, "address") }}></label>
+<label for="field-url">Adresse<span class="hint">Teams-Workflow oder Webhook{% if receiver and receiver.has_secret %}; leer lassen = bisherige behalten{% endif %}</span>{{ field_error(error, "url") }}
+  <input type="password" id="field-url" name="url" value="" maxlength="2000" autocomplete="off" spellcheck="false"{{ invalid(error, "url") }}></label>
+<label for="field-token">Token<span class="hint">nur Webhook, optional, als Bearer{% if receiver and receiver.has_token %}; leer = bisheriges behalten{% endif %}</span>
+  <input type="password" id="field-token" name="token" value="" maxlength="500" autocomplete="off"></label>
+{% if receiver and receiver.has_token %}<label class="checkbox form-full"><input type="checkbox" name="drop_token" value="1"> Token entfernen</label>{% endif %}
+<label class="checkbox form-full"><input type="checkbox" name="enabled" value="1"{% if values.enabled %} checked{% endif %}> Aktiv</label>
+<p class="muted small">Adresse und Token werden verschlüsselt gespeichert und nie wieder angezeigt. Eine Bestätigung der Adresse gibt es nicht: Wer ein Ziel anlegt, ist für die Adresse verantwortlich.</p>

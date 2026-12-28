@@ -1,0 +1,50 @@
+{#- Eigene Startseite (seit 4.10.0): der Block „Für mich“ über den Kacheln der Anwendungen.
+    home_widgets kommt aus web/home_widgets.py (HomeWidgets.views): je Baustein Titel, Symbol,
+    Breite und Inhalt, schon nach Recht und Sachgebiet gefiltert. home_any sagt, ob es für
+    dieses Konto überhaupt einen Baustein gibt; ohne entfällt der Block. Welche Bausteine
+    stehen und in welcher Reihenfolge, ordnet jeder unter Konto → Startseite (#bausteine).
+    Stile: static/style.css, Block „Eigene Startseite“. -#}
+{% from "_icons.html" import app_icon, ui_icon %}
+{% if home_any %}
+<section class="home-me" aria-labelledby="fuer-mich">
+  <div class="home-me-head">
+    <h2 class="group-title" id="fuer-mich">Für mich</h2>
+    <a class="button" href="/account#bausteine">Bausteine anpassen</a>
+  </div>
+  {% if not home_widgets %}
+  <p class="muted">Du hast alle Bausteine entfernt. Unter „Bausteine anpassen“ holst du sie zurück.</p>
+  {% endif %}
+  <div class="home-widgets">
+    {% for view in home_widgets %}
+    {% set w = view.widget %}{% set c = view.content %}
+    <section class="hw tone-{{ w.icon }}{% if view.placement.full %} hw-full{% endif %}" id="baustein-{{ w.key }}" aria-labelledby="baustein-{{ w.key }}-titel">
+      <div class="hw-head">
+        <span class="hw-icon">{% if w.symbol %}{{ ui_icon(w.symbol) }}{% else %}{{ app_icon(w.icon) }}{% endif %}</span>
+        <h3 id="baustein-{{ w.key }}-titel">{{ w.title }}</h3>
+        {% if c.count is not none %}<span class="hw-count{% if c.hot %} hw-hot{% endif %}">{{ c.count }}<span class="visually-hidden"> {{ c.count_text }}</span></span>{% endif %}
+      </div>
+      {% if c.sums %}
+      <ul class="hw-sums">
+        {% for text, tone in c.sums %}<li class="hw-chip{% if tone %} hw-chip-{{ tone }}{% endif %}">{{ text }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if c.note %}<p class="hw-note">{{ c.note }}</p>{% endif %}
+      {% if c.items %}
+      <ul class="hw-list">
+        {% for item in c.items %}
+        <li><span class="hw-chip{% if item.tone %} hw-chip-{{ item.tone }}{% endif %}">{{ item.chip }}</span><a href="{{ item.href }}">{{ item.title }}</a>{% if item.meta %}<span class="hw-meta">{{ item.meta }}</span>{% endif %}</li>
+        {% endfor %}
+        {% if c.more %}<li class="hw-more"><span class="hw-meta">und {{ c.more }} weitere</span></li>{% endif %}
+      </ul>
+      {% elif c.empty[0] %}
+      <p class="hw-empty"><strong>{{ c.empty[0] }}</strong> <span>{{ c.empty[1] }}</span></p>
+      {% endif %}
+      {% if c.link[0] or c.stamp %}
+      <p class="hw-foot">{% if c.link[0] %}<a href="{{ c.link[1] }}">{{ c.link[0] }}</a>{% endif %}{% if c.stamp %} <span class="hw-stamp">{{ c.stamp }}</span>{% endif %}</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

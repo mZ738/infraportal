@@ -1,0 +1,24 @@
+{# Bausteine für Listen von Funden. #}
+{% macro severity(level) -%}
+<span class="pill sev-{{ level }}">{{ severity_titles.get(level, level) }}</span>
+{%- endmacro %}
+
+{% macro marks(f) -%}
+{% if f.exploit %} <span class="pill late" title="Für diese Schwachstelle ist ein Exploit bekannt">Exploit</span>{% endif %}
+{%- if f.external %} <span class="pill ext" title="Der Server ist als extern erreichbar gekennzeichnet">extern</span>{% endif %}
+{%- endmacro %}
+
+{% macro due(f, now) -%}
+{% if f.state == "fixed" %}{% if f.fixed_at %}{{ f.fixed_at|day }}{% else %}—{% endif %}
+{%- elif f.due is none %}—
+{%- elif f.overdue(now) %}<span class="pill late">{{ f.due|day }} · überfällig</span>
+{%- else %}{{ f.due|day }}{% endif %}
+{%- endmacro %}
+
+{% macro host_link(f, systems_link) -%}
+<a href="{{ prefix }}/hosts/{{ f.host_id }}">{{ f.host }}</a>{% if systems_link and f.system_id %} <a class="cross-link small" href="{{ systems_prefix }}/systems/{{ f.system_id }}" title="Server in „Server / Systeme“">↗</a>{% endif %}
+{%- endmacro %}
+
+{% macro output(f) -%}
+{% if f.output %}<details><summary class="small">Ausgabe des Plugins{% if f.output_cut %} (gekürzt){% endif %}</summary><pre class="output mono">{{ f.output }}</pre></details>{% endif %}
+{%- endmacro %}

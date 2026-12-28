@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_refs.html" import ref_help with context %}
+{% from "_form.html" import day_input, error_summary, field_error, form_more, invalid %}
+{% from "_combo.html" import combo %}
+{#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
+    „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
+{% set form_top = ["title", "team", "assignee", "status", "waiting_for", "status_hint", "due_on", "priority", "description"] %}
+{% set form_rare = ["contributors", "start_on", "recurrence", "tenants", "ref_help"] %}
+{#- Trägt das Feld einen Wert? Nur für Felder, bei denen values das nicht sagt. -#}
+{% set form_filled = {"contributors": picked|length > 0, "assignee": true, "status": true, "priority": true, "status_hint": false, "ref_help": false} %}
+{% set form_groups = {} %}
+{% macro cell(name) -%}
+{%- if name == "title" %}
+<div class="field">
+  <label for="field-title"><span>Titel{{ field_error(error, "title") }}</span></label>
+  <input type="text" id="field-title" name="title" value="{{ values.title }}" maxlength="200" required autocomplete="off"{% if not task %} autofocus{% endif %}{% if ref_targets %} data-refs{% endif %}{{ invalid(error, "title") }}>
+</div>
+{%- elif name == "team" %}
+{{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer die Aufgabe sieht und wem sie zugewiesen werden kann", form_error=error, required=True) }}
+{%- elif name == "assignee" %}
+<fieldset class="people" aria-describedby="field-assignee-hint{% if field_errors(error).get("assignee") %} field-assignee-error{% endif %}">
+  <legend id="field-assignee">Verantwortlich</legend>
+  <p class="hint" id="field-assignee-hint">Jede Aufgabe hat genau eine verantwortliche Person{% if not task %}; vorgegeben ist, wer sie anlegt{% endif %}. {% if values.team %}Wählbar sind Benutzer des {{ TERM.genitive }} {{ values.team }}, die sich schon angemeldet haben und nicht gesperrt sind.{% else %}Wählbar sind Benutzer, die sich schon angemeldet haben, nicht gesperrt sind und zum {{ TERM.one }} gehören; das Portal prüft es beim Speichern.{% endif %}</p>
+  {{ field_error(error, "assignee") }}
+  {% if task and task.assignee_id is none %}<p class="flag-warn">{{ tx.warn_icon() }}Diese Aufgabe hat noch keine verantwortliche Person. Zum Speichern bitte eine wählen.</p>{% endif %}
+  {% if current %}<label class="choice"><input type="radio" name="assignee" value="{{ current[0] }}" required{% if values.assignee == current[0]|string %} checked{% endif %}> {{ current[1] }}{{ tx.locked(current[0]) }} <span class="muted small">(nicht mehr wählbar, bleibt bis zur Änderung)</span></label>{% endif %}
+  {#- Seit 3.48.0 zählt die Zugehörigkeit zum Sachgebiet; ohne sie ist die Liste leer. -#}
+  {% if not people %}<p class="flag-warn">{{ tx.warn_icon() }}{% if values.team %}Im {{ TERM.one }} {{ values.team }} ist niemand wählbar.{% else %}Es ist niemand wählbar.{% endif %} Wer zu einem {{ TERM.one }} gehört, legt ein Admin unter Verwaltung → Benutzer fest.</p>{% endif %}
+  {% for person in people %}
+  <label class="choice"><input type="radio" name="assignee" value="{{ person.id }}" required{% if values.assignee == person.id|string %} checked{% endif %}> {{ person.label }}{% if user and person.id == user.id %} <span class="muted small">(du)</span>{% endif %} {{ tx.no_channel(person.id) }}</label>
+  {% endfor %}
+</fieldset>
+{%- elif name == "status" %}
+<div class="field">
+  <label for="field-status">Status</label>
+  <select id="field-status" name="status" aria-describedby="status-hint">
+    {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if values.status == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "waiting_for" %}
+<div class="field">
+  <label for="field-waiting_for"><span>Wartet auf <span class="optional">(optional, nur bei „Wartet“)</span>{{ field_error(error, "waiting_for") }}</span></label>
+  <input type="text" id="field-waiting_for" name="waiting_for" value="{{ values.waiting_for }}" maxlength="200" autocomplete="off"{{ invalid(error, "waiting_for") }}>
+</div>
+{%- elif name == "status_hint" %}
+{{ tx.status_hint(false) }}
+{%- elif name == "due_on" %}
+<div class="field">
+  <label for="field-due_on"><span>Fällig am <span class="optional">(optional)</span><span class="hint">TT.MM.JJJJ</span>{{ field_error(error, "due_on") }}</span></label>
+  {{ day_input("field-due_on", "due_on", values.due_on, error) }}
+</div>
+{%- elif name == "priority" %}
+<div class="field">
+  <label for="field-priority">Priorität</label>
+  <select id="field-priority" name="priority">
+    {% for key, title in priority_titles.items() %}<option value="{{ key }}"{% if values.priority == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "description" %}
+<div class="field form-full">
+  <label for="field-description"><span>Beschreibung <span class="optional">(optional)</span>{% if ref_targets %}<span class="hint">„#“ verweist auf Einträge anderer Anwendungen, auch im Titel</span>{% endif %}{{ field_error(error, "description") }}</span></label>
+  <textarea id="field-description" name="description" rows="6" maxlength="4000"{% if ref_targets %} data-refs{% endif %}{{ invalid(error, "description") }}>{{ values.description }}</textarea>
+</div>
+{%- elif name == "contributors" %}
+<fieldset class="people" aria-describedby="field-contributors-hint{% if field_errors(error).get("contributors") %} field-contributors-error{% endif %}">
+  <legend id="field-contributors">Mitwirkende <span class="optional">(optional)</span></legend>
+  <p class="hint" id="field-contributors-hint">Mehrere möglich, höchstens {{ max_contributors }}; wählbar wie die verantwortliche Person. Mitwirkende sehen die Aufgabe unter „Ich wirke mit“, haken Punkte ab, kommentieren und setzen den Fortschritt. Wer verantwortlich ist, wirkt nicht zusätzlich mit: Das Portal lässt den Haken dann weg.</p>
+  {{ field_error(error, "contributors") }}
+  {% for uid, label in stale %}
+  <label class="choice"><input type="checkbox" name="contributors" value="{{ uid }}"{% if uid|string in picked %} checked{% endif %}> {{ label }} <span class="muted small">(nicht mehr wählbar, bleibt bis zur Änderung)</span></label>
+  {% endfor %}
+  {% for person in people %}
+  <label class="choice"><input type="checkbox" name="contributors" value="{{ person.id }}"{% if person.id|string in picked %} checked{% endif %}> {{ person.label }}{% if user and person.id == user.id %} <span class="muted small">(du)</span>{% endif %} {{ tx.no_channel(person.id) }}</label>
+  {% else %}
+  {% if not stale %}<p class="muted small">Keine wählbare Person.</p>{% endif %}
+  {% endfor %}
+</fieldset>
+{%- elif name == "start_on" %}
+<div class="field">
+  <label for="field-start_on"><span>Beginn <span class="optional">(optional)</span><span class="hint">TT.MM.JJJJ; leer gilt der Tag, an dem die Aufgabe nicht mehr „Offen“ ist</span>{{ field_error(error, "start_on") }}</span></label>
+  {{ day_input("field-start_on", "start_on", values.start_on, error) }}
+</div>
+{%- elif name == "recurrence" %}
+<div class="field">
+  <label for="field-recurrence"><span>Wiederholung<span class="hint">beim Erledigen entsteht die Folgeaufgabe mit der nächsten Fälligkeit; braucht „Fällig am“. „werktags“ überspringt Samstag und Sonntag, Feiertage nicht</span>{{ field_error(error, "recurrence") }}</span></label>
+  <select id="field-recurrence" name="recurrence">
+    {% for key, title in recurrence_titles.items() %}<option value="{{ key }}"{% if values.recurrence == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "tenants" %}
+{{ combo("tenants", "Mandant", values.tenants, tenant_choices(), "z. B. Mandant A", "aus der Vorschlagsliste „Mandant“; mehrere mit Komma trennen", multi=True, form_error=error) }}
+{%- elif name == "ref_help" %}
+{{ ref_help(ref_targets) }}
+{%- endif %}
+{%- endmacro %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if task %}Aufgabe bearbeiten{% else %}Aufgabe anlegen{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/{% if task %}{{ task.id }}{% else %}board{% endif %}">← {% if task %}Zur Aufgabe{% else %}Zum {{ TERM.one }}{% endif %}</a></p>
+<section class="card form-card form-wide">
+  <h1>{% if task %}Aufgabe bearbeiten{% else %}Aufgabe anlegen{% endif %}</h1>
+  {% if not task and presets %}
+  <form method="get" action="{{ prefix }}/new" class="toolbar preset-pick">
+    <label for="field-template">Vorlage</label>
+    <select id="field-template" name="template">
+      <option value="">ohne Vorlage</option>
+      {% for item in presets %}<option value="{{ item.id }}"{% if preset and preset.id == item.id %} selected{% endif %}>{{ item.name }} ({{ item.team }})</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Übernehmen</button>
+    <a href="{{ prefix }}/templates">Vorlagen verwalten</a>
+  </form>
+  <p class="hint">„Übernehmen“ belegt das Formular mit der Vorlage neu; schon Eingetragenes geht dabei verloren.</p>
+  {% endif %}
+  {% if preset %}
+  <p class="flash info">Vorlage „{{ preset.name }}“ ({{ preset.team }}).{% if preset.checklist_id %} Beim Anlegen kommt die Checkliste „{{ preset.checklist_name }}“ mit {{ preset.checklist_items }} {{ "Punkt" if preset.checklist_items == 1 else "Punkten" }} dazu, solange das {{ TERM.one }} {{ preset.team }} bleibt.{% endif %}</p>
+  {% endif %}
+  {{ error_summary(error, titles=titles) }}
+  <form method="post" action="{{ prefix }}/{% if task %}{{ task.id }}/edit{% else %}new{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if not task %}<input type="hidden" name="template" value="{{ preset.id if preset else "" }}">{% endif %}
+    <div class="form-grid">
+      {% for name in form_top %}{{ cell(name) }}
+      {% endfor %}
+    </div>
+    {% if form_rare %}
+    {% call form_more(more_open(error, values, form_rare, form_filled, form_groups)) %}
+    {% for name in form_rare %}{{ cell(name) }}
+    {% endfor %}
+    {% endcall %}
+    {% endif %}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{% if task %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ prefix }}/{% if task %}{{ task.id }}{% else %}board{% endif %}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% if ref_targets %}<script src="/-/static/refs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Spezialfunktionen{% endblock %}
+{% block content %}
+<h1>Spezialfunktionen</h1>
+{{ error_summary(error) }}
+{% if created or existing %}
+<div class="flash {{ 'success' if created else 'info' }}" role="status">
+  {% if created %}<p>{{ created|length }} {{ "Aufgabe" if created|length == 1 else "Aufgaben" }} unter #{{ story }} angelegt:</p>
+  <ul>{% for o in created %}<li><a href="{{ work_item_url(o.project, o.work_item_id) }}" target="_blank" rel="noopener noreferrer">#{{ o.work_item_id }}</a> {{ o.title }}</li>{% endfor %}</ul>{% endif %}
+  {% if existing %}<p>{% if story_tasks|length == 1 %}Die Aufgabe gab es schon{% else %}{{ existing }} der {{ story_tasks|length }} Aufgaben gab es schon{% endif %}; daran ändert sich nichts.</p>{% endif %}
+  {% if skipped %}<p>Nicht übernommen, weil der Typ der Aufgabe das Feld nicht kennt: {{ skipped|join(", ") }}.</p>{% endif %}
+</div>
+{% endif %}
+<section class="card">
+  <h2>Aufgaben zur User Story anlegen</h2>
+  <p class="muted">Legt unter der User Story {{ "diese Aufgabe" if story_tasks|length == 1 else "diese Aufgaben" }} an: {% for name in story_tasks %}{% if not loop.first %}{{ " und " if loop.last else ", " }}{% endif %}„{{ name }}: …“{% endfor %}. Beschreibung, Fälligkeit, „Zugewiesen an“, Mandant, Story Points und Priorität kommen aus der Story. Die Namen stellt ein Admin unter Verwaltung → Tickets ein.</p>
+  <form method="post" action="{{ prefix }}/special/story" class="story-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-story">Nummer der User Story{{ field_error(error, "story") }}
+      <input type="text" id="field-story" name="story" value="{{ story }}"{{ invalid(error, "story") }} inputmode="numeric" maxlength="12" required autocomplete="off" placeholder="123456">
+    </label>
+    <button type="submit" class="button primary"{% if not configured %} disabled{% endif %}>Aufgaben zur User Story anlegen</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Tickets aus einer JSON-Datei</h2>
+  <p class="muted">Legt eine ganze Struktur unter einem vorhandenen Element an. Nach dem Hochladen siehst du eine Vorschau; angelegt wird erst nach deiner Bestätigung.</p>
+  <form method="post" action="{{ prefix }}/special/import" enctype="multipart/form-data" class="story-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-file">JSON-Datei<span class="hint">höchstens 2 MB</span>{{ field_error(error, "file") }}
+      <input type="file" id="field-file" name="file" accept=".json,application/json"{{ invalid(error, "file") }} required>
+    </label>
+    <button type="submit" class="button primary"{% if not configured %} disabled{% endif %}>Hochladen und prüfen</button>
+  </form>
+  <details>
+    <summary>Aufbau der Datei</summary>
+    <p>„parent.id“ ist die Nummer des vorhandenen Elements. Jeder Eintrag unter „children“ hängt an dem Element, in dem er steht. „type“ heißt so, wie der Typ im Projekt heißt.</p>
+    <pre class="mono small">{
+  "formatVersion": 1,
+  "parent": { "id": 123456 },
+  "items": [
+    {
+      "type": "Feature", "title": "Feature 1", "description": "Text",
+      "children": [
+        {
+          "type": "User Story", "title": "Story 1", "description": "Text",
+          "children": [
+            { "type": "Task", "title": "Aufgabe 1", "description": "Text" }
+          ]
+        }
+      ]
+    }
+  ]
+}</pre>
+  </details>
+</section>
+{% if imports %}
+<section class="card">
+  <h2>Letzte Importe</h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Letzte Importe</caption>
+    <thead><tr><th>Hochgeladen</th><th>Von</th><th>Unter</th><th>Angelegt</th><th>Stand</th></tr></thead>
+    <tbody>
+    {% for job in imports %}
+      <tr>
+        <td data-label="Hochgeladen"><a href="{{ prefix }}/special/import/{{ job.id }}">{{ job.created_at|localdt }}</a></td>
+        <td data-label="Von">{{ job.username|person }}</td>
+        <td data-label="Unter" class="wrap">#{{ job.parent_id }} {{ job.parent_title }}</td>
+        <td data-label="Angelegt">{{ job.done }} von {{ job.total }}</td>
+        <td data-label="Stand">{{ job.state_title }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Epics und Prüfung{% endblock %}
+{% block content %}
+<h1>Epics und Prüfung</h1>
+<p class="muted">Liest die eingetragenen Epics und die Pflichtfelder des Aufgabentyps „{{ task_type }}“ frisch aus Azure DevOps. Die Seite ändert dort nichts; auch die Probeanlage speichert nichts. Das {{ TERM.one }} eines Epics steht nur im Portal.</p>
+{% if probe %}<p class="flash {{ "success" if probe[0] else "error" }}" role="status">Probeanlage: {{ probe[1] }}</p>{% endif %}
+
+<section class="card">
+  <h2>Epics</h2>
+  {% if tree_error %}<p class="flash error" role="alert">{{ tree_error }}</p>
+  {% elif not epics %}<p class="empty">Keine Epics eingetragen (Verwaltung → Tickets).</p>
+  {% elif tree %}
+  <p class="muted small">Beim Anlegen eines Tickets sieht man zuerst die Epics der eigenen {{ TERM.many }} und die ohne {{ TERM.one }}, die übrigen über „Alle Epics zeigen“. Wer auf {{ TERM.many }} eingeschränkt ist, sieht die übrigen nicht.</p>
+  {% if not team_names %}<p class="flash info" role="status">Die Vorschlagsliste „{{ TERM.one }}“ ist leer (Mehr → Vorschlagslisten).</p>{% endif %}
+  <form method="post" action="{{ prefix }}/check/epics">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Eingetragene Epics</caption>
+    <thead><tr><th>Nummer</th><th>Typ</th><th>Titel</th><th>Projekt</th><th>Zustand</th><th class="num">Elemente darunter</th><th>{{ TERM.one }}</th></tr></thead>
+    <tbody>
+    {% for number in epics %}{% set node = tree.nodes.get(number) %}
+      <tr>
+        <td data-label="Nummer">#{{ number }}</td>
+        {% if node %}
+        <td data-label="Typ">{{ node.type }}</td>
+        <td data-label="Titel">{{ node.title }}</td>
+        <td data-label="Projekt">{{ node.project }}</td>
+        <td data-label="Zustand">{{ node.state }}</td>
+        <td data-label="Elemente darunter" class="num">{{ node.children|length }}</td>
+        {% else %}
+        <td data-label="Typ" colspan="5"><span class="pill late">nicht gefunden oder nicht sichtbar</span></td>
+        {% endif %}
+        <td data-label="{{ TERM.one }}"><label class="visually-hidden" for="team-{{ number }}">{{ TERM.one }} von Epic {{ number }}</label>
+          <select id="team-{{ number }}" name="team-{{ number }}">
+            <option value="">ohne (für alle)</option>
+            {% for name in team_names %}<option value="{{ name }}"{% if epic_teams.get(number) == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="actions"><button type="submit" class="button primary">{{ TERM.many }} speichern</button></div>
+  </form>
+  <p class="muted small">Gelesen: {{ tree.nodes|length }} Elemente, davon {{ parents|length }} vom Typ {{ parent_types }}.{% if tree.truncated %} <strong>Nur zum Teil gelesen.</strong>{% endif %}</p>
+  {% endif %}
+</section>
+
+{% for project in projects %}
+<section class="card">
+  <h2>Pflichtfelder von „{{ task_type }}“ im Projekt {{ project.name }}</h2>
+  {% if project.error %}<p class="flash error" role="alert">{{ project.error }}</p>
+  {% elif project.fields %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Pflichtfelder</caption>
+    <thead><tr><th>Feld</th><th>Referenzname</th><th>Vorgabe</th><th>Erlaubte Werte</th><th>Gefüllt</th></tr></thead>
+    <tbody>
+    {% for field in project.fields %}
+      <tr>
+        <td data-label="Feld">{{ field.name }}</td>
+        <td data-label="Referenzname" class="mono">{{ field.reference }}</td>
+        <td data-label="Vorgabe">{{ field.default }}</td>
+        <td data-label="Erlaubte Werte" class="wrap">{{ field.allowed|join(", ") }}</td>
+        <td data-label="Gefüllt">{% if field.covered %}<span class="pill">vom Portal</span>{% elif field.form %}<span class="pill">im Formular (Fälligkeit, Pflicht)</span>{% elif field.default %}<span class="pill">durch die Vorgabe</span>{% else %}<span class="pill late">offen</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">„Offen“ heißt: Azure DevOps verlangt das Feld, und weder das Portal noch eine Vorgabe füllt es. Ein Datum, das je Aufgabe verschieden ist, trägst du unter Verwaltung → Anbindungen als „Feld für die Fälligkeit“ ein; das Formular verlangt es dann. Alles andere gehört mit festem Wert nach Verwaltung → Anbindungen, „Weitere feste Felder“. Regeln des Prozesses, die ein Feld nur unter Bedingungen verlangen, zeigt diese Liste nicht; die findet die Probeanlage.</p>
+  {% else %}<p class="empty">Azure DevOps nennt für diesen Typ kein Pflichtfeld.</p>{% endif %}
+</section>
+{% endfor %}
+
+{% if parents %}
+<section class="card write-only">
+  <h2>Probeanlage</h2>
+  <p class="muted">Azure DevOps prüft eine Aufgabe unter dem gewählten Element mit allen Regeln des Prozesses und speichert sie nicht.</p>
+  <form method="post" action="{{ prefix }}/check/probe" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-parent">Unter
+      <select id="field-parent" name="parent" required>
+        {% for node in parents %}<option value="{{ node.id }}">#{{ node.id }} {{ node.title }} ({{ node.project }})</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="button">Probeanlage</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

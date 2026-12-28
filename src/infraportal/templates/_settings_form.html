@@ -1,0 +1,90 @@
+{# Einstellungen eines Reiters der Verwaltung; braucht groups, drafts, tab. Feldfehler: Die
+   Felder haben den Schlüssel als id (Präfix leer, siehe _form.html). #}
+{% from "_form.html" import field_error, invalid %}
+{% set form_error = error|default(none) %}
+<form method="post" action="/admin/settings">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="app" value="{{ tab }}">
+  {#- Seit 3.17.0 ist jede Gruppe ein- und ausklappbar (<details>, geht ohne JavaScript). Bis
+      drei Gruppen sind alle offen, darüber alle zu; eine Gruppe mit Fehler ist immer offen.
+      fold.js merkt sich je Reiter, was der Admin auf- oder zugeklappt hat. -#}
+  {% if groups %}
+  <p class="muted small settings-lead">„Speichern“ übernimmt alle Einstellungen dieser Seite; sie gelten sofort. Ein leeres Feld bedeutet den Standard. Passwörter und Tokens werden verschlüsselt gespeichert und nie wieder angezeigt; ein leeres Feld lässt sie unverändert.</p>
+  {% endif %}
+  {% if groups|length > 1 %}
+  <p class="fold-all" data-fold-all hidden>
+    <button type="button" class="button" data-fold-set="open">Alle aufklappen</button>
+    <button type="button" class="button" data-fold-set="closed">Alle einklappen</button>
+  </p>
+  {% endif %}
+  {% for group, items in groups %}
+  {% set state = namespace(error=false) %}
+  {% if form_error and form_error.errors is defined %}
+  {% for item in items %}{% if item.definition.key in form_error.errors %}{% set state.error = true %}{% endif %}{% endfor %}
+  {% endif %}
+  {#- Seit 3.19.0: Die Suche und die Verweise springen mit ?focus=SCHLÜSSEL auf eine Einstellung;
+      ihre Gruppe ist dann offen und die Zeile hervorgehoben. -#}
+  {% for item in items %}{% if focus|default("") and item.definition.key == focus %}{% set state.error = true %}{% endif %}{% endfor %}
+  <details class="card fold" data-fold="einstellungen-{{ tab or 'portal' }}-{{ loop.index }}"{% if state.error %} data-fold-keep{% endif %}{% if state.error or groups|length <= 3 %} open{% endif %}>
+    <summary><h2>{{ group }}</h2> <span class="muted small fold-count">{{ items|length }} {{ "Einstellung" if items|length == 1 else "Einstellungen" }}</span></summary>
+    {% for note in (notes|default({})).get(group, []) %}
+    <p class="muted small group-note">{{ note.label }}: {% for text, href in note.links %}<a href="{{ href }}">{{ text }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endfor %}
+    {#- Zwei Spalten im
+        Formularraster statt einer dreispaltigen Tabelle. Jede Zelle endet mit ihrem Feld;
+        Quelle, Fehlermeldung und Hinweis stehen darüber, damit die Felder einer Zeile auf
+        gleicher Höhe sitzen. Listen und der erzeugte Schlüssel gehen über die ganze Breite. -#}
+    <div class="form-grid settings-grid">
+      {% for item in items %}
+      {% set key = item.definition.key %}
+      {% set help_id = (key ~ "-help") if item.definition.help else "" %}
+      <div class="field setting{% if item.definition.kind == "list" or item.definition.generated %} form-full{% endif %}{% if focus|default("") and key == focus %} focus{% endif %}">
+        <div class="setting-head"><label for="{{ key }}">{{ item.definition.title }}</label> <span class="muted small setting-source">{% if item.definition.generated %}{{ "erzeugt, verschlüsselt" if item.is_set else "nicht erzeugt" }}{% elif item.definition.kind == "secret" %}{{ "gesetzt, verschlüsselt" if item.is_set else "nicht gesetzt" }}{% else %}{{ item.source }}{% endif %}</span></div>
+        {{ field_error(form_error, key, "") }}
+        {% if item.definition.help %}<span class="hint" id="{{ help_id }}">{{ item.definition.help }}</span>{% endif %}
+        {% if item.definition.kind == "bool" %}
+        <select id="{{ key }}" name="{{ key }}"{% if item.locked %} disabled{% endif %}{{ invalid(form_error, key, "", help_id) }}>
+          <option value="">Standard ({{ "an" if item.definition.default == "true" else "aus" }})</option>
+          <option value="true"{% if item.value == "true" %} selected{% endif %}>an</option>
+          <option value="false"{% if item.value == "false" %} selected{% endif %}>aus</option>
+        </select>
+        {% elif item.definition.generated %}
+        {#- Seit 2.16.0: vom Portal erzeugt (SSH-Schlüssel); gezeigt wird nur der öffentliche Teil. -#}
+        {% if item.is_set %}<span class="hint">Ein neuer Schlüssel ersetzt den bisherigen: Danach auf allen Linux-Servern den neuen öffentlichen Schlüssel eintragen.</span>{% endif %}
+        {% if ssh_public_key %}
+        <span class="muted small break" id="{{ key }}-fp">Fingerabdruck {{ ssh_fingerprint }}</span>
+        <textarea id="{{ key }}" class="mono small" rows="3" readonly spellcheck="false" aria-describedby="{{ key }}-fp">{{ ssh_public_key }}</textarea>
+        {% elif item.is_set %}
+        <p class="flash error" role="alert" id="{{ key }}">Der gespeicherte Schlüssel ist nicht lesbar. Bitte neu erzeugen.</p>
+        {% else %}
+        <span class="muted" id="{{ key }}">Noch kein Schlüssel.</span>
+        {% endif %}
+        <button type="submit" class="button" form="ssh-key-form">{{ "Neuen Schlüssel erzeugen" if item.is_set else "Schlüssel erzeugen" }}</button>
+        {% elif item.definition.kind == "secret" %}
+        {% if item.is_set %}<label class="checkbox small"><input type="checkbox" name="clear__{{ key }}" value="1"> entfernen</label>{% endif %}
+        <input id="{{ key }}" type="password" name="{{ key }}"{{ invalid(form_error, key, "", help_id) }} value="" autocomplete="new-password" maxlength="500" placeholder="{{ 'gesetzt – zum Ändern neu eingeben' if item.is_set else 'nicht gesetzt' }}">
+        {% elif item.definition.kind == "choice" %}
+        <select id="{{ key }}" name="{{ key }}"{% if item.locked %} disabled{% endif %}{{ invalid(form_error, key, "", help_id) }}>
+          <option value="">Standard ({{ dict(item.definition.choices)[item.definition.default] }})</option>
+          {% for value, title in item.definition.choices %}<option value="{{ value }}"{% if item.value == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        </select>
+        {% elif item.definition.kind == "list" %}
+        {% set lines = drafts[key] if key in drafts else item.value | list_lines %}
+        <textarea id="{{ key }}" name="{{ key }}"{{ invalid(form_error, key, "", help_id) }} class="list-field" rows="{{ [lines.splitlines() | length + 1, 2] | max }}" maxlength="4000" spellcheck="false" placeholder="{{ item.definition.default | list_lines }}"{% if item.locked %} disabled{% endif %}>{{ lines }}</textarea>
+        {% else %}
+        <input id="{{ key }}" type="text" name="{{ key }}"{{ invalid(form_error, key, "", help_id) }} value="{{ drafts.get(key, item.value) }}" placeholder="{{ item.definition.default }}" maxlength="500"{% if item.definition.kind == "int" %} inputmode="numeric"{% endif %}{% if item.locked %} disabled{% endif %}>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+  {% if groups %}
+  {# Speichern in einer eigenen Karte (bis 3.16 Fußzeile der letzten Karte, die jetzt zuklappt);
+     sie klebt als Speichern-Leiste am unteren Fensterrand (.form-bar). Was das
+     Speichern bewirkt, steht einmal über den Gruppen. #}
+  <section class="card save-card form-bar">
+    <div class="card-footer"><button type="submit" class="button primary">Speichern</button></div>
+  </section>
+  {% endif %}
+</form>

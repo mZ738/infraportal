@@ -1,0 +1,77 @@
+{#- Kopf der Berichte: Titel, Zeitraum und seine Auswahl, PDF. Seit 3.30.0 ohne Auswahllisten
+    mit eigenem Knopf: „Monat | Woche“, zurück und vor, dazwischen ein Aufklappmenü der letzten
+    zwölf. Alles Verweise, geht ohne JavaScript.
+    Braucht period, pick (period.PeriodNav), report_path, created, portal_title. -#}
+{% macro step(target, label, sign) -%}
+  {%- if target -%}
+  <a class="button report-arrow" href="{{ report_path }}?{{ target.query }}{{ report_extra|default("") }}" title="{{ label }}: {{ target.title }}" aria-label="{{ label }}: {{ target.title }}">{{ sign }}</a>
+  {%- else -%}
+  <span class="button report-arrow off" aria-hidden="true">{{ sign }}</span>
+  {%- endif -%}
+{%- endmacro %}
+{% macro head(title, intro) %}
+<section class="card report-head">
+  <div class="report-title">
+    <div>
+      <p class="report-kicker">{{ portal_title }}</p>
+      <h1>{{ title }} <span class="report-when">{{ period.title }}</span></h1>
+    </div>
+    <button type="button" class="button primary" data-print hidden>Als PDF speichern</button>
+  </div>
+  <div class="report-tools">
+    <div class="seg" role="group" aria-label="Zeitraum: Monat oder Woche">
+      <a href="{{ report_path }}?{{ pick.month.query }}{{ report_extra|default("") }}"{% if period.kind == "monat" %} aria-current="true"{% endif %}>Monat</a>
+      <a href="{{ report_path }}?{{ pick.week.query }}{{ report_extra|default("") }}"{% if period.kind == "woche" %} aria-current="true"{% endif %}>Woche</a>
+    </div>
+    <div class="report-step">
+      {{ step(pick.older, "Früher", "‹") }}
+      <details class="report-choose" data-menu>
+        <summary class="button">{{ period.title }}<span class="caret" aria-hidden="true">▾</span></summary>
+        <ul>
+          {% for item in pick.choices %}
+          <li><a href="{{ report_path }}?{{ item.query }}{{ report_extra|default("") }}"{% if item.key == period.key %} aria-current="true"{% endif %}>{{ item.title }}{% if item.kind == "woche" %} <span class="muted">{{ item.first.strftime("%d.%m.") }} bis {{ item.last.strftime("%d.%m.") }}</span>{% endif %}{% if item.running %} <span class="muted">· läuft noch</span>{% endif %}</a></li>
+          {% endfor %}
+        </ul>
+      </details>
+      {{ step(pick.newer, "Später", "›") }}
+    </div>
+  </div>
+  <p class="report-meta">{{ period.first.strftime("%d.%m.%Y") }} bis {{ period.last.strftime("%d.%m.%Y") }}{% if period.running %} <span class="pill">läuft noch</span>{% endif %} <span class="muted">· Stand {{ created }}</span></p>
+  <p class="muted small report-intro">{{ intro }}</p>
+</section>
+{% endmacro %}
+{#- Zahl wie im Deutschen: ohne unnötige Nullen, mit Komma. -#}
+{% macro num(value) -%}{{ "%g" | format(value) | replace(".", ",") }}{%- endmacro %}
+{#- Verlauf als Linie (seit 3.30.0 mit Fläche, Datum und Wert an beiden Enden und einem Hinweis
+    je Tag, wenn die Maus darüber steht). Die Linie beginnt nicht bei null; darunter stehen
+    deshalb der niedrigste und der höchste Wert. -#}
+{% macro spark_line(series) -%}
+  {% if series.drawable %}
+  <figure class="report-series">
+    <svg viewBox="0 0 {{ spark[0] }} {{ spark[1] }}" role="img" aria-label="{{ series.label }}: von {{ num(series.first) }}{{ series.unit }} am {{ series.days[0].strftime("%d.%m.") }} bis {{ num(series.last) }}{{ series.unit }} am {{ series.days[-1].strftime("%d.%m.") }}, niedrigster Wert {{ num(series.low) }}, höchster {{ num(series.high) }}">
+      <polygon class="report-area" points="{{ series.area }}"/>
+      <polyline class="report-line" points="{{ series.points }}"/>
+      <circle class="report-dot" cx="{{ series.end[0] }}" cy="{{ series.end[1] }}" r="4"/>
+      {% for x, width, label in series.marks %}<rect class="report-mark" x="{{ x }}" y="0" width="{{ width }}" height="{{ spark[1] }}"><title>{{ label }}</title></rect>{% endfor %}
+    </svg>
+    <figcaption><span class="report-axis"><span>{{ series.days[0].strftime("%d.%m.") }}: <strong>{{ num(series.first) }}{{ series.unit }}</strong></span><span>{{ series.days[-1].strftime("%d.%m.") }}: <strong>{{ num(series.last) }}{{ series.unit }}</strong></span></span><span class="report-range">niedrigster Wert {{ num(series.low) }}, höchster {{ num(series.high) }}</span></figcaption>
+  </figure>
+  {% else %}
+  <p class="muted small report-series">{{ series.label }}: erst ein Tag mit einem Stand, noch keine Linie.</p>
+  {% endif %}
+{%- endmacro %}
+{% macro trend_line(trend) -%}
+  {% if trend %}<p class="report-trend">{% if trend.kind %}<span class="trend {{ trend.kind }}"><span aria-hidden="true">{{ trend.arrow }}</span> {{ trend.title }}</span> {% endif %}{{ trend.text }}</p>{% endif %}
+{%- endmacro %}
+{#- Was man beim Lesen wissen muss, eingeklappt am Ende jeder Seite. -#}
+{% macro notes() %}
+<details class="card report-notes">
+  <summary>So liest man den Bericht</summary>
+  <ul>
+    <li><strong>Besser, Schlechter, Unverändert</strong> vergleicht den ersten mit dem letzten Tag des Zeitraums, für den es einen Stand gibt.</li>
+    <li><strong>Die Linien beginnen nicht bei null.</strong> Sie reichen vom niedrigsten bis zum höchsten Wert im Zeitraum; beide stehen darunter. Steht die Maus über der Linie, zeigt der Browser Tag und Wert.</li>
+    <li><strong>Der Bericht zeigt, was das Portal gespeichert hat.</strong> Verläufe gibt es erst, seit die jeweilige Anwendung sie festhält. Bestandszahlen (Server, Zertifikate, Firewall-Regeln, beobachtete Gruppen) sind von heute, nicht vom Ende des Zeitraums.</li>
+    <li><strong>Als PDF speichern</strong> öffnet den Druckdialog; dort als Ziel „Als PDF speichern“ wählen. Ohne den Knopf geht es über Drucken im Browser (Strg+P).</li>
+  </ul>
+</details>
+{% endmacro %}

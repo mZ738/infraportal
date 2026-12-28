@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Patches je Server{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% block content %}
+{% with tab = "server" %}{% include "_patch_tabs.html" %}{% endwith %}
+<p class="muted">Welcher Server hat den letzten Patchday nicht installiert, und wo steht ein Neustart aus. Das Portal vergleicht die Revision mit anderen Servern desselben Builds und das Datum des letzten Updates mit dem Patchday (zweiter Dienstag des Monats), jeweils nach {{ grace_days }} {{ "Tag" if grace_days == 1 else "Tagen" }} Karenz. Diese Seite ändert nichts an den Servern.</p>
+<nav class="toolbar" aria-label="Filter nach Stand">
+  <a class="button"{% if not state %} aria-current="page"{% endif %} href="{{ prefix }}/patches">Alle ({{ total }})</a>
+  {% for name in states %}{% if counts[name] or state == name %}
+  <a class="button"{% if state == name %} aria-current="page"{% endif %} href="{{ prefix }}/patches?state={{ name }}">{{ state_titles[name]|capitalize if name != 'current' else 'Aktuell' }} ({{ counts[name] }})</a>
+  {% endif %}{% endfor %}
+  <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
+</nav>
+{% if rows %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Patch-Stand der Server</caption>
+  <thead>
+    <tr>
+      <th>Server</th>
+      <th class="hide-lt-1050">Betriebssystem</th>
+      <th>Build</th>
+      <th class="hide-lt-1250">Höchste Revision</th>
+      <th>Letztes Update</th>
+      <th>Neustart ausstehend</th>
+      <th class="num">Laufzeit</th>
+      {% if with_updates %}<th class="num" title="Bereitgestellte Updates aus dem Client des Configuration Manager (SCCM), die noch fehlen">Offene Updates</th>{% endif %}
+      <th>Stand</th>
+      <th>Begründung</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for system, condition in rows %}
+    {% set patch = condition.patch %}
+    <tr>
+      <td data-label="Server"><a href="{{ prefix }}/systems/{{ system.id }}">{{ system.name }}</a></td>
+      <td data-label="Betriebssystem" class="hide-lt-1050">{{ system.os_label or '—' }}</td>
+      <td data-label="Build" class="mono">{{ system.build_label or '—' }}</td>
+      <td data-label="Höchste Revision" class="mono hide-lt-1250">{% if patch.top_revision is not none %}{{ patch.top_revision }}{% else %}—{% endif %}</td>
+      <td data-label="Letztes Update">{{ system.last_update or '—' }}</td>
+      <td data-label="Neustart ausstehend">{% if system.reboot_pending is none %}—{% elif system.reboot_pending %}<strong>ja</strong>{% else %}nein{% endif %}</td>
+      <td data-label="Laufzeit" class="num">{% if patch.uptime_days is none %}—{% elif patch.long_uptime %}<span class="pill" title="Seit mehr als {{ uptime_warn_days }} {{ "Tag" if uptime_warn_days == 1 else "Tagen" }} ohne Neustart">{{ patch.uptime_days }} {{ "Tag" if patch.uptime_days == 1 else "Tage" }}</span>{% else %}{{ patch.uptime_days }} {{ "Tag" if patch.uptime_days == 1 else "Tage" }}{% endif %}</td>
+      {% if with_updates %}{% set open = updates.get(system.id, no_updates) %}<td data-label="Offene Updates" class="num">{% if not system.updates_reported %}—{% elif open.total %}<a href="{{ prefix }}/systems/{{ system.id }}#updates">{{ open.total }}</a>{% if open.failed %} <span class="pill">{{ open.failed }} mit Fehler</span>{% endif %}{% if open.restart %} <span class="pill">Neustart nötig</span>{% endif %}{% else %}0{% endif %}</td>{% endif %}
+      <td data-label="Stand">{% if patch.state in ("missing", "reboot", "pending") %}<span class="pill">{{ patch.title }}</span>{% elif patch.state == "unknown" %}<span class="muted">{{ patch.title }}</span>{% else %}{{ patch.title }}{% endif %}</td>
+      <td data-label="Begründung" class="small">{% for reason in patch.reasons %}{{ reason }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ range_text(page, "Server") }}</p>
+{{ pager(page, page_url, "Seiten des Patch-Stands", prefix ~ "/patches") }}
+<p class="muted small">Grenzen: Haben alle Server eines Builds denselben Patchday verpasst und ist das Datum des letzten Updates nicht lesbar, fällt das hier nicht auf. Updates für Anwendungen zeigt die Anwendung „Software“.</p>
+{% elif state %}
+<p class="empty">Kein Server mit diesem Stand. <a href="{{ prefix }}/patches">Alle zeigen</a></p>
+{% else %}
+<section class="empty">
+  <p>Noch keine Server erfasst.</p>
+</section>
+{% endif %}
+{% endblock %}

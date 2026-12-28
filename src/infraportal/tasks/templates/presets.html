@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Vorlagen{% if team %} {{ team }}{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Vorlagen{% if team %} {{ team }}{% endif %}</h1>
+<p class="muted">Eine Aufgabenvorlage belegt „Aufgabe anlegen“ vor, eine Checklisten-Vorlage fügt Punkte in die Checkliste einer Aufgabe ein. Beide gehören zu einem {{ TERM.one }}. Aufgaben, die aus einer Vorlage entstanden sind, ändern sich nicht mehr, wenn die Vorlage sich ändert.</p>
+{% if teams %}
+<form class="toolbar" method="get" action="{{ prefix }}/templates">
+  <label for="preset-team">{{ TERM.one }}</label>
+  <select id="preset-team" name="team">
+    <option value="">alle</option>
+    {% for name in teams %}<option value="{{ name }}"{% if name == team %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button">Anzeigen</button>
+</form>
+{% endif %}
+
+<section class="card" id="aufgaben" aria-labelledby="task-presets-title">
+  <h2 id="task-presets-title">Aufgabenvorlagen <span class="muted">({{ task_presets|length }})</span></h2>
+  {% if can_write or may_create %}<p><a class="button" href="{{ prefix }}/templates/tasks/new{% if team %}?team={{ team|urlencode }}{% endif %}">Aufgabenvorlage anlegen</a></p>{% endif %}
+  {% if task_presets %}
+  <div class="table-wrap">
+  <table class="data">
+    <caption class="visually-hidden">Aufgabenvorlagen, nach {{ TERM.one }} und Name</caption>
+    <thead><tr><th>Vorlage</th><th>{{ TERM.one }}</th><th>Titel der Aufgabe</th><th>Fällig</th><th>Wiederholung</th><th>Checkliste</th><th>Aktionen</th></tr></thead>
+    <tbody>
+    {% for preset in task_presets %}
+      <tr>
+        <td data-label="Vorlage">{{ preset.name }}</td>
+        <td data-label="{{ TERM.one }}">{{ preset.team }}</td>
+        <td data-label="Titel der Aufgabe">{{ ref_plain(preset.title) if preset.title else "—" }}{% if preset.priority == "hoch" %} <span class="muted small">(Priorität hoch)</span>{% endif %}</td>
+        <td data-label="Fällig">{% if preset.due_days is none %}—{% elif preset.due_days == 0 %}am Tag des Anlegens{% elif preset.due_days == 1 %}nach 1 Tag{% else %}nach {{ preset.due_days }} Tagen{% endif %}</td>
+        <td data-label="Wiederholung">{{ preset.recurrence_title }}</td>
+        <td data-label="Checkliste">{% if preset.checklist_id %}{{ preset.checklist_name }} <span class="muted small">({{ preset.checklist_items }} {{ "Punkt" if preset.checklist_items == 1 else "Punkte" }})</span>{% else %}—{% endif %}</td>
+        <td data-label="Aktionen">
+          {% if can_write or may_create %}<a href="{{ prefix }}/new?template={{ preset.id }}" aria-label="Aufgabe aus der Vorlage „{{ preset.name }}“ anlegen">Aufgabe anlegen</a>{% endif %}
+          {% if may_manage(preset.team) %} · <a href="{{ prefix }}/templates/tasks/{{ preset.id }}/edit" aria-label="Aufgabenvorlage „{{ preset.name }}“ bearbeiten">bearbeiten</a> · <a class="danger" href="{{ prefix }}/templates/tasks/{{ preset.id }}/delete" aria-label="Aufgabenvorlage „{{ preset.name }}“ löschen">löschen</a>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{% if team %}Im {{ TERM.one }} {{ team }} gibt es noch keine Aufgabenvorlage.{% else %}Noch keine Aufgabenvorlage.{% endif %} Sie entsteht hier oder an einer Aufgabe über „Als Vorlage speichern“.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="checklisten" aria-labelledby="checklist-presets-title">
+  <h2 id="checklist-presets-title">Checklisten-Vorlagen <span class="muted">({{ checklist_presets|length }})</span></h2>
+  {% if can_write or may_create %}<p><a class="button" href="{{ prefix }}/templates/checklists/new{% if team %}?team={{ team|urlencode }}{% endif %}">Checklisten-Vorlage anlegen</a></p>{% endif %}
+  {% if checklist_presets %}
+  <div class="table-wrap">
+  <table class="data">
+    <caption class="visually-hidden">Checklisten-Vorlagen, nach {{ TERM.one }} und Name</caption>
+    <thead><tr><th>Vorlage</th><th>{{ TERM.one }}</th><th>Punkte</th><th>Genutzt von</th><th>Aktionen</th></tr></thead>
+    <tbody>
+    {% for preset in checklist_presets %}
+      <tr>
+        <td data-label="Vorlage">{{ preset.name }}</td>
+        <td data-label="{{ TERM.one }}">{{ preset.team }}</td>
+        <td data-label="Punkte">
+          <details><summary>{{ preset.items|length }} {{ "Punkt" if preset.items|length == 1 else "Punkte" }}</summary>
+          <ol class="preset-items">{% for item in preset.items %}<li>{{ item }}</li>{% endfor %}</ol></details>
+        </td>
+        <td data-label="Genutzt von">{% if preset.used_by %}{{ preset.used_by }} {{ "Aufgabenvorlage" if preset.used_by == 1 else "Aufgabenvorlagen" }}{% else %}—{% endif %}</td>
+        <td data-label="Aktionen">{% if may_manage(preset.team) %}<a href="{{ prefix }}/templates/checklists/{{ preset.id }}/edit" aria-label="Checklisten-Vorlage „{{ preset.name }}“ bearbeiten">bearbeiten</a> · <a class="danger" href="{{ prefix }}/templates/checklists/{{ preset.id }}/delete" aria-label="Checklisten-Vorlage „{{ preset.name }}“ löschen">löschen</a>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{% if team %}Im {{ TERM.one }} {{ team }} gibt es noch keine Checklisten-Vorlage.{% else %}Noch keine Checklisten-Vorlage.{% endif %} Sie entsteht hier oder an der Checkliste einer Aufgabe über „Als Vorlage speichern“.</p>
+  {% endif %}
+  <p class="muted small">Einfügen: auf der Seite einer Aufgabe im Abschnitt „Checkliste“, „Aus Vorlage einfügen“.</p>
+</section>
+{% endblock %}

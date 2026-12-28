@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{# Kommunikationsmatrix und Netzgraph (seit 3.68.0). #}
+{% from "_macros.html" import port_check with context %}
+{% block title %}Kommunikationsmatrix{% endblock %}
+{% set marks = {"confirmed": "✓", "closed": "!", "partial": "◐"} %}
+{% set mark_titles = {"confirmed": "alle Regeln bestätigt offen", "closed": "mindestens eine Regel nicht offen", "partial": "teilweise bestätigt"} %}
+{% block content %}
+<section class="card">
+  <h1>Kommunikationsmatrix</h1>
+  <p class="muted">Wer spricht mit wem: Zeilen sind Quellen, Spalten Ziele, eine Zelle zählt die Regeln. {{ TERM.one }}, Produkt und Umgebung filtern nach dem Server der Regel, auch zusammen. Ein Gegenstück, das einem erfassten Server oder Client-Netz gehört, zählt als dieses; sonst als „Unbekannt / extern“ (beim Server: die Adresse selbst).</p>
+  <form method="get" action="{{ prefix }}/matrix" class="matrix-filter">
+    <fieldset class="segmented">
+      <legend>Gruppiert nach</legend>
+      {% for key, title in by_titles.items() %}
+      <label class="checkbox"><input type="radio" name="by" value="{{ key }}"{% if key == by %} checked{% endif %}> {{ title }}</label>
+      {% endfor %}
+    </fieldset>
+    <label for="matrix-team">{{ TERM.one }}
+      <select id="matrix-team" name="team">
+        <option value="">alle</option>
+        {% for value in teams %}<option value="{{ value }}"{% if value == team %} selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="matrix-product">Produkt
+      <select id="matrix-product" name="produkt">
+        <option value="">alle</option>
+        {% for value in products %}<option value="{{ value }}"{% if value == product %} selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="matrix-environment">Umgebung
+      <select id="matrix-environment" name="umgebung">
+        <option value="">alle</option>
+        {% for value in environments %}<option value="{{ value }}"{% if value == environment %} selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="button primary">Anzeigen</button>
+  </form>
+  {% if checks is not none %}
+  <p class="matrix-legend small"><span class="matrix-mark confirmed">✓</span> alle Regeln bestätigt offen · <span class="matrix-mark partial">◐</span> teilweise bestätigt · <span class="matrix-mark closed">!</span> mindestens eine Regel nicht offen (<a href="{{ prefix }}/ports">Portprüfung</a>)</p>
+  {% endif %}
+</section>
+
+<section class="card" id="matrix">
+  <h2>Matrix <span class="muted">({{ matrix.rule_count }} Regeln)</span></h2>
+  {% if matrix.truncated %}<p class="flash info" role="status">Mehr als {{ max_axis }} Quellen oder Ziele: Gezeigt sind die ersten {{ max_axis }}. Mit {{ TERM.one }}, Produkt, Umgebung oder einer gröberen Gruppierung eingrenzen.</p>{% endif %}
+  {% if matrix.sources %}
+  <div class="table-wrap matrix-wrap">
+  <table class="data matrix"><caption class="visually-hidden">Regeln je Quelle (Zeile) und Ziel (Spalte), gruppiert nach {{ by_titles[by] }}</caption>
+    <thead><tr><th scope="col"><span class="muted small">Quelle ↓ · Ziel →</span></th>
+      {% for column in matrix.destinations %}<th scope="col" class="matrix-col"><span>{{ column.label }}</span></th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for row in matrix.sources %}
+      <tr><th scope="row">{% if row.server_id %}<a href="{{ prefix }}/servers/{{ row.server_id }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</th>
+      {% for column in matrix.destinations %}
+        {% set cell = matrix.cell(row.key, column.key) %}
+        {% if cell %}
+        <td class="matrix-cell {{ cell.status }}"><a href="{{ link(von=row.key, nach=column.key) }}#auswahl" title="{{ row.label }} → {{ column.label }}: {{ cell.count }} Regel(n){% if cell.status %}, {{ mark_titles[cell.status] }}{% endif %}">{{ cell.count }}{% if cell.status %} <span class="matrix-mark {{ cell.status }}" aria-hidden="true">{{ marks[cell.status] }}</span><span class="visually-hidden">, {{ mark_titles[cell.status] }}</span>{% endif %}<span class="visually-hidden"> Regeln von {{ row.label }} nach {{ column.label }}</span></a></td>
+        {% else %}<td class="matrix-cell empty"></td>{% endif %}
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Keine Regeln.</p>
+  {% endif %}
+</section>
+
+{% if selected %}
+<section class="card" id="auswahl">
+  <h2>{{ selected_labels[0] }} → {{ selected_labels[1] }} <span class="muted">({{ selected.count }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Regeln dieser Zelle</caption>
+    <thead><tr><th>Regel bei</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th>{% if checks is not none %}<th>Portprüfung</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for match in selected.matches %}
+      {% set rule = match.rule %}
+      <tr>
+        <td data-label="Regel bei"><a href="{{ prefix }}/servers/{{ match.server.id }}#rule-{{ rule.id }}">{{ match.server.name }}</a></td>
+        <td data-label="Quelle" class="mono">{{ rule.source(match.server.own_label) }}</td>
+        <td data-label="Ziel" class="mono">{{ rule.destination(match.server.own_label) }}</td>
+        <td data-label="Ports" class="mono">{{ rule.protocol.title }} {{ rule.ports }}</td>
+        <td data-label="Zweck">{{ rule.description or '—' }}</td>
+        {% if checks is not none %}<td data-label="Portprüfung" class="port-cell">{{ port_check(checks[rule.id], match.server.id, rule.id, locked=net_locked(match.server)) }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="card" id="netzgraph">
+  <h2>Netzgraph</h2>
+  {% if graph %}
+  <p class="muted small">Pfeile zeigen von der Quelle zum Ziel; je mehr Regeln, desto dicker. Ein Klick auf einen Pfeil zeigt die Regeln.{% if checks is not none %} Farbe wie in der Matrix: grün alle bestätigt, rot mindestens eine nicht offen.{% endif %}</p>
+  <div class="graph-wrap">
+  <svg class="netgraph" viewBox="0 0 {{ graph.size }} {{ graph.size }}" role="img" aria-labelledby="netgraph-title">
+    <title id="netgraph-title">Netzgraph: {{ graph.nodes|length }} Gruppen, {{ graph.edges|length }} Verbindungen, gruppiert nach {{ by_titles[by] }}</title>
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+    </defs>
+    {% for edge in graph.edges %}
+    <a href="{{ link(von=edge.source, nach=edge.destination) }}#auswahl"><path class="edge {{ edge.status }}" d="{{ edge.path }}" stroke-width="{{ edge.width }}" fill="none" marker-end="url(#arrow)"><title>{{ edge.title }}</title></path></a>
+    {% endfor %}
+    {% for node in graph.nodes %}
+    <g class="node"><circle cx="{{ node.x }}" cy="{{ node.y }}" r="7"/><text x="{{ node.label_x }}" y="{{ node.label_y }}" text-anchor="{{ node.anchor }}">{{ node.label }}</text></g>
+    {% endfor %}
+  </svg>
+  </div>
+  {% elif matrix.sources %}
+  <p class="muted">Mehr als {{ max_nodes }} Gruppen sind als Graph nicht lesbar. Nach {{ TERM.one }} oder Netz gruppieren oder {{ TERM.one }}, Produkt bzw. Umgebung wählen; die Matrix oben zeigt alles.</p>
+  {% else %}
+  <p class="muted">Keine Regeln.</p>
+  {% endif %}
+</section>
+{% endblock %}

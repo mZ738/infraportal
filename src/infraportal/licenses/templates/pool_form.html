@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
+{% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
+{% from "_bell.html" import bell with context %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_usage.html" import usage_history with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% import "_level.html" as lx with context %}
+{% from "_team.html" import team_field, team_select with context %}
+{% set readonly = not can_write %}
+{#- Das Formular (im Raster von _form.html): zwei Spalten, jede
+    Zelle endet mit ihrem Feld, Speichern-Leiste. Es hat sechs Felder und keines davon ist
+    selten; „Weitere Angaben“ gibt es deshalb nicht. -#}
+{% macro form_card() -%}
+<section class="card form-wide">
+  {% if item %}<h2>{% if readonly %}Angaben{% else %}Pool bearbeiten{% endif %}</h2>
+  <p class="muted small">Zuletzt geändert {{ item.updated_at|localdt }}.</p>
+  {% else %}<div class="page-head"><h1>Pool anlegen</h1></div>{% endif %}
+  {{ error_summary(error) }}
+  <form method="post" action="{{ form_action }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      <label for="field-name"><span>Name{{ field_error(error, "name") }}</span>
+        <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="200" required{% if not item %} autofocus{% endif %}{% if readonly %} readonly{% endif %}{{ invalid(error, "name") }}>
+      </label>
+      <label for="field-usage_warn_percent"><span>Warnschwelle in % <span class="optional">(optional)</span><span class="hint">leer: Vorgabe {{ usage_percent }} %</span>{{ field_error(error, "usage_warn_percent") }}</span>
+        <input type="text" inputmode="numeric" id="field-usage_warn_percent" name="usage_warn_percent" value="{{ values.usage_warn_percent }}" maxlength="3"{% if readonly %} readonly{% endif %}{{ invalid(error, "usage_warn_percent") }}>
+      </label>
+      <label for="field-responsible"><span>Zuständig <span class="optional">(optional)</span><span class="hint">Person oder Team; steht im Alarm</span>{{ field_error(error, "responsible") }}</span>
+        <input type="text" id="field-responsible" name="responsible" value="{{ values.responsible }}" maxlength="200"{% if readonly %} readonly{% endif %}{{ invalid(error, "responsible") }}>
+      </label>
+      {{ team_field(values, error, readonly) }}
+      <fieldset class="pool-members" id="field-members" tabindex="-1">
+        <legend>Lizenzen im Pool{{ field_error(error, "members") }}</legend>
+        {% if licenses %}
+        <p class="hint">Eine Lizenz gehört höchstens einem Pool; wer eine aus einem anderen Pool ankreuzt, nimmt sie dort heraus.</p>
+        <ul class="pool-choices">
+        {% for choice in licenses %}
+          <li><label class="checkbox"><input type="checkbox" name="member" value="{{ choice.id }}"{% if choice.id in members %} checked{% endif %}{% if readonly %} disabled{% endif %}> {{ choice.label }} <span class="muted small">gekauft {{ choice.purchased if choice.purchased is not none else "—" }}, genutzt {{ choice.used if choice.used is not none else "—" }}{% if choice.pool_id and choice.pool_id != (item.id if item else none) and choice.pool_id in pool_names %}; jetzt in „{{ pool_names[choice.pool_id] }}“{% endif %}</span></label></li>
+        {% endfor %}
+        </ul>
+        {% else %}
+        <p>Noch keine Lizenz eingetragen.</p>
+        {% endif %}
+      </fieldset>
+      <label for="field-note" class="form-full"><span>Bemerkung <span class="optional">(optional)</span>{{ field_error(error, "note") }}</span>
+        <textarea id="field-note" name="note" rows="3" maxlength="4000"{% if readonly %} readonly{% else %} data-refs{% endif %}{{ invalid(error, "note") }}>{{ values.note }}</textarea>
+      </label>
+      {{ ref_mentions(values.note) }}
+      {% if not readonly %}{{ ref_help() }}{% endif %}
+    </div>
+    {% if not readonly %}{{ ref_script() }}{% endif %}
+    {% if not readonly %}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">{% if item %}Speichern{% else %}Anlegen{% endif %}</button>
+      <a class="button" href="{{ prefix }}/pools">Abbrechen</a>
+      {% if item %}<a class="button danger" href="{{ prefix }}/pools/{{ item.id }}/delete">Löschen</a>{% endif %}
+    </div>
+    {% endif %}
+  </form>
+</section>
+{%- endmacro %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if item %}{{ item.name }}{% else %}Pool anlegen{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/pools">← Zu den Pools</a></p>
+{% if view %}
+{#- Kopf mit Kennzahlen und Hinweisen, darunter Reiter (tabs.js; ohne
+    Skript stehen sie untereinander). Vorn stehen die Lizenzen des Pools: Ihretwegen wird die
+    Seite geöffnet. Nach dem Speichern und bei einem Fehler ist „Angaben“ offen. -#}
+<section class="card" aria-labelledby="pool-state">
+  <div class="page-head">
+    <h1 id="pool-state">Lizenzpool {{ view.item.name }}</h1>
+    {{ bell("lizenzen", "pool", view.item.id, view.item.name) }}
+  </div>
+  <ul class="stats">
+    <li><strong>{{ view.purchased if view.purchased is not none else "—" }}</strong> gekauft</li>
+    <li class="{{ "bad" if view.usage.level == "critical" else ("warn" if view.usage.level == "warning" else "") }}"><strong>{{ view.used if view.used is not none else "—" }}</strong> genutzt{% if view.usage.percent is not none %} ({{ view.usage.percent }} %){% endif %}</li>
+    <li><strong>{{ view.members|length }}</strong> Lizenzen</li>
+    <li class="{{ "bad" if view.level == "critical" else ("warn" if view.level == "warning" else "") }}"><strong>{{ level_titles[view.level] }}</strong> Stufe</li>
+  </ul>
+  {% if view.mismatch %}
+  <p class="flash warning" role="status">Die Lizenzen nennen verschiedene Werte für „Anzahl gekauft“ ({{ view.members|map(attribute="item.purchased")|reject("none")|unique|sort|join(", ") }}). Gerechnet wird mit dem höchsten, {{ view.purchased }}. Die Zahl in den Lizenzen angleichen oder die abweichende Lizenz aus dem Pool nehmen.</p>
+  {% endif %}
+  {% if view.without_used %}
+  <p class="flash info" role="status">Ohne „Anzahl genutzt“, zählt als 0: {{ view.without_used|map(attribute="label")|join(", ") }}.</p>
+  {% endif %}
+</section>
+{%- set backlinks %}{{ task_backlinks_section("licenses/pools", item.id) }}{% endset %}
+{%- set tabs = [("lizenzen", "Lizenzen"), ("verlauf", "Nutzung im Verlauf"), ("angaben", "Angaben")] %}
+{%- set counts = {"lizenzen": view.members|length} %}
+{%- if backlinks|trim %}{% set _ = tabs.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": backlink_count("licenses/pools", item.id)|int}) %}{% endif %}
+{{ tab_nav(tabs, "Bereiche des Lizenzpools", active=("angaben" if error or request.query_params.get("msg") == "saved" else ""), counts=counts) }}
+{% call tab_panel("lizenzen") %}
+<section class="card">
+  <h2>Lizenzen im Pool <span class="muted">({{ view.members|length }})</span></h2>
+  <p class="muted small">Warnung ab {{ view.warn_percent }} % genutzt{% if view.item.usage_warn_percent is none %} (Vorgabe){% endif %}, kritisch, wenn mehr genutzt als gekauft ist. Die Lizenzen selbst melden keine Auslastung, ihr Ablauf meldet weiter.</p>
+  {% if view.members %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Lizenzen im Pool</caption>
+    <thead><tr><th>Lizenz</th><th class="num">Gekauft</th><th class="num">Genutzt</th><th class="num">Anteil</th><th>Ablauf</th><th>Stufe</th></tr></thead>
+    <tbody>
+    {% for member in view.members %}
+      <tr>
+        <td data-label="Lizenz"><div><a href="{{ prefix }}/licenses/{{ member.item.id }}">{{ member.item.label }}</a>{% if member.report == "stale" %} <span class="pill level-warning">Meldung veraltet</span>{% elif member.report %} <span class="pill level-ok">gemeldet</span>{% endif %}</div></td>
+        <td data-label="Gekauft" class="num"><div>{{ member.item.purchased if member.item.purchased is not none else "—" }}{% if view.mismatch and member.item.purchased is not none and member.item.purchased != view.purchased %} <span class="pill level-warning">weicht ab</span>{% endif %}</div></td>
+        <td data-label="Genutzt" class="num">{{ member.item.used if member.item.used is not none else "—" }}</td>
+        <td data-label="Anteil" class="num">{% if view.used and member.item.used is not none %}{{ (member.item.used * 100 / view.used)|round|int }} %{% else %}—{% endif %}</td>
+        <td data-label="Ablauf"><div>{{ member.item.ends_on|day }}{% if member.due.days is not none %} <span class="muted small">{{ lx.days(member.due) }}</span>{% endif %}</div></td>
+        <td data-label="Stufe"><div>{{ lx.level_pill(member.due.level) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>Noch keine Lizenz im Pool.</p>
+  {% endif %}
+</section>
+{% endcall %}
+{% call tab_panel("verlauf") %}
+{{ usage_history(charts, history, "Berechnet aus dem Verlauf der Lizenzen, die heute im Pool sind: gekauft der höchste Wert, genutzt die Summe; dazwischen gilt der letzte Stand.") }}
+{% endcall %}
+{% call tab_panel("angaben") %}
+{{ form_card() }}
+{% endcall %}
+{% if backlinks|trim %}{% call tab_panel("verweise") %}{{ backlinks }}
+{% endcall %}{% endif %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% else %}
+{{ form_card() }}
+{% if item %}{{ usage_history(charts, history, "Berechnet aus dem Verlauf der Lizenzen, die heute im Pool sind: gekauft der höchste Wert, genutzt die Summe; dazwischen gilt der letzte Stand.") }}{% endif %}
+{% if item %}{{ task_backlinks_section("licenses/pools", item.id) }}{% endif %}
+{% endif %}
+{% endblock %}

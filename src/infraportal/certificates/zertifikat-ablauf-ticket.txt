@@ -1,0 +1,33 @@
+# Vorlage für Tickets zu bald ablaufenden Zertifikaten.
+#
+# Zeilen mit # am Dateianfang sind Kommentare. Danach folgt eine Zeile "Titel: ...", alles
+# darunter ist die Beschreibung (HTML). Bearbeitet wird die Vorlage im Portal unter
+# Verwaltung > Zertifikatsinventar; Änderungen gelten ab dem nächsten Lauf, ohne Neustart.
+#
+# Platzhalter:
+#   {ablaufdatum}       Ablaufdatum, JJJJ-MM-TT
+#   {ablaufzeit}        Ablauf mit Uhrzeit, TT.MM.JJJJ HH:MM
+#   {resttage}          Tage bis zum Ablauf
+#   {produkte}          Produkte; ohne Produkte der Name des Zertifikats
+#   {name}              angezeigter Name des Zertifikats
+#   {seriennummer}      Seriennummer
+#   {art}               Art
+#   {aussteller}        Ausgestellt von
+#   {zweck}             Zweck
+#   {systeme}           Server / System
+#   {ausgestellt_fuer}  Common Name, sonst Subject
+#   {mandant}           Mandant
+#   {sachgebiet}        {TERM.one}
+#   {verantwortlich}    Verantwortlich
+#   {link}              Direktlink ins Portal (braucht BASE_URL)
+#
+# Die Werte werden in der Beschreibung HTML-maskiert. Ein unbekannter Platzhalter ist ein Fehler.
+
+Titel: Zertifikatablauf am {ablaufdatum}: {produkte}
+
+<div><b>Seriennummer:</b> {seriennummer}</div>
+<div><b>Art:</b> {art}</div>
+<div><b>Ausgestellt von:</b> {aussteller}</div>
+<div><b>Zweck:</b> {zweck}</div>
+<div><b>Systeme:</b> {systeme}</div>
+<div><b>Ausgestellt für:</b> {ausgestellt_fuer}</div>

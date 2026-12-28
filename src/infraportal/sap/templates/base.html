@@ -1,0 +1,8 @@
+{% extends "_app_base.html" %}
+{% block app_title %}SAP{% endblock %}
+{% block title %}Übersicht{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/tagescheck"{% if request.url.path == prefix ~ "/tagescheck" %} aria-current="page"{% endif %}>Tagescheck</a>
+      <a class="button" href="{{ prefix }}/alerts"{% if request.url.path == prefix ~ "/alerts" %} aria-current="page"{% endif %}>Meldungen</a>
+      <a class="button" href="{{ prefix }}/reports"{% if request.url.path == prefix ~ "/reports" %} aria-current="page"{% endif %}>Berichte</a>
+{% endblock %}

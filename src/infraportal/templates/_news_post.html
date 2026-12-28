@@ -1,0 +1,39 @@
+{#- Ein Beitrag der Neuigkeiten, für die Seite /news und die Leiste (_news_panel.html).
+    Einbinden „with context“: braucht new_ids, topic_titles, app_paths und general aus
+    web/news.py. tag ist die Überschrift des Beitrags (h2 auf der Seite, h3 in der Leiste),
+    actions zeigt Admins Bearbeiten und Löschen. Der Text kommt maskiert aus
+    changelog.render_text. -#}
+{%- from "_icons.html" import app_icon, ui_icon -%}
+{% macro news_post(post, tag="h2", actions=false) -%}
+{%- set topic_title = topic_titles.get(post.topic, post.topic) -%}
+<article class="news-post{% if post.draft %} draft{% endif %}" id="beitrag-{{ post.id }}">
+  <p class="news-meta">
+    <span class="news-icon{% if post.topic != general %} tone-{{ post.topic }}{% endif %}">{% if post.topic == general %}{{ ui_icon("megaphone") }}{% else %}{{ app_icon(post.topic) }}{% endif %}</span>
+    <span class="news-topic">{{ topic_title }}</span>
+    <time datetime="{{ post.shown_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ local_time(post.shown_at)[:10] }}</time>
+    {%- if post.id in new_ids %} <span class="news-flag new">Neu</span>{% endif %}
+    {%- if post.draft %} <span class="news-flag">Entwurf</span>{% endif %}
+  </p>
+  <{{ tag }} class="news-title">{{ post.title }}</{{ tag }}>
+  <div class="news-body">{{ post.html }}</div>
+  {%- set app_path = app_paths.get(post.topic) %}
+  {%- if app_path or (actions and user.is_admin) %}
+  <div class="news-actions">
+    {%- if app_path %}
+    <a href="{{ app_path }}">Zur Anwendung {{ topic_title }}</a>
+    {%- endif %}
+    {%- if actions and user.is_admin %}
+    <a href="/admin/news/{{ post.id }}/edit">Bearbeiten<span class="visually-hidden">: {{ post.title }}</span></a>
+    <details class="confirm-delete">
+      <summary>Löschen<span class="visually-hidden">: {{ post.title }}</span></summary>
+      <form method="post" action="/admin/news/{{ post.id }}/delete" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="checkbox wrap"><input type="checkbox" name="confirm" value="1" required> Beitrag „{{ post.title }}“ endgültig löschen</label>
+        <button type="submit" class="button danger">Löschen</button>
+      </form>
+    </details>
+    {%- endif %}
+  </div>
+  {%- endif %}
+</article>
+{%- endmacro %}

@@ -1,0 +1,42 @@
+/* Code-Editor der Anwendung Git (seit 3.64.0). CodeMirror läuft in einem Shadow Root: Nur dort
+   legt es sein Grundthema über adoptedStyleSheets an; im Dokument bräuchte es ein <style>-Element,
+   das die Content-Security-Policy (style-src 'self') sperrt. Diese Datei lädt code-editor.js in
+   das Shadow Root. Farben und Schriften kommen als CSS-Variablen von außen (base.css, und die
+   Syntaxfarben --syn-* aus git/static/style.css). Die Selektoren haben drei Klassen, damit sie vor
+   dem Grundthema von CodeMirror gelten, das nach dieser Datei kommt. */
+:host { display: block; }
+.portal-cm.cm-editor { max-height: 75vh; font-size: 0.85rem; background: var(--surface); color: var(--text); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.portal-cm.cm-editor.cm-focused { outline: 2px solid var(--accent); outline-offset: -2px; }
+.portal-cm.cm-editor .cm-scroller { font-family: var(--mono); line-height: 1.45; overflow: auto; }
+.portal-cm.cm-editor .cm-content, .portal-cm.cm-editor .cm-gutter { min-height: 24rem; }
+.portal-cm.cm-editor .cm-content { caret-color: var(--text); }
+.portal-cm.cm-editor .cm-cursor { border-left-color: var(--text); }
+.portal-cm.cm-editor .cm-gutters { background: var(--bg); color: var(--muted); border-right: 1px solid var(--border); }
+.portal-cm.cm-editor .cm-activeLine { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.portal-cm.cm-editor .cm-activeLineGutter { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+.portal-cm.cm-editor .cm-selectionBackground, .portal-cm.cm-editor .cm-content ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent) !important; }
+.portal-cm.cm-editor .cm-selectionMatch { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.portal-cm.cm-editor .cm-matchingBracket { background: color-mix(in srgb, var(--accent) 22%, transparent); outline: 1px solid var(--accent); }
+.portal-cm.cm-editor .cm-panels { background: var(--bg); color: var(--text); border-color: var(--border); }
+.portal-cm.cm-editor .cm-panel.cm-search { padding: 6px 10px; font-size: 0.85rem; }
+.portal-cm.cm-editor .cm-panel.cm-search input, .portal-cm.cm-editor .cm-panel.cm-search button { font: inherit; }
+.portal-cm.cm-editor .cm-textfield { background: var(--surface); color: var(--text); border: 1px solid var(--field-border); border-radius: 4px; }
+.portal-cm.cm-editor .cm-button { background: var(--surface); background-image: none; color: var(--text); border: 1px solid var(--field-border); border-radius: 4px; }
+.portal-cm.cm-editor .cm-tooltip { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.portal-cm.cm-editor .cm-diagnostic-error { border-left-color: var(--danger); }
+.portal-cm.cm-editor .cm-searchMatch { background: color-mix(in srgb, var(--warn-fg) 25%, transparent); outline: 1px solid var(--warn-fg); }
+.portal-cm .tok-keyword { color: var(--syn-keyword); }
+.portal-cm .tok-string { color: var(--syn-string); }
+.portal-cm .tok-string2 { color: var(--syn-string); font-style: italic; }
+.portal-cm .tok-number, .portal-cm .tok-atom { color: var(--syn-number); }
+.portal-cm .tok-comment { color: var(--syn-comment); font-style: italic; }
+.portal-cm .tok-property, .portal-cm .tok-link { color: var(--syn-property); }
+.portal-cm .tok-link { text-decoration: underline; }
+.portal-cm .tok-tag { color: var(--syn-tag); }
+.portal-cm .tok-variable2, .portal-cm .tok-definition, .portal-cm .tok-builtin { color: var(--syn-variable); }
+.portal-cm .tok-meta { color: var(--syn-meta); }
+.portal-cm .tok-heading { color: var(--syn-property); font-weight: 700; }
+.portal-cm .tok-strong { font-weight: 700; }
+.portal-cm .tok-emphasis { font-style: italic; }
+.portal-cm .tok-operator { color: var(--muted); }
+.portal-cm .tok-invalid { color: var(--danger); text-decoration: underline wavy; }

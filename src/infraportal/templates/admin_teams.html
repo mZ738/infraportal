@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}{% if error %}Fehler: {% endif %}{{ TERM.one }} fehlt{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+<h2>{{ TERM.one }} fehlt <span class="muted">({{ total }})</span></h2>
+<p>Einträge ohne {{ TERM.one }} sieht ein Benutzer, der auf {{ TERM.many }} eingeschränkt ist, nie. Hier stehen sie je Anwendung mit Link; wo es geht, lassen sie sich auf einmal zuordnen. Ein Eintrag verschwindet aus der Liste, sobald er ein {{ TERM.one }} hat. Je Abschnitt stehen höchstens {{ max_rows }} Einträge da.</p>
+{% if error and error_key not in sections | selectattr("bulk") | map(attribute="key") | list %}
+<div class="error-summary" role="alert"><p>{{ error }}</p></div>
+{% endif %}
+{% if sections | selectattr("apply_rules") | list %}
+<form method="post" action="/admin/team/regeln" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="button">Regeln anwenden</button>
+  <span class="muted small">setzt das {{ TERM.one }} nach den Zuordnungsregeln, nur wo es fehlt ({{ sections | selectattr("apply_rules") | map(attribute="title") | join(", ") }})</span>
+</form>
+{% endif %}
+{% if not sections %}
+<p>Alle Einträge haben ein {{ TERM.one }}.</p>
+{% endif %}
+</section>
+{#- Seitenaufbau: je Anwendung ein Reiter mit Zähler statt eines Kastens je Anwendung
+    untereinander (tabs.js; ohne Skript stehen sie untereinander). Die Kennungen sind die
+    bisherigen Sprungmarken (#servers, #certificates …). Einen Reiter gibt es nur für
+    Abschnitte mit Einträgen. Vorn steht der erste; nach dem Zuordnen und bei einem Fehler der
+    Abschnitt, in dem gearbeitet wurde, solange er noch Einträge hat. -#}
+{%- set tabs = [] %}{% set counts = {} %}
+{%- for section in sections %}{% set _ = tabs.append((section.key, section.title)) %}{% set _ = counts.update({section.key: section.total}) %}{% endfor %}
+{{ tab_nav(tabs, "Abschnitte ohne " ~ TERM.one, active=error_key or request.query_params.get("section", ""), counts=counts) }}
+{% for section in sections %}
+{% call tab_panel(section.key) %}
+<section class="card">
+  <h2>{{ section.title }} <span class="muted">({{ section.total }})</span></h2>
+  <p class="muted small">{{ section.how }}{% if section.rules_url %} <a href="{{ section.rules_url }}">Zuordnungsregeln</a>{% endif %}</p>
+  {% set own_error = error if error_key == section.key else none %}
+  {% if section.bulk %}
+  {{ error_summary(own_error, prefix=section.key ~ "-", titles={"team": TERM.one, "ids": "Einträge"}) }}
+  <form method="post" action="/admin/team/zuordnen" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="section" value="{{ section.key }}">
+  {% endif %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">{{ section.title }} ohne {{ TERM.one }}</caption>
+    <thead><tr>{% if section.bulk %}<th><span hidden><input type="checkbox" data-select-all="{{ section.key }}" aria-label="Alle angezeigten Einträge auswählen"></span><span class="visually-hidden">Auswahl</span></th>{% endif %}<th>Eintrag</th><th>Angabe</th></tr></thead>
+    <tbody>
+    {% for gap in section.gaps %}
+      <tr>
+        {% if section.bulk %}<td data-label="Auswahl"><input type="checkbox" id="{{ section.key }}-{{ gap.id }}" name="id-{{ gap.id }}" value="{{ gap.id }}" data-select="{{ section.key }}"{% if gap.id in chosen and error_key == section.key %} checked{% endif %} aria-label="{{ gap.name }} auswählen"></td>{% endif %}
+        <td data-label="Eintrag" class="break"><a href="{{ gap.url }}">{{ gap.name }}</a></td>
+        <td data-label="Angabe" class="break">{{ gap.detail or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if section.more > 0 %}<p class="muted small">… und {{ section.more }} weitere.</p>{% endif %}
+  {% if section.bulk %}
+    <p class="muted small" data-select-count="{{ section.key }}" aria-live="polite"></p>
+    {% if section.more > 0 %}
+    <p><label class="checkbox wrap"><input type="checkbox" name="all" value="1"{% if all_chosen and error_key == section.key %} checked{% endif %}> <span>Alle {{ section.total }} Einträge dieses Abschnitts ohne {{ TERM.one }}, auch die {{ section.more }} nicht angezeigten</span></label></p>
+    {% endif %}
+    {#- Feld und Knopf bleiben als Leiste am unteren Fensterrand sichtbar, wie die
+        Speichern-Leiste der Formulare (.form-bar): die Liste darüber kann lang sein. Bis
+        720 px ist sie einzeilig (.bar-line): Die Beschriftung bleibt für Screenreader, im
+        Feld steht ein Platzhalter. -#}
+    <div class="inline-form form-bar bar-line" id="{{ section.key }}-ids">
+      <label for="{{ section.key }}-team"><span class="bar-label">{{ TERM.one }} für die ausgewählten</span>{{ field_error(own_error, "ids", section.key ~ "-") }}{{ field_error(own_error, "team", section.key ~ "-") }}
+      <input type="text" id="{{ section.key }}-team" name="team" value="{{ team_value if error_key == section.key else '' }}" maxlength="200" list="team-suggestions" autocomplete="off" placeholder="{{ TERM.one }}" required{% if own_error and field_errors(own_error).get("team") %} aria-invalid="true" aria-describedby="{{ section.key }}-team-error"{% endif %}></label>
+      <button type="submit" class="button primary">Zuordnen</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endcall %}
+{% endfor %}
+<script src="{{ static }}/select-all.js?v={{ asset_version }}" defer></script>
+<script src="{{ static }}/tabs.js?v={{ asset_version }}" defer></script>
+<datalist id="team-suggestions">{% for option in team_options %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+</div>
+</div>
+{% endblock %}

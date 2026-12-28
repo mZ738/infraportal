@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ TERM.many }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Dokumentation</h1>
+  <form method="get" action="{{ prefix }}/search" class="doc-search" role="search">
+    <label for="field-q"><span class="visually-hidden">Suchwörter</span>
+      <input type="search" id="field-q" name="q" maxlength="200" placeholder="In den Dokumenten suchen">
+    </label>
+    <button type="submit" class="button">Suchen</button>
+  </form>
+  {% if not configured %}
+  <p class="flash warning">Der Ordner der Dokumentation ist noch nicht eingestellt. Ein Admin trägt ihn unter Verwaltung → Dokumentation ein.</p>
+  {% elif not reachable %}
+  <p class="flash error">Der eingestellte Ordner ist nicht erreichbar. Das Portal liest ihn mit dem Konto, unter dem es läuft.</p>
+  {% elif not teams %}
+  <p class="empty">Hier gibt es noch keinen Ordner, den du sehen darfst. Jeder oberste Ordner steht für ein {{ TERM.one }}.</p>
+  {% else %}
+  <p class="muted">Die Dokumente liegen als Dateien in Ordnern. Jeder oberste Ordner steht für ein {{ TERM.one }} und bestimmt, wer ihn sieht.</p>
+  <ul class="team-list">
+    {% for name in teams %}
+    <li><a href="{{ doc_href(name) }}"><strong>{{ name }}</strong><span class="muted small">{{ counts[name] }} {% if counts[name] == 1 %}Eintrag{% else %}Einträge{% endif %}</span></a></li>
+    {% endfor %}
+  </ul>
+  {#- Jede Zahl führt in ihren Reiter der Pflegeliste. -#}
+  {%- set numbers = [] %}
+  {%- if todo.unassigned %}{% set _ = numbers.append(("zuzuordnen", todo.unassigned ~ " noch zuzuordnen")) %}{% endif %}
+  {%- if todo.overdue %}{% set _ = numbers.append(("ueberfaellig", todo.overdue ~ " überfällig")) %}{% endif %}
+  {%- if todo.reports %}{% set _ = numbers.append(("meldungen", todo.reports ~ (" gemeldeter Fehler" if todo.reports == 1 else " gemeldete Fehler"))) %}{% endif %}
+  {%- if todo.changes %}{% set _ = numbers.append(("antraege", todo.changes ~ (" Änderungsantrag" if todo.changes == 1 else " Änderungsanträge"))) %}{% endif %}
+  {%- if todo.machine %}{% set _ = numbers.append(("maschinenlesbar", todo.machine ~ " von " ~ todo.machine_of ~ " für Maschinen schlecht lesbar")) %}{% endif %}
+  <p class="muted small"><a href="{{ prefix }}/care">Pflegeliste</a>{% if numbers %}:
+    {% for key, text in numbers %}<a href="{{ prefix }}/care#{{ key }}">{{ text }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+    · <a href="{{ prefix }}/list">Schlagwörter</a> · <a href="{{ prefix }}/list?archived=1">Archiv</a></p>
+  {% endif %}
+</section>
+{% if watched %}
+<section class="card">
+  <h2>Beobachtet</h2>
+  <ul class="plain doc-watched">
+    {% for item in watched %}<li><a href="{{ doc_href(item.path) }}">{{ item.title }}</a>{% if item.changed %} <span class="pill doc-outside">geändert</span>{% endif %} <span class="muted small">{{ item.team }}{% if item.modified_at %} · {{ item.modified_at|localdt }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if recent %}
+<section class="card">
+  <h2>Zuletzt geändert</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="visually-hidden">Zuletzt geänderte Dokumente</caption>
+      <thead><tr><th scope="col">Dokument</th><th scope="col">{{ TERM.one }}</th><th scope="col">Ordner</th><th scope="col">Geändert</th></tr></thead>
+      <tbody>
+        {% for item in recent %}
+        <tr>
+          <th scope="row"><a href="{{ doc_href(item.path) }}">{{ item.title }}</a></th>
+          <td>{{ item.team }}</td>
+          <td>{{ item.parts[1:-1]|join(" / ") }}</td>
+          <td>{% if item.modified_at %}{{ item.modified_at|localdt }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

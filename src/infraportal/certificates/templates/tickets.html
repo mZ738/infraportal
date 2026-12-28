@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Tickets{% endblock %}
+{% block content %}
+{% from "_pat.html" import pat_hint %}
+{% if tickets_enabled and can_write and needs_pat(user) %}{{ pat_hint(pat_refused) }}{% endif %}
+
+{% if run %}
+{% if run.failed %}
+<p class="flash error" role="alert">
+  {%- for outcome in run.failed %}{% if outcome.certificate_id %}Ticket für <a href="{{ prefix }}/certificates/{{ outcome.certificate_id }}">{{ outcome.name }}</a> wurde nicht angelegt{% else %}Kein Ticket angelegt{% endif %}: {{ outcome.error }}.{% endfor %}
+  {%- if run.not_attempted %} {{ run.not_attempted }} weitere(s) Zertifikat(e) wurden danach nicht mehr versucht.{% endif %}
+</p>
+{% endif %}
+{% if run.created %}
+<section class="card">
+  <h2>{{ run.created|length }} Ticket(s) angelegt</h2>
+  <ul class="plain">
+    {% for outcome in run.created %}
+    <li><a href="{{ outcome.url }}" target="_blank" rel="noopener noreferrer">Ticket {{ outcome.work_item_id }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>
+      für <a href="{{ prefix }}/certificates/{{ outcome.certificate_id }}">{{ outcome.name }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% elif not run.failed %}
+<p class="flash info" role="status">Kein Ticket angelegt: Es war keines fällig.</p>
+{% endif %}
+{% endif %}
+
+<section class="card">
+  <h1>Tickets in Azure DevOps</h1>
+  <p class="muted">Ein Ticket je Zertifikat, das in weniger als {{ config.threshold_days }} Tagen abläuft, noch gültig und nicht archiviert ist und noch kein Ticket hat. Zertifikate mit Status {{ config.skip_statuses|join(', ') or '—' }} sind ausgenommen. Wird ein Zertifikat ersetzt, bleibt das Ticket am ersetzten Zertifikat.</p>
+  <dl class="details">
+    <dt>Ziel</dt><dd class="mono break">{{ devops.url }}</dd>
+    <dt>Projekt</dt><dd>{{ config.project }} · Typ {{ devops.work_item_type }}</dd>
+    <dt>Fällig</dt><dd>{{ config.due_days_before_expiry }} Tag(e) vor dem Ablauf</dd>
+    <dt>Vorlage</dt><dd>{% if config.template_text %}eigene{% else %}mitgeliefert{% endif %} · bearbeitet ein Admin unter Verwaltung &gt; Zertifikatsinventar</dd>
+    <dt>Automatisch</dt><dd>{% if config.auto %}alle {{ config.interval_minutes }} Minuten{% else %}aus (<span class="mono">CERT_TICKETS_AUTO=true</span> schaltet es ein){% endif %}</dd>
+    <dt>Aufruf per Skript</dt><dd><span class="mono">POST /api/v1/certmanager/tickets/run</span>{% if not api_enabled() %} (aus, es gibt kein API-Token){% endif %} · <a href="{{ portal_nav.api if portal_nav else '/api' }}">Beschreibung</a></dd>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>Fällig ohne Ticket ({{ due|length }})</h2>
+  {% if due %}
+  <div class="table-wrap">
+  <table class="certs"><caption class="visually-hidden">Fällige Zertifikate ohne Ticket</caption>
+    <thead><tr><th>Name</th><th>Produkte</th><th>Status (manuell)</th><th>Gültig bis</th><th class="num">Resttage</th></tr></thead>
+    <tbody>
+    {% for cert in due %}
+      <tr>
+        <td data-label="Name"><a href="{{ prefix }}/certificates/{{ cert.id }}">{{ cert.display_name }}</a></td>
+        <td data-label="Produkte">{{ cert.metadata.product_list|join(', ') or '—' }}</td>
+        <td data-label="Status (manuell)">{% if cert.metadata.status %}<span class="pill">{{ cert.metadata.status }}</span>{% else %}—{% endif %}</td>
+        <td data-label="Gültig bis" class="nowrap">{{ cert.not_after|localdt }}</td>
+        <td data-label="Resttage" class="num nowrap">{{ days_remaining(cert) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form method="post" action="{{ prefix }}/tickets/run" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button primary">{{ due|length }} Ticket(s) jetzt anlegen</button>
+  </form>
+  <p class="muted small">Ein Zertifikat mit Ticket bekommt nie ein zweites. Gibt es zu einem Zertifikat schon ein Ticket, das hier nicht bekannt ist, die Nummer vorher über „Bearbeiten“ am Zertifikat eintragen.</p>
+  {% else %}
+  <p class="empty">Kein Zertifikat ist fällig.</p>
+  {% endif %}
+</section>
+{% endblock %}

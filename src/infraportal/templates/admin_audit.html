@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_form.html" import day_input, error_summary, field_error, invalid %}
+{% from "_pager.html" import pager, range_text %}
+{% block title %}{% if error %}Fehler: {% endif %}Änderungsprotokoll{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+<h2>Änderungsprotokoll</h2>
+<p>Einträge bleiben {{ retention_days }} Tage. Sie enthalten keine Passwörter und keine Formularinhalte.</p>
+{#- Seit 3.67.0: Hash-Kette (auditchain.py). -#}
+<div class="toolbar audit-chain">
+  <a class="button" href="/admin/audit{{ chain_query }}#kette">Kette prüfen</a>
+  {% if chain %}
+  <p id="kette" role="status" class="flash {{ 'success' if chain.ok else 'error' }}">
+    {%- if chain.ok %}Kette intakt: {{ chain.checked }} {{ "Eintrag" if chain.checked == 1 else "Einträge" }} nachgerechnet{% if chain.anchor_id %}, ab dem Anker nach Eintrag {{ chain.anchor_id }} (ältere sind nach der Aufbewahrung entfernt){% endif %}.{% if chain.pending %} {{ chain.pending }} {{ "neuer Eintrag bekommt seinen" if chain.pending == 1 else "neue Einträge bekommen ihren" }} Hash beim nächsten Schreiben.{% endif %}
+    {%- else %}<strong>Kette unterbrochen</strong> bei Eintrag {{ chain.broken_id }}: {{ chain.reason }}. Davor in Ordnung: {{ chain.checked }} {{ "Eintrag" if chain.checked == 1 else "Einträge" }}. Ab hier ist der Inhalt nicht mehr belegt; die Datenbank wurde an der Anwendung vorbei geändert oder ist beschädigt.{% endif %}
+  </p>
+  {% else %}<span class="muted small">Jeder Eintrag trägt einen Hash über den vorigen; Ändern und Löschen sperrt die Datenbank.</span>{% endif %}
+</div>
+{{ error_summary(error, "audit-") }}
+{# Filter wie die Suche der Benutzerliste; ohne JavaScript. #}
+<form method="get" action="/admin/audit" class="audit-filter" role="search" aria-label="Protokoll filtern">
+  <label for="audit-actor">Benutzer
+    <input id="audit-actor" type="text" name="actor" value="{{ values.actor }}" maxlength="64" placeholder="Name oder Anmeldename" autocomplete="off"></label>
+  <label for="audit-since">Von{{ field_error(error, "since", "audit-") }}
+    {{ day_input("audit-since", "since", values.since, error, prefix="audit-") }}</label>
+  <label for="audit-until">Bis{{ field_error(error, "until", "audit-") }}
+    {{ day_input("audit-until", "until", values.until, error, prefix="audit-") }}</label>
+  <label for="audit-outcome">Ergebnis
+    <select id="audit-outcome" name="outcome">
+      <option value="">alle</option>
+      {% for outcome in outcomes %}<option value="{{ outcome }}"{% if values.outcome == outcome %} selected{% endif %}>{{ outcome }}</option>{% endfor %}
+    </select></label>
+  <label for="audit-q" class="grow">Aktion oder Ziel
+    <input id="audit-q" type="search" name="q" value="{{ values.q }}" maxlength="100" placeholder="z. B. Benutzer löschen, Mandant A" autocomplete="off"></label>
+  <button type="submit" class="button">Filtern</button>
+  {% if filters_active %}<a class="button" href="/admin/audit">Filter zurücksetzen</a>{% endif %}
+</form>
+<p class="muted small">{{ range_text(page, "Einträge") }}</p>
+  <div class="table-scroll" role="region" aria-label="Einträge des Änderungsprotokolls" tabindex="0">
+  <table class="api cards audit"><caption class="visually-hidden">Änderungsprotokoll</caption>
+    <colgroup><col class="at"><col class="actor"><col class="ip"><col class="action"><col class="target"><col class="outcome"></colgroup>
+    <thead><tr><th>Zeit</th><th>Wer</th><th>Von</th><th>Was</th><th>Ziel</th><th>Ergebnis</th></tr></thead>
+    <tbody>
+    {% for entry in entries %}
+      <tr>
+        <td data-label="Zeit">{{ local_time(entry.at) }}</td>
+        <td data-label="Wer">{{ entry.actor|person_account }}</td>
+        <td data-label="Von" class="mono">{% if entry.ip %}{{ entry.ip }}{% else %}<span aria-hidden="true">–</span><span class="visually-hidden">keine Angabe</span>{% endif %}</td>
+        <td data-label="Was" class="mono">{{ entry.action }}</td>
+        <td data-label="Ziel" class="break">{% if entry.target %}{{ entry.target }}{% else %}<span aria-hidden="true">–</span><span class="visually-hidden">keine Angabe</span>{% endif %}</td>
+        <td data-label="Ergebnis">{{ entry.outcome }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">{% if filters_active %}Keine Einträge für diese Filter.{% else %}Keine Einträge.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager(page, page_url, "Seiten des Änderungsprotokolls") }}
+</section>
+</div>
+</div>
+{% endblock %}

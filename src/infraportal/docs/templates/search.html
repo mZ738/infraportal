@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% block title %}Suche{% if q %}: {{ q }}{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/">← Zur Übersicht</a></p>
+<section class="card">
+  <h1>Suche in der Dokumentation</h1>
+  <form method="get" action="{{ prefix }}/search" class="doc-search" role="search">
+    <label for="field-q"><span>Suchwörter</span>
+      <input type="search" id="field-q" name="q" value="{{ q }}" maxlength="200" autofocus>
+    </label>
+    <label for="field-team"><span>{{ TERM.one }}</span>
+      <select id="field-team" name="team">
+        <option value="">alle</option>
+        {% for name in teams %}<option value="{{ name }}"{% if name == query.team %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="field-status"><span>Status</span>
+      <select id="field-status" name="status">
+        <option value="">alle</option>
+        {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if key == query.status %} selected{% endif %}>{{ title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="field-kind"><span>Art</span>
+      <select id="field-kind" name="kind">
+        <option value="">alle</option>
+        {% for key, title in kinds.items() %}<option value="{{ key }}"{% if key == query.kind %} selected{% endif %}>{{ title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="field-tag"><span>Schlagwort</span>
+      <select id="field-tag" name="tag">
+        <option value="">alle</option>
+        {% for name, count in tags %}<option value="{{ name }}"{% if name|lower == query.tag|lower %} selected{% endif %}>{{ name }} ({{ count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if people %}
+    <label for="field-owner"><span>Zuständig</span>
+      <select id="field-owner" name="owner">
+        <option value="">alle</option>
+        {% for person in people %}<option value="{{ person.id }}"{% if person.id == query.owner_id %} selected{% endif %}>{{ person.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label class="checkbox" for="field-archived"><input type="checkbox" id="field-archived" name="archived" value="1"{% if query.archived %} checked{% endif %}> <span>auch im Archiv</span></label>
+    <button type="submit" class="button primary">Suchen</button>
+  </form>
+  <p class="muted small">Alle Wörter müssen vorkommen: im Text, im Namen, im Pfad oder in den Schlagwörtern. Durchsucht wird der Text von Markdown, Word (.docx) und PDF{% if ocr_ready %}. Die Seiten eines gescannten PDF liest die Texterkennung einmal in der Stunde; bis dahin, und wenn sie nichts erkennt, ist es nur über Name und Schlagwort zu finden. Dazu kommt der Text, den die Texterkennung in Fotos gefunden hat.{% else %} mit Textebene; ein gescanntes PDF hat keine und ist nur über Name und Schlagwort zu finden.{% endif %}{% if problems %} Bei {{ problems }} {{ "Dokument" if problems == 1 else "Dokumenten" }} kennt die Suche den Inhalt nicht.{% endif %}</p>
+</section>
+{% if not query.empty %}
+<section class="card" aria-labelledby="search-hits">
+  <h2 id="search-hits">{{ hits|length + photos|length }}{% if hits|length >= 100 %}+{% endif %} {{ "Treffer" }}</h2>
+  {% if hits or photos %}
+  <ul class="doc-hits">
+    {% for hit in hits %}
+    <li>
+      <a href="{{ doc_href(hit.doc.path) }}">{{ hit.doc.title }}</a> {{ dx.status_pill(hit.doc) }}{% if hit.doc.archived_at %} <span class="pill doc-archived">archiviert</span>{% endif %}
+      <span class="muted small">{{ hit.doc.team }}{% if hit.doc.parts|length > 2 %} / {{ hit.doc.parts[1:-1]|join(" / ") }}{% endif %}{% if hit.doc.tags %} · {{ hit.doc.tags|join(", ") }}{% endif %}</span>
+      {% if hit.snippet %}<p class="doc-snippet">{{ hit.snippet }}</p>{% endif %}
+    </li>
+    {% endfor %}
+    {% for hit in photos %}
+    <li>
+      <a href="{{ doc_href(hit.image.path) }}">{{ hit.image.name }}</a> <span class="pill">Foto</span>
+      <span class="muted small">{{ hit.image.team }}{% if hit.image.path.split("/")|length > 2 %} / {{ hit.image.path.split("/")[1:-1]|join(" / ") }}{% endif %}</span>
+      {% if hit.snippet %}<p class="doc-snippet">{{ hit.snippet }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if hits|length >= 100 %}<p class="muted small">Gezeigt werden die ersten 100. Mit einem weiteren Wort oder einem Filter wird es genauer.</p>{% endif %}
+  {% else %}
+  <p class="empty">Kein Treffer.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

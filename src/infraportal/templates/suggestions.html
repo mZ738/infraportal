@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Vorschlagslisten{% endblock %}
+{% macro usage_text(entry) -%}
+  {%- for app_id, count in entry.usage %}{{ app_titles[app_id] }}: {{ count }}×{% if not loop.last %} · {% endif %}{% else %}nicht verwendet{% endfor -%}
+{%- endmacro %}
+{% macro rename_form(entry) %}
+<form method="post" action="/suggestions/{{ current.field.name }}/rename" class="suggestion-row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="old" value="{{ entry.value }}">
+  <input type="text" name="new" value="{{ entry.value }}" maxlength="200" aria-label="{{ current.field.title }}: {{ entry.value }}" required>
+  <span class="muted small usage">{{ usage_text(entry) }}</span>
+  <button type="submit" class="button">Umbenennen</button>
+  <label class="checkbox small"><input type="checkbox" name="apply" value="1" checked> Umbenennen gilt auch für bestehende Einträge</label>
+</form>
+{% endmacro %}
+{% block content %}
+<section class="card">
+  <h1>Vorschlagslisten</h1>
+  <p class="muted">Diese Einträge schlagen alle Anwendungen beim Ausfüllen der Felder vor. Zusätzlich erscheinen dort die Werte, die in der jeweiligen Anwendung bereits verwendet werden. Eingaben außerhalb der Liste bleiben möglich.</p>
+  {% if renamed %}<p class="flash info" role="status">{{ renamed }} Einträge wurden angepasst.</p>{% endif %}
+</section>
+
+{#- Seit 3.18.0 Seitenleiste links wie in der Verwaltung (bis dahin eine Reiterzeile). -#}
+<div class="admin-layout">
+<nav class="side-nav" aria-label="Vorschlagslisten">
+  <p class="side-head">Listen</p>
+  {% for item in fields %}
+  <a href="/suggestions?field={{ item.field.name }}"{% if item.field.name == current.field.name %} aria-current="page"{% endif %}>{{ item.field.title }} <span class="tab-count">{{ item.managed|length }}</span></a>
+  {% endfor %}
+</nav>
+<div class="admin-main">
+<section class="card" aria-labelledby="list-title">
+  <h2 id="list-title">{{ current.field.title }}</h2>
+  {{ error_summary(error) }}
+
+  {% if servers_url %}
+  {#- Seit 2.5.0: Die Liste sind die Server; angelegt und umbenannt wird in Server / Systeme. -#}
+  <p>Diese Liste sind die Server des Portals. Angelegt und umbenannt werden sie in <a href="{{ servers_url }}">{{ servers_title }}</a> („Server anlegen“, auf der Seite eines Servers „Bearbeiten“). Hier lassen sie sich nur ansehen.</p>
+  {% if current.entries %}
+  <ul class="suggestion-list">
+    {% for entry in current.entries %}<li><span class="mono">{{ entry.value }}</span> <span class="muted small usage">{{ usage_text(entry) }}</span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Noch keine Server.</p>
+  {% endif %}
+  {% else %}
+  {% if current.managed %}
+  <ul class="suggestion-list">
+    {% for entry in current.managed %}
+    <li>
+      {{ rename_form(entry) }}
+      <form method="post" action="/suggestions/{{ current.field.name }}/delete" class="inline remove-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="value" value="{{ entry.value }}">
+        <button type="submit" class="button danger">Aus Liste entfernen<span class="visually-hidden">: {{ entry.value }}</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Noch keine Einträge.</p>
+  {% endif %}
+
+  <form method="post" action="/suggestions/{{ current.field.name }}/add" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-values">Neue Einträge<span class="hint">Einer je Zeile</span>{{ field_error(error, "values") }}
+      <textarea id="field-values" name="values" rows="3" required{{ invalid(error, "values") }}>{{ draft or "" }}</textarea>
+    </label>
+    <div><button type="submit" class="button primary">Hinzufügen</button></div>
+  </form>
+
+  {% if current.unmanaged %}
+  <h3 class="muted">Verwendet, aber nicht in der Liste</h3>
+  <form method="post" action="/suggestions/{{ current.field.name }}/add" class="toolbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="values" value="{% for entry in current.unmanaged %}{{ entry.value }}&#10;{% endfor %}">
+    <button type="submit" class="button">Alle in die Liste übernehmen</button>
+  </form>
+  <ul class="suggestion-list">
+    {% for entry in current.unmanaged %}
+    <li>
+      {{ rename_form(entry) }}
+      <form method="post" action="/suggestions/{{ current.field.name }}/add" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="values" value="{{ entry.value }}">
+        <button type="submit" class="button">In Liste übernehmen</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

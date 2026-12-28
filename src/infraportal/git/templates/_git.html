@@ -1,0 +1,103 @@
+{# Bausteine der Seiten eines Repositorys. Aufbau nach dem Vorbild von GitLab (seit 3.56.0):
+   Kopf mit Namen und Knöpfen, Reiter, Leiste mit Branch und Pfad, Kästen mit Kopfzeile. #}
+
+{# Kopf: Sachgebiet / Name, Beschreibung; rechts, was der Aufrufer mitgibt (caller). #}
+{% macro head(repo, active) -%}
+<header class="git-head">
+  <div class="git-head-title">
+    <p class="git-head-team"><a href="{{ prefix }}/">{{ repo.team }}</a> /</p>
+    <h1><a href="{{ repo_href(repo) }}">{{ repo.name }}</a>{% if repo.archived %} <span class="pill git-off">archiviert</span>{% endif %}</h1>
+    {% if repo.description %}<p class="muted">{{ repo.description }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="git-head-actions">{{ caller() }}</div>{% endif %}
+</header>
+<nav class="git-tabs" aria-label="Bereiche des Repositorys">
+  <a href="{{ repo_href(repo) }}"{% if active == "files" %} aria-current="page"{% endif %}>Dateien</a>
+  <a href="{{ repo_href(repo, "history") }}"{% if active == "history" %} aria-current="page"{% endif %}>Verlauf</a>
+  <a href="{{ repo_href(repo, "branches") }}"{% if active == "branches" %} aria-current="page"{% endif %}>Branches</a>
+  <a href="{{ repo_href(repo, "merge_requests") }}"{% if active == "mrs" %} aria-current="page"{% endif %}>Merge Requests{% if mr_open|default(0) %} <span class="git-tab-count"><span class="visually-hidden">offen: </span>{{ mr_open }}</span>{% endif %}</a>
+  {% if tasks_tab|default(false) %}<a href="{{ repo_href(repo, "tasks") }}"{% if active == "tasks" %} aria-current="page"{% endif %}>Aufgaben</a>{% endif %}
+  {% if may_lead or may_remove %}<a href="{{ repo_href(repo, "settings") }}"{% if active == "settings" %} aria-current="page"{% endif %}>Einstellungen</a>{% endif %}
+</nav>
+{%- endmacro %}
+
+{# Pfad ab dem Repository; das letzte Stück ist die aktuelle Seite. #}
+{% macro crumbs(repo, parts, at=none) -%}
+<nav class="crumbs" aria-label="Pfad">
+  <ol>
+    <li>{% if parts %}<a href="{{ repo_href(repo, at=at) }}">{{ repo.name }}</a>{% else %}<span aria-current="page">{{ repo.name }}</span>{% endif %}</li>
+    {% for part in parts %}
+    <li>{% if loop.last %}<span aria-current="page">{{ part }}</span>{% else %}<a href="{{ repo_href(repo, "tree", parts[:loop.index], at) }}">{{ part }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}
+
+{# Leiste über der Dateiliste: Branch (wählbar, seit 3.56.0) und Pfad; rechts, was der Aufrufer
+   mitgibt. ``page``: wohin die Auswahl eines Branches führt (Ordner oder Verlauf). #}
+{% macro bar(repo, parts, at=none, page="") -%}
+{% set names = branch_names|default([]) %}
+{% set current = branch|default(none) %}
+<div class="git-bar">
+  {% if at and not current %}
+  <span class="git-branch" title="Früherer Stand {{ at }}">{{ at[:8] }}</span>
+  {% elif names|length > 1 %}
+  <details class="git-menu git-branch-menu">
+    <summary class="git-branch"><span class="visually-hidden">Branch: </span>{{ current or "main" }}</summary>
+    <div class="git-menu-panel git-menu-list git-menu-start">
+      {% for name in names %}
+      <a href="{{ repo_href(repo, page, at=none if name == "main" else name) }}"{% if name == (current or "main") %} aria-current="true"{% endif %}>{{ name }}</a>
+      {% endfor %}
+      <a class="git-menu-more" href="{{ repo_href(repo, "branches") }}">Alle Branches</a>
+    </div>
+  </details>
+  {% else %}
+  <span class="git-branch">{{ current or "main" }}</span>
+  {% endif %}
+  {{ crumbs(repo, parts, at) }}
+  {% if caller %}<div class="git-bar-end">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro stand(commit, repo) -%}
+<a class="mono" href="{{ repo_href(repo, "commit/" ~ commit.id) }}" title="Stand {{ commit.id }}">{{ commit.short }}</a>
+{%- endmacro %}
+
+{% macro when(value) -%}
+<time datetime="{{ value.isoformat() }}" title="{{ value|localdt }}">{{ value|ago }}</time>
+{%- endmacro %}
+
+{# Zeile mit dem letzten Stand: Kommentar, Autor, Zeit; rechts die Kennung. #}
+{% macro last_commit(commit, repo, label="") -%}
+<div class="git-last">
+  <span class="git-last-text">{% if label %}<span class="visually-hidden">{{ label }}: </span>{% endif %}<a href="{{ repo_href(repo, "commit/" ~ commit.id) }}">{{ commit.summary or "Stand ohne Kommentar" }}</a>
+    <span class="muted small">{{ commit.author|person }} · {{ when(commit.at) }}</span></span>
+  <span class="git-last-id">{{ stand(commit, repo) }}</span>
+</div>
+{%- endmacro %}
+
+{% macro counts(change) -%}
+{% if change.lines %}<span class="git-counts"><span class="git-plus">+{{ change.added }}</span> <span class="git-minus">−{{ change.removed }}</span></span>{% endif %}
+{%- endmacro %}
+
+{% macro diff(changes) -%}
+{% for change in changes %}
+<section class="git-box git-change" id="datei-{{ loop.index }}">
+  <h3 class="git-box-head"><span class="mono">{{ change.path }}</span>{% if change.kind %} <span class="pill git-{{ {"neu": "add", "gelöscht": "del"}.get(change.kind, "mod") }}">{{ change.kind }}</span>{% endif %} {{ counts(change) }}</h3>
+  {% if change.note %}<p class="muted small git-box-note">{{ change.note }}</p>{% endif %}
+  {% if change.lines %}
+  <div class="diff" role="group" aria-label="Unterschied in {{ change.path }}">
+    {%- for sign, text in change.lines -%}
+    {%- if sign == "@" -%}<div class="diff-gap">{{ text }}</div>
+    {%- elif sign == "+" -%}<div class="diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="visually-hidden">Neu: </span>{{ text }}</div>
+    {%- elif sign == "-" -%}<div class="diff-del"><span class="diff-sign" aria-hidden="true">−</span><span class="visually-hidden">Entfernt: </span>{{ text }}</div>
+    {%- else -%}<div><span class="diff-sign" aria-hidden="true"> </span>{{ text }}</div>
+    {%- endif -%}
+    {%- endfor -%}
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty">Zwischen diesen Ständen gibt es keinen Unterschied.</p>
+{% endfor %}
+{%- endmacro %}

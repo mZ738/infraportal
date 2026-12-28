@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{#- Anfragen auf ein Sachgebiet (web/team_requests.py): die offenen Anfragen, über die der
+    Betrachter entscheiden darf. Das sind die für seine Sachgebiete, für Admins alle. Je Anfrage
+    zwei Formulare, ohne Skript: „Genehmigen“ und „Ablehnen“ mit freiwilligem Grund. Geprüft wird
+    beim Absenden erneut (teamrequests.TeamRequests.decide). -#}
+{% block title %}Anfragen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Anfragen auf ein {{ TERM.one }}</h1>
+</div>
+<p class="page-lead">Wer keinem {{ TERM.one }} angehört, kann eines anfragen. Hier stehen die offenen Anfragen{% if user.is_admin %} aller {{ TERM.many }}{% else %} für deine {{ TERM.many }}{% endif %}.</p>
+<section class="card">
+  <h2>Offene Anfragen{% if requests %} <span class="muted">({{ requests | length }})</span>{% endif %}</h2>
+  {% if requests %}
+  <p>Mit der Genehmigung gehört die Person zum {{ TERM.one }} und bekommt dessen Standard-Berechtigungen. Ist das {{ TERM.one }} eingeschränkt, sieht sie nur dessen Einträge. Vorhandene höhere Rollen bleiben.</p>
+  <ul class="request-list">
+    {% for item in requests %}
+    <li>
+      <span class="request-who">
+        <strong>{{ item.label }}</strong>
+        {% if item.display_name %}<span class="muted small">Konto {{ item.username }}</span>{% endif %}
+        <span>möchte zum {{ TERM.one }} <strong>{{ item.team }}</strong></span>
+        <span class="muted small">angefragt am {{ local_time(item.created_at) }}</span>
+      </span>
+      <span class="request-actions">
+        <form method="post" action="/account/anfragen/genehmigen" class="keep-writable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="id" value="{{ item.id }}">
+          <button type="submit" class="button primary">Genehmigen<span class="visually-hidden">: {{ item.label }} für {{ item.team }}</span></button>
+        </form>
+        <form method="post" action="/account/anfragen/ablehnen" class="request-reject keep-writable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="id" value="{{ item.id }}">
+          <label for="field-reason-{{ item.id }}">Grund der Ablehnung (freiwillig)
+            <input type="text" id="field-reason-{{ item.id }}" name="reason" maxlength="{{ max_reason }}" autocomplete="off">
+          </label>
+          <button type="submit" class="button">Ablehnen<span class="visually-hidden">: {{ item.label }} für {{ item.team }}</span></button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Es gibt keine offene Anfrage, über die du entscheiden kannst.</p>
+  {% endif %}
+  <p class="muted small">Die Person sieht das Ergebnis im Portal; verschickt wird nichts. Über die eigene Anfrage entscheidet niemand selbst. Genehmigung und Ablehnung stehen im Änderungsprotokoll.</p>
+</section>
+{% endblock %}

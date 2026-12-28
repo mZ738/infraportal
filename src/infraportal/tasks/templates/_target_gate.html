@@ -1,0 +1,10 @@
+{#- Kein eingeschaltetes Standardziel unter Mein Konto → Benachrichtigungen:
+    Auf jeder Seite der Anwendung steht dieser Hinweis. Das gemeinsame gate.js macht
+    daraus ein Pop-up über der abgedunkelten Seite (<dialog>, den das Skript anlegt), das sich
+    nicht schließen lässt: hinaus führen nur die beiden Links. Ohne Skript bleibt es der
+    Hinweis oben auf der Seite. ``target_missing`` setzt ``render`` (web/app.py); die
+    Fehlerseite entsteht ohne ``render`` und fragt ``target_missing_for``. -#}
+{%- set gate_on = target_missing if target_missing is defined else (target_missing_for(user) if user else false) -%}
+{%- if gate_on %}
+{% from "_gate.html" import gate with context %}{{ gate("ziel-fehlt", "Bitte richte ein Benachrichtigungsziel ein", "Du erhältst keine Benachrichtigung zu deinen Aufgaben, weil unter Mein Konto kein eingeschaltetes Standardziel eingerichtet ist. Ohne Ziel erreicht dich weder die Tagesübersicht noch die Nachricht, wenn dir jemand eine Aufgabe zuweist. Die Anwendung Aufgaben lässt sich erst mit einem Ziel nutzen.", "Ziel einrichten", "/account/notifications") }}
+{%- endif %}

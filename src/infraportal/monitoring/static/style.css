@@ -1,0 +1,87 @@
+/* Nur was im Monitoring abweicht; das Gemeinsame steht in /-/static/app.css. */
+.pill.severity-critical { font-weight: 700; }
+.inline-form { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.inline-form input[type="text"] { width: 12rem; }
+/* Seit 3.13.1: Der Grund steht zweizeilig über Dauer und Knopf; einzeilig war der Hinweis
+   im Feld abgeschnitten. */
+.inline-form textarea.ack-reason { flex: 1 1 100%; min-width: 15rem; }
+/* Seit 3.42.0: Push-Prüfungen - Stand als Pille, Kacheln wie in den Anwendungen mit Fristen. */
+.pill.state-critical { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 700; }
+.pill.state-stale { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); }
+.pill.state-warning { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+.pill.state-ok { color: var(--muted); }
+ul.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; list-style: none; margin: 0 0 16px; padding: 0; }
+ul.stats li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+ul.stats strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+ul.stats li.bad { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); }
+ul.stats li.warn { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+/* „Als geklärt markieren“ unter „Quittieren“ (seit 3.63.0): abgesetzt, Grund füllt die Zeile. */
+.claim-form { margin-top: .4rem; }
+.clear-form { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--border); }
+.clear-form input[type="text"] { flex: 1 1 10rem; width: auto; }
+/* Seit 3.66.0: Wartungsfenster. Ohne :has() sind alle Teile sichtbar, mit nur der gewählte. */
+.plan-form fieldset { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.plan-form fieldset legend { padding: 0 4px; font-weight: 600; }
+.plan-form { max-width: 40rem; }
+.plan-form .plan-choices { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.plan-form fieldset select { width: auto; }
+.plan-form:has(input[name="rhythm"]:checked:not([value="weekly"])) .plan-weekly,
+.plan-form:has(input[name="rhythm"]:checked:not([value="monthly"])) .plan-monthly,
+.plan-form:has(input[name="rhythm"]:checked:not([value="patchday"])) .plan-patchday { display: none; }
+.plan-days li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-bottom: 2px; }
+.plan-days form.inline { display: inline; }
+/* Seit 3.67.0: Folgealarme direkt unter ihrer Ursache, eingerückt und ohne eigene Trennlinie. */
+tr.alert-followers td { border-top: 0; padding-top: 0; }
+tr.alert-followers summary { cursor: pointer; color: var(--muted); }
+.follower-list { margin: .4rem 0 0; padding-left: 1.2rem; }
+.follower-list li { margin: .2rem 0; }
+@media (max-width: 700px) { tr.alert-followers .followers-gap { display: none; } }
+/* Runbooks: je Alarmart eine Zeile; Beschreibung und Formular klappen in der
+   letzten Spalte auf. Ein langes Ziel steht in der Zeile gekürzt, aufgeklappt ganz. */
+table.data.compact th, table.data.compact td { padding: 6px 12px; }
+.runbook-types tr.selected > td { background: var(--bg); }
+.runbook-short a { display: inline-block; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.runbook-edit { margin-top: 0; }
+.runbook-edit[open] { min-width: min(24rem, 70vw); }
+.runbook-edit .toolbar { margin-bottom: 6px; }
+.runbook-edit .toolbar input[type="text"] { flex: 1 1 14rem; }
+.runbook-about { margin: 6px 0; max-width: 60ch; }
+.runbook-count { display: none; }
+/* Schmal: je Alarmart EINE Zeile statt einer Karte mit vier
+   beschrifteten Zeilen (bei 390 px war die Seite 10.292 px hoch). Name und „gesetzt“ stehen in
+   der Zeile („nicht gesetzt“ sagt dort schon „Eintragen“); die letzte Zelle liegt über der ganzen Zeile, ihr <summary> ist damit die Zeile
+   selbst, und Beschreibung, Ziel und Formular klappen darunter auf. */
+@media (max-width: 720px) {
+  .runbook-edit[open] { min-width: 0; }
+  table.runbook-types tr { display: grid; grid-template-columns: minmax(0, 1fr) auto 6.5rem; align-items: start; padding: 0; margin-bottom: 6px; }
+  table.runbook-types td { display: block; width: auto; padding: 10px 0 10px 14px; }
+  table.runbook-types td::before { content: none; }
+  table.runbook-types td:nth-child(1) { grid-area: 1 / 1; overflow-wrap: anywhere; pointer-events: none; }
+  table.runbook-types td:nth-child(2) { grid-area: 1 / 2; padding-left: 8px; pointer-events: none; }
+  table.runbook-types td:nth-child(2) > .muted { display: none; }
+  table.runbook-types td:nth-child(3), .runbook-types .runbook-short { display: none; }
+  table.runbook-types td:last-child { grid-area: 1 / 1 / auto / -1; padding: 0; }
+  .runbook-types tr.selected { background: var(--bg); }
+  .runbook-types tr.selected > td { background: none; }
+  .runbook-types .runbook-edit > summary { padding: 10px 14px; text-align: right; }
+  .runbook-types .runbook-edit > :not(summary) { margin-left: 14px; margin-right: 14px; }
+  .runbook-types .runbook-edit[open] { padding-bottom: 8px; }
+  .runbook-count { display: block; }
+}
+/* Seit 5.0.0: Filter und Aktionen für mehrere Alarme. Der Grund bekommt die Breite, die Dauer
+   nur so viel, wie sie braucht; die Knöpfe stehen in eigener Zeile darunter. */
+.alert-filter select { max-width: 16rem; }
+.alert-bulk .bulk-reason { flex: 3 1 22rem; }
+.alert-bulk .bulk-hours { flex: 0 1 11rem; }
+.bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.alert-bulk .bulk-fields { align-items: flex-start; }
+.alert-bulk.card > p:not(.flash) { margin: 0; max-width: none; }
+/* Schmal liegt jede Zelle als Flex-Zeile: Die Hülle hält Quittieren und Klären untereinander. */
+.alert-forms { min-width: 0; }
+@media (max-width: 720px) {
+  .alert-forms { flex: 1 1 auto; }
+  .alert-forms textarea.ack-reason { min-width: 0; }
+  .alert-table tr.alert-context td.select { display: none; }
+}
+tr.alert-context td { color: var(--muted); }
+.table-wrap + form.toolbar { margin-top: 16px; }

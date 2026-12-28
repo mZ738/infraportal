@@ -1,0 +1,91 @@
+{
+  "hinweis": "Gliederung des Betriebshandbuchs (deploy/handbuch.py). Jedes Kapitel ist eine Markdown-Datei des Repositorys oder wird erzeugt. Kapitel einer Anwendung tragen deren Kennung in app; ein Test verlangt für jede Anwendung ein Kapitel.",
+  "teile": [
+    {
+      "titel": "Grundlagen",
+      "einleitung": "Wozu dieses Handbuch dient, wie das System aufgebaut ist und wer wofür zuständig ist.",
+      "kapitel": [
+        {"datei": "docs/betriebshandbuch/dokument.md"},
+        {"datei": "docs/betriebshandbuch/ueberblick.md"},
+        {"datei": "docs/betriebshandbuch/rollen.md"}
+      ]
+    },
+    {
+      "titel": "Betrieb unter Docker",
+      "einleitung": "Nur für Installationen mit Docker. Wer Windows Server mit IIS betreibt, liest stattdessen Teil C.",
+      "kapitel": [
+        {"datei": "deploy/docker/README.md", "titel": "Installation und Update unter Docker"},
+        {"datei": "docs/betriebshandbuch/docker-betrieb.md"}
+      ]
+    },
+    {
+      "titel": "Betrieb unter Windows Server mit IIS",
+      "einleitung": "Nur für Installationen mit dem Windows-Paket. Wer Docker betreibt, liest stattdessen Teil B.",
+      "kapitel": [
+        {"datei": "deploy/windows-iis/ANLEITUNG.md", "titel": "Installation und Update unter Windows"},
+        {"datei": "docs/betriebshandbuch/windows-betrieb.md"}
+      ]
+    },
+    {
+      "titel": "Gemeinsamer Betrieb",
+      "einleitung": "Gilt für beide Varianten.",
+      "kapitel": [
+        {"datei": "docs/betrieb.md"},
+        {"datei": "docs/konfiguration.md"},
+        {"datei": "docs/sicherheit.md"},
+        {"datei": "docs/betriebshandbuch/regelbetrieb.md"},
+        {"datei": "docs/betriebshandbuch/stoerungen.md"},
+        {"datei": "docs/betriebshandbuch/notfall.md"},
+        {"datei": "docs/betriebshandbuch/ausserbetriebnahme.md"}
+      ]
+    },
+    {
+      "titel": "Anwendungen",
+      "einleitung": "Die Anwendungen sind in beiden Varianten dieselben. Ein- und ausgeschaltet werden sie unter Verwaltung → Anwendungen.",
+      "kapitel": [
+        {"datei": "docs/zertifikate.md", "app": "certmanager"},
+        {"datei": "docs/ueberwachung.md"},
+        {"datei": "docs/firewall.md", "app": "firewall"},
+        {"datei": "docs/ad-berechtigungen.md", "app": "adperm"},
+        {"datei": "docs/systeme.md", "app": "systems"},
+        {"datei": "docs/reifegrad.md"},
+        {"datei": "docs/software.md", "app": "software"},
+        {"datei": "docs/monitoring.md", "app": "monitoring"},
+        {"datei": "docs/schwachstellen.md", "app": "vulnerabilities"},
+        {"datei": "docs/sap.md", "app": "sap"},
+        {"datei": "docs/tickets.md", "app": "tickets"},
+        {"datei": "docs/ad-vergleich.md", "app": "adcompare"},
+        {"datei": "docs/ticket-uebersicht.md", "app": "ticketboard"},
+        {"datei": "docs/ad-gruppen-waechter.md", "app": "adwatch"},
+        {"datei": "docs/berichte.md", "app": "reports"},
+        {"datei": "docs/automic.md", "app": "automic"},
+        {"datei": "docs/lizenzen.md", "app": "licenses"},
+        {"datei": "docs/aufgaben.md", "app": "tasks"},
+        {"datei": "docs/dokumentation.md", "app": "docs"},
+        {"datei": "docs/git.md", "app": "git"},
+        {"datei": "docs/sap-packages.md", "app": "sappackages"}
+      ]
+    },
+    {
+      "titel": "Übergreifende Funktionen",
+      "einleitung": "Was mehrere Anwendungen gemeinsam nutzen.",
+      "kapitel": [
+        {"datei": "docs/benachrichtigungen.md"},
+        {"datei": "docs/suche.md"},
+        {"datei": "docs/vorschlagslisten.md"},
+        {"datei": "docs/azure-devops.md"},
+        {"datei": "docs/api.md"},
+        {"datei": "docs/uebergabe.md"},
+        {"datei": "deploy/grafana/README.md", "titel": "Grafana anbinden"}
+      ]
+    },
+    {
+      "titel": "Anhang",
+      "kapitel": [
+        {"erzeugt": "einstellungen"},
+        {"datei": "src/infraportal/lizenzen/software-liste.md"},
+        {"datei": "src/infraportal/lizenzen/THIRD_PARTY_NOTICES.md", "titel": "Lizenzhinweise"}
+      ]
+    }
+  ]
+}

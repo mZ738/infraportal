@@ -1,0 +1,43 @@
+{# Verlauf der Nutzung als Grafik (breit und schmal) und Tabelle; für Lizenz (seit 3.42.0) und Lizenzpool (seit 3.43.0). #}
+{% macro usage_history(charts, history, intro) %}
+<section class="card" aria-labelledby="usage-history">
+  <h2 id="usage-history">Nutzung im Verlauf</h2>
+  <p class="muted small">{{ intro }} Grafana zeigt davon die letzten 40 Tage.</p>
+  {% if charts[0] %}
+  {% for chart in charts %}
+  <svg class="lic-chart {{ "lic-chart-wide" if loop.first else "lic-chart-narrow" }}" viewBox="0 0 {{ chart.width }} {{ chart.HEIGHT }}" role="img" aria-label="Genutzt und gekauft vom {{ chart.x_ticks[0].label }} bis {{ chart.x_ticks[-1].label }}, höchstens {{ chart.top }}; die Werte stehen in der Tabelle darunter.">
+    {% for tick in chart.y_ticks %}
+    <line class="{{ "lic-axis" if loop.first else "lic-grid" }}" x1="{{ chart.LEFT }}" x2="{{ chart.right }}" y1="{{ "%.1f"|format(tick.at) }}" y2="{{ "%.1f"|format(tick.at) }}"/>
+    <text class="lic-tick" x="{{ chart.LEFT - 8 }}" y="{{ "%.1f"|format(tick.at + 4) }}" text-anchor="end">{{ tick.label }}</text>
+    {% endfor %}
+    {% for tick in chart.x_ticks %}
+    <line class="lic-axis" x1="{{ "%.1f"|format(tick.at) }}" x2="{{ "%.1f"|format(tick.at) }}" y1="{{ chart.bottom }}" y2="{{ chart.bottom + 5 }}"/>
+    <text class="lic-tick" x="{{ "%.1f"|format(tick.at) }}" y="{{ chart.HEIGHT - 8 }}" text-anchor="{{ tick.anchor }}">{{ tick.label }}</text>
+    {% endfor %}
+    {% if chart.purchased %}<polyline class="lic-purchased" points="{{ chart.purchased }}"/>{% endif %}
+    {% if chart.used %}<polyline class="lic-used" points="{{ chart.used }}"/>{% endif %}
+  </svg>
+  {% endfor %}
+  <p class="lic-legend small"><span class="lic-key lic-key-used"></span> genutzt <span class="lic-key lic-key-purchased"></span> gekauft</p>
+  {% endif %}
+  {% if history %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Verlauf der Nutzung, neueste zuerst</caption>
+    <thead><tr><th>Datum</th><th class="num">Gekauft</th><th class="num">Genutzt</th><th class="num">Prozent</th></tr></thead>
+    <tbody>
+    {% for point in history %}
+      <tr>
+        <td data-label="Datum"><div>{{ point.at | localdt }}</div></td>
+        <td data-label="Gekauft" class="num"><div>{{ point.purchased if point.purchased is not none else "—" }}</div></td>
+        <td data-label="Genutzt" class="num"><div>{{ point.used if point.used is not none else "—" }}</div></td>
+        <td data-label="Prozent" class="num"><div>{{ (point.percent ~ " %") if point.percent is not none else "—" }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>Noch kein Verlauf.</p>
+  {% endif %}
+</section>
+{% endmacro %}

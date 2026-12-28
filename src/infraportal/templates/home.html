@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Start{% endblock %}
+{% from "_tile.html" import tile %}
+{#- Stil der Kacheln (seit 4.10.0): Konto → Darstellung, appearance.py; Stile in style.css. -#}
+{% block main_class %} class="home" data-home-style="{{ user.home_style }}"{% endblock %}
+{% block content %}
+{% if pat_notice %}<p class="flash warning" role="status"><strong>{{ pat_notice }}</strong> <a href="/account#devops">Neues Token im Konto eintragen</a></p>{% endif %}
+<h1>Anwendungen</h1>
+{% if not apps %}
+<section class="card narrow">
+  <h2>Noch keine Anwendung freigeschaltet</h2>
+  <p>Dein Konto {% if user.display_name %}<strong>{{ user.label }}</strong> (Kontoname <strong>{{ user.username }}</strong>){% else %}<strong>{{ user.username }}</strong>{% endif %} ist angelegt{% if user.ad_sid %} und mit deinem AD-Konto verbunden{% endif %}. Welche Anwendungen du nutzen darfst, legt ein Admin unter Verwaltung → Benutzer fest; nenne ihm dafür deinen Kontonamen.</p>
+  <p class="muted">Danach erscheinen die Anwendungen hier, ohne neue Anmeldung.</p>
+</section>
+{% endif %}
+{% include "_home_widgets.html" %}
+{# home-widgets #}
+{% set titled = app_groups|length > 1 %}
+{% for group in app_groups %}
+<section class="home-group{% if not titled %} solo{% endif %}">
+  {% if titled %}<h2 class="group-title" id="gruppe-{{ loop.index }}">{{ group.name }}</h2>{% endif %}
+  <ul class="tiles"{% if titled %} aria-labelledby="gruppe-{{ loop.index }}"{% endif %}>
+  {% for app in group.apps %}
+{{ tile(app) }}
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{#- home.js: Schein folgt dem Zeiger (B), Beschreibung steht unter ihrer Kachel (D). -#}
+{% if user.home_style in ("B", "D") %}<script src="{{ static }}/home.js?v={{ asset_version }}" defer></script>{% endif %}
+{% endblock %}

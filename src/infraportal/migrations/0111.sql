@@ -1,0 +1,8 @@
+-- 111 (3.72.0): weitere Takte der Wiederholung von Aufgaben (tasks/recurrence.py):
+-- werktags, zweiwoechentlich und jaehrlich neben taeglich, woechentlich und
+-- monatlich. Die Bedingung an tasks.recurrence (Migration 72) und task_templates.recurrence
+-- (Migration 89) lässt sie bisher nicht zu, und SQLite kann eine CHECK-Bedingung nicht ändern.
+-- Beide Tabellen werden deshalb neu aufgebaut, als Python-Schritt in db._widen_recurrence wie
+-- in Migration 95, weil er die über alle Migrationen gewachsene Definition aus sqlite_master
+-- übernimmt und nur diese eine Bedingung ersetzt. Diese Datei hat deshalb kein SQL. Zeilen,
+-- Indizes, Fremdschlüssel und der Nummernzähler (sqlite_sequence) bleiben, wie sie sind.

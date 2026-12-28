@@ -1,0 +1,34 @@
+/* AD-Vergleich (seit 3.20.0). */
+.adv-users { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.adv-user { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; align-items: start; }
+.adv-user legend { padding: 0 6px; font-weight: 600; }
+.adv-user input, .adv-user select { width: 100%; }
+.adv-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 14px; }
+.adv-options .button { margin-left: auto; }
+/* Der lange Text am Haken bricht um; sonst läuft die Seite schmal seitlich über. */
+.adv-options .checkbox { white-space: normal; align-items: flex-start; min-width: 0; }
+.adv-options .checkbox input { flex: none; margin-top: 3px; }
+.adv-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.adv-table { width: 100%; table-layout: fixed; }
+.adv-table td { overflow-wrap: anywhere; vertical-align: top; }
+.adv-table th:last-child, .adv-table td:last-child { width: 15rem; }
+.adv-table mark { padding: 0 1px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; }
+.adv-table tr.adv-number td:last-child { color: var(--warn-fg); font-weight: 600; }
+.adv-table tr.adv-left td:last-child, .adv-table tr.adv-right td:last-child { color: var(--crit-fg); font-weight: 600; }
+.adv-table tr.adv-same td:last-child { color: var(--muted); }
+.pill.adv-number { background: var(--warn-bg); color: var(--warn-fg); }
+.adv-list, .adv-candidates { list-style: none; margin: 0; padding: 0; column-width: 26rem; column-gap: 24px; }
+.adv-list li, .adv-candidates li { padding: 4px 0; border-bottom: 1px solid var(--border); break-inside: avoid; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .adv-user { grid-template-columns: 1fr; } }
+.adv-table .tag, .adv-list .tag { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: var(--arch-bg); color: var(--arch-fg); font: 0.75rem/1.4 system-ui, "Segoe UI", sans-serif; white-space: nowrap; }
+.adv-suggest-field { position: relative; }
+.adv-suggest { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 18rem; overflow-y: auto; background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--radius-sm); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); font-weight: 400; }
+.adv-suggest li { padding: 6px 10px; overflow-wrap: anywhere; }
+.adv-suggest [role="option"] { cursor: pointer; }
+.adv-suggest [role="option"]:hover, .adv-suggest [role="option"][aria-selected="true"] { background: var(--accent-soft); }
+.adv-suggest-note { color: var(--muted); }
+/* Seit 3.22.0: Reiter Benutzer/Gruppen, Kopf mit CSV-Export. */
+.adv-tabs { margin: 4px 0 14px; }
+.adv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.adv-head h2 { margin: 0; }
+.adv-head + * { margin-top: 12px; }

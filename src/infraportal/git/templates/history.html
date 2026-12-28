@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% block title %}Verlauf · {{ parts[-1] if parts else repo.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "history") }}
+  {{ gx.bar(repo, parts, branch, "history") }}
+  {% if commits %}
+  <form method="get" action="{{ repo_href(repo, "compare") }}">
+    <p class="muted small git-compare-hint">Zum Vergleichen links einen älteren (Alt) und einen neueren Stand (Neu) wählen.</p>
+    {# Je Tag eine Liste; der Tag gilt in der Zeitzone der Anzeige. #}
+    {% set ns = namespace(day="") %}
+    {% for commit in commits %}
+    {% set label = commit.at|day %}
+    {% if label != ns.day %}
+    {% if ns.day %}</ol>{% endif %}
+    <h2 class="git-day">{{ label }}</h2>
+    <ol class="git-commits">
+    {% set ns.day = label %}
+    {% endif %}
+    {% set push = brought.get(commit.id) %}
+      <li>
+        <span class="git-pick">
+          <input type="radio" name="a" value="{{ commit.id }}" aria-label="Stand {{ commit.short }} als älteren wählen" title="Alt"{% if loop.index == 2 or (loop.length == 1) %} checked{% endif %}>
+          <input type="radio" name="b" value="{{ commit.id }}" aria-label="Stand {{ commit.short }} als neueren wählen" title="Neu"{% if loop.first %} checked{% endif %}>
+        </span>
+        <span class="git-commit-text">
+          <a href="{{ repo_href(repo, "commit/" ~ commit.id) }}">{{ commit.summary or "Stand ohne Kommentar" }}</a>
+          <span class="muted small">{{ commit.author|person }} · {{ gx.when(commit.at) }} · {% if push %}{{ "im Portal" if push.via == "portal" else "per git" }} von {{ push.username|person }}{% else %}per git{% endif %}</span>
+        </span>
+        <span class="git-commit-end">
+          {% if parts %}<a class="button" href="{{ repo_href(repo, "blob", parts, commit.id) }}">Datei ansehen</a>{% endif %}
+          <a class="button" href="{{ repo_href(repo, at=commit.id) }}">Dateien</a>
+          {{ gx.stand(commit, repo) }}
+        </span>
+      </li>
+    {% if loop.last %}</ol>{% endif %}
+    {% endfor %}
+    <p class="actions"><button type="submit" class="button">Gewählte Stände vergleichen</button></p>
+  </form>
+  {% if page > 1 or more %}
+  <nav class="pager" aria-label="Seiten des Verlaufs">
+    {% set q = (("&path=" ~ (parts|join("/")|urlencode)) if parts else "") ~ (("&at=" ~ (branch|urlencode)) if branch else "") %}
+    {% if page > 1 %}<a class="button" href="{{ repo_href(repo, "history") }}?page={{ page - 1 }}{{ q }}">← Neuere</a>{% endif %}
+    <span class="muted small">Seite {{ page }}</span>
+    {% if more %}<a class="button" href="{{ repo_href(repo, "history") }}?page={{ page + 1 }}{{ q }}">Ältere →</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="empty">{% if parts %}Zu diesem Pfad gibt es auf {{ branch or "main" }} keinen Stand.{% else %}Das Repository ist noch leer.{% endif %}</p>
+  {% endif %}
+</section>
+{% if overwritten and not parts %}
+<section class="card">
+  <h2>Überschriebener Verlauf und gelöschte Branches</h2>
+  <p class="muted small">Per git lässt sich Verlauf überschreiben (push --force) und ein Branch löschen. Was dabei wegfiel, steht nur noch hier.</p>
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="visually-hidden">Überschriebener Verlauf und gelöschte Branches</caption>
+      <thead><tr><th scope="col">Zeit</th><th scope="col">Wer</th><th scope="col">Branch</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead>
+      <tbody>
+        {% for push in overwritten %}
+        <tr>
+          <th scope="row">{{ push.at|localdt }}</th>
+          <td>{{ push.username|person }}</td>
+          <td class="mono">{{ push.branch }}</td>
+          <td class="mono">{{ push.old[:8] }}</td>
+          <td>{% if push.new %}<span class="mono">{{ push.new[:8] }}</span> <span class="pill git-del">überschrieben</span>{% else %}<span class="pill git-del">gelöscht</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

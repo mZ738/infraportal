@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Listen{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Listen</h1>
+  <p>Die Checklisten dieser Anwendung: Name und Reihenfolge in der Auswahl. Eine Checkliste lässt sich nur löschen, solange sie keine Punkte hat. Mit ihr verschwindet die Zuordnung ihrer Systeme; die stehen danach in allen Checklisten.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if can_write %}
+  <form method="post" action="{{ prefix }}/lists" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% endif %}
+    {% if rows %}
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Checklisten</caption>
+      <thead><tr><th>Name</th><th class="num">Reihenfolge</th><th class="num">Punkte</th>{% if can_write %}<th>Löschen</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td data-label="Name">
+            {%- if can_write %}
+            <input type="hidden" name="key" value="{{ row.key }}">
+            <label for="name-{{ loop.index }}" class="visually-hidden">Name der Checkliste {{ loop.index }}</label>
+            <input type="text" id="name-{{ loop.index }}" name="name" value="{{ row.name }}" maxlength="{{ max_name }}" required>
+            {%- else %}<strong>{{ row.name }}</strong>{% endif -%}
+          </td>
+          <td data-label="Reihenfolge" class="num">
+            {%- if can_write %}
+            <label for="position-{{ loop.index }}" class="visually-hidden">Reihenfolge von {{ row.name }}</label>
+            <input id="position-{{ loop.index }}" name="position" type="number" min="1" max="{{ max_position }}" value="{{ row.position }}" required>
+            {%- else %}{{ row.position }}{% endif -%}
+          </td>
+          <td data-label="Punkte" class="num">{% if row.count %}<a href="{{ list_url(row.key) }}">{{ row.count }}</a>{% else %}—{% endif %}</td>
+          {% if can_write %}
+          <td data-label="Löschen">
+            {%- if row.count %}<span class="muted small">hat Punkte</span>
+            {%- else %}<input type="checkbox" name="remove" value="{{ row.key }}" id="remove-{{ loop.index }}" aria-label="{{ row.name }} löschen"{% if row.remove %} checked{% endif %}>{% endif -%}
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Es gibt noch keine Checkliste.</p>
+    {% endif %}
+  {% if can_write %}
+    <label for="field-new">Neue Checkliste<span class="hint">leer lassen, wenn keine dazukommen soll; sie steht am Ende</span></label>
+    <input type="text" id="field-new" name="new" value="{{ new }}" maxlength="{{ max_name }}">
+    <div class="actions"><button type="submit" class="button primary">Speichern</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

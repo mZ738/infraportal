@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% from "_form.html" import bar_text %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% block title %}Pflegeliste{% endblock %}
+{% macro doc_rows(items, show_until=false) -%}
+{% for item in items %}
+<tr>
+  <th scope="row"><a href="{{ doc_href(item.path) }}">{{ item.title }}</a></th>
+  <td data-label="{{ TERM.one }}">{{ item.team }}</td>
+  <td data-label="Ordner">{{ item.parts[1:-1]|join(" / ") or "—" }}</td>
+  <td data-label="Zuständig">{{ item.owner_name or "—" }}</td>
+  {% if show_until %}<td data-label="Geprüft bis">{{ item.review_until|day }}</td>{% endif %}
+</tr>
+{% endfor %}
+{%- endmacro %}
+{% block content %}
+<p><a href="{{ prefix }}/">← Zur Übersicht</a></p>
+<div class="page-head"><h1>Pflegeliste</h1></div>
+<p class="muted page-lead">Was zuzuordnen, zu prüfen oder zu reparieren ist. Archivierte Dokumente zählen nicht.</p>
+<nav class="care-teams" aria-label="{{ TERM.one }}">
+  <a href="{{ prefix }}/care"{% if not team %} aria-current="page"{% endif %}>Alle</a>
+  {% for name in teams %}<a href="{{ prefix }}/care?team={{ name|urlencode }}"{% if name == team %} aria-current="page"{% endif %}>{{ name }}</a>
+  {% endfor %}
+</nav>
+{#- Aufbau: Kopf und Wahl des Sachgebiets bleiben oben, die
+    Listen sind Reiter mit Zähler (tabs.js; ohne Skript stehen sie untereinander). Die
+    bisherigen Sprungmarken liegen in ihrem Reiter und öffnen ihn (#ueberfaellig, #bald,
+    #fehlend, #verweise). Vorn steht der erste Reiter mit Einträgen, nach dem Zuordnen der
+    Reiter des Formulars. Kein Dokument steht aus demselben Grund in zwei Reitern. -#}
+{%- set stale = (exports.items|selectattr(2)|list|length + (1 if exports.problem else 0)) if exports else 0 %}
+{%- set tabs = [("zuzuordnen", "Zuordnen"), ("pruefung", "Prüfung"), ("antraege", "Anträge"), ("meldungen", "Fehler"), ("dateien", "Dateien und Verweise")] %}
+{%- set counts = {"zuzuordnen": unassigned|length, "pruefung": overdue|length + soon|length, "antraege": changes|length, "meldungen": reports|length, "dateien": missing|length + broken|length, "maschinenlesbar": machine|length} %}
+{%- if exports %}{% set _ = tabs.append(("export", "Notfall-Export")) %}{% set _ = counts.update({"export": stale}) %}{% endif %}
+{%- set _ = tabs.append(("maschinenlesbar", "Maschinenlesbar")) %}
+{%- set front = namespace(key="zuzuordnen" if request.query_params.get("msg") in ("assigned", "review-bad") else "") %}
+{%- for key in tabs|map(attribute=0) %}{% if not front.key and counts[key] %}{% set front.key = key %}{% endif %}{% endfor %}
+{{ tab_nav(tabs, "Bereiche der Pflegeliste", active=front.key, counts=counts) }}
+
+{% call tab_panel("zuzuordnen") %}
+<section class="card" aria-labelledby="care-unassigned">
+  <h2 id="care-unassigned">Noch zuzuordnen <span class="muted">({{ unassigned|length }})</span></h2>
+  <p class="muted small">Dokumente ohne zuständige Person oder ohne „geprüft bis“. Für sie entsteht keine Aufgabe.</p>
+  {% if unassigned and team and can_write %}
+  <form method="post" action="{{ prefix }}/assign" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="team" value="{{ team }}">
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Noch zuzuordnende Dokumente in {{ team }}, mit Auswahl</caption>
+        <thead><tr><th scope="col">Wählen</th><th scope="col">Dokument</th><th scope="col">Ordner</th><th scope="col">Zuständig</th><th scope="col">Geprüft bis</th></tr></thead>
+        <tbody>
+          {% for item in unassigned[:500] %}
+          <tr>
+            <td data-label="Wählen"><input type="checkbox" name="doc" value="{{ item.id }}" id="pick-{{ item.id }}" aria-label="{{ item.title }} wählen"></td>
+            <th scope="row"><a href="{{ doc_href(item.path) }}">{{ item.title }}</a></th>
+            <td data-label="Ordner">{{ item.parts[1:-1]|join(" / ") or "—" }}</td>
+            <td data-label="Zuständig">{{ item.owner_name or "—" }}</td>
+            <td data-label="Geprüft bis">{{ item.review_until|day or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <span class="hint">Das ordnet nur zu. Ob der Inhalt stimmt, bestätigt die zuständige Person am Dokument.</span>
+    {#- Auswahl und Knopf bleiben als Leiste am unteren Fensterrand sichtbar (.form-bar). Bis
+        720 px ist sie einzeilig (.bar-line): Die Beschriftungen bleiben für Screenreader, der
+        Knopf zeigt den kurzen Text. -#}
+    <div class="care-assign form-bar bar-line">
+      <label for="field-owner"><span class="bar-label">Zuständige Person</span>
+        <select id="field-owner" name="owner" required>
+          <option value="">Person wählen</option>
+          {% for person in people %}<option value="{{ person.id }}">{{ person.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label for="field-until" class="care-until"><span class="bar-label">Geprüft bis</span>
+        <input type="date" id="field-until" name="until" value="{{ proposal.isoformat() }}" min="{{ today.isoformat() }}" required>
+      </label>
+      <button type="submit" class="button primary">{{ bar_text("Gewählte zuordnen", "Zuordnen") }}</button>
+    </div>
+  </form>
+  {% elif unassigned %}
+  {% if can_write %}<p class="muted small">Für das Zuordnen mehrerer Dokumente oben ein {{ TERM.one }} wählen.</p>{% endif %}
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="visually-hidden">Noch zuzuordnende Dokumente</caption>
+      <thead><tr><th scope="col">Dokument</th><th scope="col">{{ TERM.one }}</th><th scope="col">Ordner</th><th scope="col">Zuständig</th></tr></thead>
+      <tbody>{{ doc_rows(unassigned[:500]) }}</tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Alles zugeordnet.</p>
+  {% endif %}
+</section>
+{% endcall %}
+
+{% call tab_panel("pruefung") %}
+<section class="card">
+  <div id="ueberfaellig">
+    <h2 id="care-overdue">Prüfung überfällig <span class="muted">({{ overdue|length }})</span></h2>
+    {% if overdue %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Dokumente mit überfälliger Prüfung</caption>
+        <thead><tr><th scope="col">Dokument</th><th scope="col">{{ TERM.one }}</th><th scope="col">Ordner</th><th scope="col">Zuständig</th><th scope="col">Geprüft bis</th></tr></thead>
+        <tbody>{{ doc_rows(overdue, true) }}</tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">Keine Prüfung ist überfällig.</p>
+    {% endif %}
+  </div>
+  <div id="bald" class="care-part">
+    <h2 id="care-soon">Prüfung in den nächsten 30 Tagen <span class="muted">({{ soon|length }})</span></h2>
+    {% if soon %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Dokumente, deren Prüfung in den nächsten 30 Tagen fällig ist</caption>
+        <thead><tr><th scope="col">Dokument</th><th scope="col">{{ TERM.one }}</th><th scope="col">Ordner</th><th scope="col">Zuständig</th><th scope="col">Geprüft bis</th></tr></thead>
+        <tbody>{{ doc_rows(soon, true) }}</tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">In den nächsten 30 Tagen wird nichts fällig.</p>
+    {% endif %}
+  </div>
+</section>
+{% endcall %}
+
+{% call tab_panel("antraege") %}
+<section class="card" aria-labelledby="care-changes">
+  <h2 id="care-changes">Offene Änderungsanträge <span class="muted">({{ changes|length }})</span></h2>
+  {% if changes %}
+  <ul class="plain">
+    {% for item in changes %}<li><a href="{{ prefix }}/change/{{ item.id }}">{{ item.doc_title }}</a> <span class="muted small">von {{ item.author|person }} · {{ item.created_at|localdt }} · {{ item.team }}{% if item.comment %} · {{ item.comment }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Kein Antrag ist offen.</p>
+  {% endif %}
+</section>
+{% endcall %}
+
+{% call tab_panel("meldungen") %}
+<section class="card" aria-labelledby="care-reports">
+  <h2 id="care-reports">Gemeldete Fehler <span class="muted">({{ reports|length }})</span></h2>
+  {% if reports %}
+  <ul class="plain">
+    {% for item in reports %}<li><a href="{{ doc_href(item.doc_path) }}">{{ item.doc_title }}</a>: {{ item.text }} <span class="muted small">{{ item.author|person }} · {{ item.created_at|localdt }} · {{ item.team }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Keine offene Meldung.</p>
+  {% endif %}
+</section>
+{% endcall %}
+
+{% call tab_panel("dateien") %}
+<section class="card">
+  <div id="fehlend">
+    <h2 id="care-missing">Datei fehlt <span class="muted">({{ missing|length }})</span></h2>
+    <p class="muted small">Die Datei ist an ihrem Pfad nicht mehr da und wurde nirgends mit demselben Inhalt gefunden: gelöscht, oder zugleich verschoben und geändert. Die Nummer bleibt vergeben; liegt die Datei wieder am alten Pfad, lebt sie weiter.</p>
+    {% if missing %}
+    <ul class="plain">
+      {% for item in missing %}<li><span class="mono">{{ item.token }}</span> {{ item.title }} <span class="muted small">{{ item.path }} · fehlt seit {{ item.missing_since|localdt }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Keine Datei fehlt.</p>
+    {% endif %}
+  </div>
+  <div id="verweise" class="care-part">
+    <h2 id="care-broken">Verweise ins Leere <span class="muted">({{ broken|length }})</span></h2>
+    <p class="muted small">Dokumente, die mit <span class="mono">#docs/…</span> auf ein Dokument verweisen, das es nicht mehr gibt oder das du nicht sehen darfst.</p>
+    {% if broken %}
+    <ul class="plain">
+      {% for item, number in broken %}<li><a href="{{ doc_href(item.path) }}">{{ item.title }}</a> <span class="muted small">verweist auf <span class="mono">#docs/{{ number }}</span> · {{ item.team }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Kein Verweis geht ins Leere.</p>
+    {% endif %}
+  </div>
+</section>
+{% endcall %}
+
+{% if exports %}
+{% call tab_panel("export") %}
+<section class="card" aria-labelledby="care-export">
+  <h2 id="care-export">Täglicher Notfall-Export</h2>
+  <p class="muted small">Ziel: <span class="mono">{{ exports.directory }}</span>. Je {{ TERM.one }} ein ZIP, einmal am Tag neu.</p>
+  {% if exports.problem %}<p class="flash error" role="alert">{{ exports.problem }} Der Export läuft nicht.</p>{% endif %}
+  <ul class="plain">
+    {% for name, at, stale in exports.items %}<li>{{ name }}: {% if at %}zuletzt {{ at }}{% if stale %} <strong>(älter als zwei Tage)</strong>{% endif %}{% else %}<strong>noch kein Export</strong>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endcall %}
+{% endif %}
+
+{% call tab_panel("maschinenlesbar") %}
+<section class="card" aria-labelledby="care-machine">
+  <h2 id="care-machine">Für Maschinen schlecht lesbar <span class="muted">({{ machine|length }})</span></h2>
+  <p class="muted small">Feste Regeln prüfen Text, Gliederung, Bilder und Titel. Was „nicht lesbar“ ist, findet auch die Suche nur über Name und Schlagwort.{% if machine_pending %} {{ machine_pending }} {{ "Dokument ist" if machine_pending == 1 else "Dokumente sind" }} noch nicht geprüft; das holt der stündliche Lauf nach.{% endif %}</p>
+  {% if machine %}
+  <div class="table-wrap">
+    <table class="data care-machine">
+      <caption class="visually-hidden">Dokumente, die für Maschinen schlecht lesbar sind, mit Stufe und Gründen</caption>
+      <thead><tr><th scope="col">Dokument</th><th scope="col">{{ TERM.one }}</th><th scope="col">Stufe</th><th scope="col">Was zu tun ist</th></tr></thead>
+      <tbody>
+        {% for item, rating in machine[:500] %}
+        <tr>
+          <th scope="row"><a href="{{ doc_href(item.path) }}">{{ item.title }}</a></th>
+          <td data-label="{{ TERM.one }}">{{ item.team }}</td>
+          <td data-label="Stufe">{{ dx.machine_pill(rating) }}</td>
+          <td data-label="Was zu tun ist">
+            <ul class="doc-machine-reasons">
+              {% for reason in rating.reasons %}<li>{{ reason }}</li>
+              {% endfor %}
+            </ul>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Kein geprüftes Dokument fällt auf.</p>
+  {% endif %}
+</section>
+{% endcall %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

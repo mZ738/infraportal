@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_icons.html" import app_icon %}
+{% from "_head.html" import head, spark_line, trend_line, notes with context %}
+{% block title %}{{ period.name }} {{ period.title }}{% endblock %}
+{% block content %}
+{{ head(period.name, "Zeigt, was das Portal gespeichert hat, und nur Anwendungen, die Sie öffnen dürfen. Personen kommen nicht vor.") }}
+
+{% if report.highlights %}
+<h2 class="report-heading">Das Wichtigste</h2>
+<div class="report-highlights">
+{% for item in report.highlights %}
+<section class="card report-highlight tone-{{ item.app }}">
+  {#- Sechs Zeilen je Kachel, auch wenn eine leer ist: So stehen Zahl, Linie und Verweis in
+      allen Kacheln einer Reihe auf gleicher Höhe (Raster in style.css). -#}
+  <h3><span class="report-icon">{{ app_icon(item.app) }}</span><span>{{ item.title }}<span class="muted">{{ item.sub }}</span></span></h3>
+  <p class="report-big">{{ item.value }}{% if item.trend and item.trend.kind %} <span class="trend {{ item.trend.kind }}"><span aria-hidden="true">{{ item.trend.arrow }}</span> {{ item.trend.title }}</span>{% endif %}</p>
+  <p class="report-trend">{{ item.sentence }}</p>
+  <div>{% if item.series %}{{ spark_line(item.series) }}{% endif %}</div>
+  <div>
+    {% if item.note %}<p class="muted small report-note">{{ item.note }}</p>{% endif %}
+    {% if item.figures %}
+    <dl class="report-figures">
+      {% for figure in item.figures %}
+      <div><dt>{{ figure.label }}{% if figure.note %} <span class="muted">{{ figure.note }}</span>{% endif %}</dt><dd class="report-value">{{ figure.value }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </div>
+  <p class="report-more"><a href="{{ item.href }}">{{ item.link }}</a>{% if item.more %} · <a href="{{ item.more[1] }}">{{ item.more[0] }}</a>{% endif %}</p>
+</section>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if report.sections %}
+<h2 class="report-heading">{{ "Weitere Anwendungen" if report.highlights else "Zahlen je Anwendung" }}</h2>
+<div class="report-grid">
+{% for section in report.sections %}
+<section class="card report-section tone-{{ section.app }}">
+  <h3><span class="report-icon">{{ app_icon(section.app) }}</span><a href="{{ section.href }}">{{ section.title }}</a></h3>
+  {% if section.figures %}
+  <dl class="report-figures">
+    {% for figure in section.figures %}
+    <div><dt>{{ figure.label }}{% if figure.note %} <span class="muted">{{ figure.note }}</span>{% endif %}</dt><dd class="report-value">{{ figure.value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% if section.note %}<p class="muted small report-note">{{ section.note }}</p>{% endif %}
+  {% if section.more %}<p class="report-more"><a href="{{ section.more[1] }}">{{ section.more[0] }}</a></p>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% elif not report.highlights %}
+<section class="card"><p class="empty">Keine Anwendung mit Kennzahlen, die Sie öffnen dürfen.</p></section>
+{% endif %}
+{{ notes() }}
+{% endblock %}

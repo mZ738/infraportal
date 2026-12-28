@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{% if error %}Fehler: {% endif %}Anwendungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+  <h2>Anwendungen</h2>
+  <p class="muted small">Alle Anwendungen sind installiert. Hier wird festgelegt, welche laufen, wie sie heißen, in welcher Reihenfolge sie stehen und zu welcher Gruppe sie gehören. Die Gruppen entstehen aus den Namen: Anwendungen mit demselben Gruppennamen stehen auf der Startseite, in der Leiste oben und hier in der Verwaltung zusammen; ein neuer Name ergibt eine neue Gruppe. Die Gruppen folgen der Reihenfolge ihrer ersten Anwendung. Eine ausgeschaltete Anwendung ist nicht erreichbar, ihre Daten bleiben erhalten. Eine neue Anwendung aus einem Update ist eingeschaltet und steht am Ende. Jede Änderung gilt sofort.</p>
+  <p class="muted small">Die Pfeile speichern sofort, mit Häkchen und Gruppen wie gerade gesetzt. Ein leeres Feld nimmt die Vorgabe (grau im Feld). Titel und Beschreibung gelten für die Kachel der Startseite; der Titel steht auch in der Leiste oben und hier in der Verwaltung.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/admin/apps">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <table class="data apps-table"><caption class="visually-hidden">Anwendungen</caption>
+      <thead><tr><th class="num">Nr.</th><th>Titel und Beschreibung</th><th>Gruppe</th><th>Eingeschaltet</th><th>Reihenfolge</th></tr></thead>
+      <tbody>
+      {#- Schmal (unter 720 px) ist jede Anwendung eine Zeile aus Name und Schalter; das
+          <details> in der ersten Zelle klappt Titel, Beschreibung, Gruppe und Reihenfolge auf
+          (CSS: tr:has(.app-more[open])). Offen nach einem Fehler und nach einem Pfeil für die
+          verschobene Anwendung (?open=). Breit ist es ausgeblendet. -#}
+      {% set open_app = request.query_params.get("open", "") %}
+      {% for item in app_rows %}
+        <tr id="app-{{ item.id }}">
+          <td data-label="Nr." class="num"><span class="app-nr">{{ loop.index }}</span><details class="app-more"{% if error or open_app == item.id %} open{% endif %}><summary>{{ item.title }}<span class="visually-hidden">: Titel, Beschreibung, Gruppe und Reihenfolge</span></summary></details></td>
+          <td data-label="Anwendung" class="app-texts"><div class="app-text-grid">
+            <input type="text" name="title:{{ item.id }}" value="{{ item.own_title }}" maxlength="{{ max_title }}" placeholder="{{ item.title_default }}" aria-label="Titel von {{ item.title_default }}">
+            <input type="text" name="description:{{ item.id }}" value="{{ item.own_description }}" maxlength="{{ max_description }}" placeholder="{{ item.description_default }}" aria-label="Beschreibung von {{ item.title_default }}" class="small">
+            <span class="muted small mono">/{{ item.id }}/</span>
+          </div></td>
+          <td data-label="Gruppe" class="app-group"><input type="text" name="group:{{ item.id }}" value="{{ item.group }}" maxlength="{{ max_group }}" list="gruppen" aria-label="Gruppe von {{ item.title }}" placeholder="{{ item.group_default }}"></td>
+          <td data-label="Eingeschaltet" class="app-on"><label class="checkbox"><input type="checkbox" name="enabled" value="{{ item.id }}"{% if item.enabled %} checked{% endif %}> an<span class="visually-hidden">: {{ item.title }}</span></label></td>
+          <td data-label="Reihenfolge" class="nowrap app-order">
+            <button type="submit" class="button move" name="move" value="up:{{ item.id }}"{% if loop.first %} disabled{% endif %}>↑<span class="visually-hidden"> {{ item.title }} nach oben</span></button>
+            <button type="submit" class="button move" name="move" value="down:{{ item.id }}"{% if loop.last %} disabled{% endif %}>↓<span class="visually-hidden"> {{ item.title }} nach unten</span></button>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <datalist id="gruppen">{% for name in group_names %}<option value="{{ name }}">{% endfor %}</datalist>
+    {#- Speichern-Leiste: bleibt am unteren Fensterrand sichtbar. -#}
+    <div class="actions form-bar"><button type="submit" class="button primary">Speichern</button></div>
+  </form>
+</section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{#- Auswahl der Darstellung (seit 4.10.0 gemeinsam für „Konto“ und den Einrichtungs-Dialog):
+    Design, Stil der Startseite, Hintergrundbild, Akzentfarbe, Bewegung. Braucht user und
+    die Werte aus account.design_context. -#}
+{% set theme_hints = {"": "hell oder dunkel, wie Windows oder der Browser", "light": "weiße Karten auf hellem Grund", "grey": "mittleres Grau, helle Schrift", "dark": "dunkler Grund, helle Schrift"} %}
+{% set style_hints = {"A": "Karten mit Symbol, Name und Beschreibung; heben sich unter dem Zeiger leicht an.", "B": "Wie Karten; ein Schein im Farbton der Anwendung folgt dem Zeiger.", "D": "Kleine Symbole in Reihen je Gruppe; die Beschreibung erscheint bei Zeiger oder Fokus.", "0": "Schlichte Karten ohne Schatten, der Name in der Akzentfarbe; nichts bewegt sich."} %}
+{% set background_hints = {"": "Vorgabe; je Design das Bild, das die Verwaltung festgelegt hat", "bundled": "zarte Wellen, zu jedem Design passend", "none": "einfarbiger Grund"} %}
+{% set motion_hints = {"": "an, außer Windows oder der Browser verlangen weniger Bewegung", "off": "nichts blendet ein, nichts hebt sich"} %}
+    <fieldset class="pick">
+      <legend>Design<span class="hint">Farben des Portals für dieses Konto</span></legend>
+      <div class="pick-row">
+        {% for key, label in themes.items() %}
+        <label class="opt"><input type="radio" name="theme" value="{{ key }}"{% if user.theme == key %} checked{% endif %}>
+          {% if key %}<span class="thumb theme th-{{ key }}" aria-hidden="true"><span class="m"><span class="ln"></span><span class="ln s"></span><span class="bx"></span></span></span>
+          {% else %}<span class="thumb split" aria-hidden="true">{% for half in ("light", "dark") %}<span class="half th-{{ half }}"><span class="m"><span class="ln"></span><span class="ln s"></span><span class="bx"></span></span></span>{% endfor %}</span>
+          {% endif %}<span class="opt-name">{{ label.split(" (")[0] }}</span><span class="opt-sub">{{ theme_hints[key] }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="pick">
+      <legend>Stil der Startseite<span class="hint">wie die Kacheln der Anwendungen aussehen</span></legend>
+      <div class="pick-row wide">
+        {% for key, label in home_styles.items() %}
+        <label class="opt"><input type="radio" name="home_style" value="{{ key }}"{% if user.home_style == key %} checked{% endif %}>
+          <span class="thumb mini-{{ key }}" aria-hidden="true"><span class="m">
+            {%- if key == "D" %}{% for row in range(3) %}<span class="lab"></span>{% for tone in range(1, 7) %}<span class="t c{{ tone }}"></span>{% endfor %}{% endfor %}
+            {%- else %}{% for tone in (1, 2, 3, 4, 5, 6, 1, 3, 5) %}<span class="t c{{ tone }}{% if key == "B" and loop.index == 5 %} glow{% endif %}"></span>{% endfor %}
+            {%- endif %}</span></span>
+          <span class="opt-name">{{ label }}</span><span class="opt-sub">{{ style_hints[key] }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="pick">
+      <legend>Hintergrundbild<span class="hint">gilt im jeweils aktiven Design</span></legend>
+      <div class="pick-row wide">
+        {% for key, label in background_choices.items() %}
+        <label class="opt"><input type="radio" name="background" value="{{ key }}"{% if user.background == key %} checked{% endif %}>
+          <span class="thumb bgt{% if key == "bundled" %} bundled{% endif %}"{% if not key and background_keys %} data-thumb-bg="{{ background_keys }}"{% endif %} aria-hidden="true"><span class="m">{% for tone in range(1, 7) %}<span class="t c{{ tone }}"></span>{% endfor %}</span></span>
+          <span class="opt-name">{{ label }}</span><span class="opt-sub">{{ background_hints[key] }}</span></label>
+        {% endfor %}
+      </div>
+      <p class="hint">{% if background_themes %}Ein Bild hat die Verwaltung festgelegt für: {{ background_themes | join(", ") }}.{% else %}Die Verwaltung hat noch kein Bild festgelegt.{% endif %}</p>
+    </fieldset>
+    <fieldset class="pick">
+      <legend>Akzentfarbe<span class="hint">Links, Hauptknopf, aktiver Reiter, Fokusrahmen; links der Ton für helle, rechts für dunkle Designs</span></legend>
+      <div class="pick-row swatches">
+        {% for key, label in accents.items() %}
+        <label class="opt"><input type="radio" name="accent" value="{{ key }}"{% if user.accent == key %} checked{% endif %}>
+          <span class="swatch" data-accent="{{ key or "blue" }}" aria-hidden="true"></span>
+          <span class="opt-name">{{ label }}</span>{% if not key %}<span class="opt-sub">Vorgabe</span>{% endif %}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="pick">
+      <legend>Bewegung<span class="hint">Einblenden und Anheben der Kacheln auf der Startseite</span></legend>
+      <div class="pick-row wide">
+        {% for key, label in motions.items() %}
+        <label class="opt"><input type="radio" name="motion" value="{{ key }}"{% if user.motion == key %} checked{% endif %}>
+          <span class="opt-name">{{ label }}</span><span class="opt-sub">{{ motion_hints[key] }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>

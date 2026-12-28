@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Patch installieren: {{ kb }}{% endblock %}
+{% block content %}
+{% if systems_link %}<p><a href="{{ systems_prefix }}/patch-search?q={{ kb|urlencode }}">← Zur Patch-Suche</a></p>{% endif %}
+<section class="card narrow">
+  <h1><span class="mono">{{ kb }}</span> installieren</h1>
+  {% if patch_title %}<p class="muted">{{ patch_title }}</p>{% endif %}
+  {% if not total %}
+  <p class="empty">Dieses Update ist keinem Windows-Server bereitgestellt, der es noch offen hat. Das Portal installiert nur über den Client des Configuration Manager (SCCM), und der nimmt nur Updates an, die dem Server zugewiesen sind. Stand: die letzte volle Abfrage je Server.</p>
+  {% else %}
+  {% if product_choices or environment_choices %}
+  <form method="get" action="{{ prefix }}/patches/{{ article }}/install" class="toolbar" aria-label="Server eingrenzen">
+    {% if product_choices %}
+    <label for="filter-product">Produkt</label>
+    <select id="filter-product" name="product">
+      <option value="">alle</option>
+      {% for name in product_choices %}<option value="{{ name }}"{% if name == product %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% if environment_choices %}
+    <label for="filter-environment">Umgebung</label>
+    <select id="filter-environment" name="environment">
+      <option value="">alle</option>
+      {% for name in environment_choices %}<option value="{{ name }}"{% if name == environment %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="button">Eingrenzen</button>
+    {% if product or environment %}<a class="button" href="{{ prefix }}/patches/{{ article }}/install">Alle zeigen</a>{% endif %}
+  </form>
+  <p class="muted small" role="status">{% if product or environment %}{{ systems|length }} von {{ total }} Servern{% if product %}, Produkt „{{ product }}“{% endif %}{% if environment %}, Umgebung „{{ environment }}“{% endif %}. Eingrenzen wählt neu vor: alle gezeigten Server, auf denen noch zu installieren ist.{% else %}{{ total }} Server. Produkt und Umgebung stehen am Server unter „Server / Systeme“.{% endif %}</p>
+  {% endif %}
+  {{ error_summary(error, titles=titles) }}
+  {% if not systems %}<p class="empty">Kein Server mit diesem Produkt und dieser Umgebung hat das Update offen.</p>{% endif %}
+  <form method="post" action="{{ prefix }}/patches/{{ article }}/install{% if product or environment %}?product={{ product|urlencode }}&amp;environment={{ environment|urlencode }}{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset id="field-system" class="choices"{{ invalid(error, "system") }}>
+      <legend>Server <span class="muted">– denen das Update bereitgestellt ist; höchstens {{ max_servers }} je Start</span></legend>
+      {{ field_error(error, "system") }}
+      <div class="choice-search" data-choice-search hidden>
+        <label for="system-search">Server suchen</label>
+        <input type="search" id="system-search" autocomplete="off" spellcheck="false" aria-describedby="system-search-status">
+        <p id="system-search-status" class="muted small" role="status" data-choice-status></p>
+      </div>
+      {% for system in systems %}
+      {% set sw = server_windows.get(system.id) %}
+      <label class="choice"><input type="checkbox" name="system" value="{{ system.id }}"{% if system.id|string in chosen %} checked{% endif %}> {{ system.name }} <span class="muted small">{% if server_products.get(system.id) %}{{ server_products[system.id] }} · {% endif %}{{ states[system.id] }}{% if system.id in restart_pending %}, schon installiert{% endif %}{% if windows_configured and sw %} · {{ sw.environment or 'ohne Umgebung' }}: {% if sw.window.always %}jederzeit{% elif sw.open_now %}Fenster offen{% else %}Fenster ab {{ sw.next_start|localdt }}{% endif %}{% endif %}</span></label>
+      {% endfor %}
+      <p class="muted small">Server, auf denen der Patch fehlt, aber nicht bereitgestellt ist, stehen hier nicht: Dort muss das Update erst im Configuration Manager zugewiesen werden.</p>
+    </fieldset>
+    <fieldset id="field-when" class="choices"{{ invalid(error, "when") }}>
+      <legend>Zeitpunkt</legend>
+      {{ field_error(error, "when") }}
+      <label class="choice"><input type="radio" name="when" value="window"{% if when == 'window' %} checked{% endif %}> Im nächsten Fenster <span class="muted small">je Server; ist das Fenster offen, sofort</span></label>
+      <label class="choice"><input type="radio" name="when" value="at"{% if when == 'at' %} checked{% endif %}> Zum Zeitpunkt <span class="muted small">muss im Fenster aller gewählten Server liegen</span></label>
+      <label for="field-at" class="visually-hidden">Datum und Uhrzeit</label>
+      <input type="datetime-local" id="field-at" name="at" value="{{ at }}">
+      {% if may_now %}<label class="choice"><input type="radio" name="when" value="now"{% if when == 'now' %} checked{% endif %}> Sofort, auch außerhalb des Fensters <span class="muted small">nur Admins; steht im Änderungsprotokoll</span></label>{% endif %}
+      <p class="muted small">Höchstens {{ max_hours }} Stunden im Voraus. Bis zum Start liegt das Passwort nur im Speicher des Portals; ein Neustart des Portals verwirft wartende Aufträge, sie müssen dann neu gestartet werden. Fenster je Umgebung unter Verwaltung → Software.</p>
+    </fieldset>
+    {% if may_now %}
+    <fieldset id="field-restart" class="choices"{{ invalid(error, "restart") }}>
+      <legend>Neustart</legend>
+      {{ field_error(error, "restart") }}
+      <label class="choice"><input type="checkbox" name="restart" value="1"{% if restart %} checked{% endif %}> Server danach neu starten, wenn der Client es verlangt <span class="muted small">nur Admins; nur, solange das Fenster des Servers offen ist; {{ restart_delay }} Sekunden nach dem Ende der Installation</span></label>
+      <p class="muted small">Ohne Haken startet das Portal keinen Server neu: Der Server steht danach als „Neustart ausstehend“ im Patch-Stand, und der Client startet nach seiner eigenen Frist. Das Portal prüft nicht, ob der Server nach dem Neustart wieder erreichbar ist.</p>
+    </fieldset>
+    {% endif %}
+    <label for="field-account">Konto <span class="muted">– braucht lokale Administratorrechte auf dem Server</span></label>
+    <span class="muted small" id="field-account-hint">Als <span class="mono">DOMÄNE\benutzer</span> oder <span class="mono">benutzer@domäne</span>; ein lokales Konto des Servers als <span class="mono">SERVERNAME\benutzer</span>.</span>
+    {{ field_error(error, "account") }}
+    <input type="text" id="field-account" name="account" value="{{ account }}" maxlength="200" required autocomplete="off" spellcheck="false" aria-describedby="field-account-hint"{{ invalid(error, "account") }}>
+    <label for="field-password">Passwort dieses Kontos</label>
+    {{ field_error(error, "password") }}
+    <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
+    <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen Auftrag und speichert das Passwort nicht. Es meldet sich per WinRM am Server an und beauftragt dessen Client des Configuration Manager, das Update zu installieren, wie „Installieren“ im Softwarecenter; es kopiert keine Datei. Mehrere Server kommen nacheinander an die Reihe; schlägt einer fehl, geht es mit dem nächsten weiter. Weist ein Server die Anmeldung ab, starten die übrigen nicht. Das Portal beobachtet die Installation höchstens {{ timeout_minutes }} Minuten je Server; danach arbeitet der Client weiter, und der Auftrag steht als „angestoßen“ da.</p>
+    <div class="actions">
+      <button type="submit" class="button danger solid">Auf den gewählten Servern installieren</button>
+      {% if systems_link %}<a class="button" href="{{ systems_prefix }}/patch-search?q={{ kb|urlencode }}">Abbrechen</a>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+</section>
+<script src="{{ prefix }}/static/choices.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

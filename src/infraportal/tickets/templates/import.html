@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_form.html" import day_input, error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Import{% endblock %}
+{% block head_extra %}{% if job.active %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/special">← Zu den Spezialfunktionen</a></p>
+<h1>{{ "Vorschau" if job.state == "draft" else "Import" }}: {{ job.total }} {{ "Element" if job.total == 1 else "Elemente" }}</h1>
+{{ error_summary(error) }}
+{% if job.state == "done" %}<p class="flash success" role="status">Alle {{ job.total }} Elemente sind angelegt.</p>
+{% elif job.state == "stopped" %}<p class="flash warning" role="status">Angehalten nach {{ job.done }} von {{ job.total }} Elementen. {{ job.message }}</p>{% endif %}
+{% if ignored %}<p class="flash info" role="status">Diese Angaben kennt das Portal nicht und übernimmt sie nicht: {{ ignored }}.</p>{% endif %}
+{% if doubles %}<p class="flash warning" role="status">{{ doubles|length }} {{ "Element" if doubles|length == 1 else "Elemente" }} der obersten Ebene gibt es unter #{{ job.parent_id }} schon, zum Beispiel „{{ doubles[0] }}“. Der Import würde sie ein zweites Mal anlegen.</p>{% endif %}
+<section class="card">
+  <dl class="details">
+    <dt>Unter</dt><dd><a href="{{ work_item_url(job.project, job.parent_id) }}" target="_blank" rel="noopener noreferrer">#{{ job.parent_id }}</a> {{ job.parent_title }} <span class="muted small">{{ job.parent_type }} im Projekt {{ job.project }}</span></dd>
+    <dt>Datei</dt><dd class="break">{{ job.file_name or "–" }} <span class="muted small">von {{ job.username|person }}, {{ job.created_at|localdt }}</span></dd>
+    <dt>Umfang</dt><dd>{% for kind, number in counts %}{{ number }} × {{ kind }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+    {% if job.state != "draft" %}
+    <dt>Stand</dt><dd>{{ job.state_title }}, {{ job.done }} von {{ job.total }} angelegt{% if job.finished_at %} <span class="muted small">{{ job.finished_at|localdt }}</span>{% endif %}</dd>
+    {% if job.tenants %}<dt>Mandant</dt><dd>{{ job.tenants|join(", ") }}</dd>{% endif %}
+    {% for kind, values in job.fields.items() %}<dt>Felder {{ kind }}</dt><dd>{% for name, value in values.items() %}{{ name }}: {{ value }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endfor %}
+    {% if job.assigned_to %}<dt>Zugewiesen an</dt><dd>{{ job.assigned_to }}</dd>{% endif %}
+    {% if job.due_on %}<dt>Fälligkeit</dt><dd>{{ job.due_on.strftime("%d.%m.%Y") }}</dd>{% endif %}
+    {% endif %}
+  </dl>
+  {% if job.active %}
+  <p><progress class="import-progress" max="{{ job.total }}" value="{{ job.done }}" aria-label="{{ job.done }} von {{ job.total }} angelegt"></progress></p>
+  <p class="muted small">Die Seite lädt sich alle 5 Sekunden neu. Du kannst sie schließen, der Import läuft weiter.</p>
+  {% endif %}
+  {% if own %}
+  {% if job.state == "draft" and retype %}
+  <form method="post" action="{{ prefix }}/special/import/{{ job.id }}/types" class="stack" id="types">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>Typen in Azure DevOps</h2>
+    <p>Diese Typen aus der Datei gibt es im Projekt {{ job.project }} nicht. Wähle je Typ, als was die Elemente angelegt werden. Danach fragt die Vorschau die Felder dieser Typen ab.</p>
+    {% for kind, number, preset in retype %}
+    <input type="hidden" name="from" value="{{ kind }}">
+    <label for="type-{{ loop.index }}">{{ kind }}<span class="hint">{{ number }} {{ "Element" if number == 1 else "Elemente" }}</span>
+      <select id="type-{{ loop.index }}" name="to" required>
+        <option value="">bitte wählen</option>
+        {% for name in available %}<option value="{{ name }}"{% if name == preset %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+  </form>
+  {% elif job.state == "draft" %}
+  <form method="post" action="{{ prefix }}/special/import/{{ job.id }}/start" class="stack" id="start">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if fields %}
+    <h2>Felder in Azure DevOps</h2>
+    <p class="muted small">Die Listen kommen aus dem Projekt {{ job.project }}. Hat ein Feld je Typ andere Werte, steht es mehrfach da.</p>
+    {% for item in fields %}
+    <label for="field-{{ item.key }}">{{ item.name }}{% if not item.required %} <span class="muted small">(freiwillig)</span>{% endif %}<span class="hint">für {{ item.types|join(", ") }}</span>{{ field_error(error, item.key) }}
+      {% set value = entered[item.key] if item.key in entered else item.preset %}
+      {% if item.allowed %}
+      <select id="field-{{ item.key }}" name="{{ item.key }}"{{ invalid(error, item.key) }}>
+        <option value="">{{ "bitte wählen" if item.required else "leer lassen" }}</option>
+        {% for name in item.allowed %}<option value="{{ name }}"{% if value|lower == name|lower %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input type="text" id="field-{{ item.key }}" name="{{ item.key }}" value="{{ value }}"{{ invalid(error, item.key) }} maxlength="255" autocomplete="off">
+      {% endif %}
+    </label>
+    {% endfor %}
+    {% endif %}
+    <h2>Für alle Elemente{% if not due_types %} <span class="muted small">(freiwillig)</span>{% endif %}</h2>
+    {% if tenant_names %}
+    <fieldset class="tenant-list" id="field-tenants">
+      <legend>Mandant als Tag</legend>
+      {{ field_error(error, "tenants") }}
+      {% for name in tenant_names %}<label class="checkbox"><input type="checkbox" name="tenants" value="{{ name }}"{% if name in picked %} checked{% endif %}> {{ name }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <label for="field-assigned_to">Zugewiesen an{{ field_error(error, "assigned_to") }}
+      {% if people %}
+      <select id="field-assigned_to" name="assigned_to"{{ invalid(error, "assigned_to") }}>
+        <option value="">niemand</option>
+        {% for label, name in people %}<option value="{{ name }}"{% if entered.assigned_to and entered.assigned_to|lower == name|lower %} selected{% endif %}>{{ label }}{% if label != name %} ({{ name }}){% endif %}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input type="text" id="field-assigned_to" name="assigned_to" value="{{ entered.assigned_to or '' }}"{{ invalid(error, "assigned_to") }} maxlength="200" autocomplete="off">
+      {% endif %}
+    </label>
+    {% if due_enabled %}
+    <label for="field-due">Fälligkeit<span class="hint">TT.MM.JJJJ; {% if due_types %}Pflicht an {{ due_types|join(", ") }}{% else %}nur an Typen, die das Feld haben{% endif %}</span>{{ field_error(error, "due") }}
+      {{ day_input("field-due", "due", entered.due or '', error, required=False) }}
+    </label>
+    {% endif %}
+  </form>
+  <p class="muted small">Vor dem Start lässt das Portal Azure DevOps je Typ ein Element prüfen, ohne es zu speichern. Bereich und Iteration übernehmen alle von #{{ job.parent_id }}.</p>
+  {% endif %}
+  <div class="actions">
+    {% if job.state == "draft" and retype %}
+    <button type="submit" form="types" class="button primary">Typen übernehmen</button>
+    <form method="post" action="{{ prefix }}/special/import/{{ job.id }}/discard" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Verwerfen</button></form>
+    {% elif job.state == "draft" %}
+    <button type="submit" form="start" class="button primary">{{ job.total }} {{ "Element" if job.total == 1 else "Elemente" }} anlegen</button>
+    <form method="post" action="{{ prefix }}/special/import/{{ job.id }}/discard" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Verwerfen</button></form>
+    {% elif job.state == "stopped" %}
+    <form method="post" action="{{ prefix }}/special/import/{{ job.id }}/start" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button primary">Fortsetzen ({{ job.total - job.done }} offen)</button></form>
+    {% elif job.state == "running" %}
+    <form method="post" action="{{ prefix }}/special/import/{{ job.id }}/stop" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Anhalten</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Elemente</h2>
+  <ul class="import-tree">
+    {% for item in items %}
+    <li class="depth-{{ item.depth }}"><span class="muted small">{{ item.type }}</span> {% if item.work_item_id %}<a href="{{ work_item_url(job.project, item.work_item_id) }}" target="_blank" rel="noopener noreferrer">#{{ item.work_item_id }}</a> {% endif %}{{ item.title }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

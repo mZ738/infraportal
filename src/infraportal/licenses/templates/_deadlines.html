@@ -1,0 +1,15 @@
+{% from "_form.html" import field_error, invalid %}
+{% macro deadlines(values, error, readonly) -%}
+<fieldset class="deadlines">
+  <legend>Eigene Fristen <span class="optional">(optional)</span></legend>
+  <p class="muted small">Leer: Vorgabe {{ defaults[0] }} Tage Warnung, {{ defaults[1] }} Tage kritisch.</p>
+  <div class="grid-2">
+    <label for="field-warn_days"><span>Warnung (Tage vorher){{ field_error(error, "warn_days") }}</span>
+      <input type="text" inputmode="numeric" id="field-warn_days" name="warn_days" value="{{ values.warn_days }}" maxlength="4" placeholder="{{ defaults[0] }}"{% if readonly %} readonly{% endif %}{{ invalid(error, "warn_days") }}>
+    </label>
+    <label for="field-critical_days"><span>Kritisch (Tage vorher){{ field_error(error, "critical_days") }}</span>
+      <input type="text" inputmode="numeric" id="field-critical_days" name="critical_days" value="{{ values.critical_days }}" maxlength="4" placeholder="{{ defaults[1] }}"{% if readonly %} readonly{% endif %}{{ invalid(error, "critical_days") }}>
+    </label>
+  </div>
+</fieldset>
+{%- endmacro %}

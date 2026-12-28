@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{# Übersicht mit vielen Spalten: nutzt die Breite des Fensters. #}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">Server / Systeme</h1>
+{#- Seit 2.5.2 Sofortsuche wie in Zertifikaten und Firewall (/-/static/filters.js): Getauscht wird nur
+    #results, deshalb stehen die Statusknöpfe mit ihren Zahlen darin. -#}
+<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q tenant mine">
+  <input type="search" name="q" value="{{ query }}" placeholder="Suche: Name, Produkt, Betriebssystem, IP-Adresse, installierte Anwendung" maxlength="200" aria-label="Suche">
+  {#- Seit 3.42.0: Mandant, wie am Server eingetragen. -#}
+  {% if tenant_options or tenant %}
+  <select name="tenant" aria-label="Mandant">
+    <option value="">Mandant: alle</option>
+    {% for option in tenant_options %}<option value="{{ option }}"{% if tenant|lower == option|lower %} selected{% endif %}>{{ option }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {#- Seit 3.66.0: Server, für die man Person oder Vertretung ist (owners.py). -#}
+  <select name="mine" aria-label="Verantwortlich">
+    <option value="">Verantwortlich: alle</option>
+    <option value="1"{% if mine == "1" %} selected{% endif %}>Meine Server</option>
+    {#- Seit 4.13.0: Die Person ist Pflicht; der Filter zeigt, wo sie noch fehlt. -#}
+    <option value="none"{% if mine == "none" %} selected{% endif %}>Ohne Verantwortliche ({{ unowned_count }})</option>
+  </select>
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <button type="submit" class="button" data-filter-submit>Suchen</button>
+  <a class="button" href="{{ prefix }}/{% if status %}?status={{ status }}{% endif %}" data-filter-reset{% if not query and not tenant and not mine %} hidden{% endif %}>Suche zurücksetzen</a>
+</form>
+{% if can_write and inventory_enabled %}
+<form method="post" action="{{ prefix }}/inventory/run" class="toolbar">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="button"{% if inventory_running %} disabled{% endif %}>{% if inventory_running %}Abfrage läuft …{% else %}Alle Server jetzt abfragen{% endif %}</button>
+</form>
+{% endif %}
+<p id="filter-status" class="visually-hidden" role="status"></p>
+<div id="results">
+<div class="toolbar">
+  <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
+  {% if incomplete %}<a class="button" href="{{ prefix }}/names">Namen bereinigen ({{ incomplete }})</a>{% endif %}
+  {% if failed_count or only_failed %}<a class="button"{% if only_failed %} aria-current="page"{% endif %} href="{{ prefix }}/?status=failed{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Inventarisierung fehlgeschlagen ({{ failed_count }})</a>{% endif %}
+  {% if full_count or only_full %}<a class="button"{% if only_full %} aria-current="page"{% endif %} href="{{ prefix }}/?status=disk_full{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Laufwerk ab {{ disk_full_percent }} % ({{ full_count }})</a>{% endif %}
+  {% if unknown_certs or only_unknown %}<a class="button"{% if only_unknown %} aria-current="page"{% endif %} href="{{ prefix }}/?status=unknown_cert{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Zertifikat nicht im Inventar ({{ unknown_certs|length }})</a>{% endif %}
+  {% if missing_count or status == 'patch_missing' %}<a class="button"{% if status == 'patch_missing' %} aria-current="page"{% endif %} href="{{ prefix }}/?status=patch_missing{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Patchday fehlt ({{ missing_count }})</a>{% endif %}
+  {% if reboot_count or status == 'reboot' %}<a class="button"{% if status == 'reboot' %} aria-current="page"{% endif %} href="{{ prefix }}/?status=reboot{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Neustart ausstehend ({{ reboot_count }})</a>{% endif %}
+  {% if filling_count or status == 'disk_filling' %}<a class="button"{% if status == 'disk_filling' %} aria-current="page"{% endif %} href="{{ prefix }}/?status=disk_filling{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Laufwerk voll in unter {{ forecast_warn_days }} Tagen ({{ filling_count }})</a>{% endif %}
+  {#- Seit 2.15.0: Prüfungen, je ein Knopf, sobald ein Server betroffen ist. -#}
+  {% for key, title, count in check_buttons %}{% if count or status == key %}<a class="button"{% if status == key %} aria-current="page"{% endif %} href="{{ prefix }}/?status={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">{{ title }} ({{ count }})</a>{% endif %}{% endfor %}
+  {#- Seit 3.1.0: nach der Art der Inventarisierung, wer den Server prüft. -#}
+  {% for key, title, count in inventory_buttons %}{% if count or status == key %}<a class="button"{% if status == key %} aria-current="page"{% endif %} href="{{ prefix }}/?status={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Inventarisierung {{ title }} ({{ count }})</a>{% endif %}{% endfor %}
+  {#- Seit 3.5.0: Server mit dem Kennzeichen „extern erreichbar“. -#}
+  {% if external_count or status == "external" %}<a class="button"{% if status == "external" %} aria-current="page"{% endif %} href="{{ prefix }}/?status=external{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Extern erreichbar ({{ external_count }})</a>{% endif %}
+  {% if status %}<a class="button" href="{{ prefix }}/{% if query %}?q={{ query|urlencode }}{% endif %}">Alle zeigen</a>{% endif %}
+</div>
+
+{% if systems %}
+{% if can_write %}{{ bulk_bar(prefix ~ "/bulk", bulk_fields, bulk_modes, {"q": query, "status": status, "tenant": tenant, "mine": mine}, shown_count) }}{% endif %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Server</caption>
+  <thead>
+    <tr>
+      {% if can_write %}{{ select_head() }}{% endif %}
+      <th>Server</th>
+      {#- Seit 2.6.1 je nach Breite: Bei 1300 Pixel passt die Tabelle ohne Rollbalken. -#}
+      <th class="hide-lt-1250">Produkte</th>
+      <th class="hide-lt-1450">Umgebung</th>
+      <th class="hide-lt-1450">Mandanten</th>
+      <th>Betriebssystem</th>
+      <th>Adressen</th>
+      <th class="hide-lt-1050">Letztes Update</th>
+      <th class="hide-lt-1450">Letzter Neustart</th>
+      <th class="hide-lt-1450">Hardware</th>
+      <th class="num">Belegung</th>
+      <th class="num hide-lt-1250">Voll in</th>
+      <th class="num">Anwendungen</th>
+      <th>Inventarisierung</th>
+      <th>Letzte Meldung</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for system in systems %}
+    {% set age = days_since(system.last_report_at) %}
+    <tr>
+      {% if can_write %}{{ select_cell(system.id, system.name) }}{% endif %}
+      <td data-label="Server"><a href="{{ prefix }}/systems/{{ system.id }}">{{ system.name }}</a>{% if not system.name_complete %} <span class="pill" title="Der Name ist kein vollständiger Name (FQDN)">Name unvollständig</span>{% endif %}{% for flag in check_flags(system.id) %} <span class="pill">{{ flag }}</span>{% endfor %}{% if system.fqdn and system.fqdn|lower != system.name|lower %}<br><span class="muted small">{{ system.fqdn }}</span>{% endif %}{% set own = owners.get(system.id) %}{% if own and own.owner %}<br><span class="muted small">Verantwortlich: {{ own.owner }}{% if own.deputy %}, Vertretung {{ own.deputy }}{% endif %}</span>{% endif %}</td>
+      <td data-label="Produkte" class="hide-lt-1250">{{ products.get(system.id) or '—' }}</td>
+      <td data-label="Umgebung" class="hide-lt-1450">{{ environments.get(system.id) or '—' }}</td>
+      <td data-label="Mandanten" class="hide-lt-1450">{{ tenants.get(system.id, ())|join(', ') or '—' }}</td>
+      <td data-label="Betriebssystem">{{ system.os_label }}{% if system.os_build %} <span class="muted small">Build {{ system.build_label }}{% if system.os_display_version %} ({{ system.os_display_version }}){% endif %}</span>{% endif %}{% if system.reboot_pending %} <span class="pill">Neustart ausstehend</span>{% endif %}</td>
+      {#- Gemeldete Adressen; ohne Meldung die eingetragenen (seit 2.6.3). -#}
+      <td data-label="Adressen" class="mono"><span class="break">{% for a in system.addresses %}{{ a.label }}{% if not loop.last %}<br>{% endif %}{% else %}{% for ip in entered.get(system.id, []) %}{{ ip }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}{% if entered.get(system.id) %} <span class="muted small">eingetragen</span>{% endif %}{% endfor %}</span></td>
+      <td data-label="Letztes Update" class="hide-lt-1050">{{ system.last_update or '—' }}</td>
+      <td data-label="Letzter Neustart" class="hide-lt-1450">{% if system.last_boot %}{{ system.last_boot|localdt }}{% else %}—{% endif %}</td>
+      <td data-label="Hardware" class="hide-lt-1450">{% if system.hardware.cpu_logical or system.memory_gb %}{% if system.hardware.cpu_logical %}{{ system.hardware.cpu_logical }} CPU{% endif %}{% if system.memory_gb %}{% if system.hardware.cpu_logical %}, {% endif %}{{ system.memory_gb }} GB{% endif %}{% else %}—{% endif %}</td>
+      {% set disk = system.fullest_disk %}
+      <td data-label="Belegung" class="num">{% if disk %}{% if disk.used_percent >= disk_full_percent %}<span class="pill" title="{{ disk.name }}">{{ disk.used_percent }} %</span>{% else %}{{ disk.used_percent }} %{% endif %}{% else %}—{% endif %}</td>
+      {% set condition = health.get(system.id) %}{% set soonest = condition.soonest if condition else none %}
+      <td data-label="Voll in" class="num hide-lt-1250">{% if soonest %}{% if soonest[1].days <= forecast_warn_days %}<span class="pill" title="Laufwerk {{ soonest[0] }}">{{ soonest[1].days }} {{ "Tag" if soonest[1].days == 1 else "Tagen" }}</span>{% else %}<span title="Laufwerk {{ soonest[0] }}">{{ soonest[1].days }} Tagen</span>{% endif %}{% else %}—{% endif %}</td>
+      <td data-label="Anwendungen" class="num">{{ system.software_count }}</td>
+      {% set state = states.get(system.id) %}
+      <td data-label="Inventarisierung">{{ system.inventory_title }}{% if state and state.failed and system.inventory == 'auto' %}<br><span class="pill" title="{{ state.error }}">fehlgeschlagen: {{ state.reason_title }}</span>{% endif %}</td>
+      <td data-label="Letzte Meldung">{% if system.has_report %}{{ system.last_report_at|localdt }}{% if age >= stale_days %} <span class="pill" title="Seit {{ age }} Tagen keine Meldung">vor {{ age }} Tagen</span>{% endif %}{% else %}<span class="muted">noch keine Daten</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ range_text(page, "Server") }}</p>
+{{ pager(page, page_url, "Seiten der Systemliste", prefix ~ "/") }}
+{% elif query or tenant or mine %}
+<p class="empty">Keine Treffer für die Suche. <a href="{{ prefix }}/">Zurücksetzen</a></p>
+{% else %}
+<section class="empty">
+  <p>Noch keine Server erfasst.</p>
+  <p>Server erscheinen hier, sobald sie im Firewall-Management angelegt werden oder ihre Daten an die API des Portals senden: Betriebssystem, Adressen und installierte Anwendungen. Die Skripte <span class="mono">system-abfrage.ps1</span> (Windows) und <span class="mono">linux-abfrage.py</span> (Debian, Red-Hat-Familie) aus dem Ordner <span class="mono">skripte</span> des Pakets fragen die Server einer Liste ab und senden die Ergebnisse; das Portal kann sie auch selbst abfragen (Verwaltung → Server / Systeme). Voraussetzung ist ein API-Token mit Schreibrecht für „Server / Systeme“; ein Admin legt es auf der Seite API im Reiter „Tokens“ an.</p>
+  {% if portal_nav %}<p><a href="{{ portal_nav.api }}">Zur Beschreibung der API</a></p>{% endif %}
+</section>
+{% endif %}
+</div>
+<script src="/-/static/filters.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

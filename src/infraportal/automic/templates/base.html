@@ -1,0 +1,12 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Automic{% endblock %}
+{% block title %}Übersicht{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/runs"{% if request.url.path.startswith(prefix ~ "/runs") %} aria-current="page"{% endif %}>Läufe</a>
+      <a class="button" href="{{ prefix }}/start"{% if request.url.path.startswith(prefix ~ "/start") %} aria-current="page"{% endif %}>Starten</a>
+      <a class="button" href="{{ prefix }}/fetches"{% if request.url.path.startswith(prefix ~ "/fetches") %} aria-current="page"{% endif %}>Abrufe</a>
+      {% if awi_url %}<a class="button" href="{{ awi_url }}" target="_blank" rel="noopener noreferrer">AWI öffnen<span class="visually-hidden"> (neues Fenster)</span></a>{% endif %}
+{% endblock %}
+{% block app_notice %}
+    {% if not configured %}<p class="flash info" role="status">Die Anbindung an Automic ist nicht eingerichtet. Adresse, Mandant und Token stehen in der Verwaltung unter „Anbindungen“.</p>{% endif %}
+{% endblock %}

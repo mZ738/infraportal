@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% from "_create.html" import create_fold %}
+{% block title %}{% if error %}Fehler: {% endif %}AD-Berechtigungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+{{ error_summary(error, "") }}
+{% if check %}<p class="flash {{ 'success' if check[1] else 'error' }}" role="status">AD-Prüfung {{ check[0] }}: {{ 'erfolgreich' if check[1] else check[2] }}</p>{% endif %}
+{#- Seitenaufbau: zwei Reiter statt sechs Kästen (tabs.js; ohne Skript stehen sie
+    untereinander). Vorn stehen die Mandanten: Ihretwegen wird die Seite geöffnet. „Mandant
+    anlegen“ ist ein Knopf über der Liste; das Formular klappt dort auf, ohne Mandanten und nach einem Fehler ist es offen. Zugang und Einstellungen stehen im zweiten
+    Reiter; er ist offen, wenn die Seite vom Speichern der Einstellungen zurückkommt. -#}
+{% set draft = tenant_draft|default({}) %}
+{% set tabs = [("mandanten", "Mandanten"), ("einstellungen", "Einstellungen")] %}
+{% set front = "einstellungen" if drafts or focus|default("") or request.query_params.get("msg", "").startswith("settings_") else "" %}
+{{ tab_nav(tabs, "Bereiche der AD-Berechtigungen", active=front, counts={"mandanten": tenants|length}) }}
+{% call tab_panel("mandanten") %}
+<section class="card">
+  <h2>Mandanten, Applikationen, AD-Gruppen</h2>
+  {% call create_fold("Mandant anlegen", open=not tenants or draft, id="mandant-neu") %}
+  <form method="post" action="/admin/adperm/tenant" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+      <label for="tenant-name"><span>Name<span class="hint">Aus der Vorschlagsliste Mandant; ein neuer Name kommt dort hinzu</span>{{ field_error(error, "tenant-name", "") }}</span>
+        <input type="text" id="tenant-name" name="name" value="{{ draft.get('name', '') }}" required maxlength="200" list="tenant-suggestions" autocomplete="off"{{ invalid(error, "tenant-name", "") }}></label>
+      <label for="tenant-domain"><span>Domäne{{ field_error(error, "tenant-domain", "") }}</span>
+        <input type="text" id="tenant-domain" name="domain" value="{{ draft.get('domain', '') }}" required maxlength="200" placeholder="firma.example"{{ invalid(error, "tenant-domain", "") }}></label>
+      <label for="tenant-number"><span>Mandant-Nr<span class="hint">Steht in der CSV jedes Auftrags</span>{{ field_error(error, "tenant-number", "") }}</span>
+        <input type="text" id="tenant-number" name="number" value="{{ draft.get('number', '') }}" required maxlength="200"{{ invalid(error, "tenant-number", "") }}></label>
+    </div>
+    <div class="actions"><button type="submit" class="button primary">Anlegen</button></div>
+  </form>
+  {% endcall %}
+  {% if tenants %}
+  {% set opened = open_item|default("") %}
+  <p class="tree-tools small">{{ tenants|length }} Mandant{{ '' if tenants|length == 1 else 'en' }} · {% if opened == "all" %}<a href="/admin/adperm">Alle zuklappen</a>{% else %}<a href="/admin/adperm?open=all">Alle aufklappen</a>{% endif %}</p>
+  {#- Seit 1.25.0 ausklappbar, weil die Liste lang werden kann. Ohne JavaScript: <details>.
+      Nach einer Änderung bleibt der bearbeitete Eintrag offen (?open=t<id>|a<id>|all). -#}
+  <ul class="tree adperm-tree">
+  {% for t in tenants %}
+    {% set ns = namespace(groups=0, open=(opened == "all" or opened == "t" ~ t.id)) %}
+    {% for a in t.applications %}{% set ns.groups = ns.groups + a.groups|length %}{% if opened == "a" ~ a.id %}{% set ns.open = true %}{% endif %}{% endfor %}
+    <li><details id="adperm-t{{ t.id }}"{% if ns.open %} open{% endif %}>
+      <summary><strong>{{ t.name }}</strong> <span class="mono muted">{{ t.domain }} · Nr. {{ t.number }}</span> <span class="muted small">· {{ t.applications|length }} Applikation{{ '' if t.applications|length == 1 else 'en' }}, {{ ns.groups }} AD-Gruppe{{ '' if ns.groups == 1 else 'n' }}</span></summary>
+      <div class="tree-actions">
+      <form method="post" action="/admin/adperm/check" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tenant" value="{{ t.id }}"><input type="hidden" name="open" value="t{{ t.id }}"><button type="submit" class="link">AD prüfen<span class="visually-hidden">: Mandant {{ t.name }}</span></button></form>
+      · <a class="danger" href="/admin/adperm/delete?what=tenant&amp;id={{ t.id }}">Löschen<span class="visually-hidden">: Mandant {{ t.name }}</span></a></div>
+      {% set same = tenants|selectattr("number", "equalto", t.number)|rejectattr("id", "equalto", t.id)|map(attribute="name")|join(", ") %}
+      <form method="post" action="/admin/adperm/tenant-number" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tenant" value="{{ t.id }}"><input type="hidden" name="open" value="t{{ t.id }}"><label for="number-t{{ t.id }}"><span>Mandant-Nr{{ field_error(error, "number-t" ~ t.id, "") }}</span><input type="text" id="number-t{{ t.id }}" name="number" value="{{ t.number }}" required maxlength="200" autocomplete="off"{{ invalid(error, "number-t" ~ t.id, "") }}></label><button type="submit" class="button">Speichern<span class="visually-hidden">: Mandant-Nr von {{ t.name }}</span></button></form>
+      <p class="muted small">Gilt ab dem nächsten Auftrag; vorhandene Aufträge behalten ihre Nummer.{% if same %} <strong>Dieselbe Nummer hat auch: {{ same }}.</strong>{% endif %}</p>
+      <ul class="tree">
+      {% for a in t.applications %}
+        <li><details id="adperm-a{{ a.id }}"{% if opened == "all" or opened == "a" ~ a.id %} open{% endif %}>
+          <summary>{{ a.name }} <span class="muted small">{{ a.groups|length }} AD-Gruppe{{ '' if a.groups|length == 1 else 'n' }} · {% if a.team %}{{ a.team }}{% else %}{{ TERM.one }} fehlt{% endif %}</span></summary>
+          <form method="post" action="/admin/adperm/application-team" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="application" value="{{ a.id }}"><input type="hidden" name="open" value="a{{ a.id }}"><label for="team-a{{ a.id }}"><span>{{ TERM.one }}{{ field_error(error, "team-a" ~ a.id, "") }}</span><input type="text" id="team-a{{ a.id }}" name="team" value="{{ a.team }}" required maxlength="200" list="team-suggestions" autocomplete="off"{{ invalid(error, "team-a" ~ a.id, "") }}></label><button type="submit" class="button">Speichern<span class="visually-hidden">: {{ TERM.one }} von {{ a.name }}</span></button></form>
+          <div class="tree-actions"><a class="danger" href="/admin/adperm/delete?what=application&amp;id={{ a.id }}">Löschen<span class="visually-hidden">: Applikation {{ a.name }}</span></a></div>
+          <ul class="tree mono">
+          {% for g in a.groups %}
+            <li>{{ g.name }} ·
+              <details class="confirm-delete"><summary>Löschen<span class="visually-hidden">: AD-Gruppe {{ g.name }}</span></summary>
+                <form method="post" action="/admin/adperm/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="what" value="group"><input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="open" value="a{{ a.id }}">
+                  <label><input type="checkbox" name="confirm" value="1" required> AD-Gruppe {{ g.name }} entfernen</label>
+                  <button type="submit" class="button danger">Löschen</button></form>
+              </details></li>
+          {% endfor %}
+          </ul>
+          <form method="post" action="/admin/adperm/group" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="application" value="{{ a.id }}"><input type="hidden" name="open" value="a{{ a.id }}"><label>AD-Gruppe <input type="text" name="name" required maxlength="200"></label><button type="submit" class="button">Hinzufügen</button></form>
+        </details></li>
+      {% endfor %}
+      </ul>
+      <form method="post" action="/admin/adperm/application" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tenant" value="{{ t.id }}"><input type="hidden" name="open" value="t{{ t.id }}"><label>Applikation <input type="text" name="name" required maxlength="200"></label><label for="team-t{{ t.id }}"><span>{{ TERM.one }}{{ field_error(error, "team-t" ~ t.id, "") }}</span><input type="text" id="team-t{{ t.id }}" name="team" required maxlength="200" list="team-suggestions" autocomplete="off"{{ invalid(error, "team-t" ~ t.id, "") }}></label><button type="submit" class="button">Hinzufügen</button></form>
+    </details></li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Noch keine Mandanten.</p>{% endif %}
+  <datalist id="team-suggestions">{% for option in team_suggestions %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+  <datalist id="tenant-suggestions">{% for option in tenant_suggestions %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+</section>
+{% endcall %}
+{% call tab_panel("einstellungen") %}
+<section class="card">
+  <h2>Zugang und Ablage</h2>
+  <dl class="details">
+    <dt>AD-Zugang</dt><dd class="break">{% if ad.configured %}<span class="mono">{{ ad.bind_user }}</span> über LDAPS (636, Global Catalog 3269){% if not ad.tls_verify %} · <strong>Zertifikatsprüfung aus</strong>{% endif %}{% else %}nicht eingerichtet{% endif %}</dd>
+    <dt>Ablage Hinzufügen</dt><dd class="mono break">{{ ad.csv_add_path or '– (AD_CSV_PATH_ADD)' }}</dd>
+    <dt>Ablage Entfernen</dt><dd class="mono break">{{ ad.csv_remove_path or '– (AD_CSV_PATH_REMOVE)' }}</dd>
+  </dl>
+</section>
+
+{% if groups %}{% include "_settings_form.html" %}{% endif %}
+{% endcall %}
+<script src="{{ static }}/tabs.js?v={{ asset_version }}" defer></script>
+</div>
+</div>
+{% endblock %}

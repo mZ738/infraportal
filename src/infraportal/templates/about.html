@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Hinweise{% endblock %}
+{% block content %}
+{# Offen, ohne Anmeldung (seit 3.1.0): nur der Name und was ein Admin eigens hinterlegt hat. #}
+<h1>Hinweise</h1>
+<section class="card">
+  <table class="api"><caption class="visually-hidden">Hinweise zum Portal</caption>
+    <tbody>
+      <tr><th scope="row">Portal</th><td>{{ portal_title }}</td></tr>
+      {% if portal_environment %}<tr><th scope="row">Umgebung</th><td>{{ portal_environment }}</td></tr>{% endif %}
+      {% if user or login_show_version %}<tr><th scope="row">Version</th><td class="mono">{{ portal_version }}</td></tr>{% endif %}
+      {% if login_contact %}<tr><th scope="row">Kontakt bei Problemen</th><td>{{ login_contact }}</td></tr>{% endif %}
+      {% if login_notice %}<tr><th scope="row">Nutzungshinweis</th><td>{{ login_notice }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if not portal_about %}<p class="muted">Es sind keine Hinweise hinterlegt.</p>{% endif %}
+  {% if not user %}<p><a href="/login">Zur Anmeldung</a></p>{% endif %}
+</section>
+{% endblock %}

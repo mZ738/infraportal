@@ -1,0 +1,7 @@
+{% extends "_app_base.html" %}
+{% block app_title %}SAP Package Bereitstellung{% endblock %}
+{% block title %}Checkliste{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/lists"{% if request.url.path.startswith(prefix ~ "/lists") %} aria-current="page"{% endif %}>Listen</a>
+      <a class="button" href="{{ prefix }}/systems"{% if request.url.path.startswith(prefix ~ "/systems") %} aria-current="page"{% endif %}>Systeme</a>
+{% endblock %}

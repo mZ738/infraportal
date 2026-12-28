@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_level.html" import pill %}
+{% block title %}Tagescheck{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Tagescheck</h1>
+<p class="muted">Je SAP-System und Tag das Schlimmste, was die Berichte des Tages zeigten. Ein Fehler am Morgen bleibt stehen, auch wenn der Abend wieder in Ordnung ist. „–“ heißt: kein Bericht an diesem Tag.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/tagescheck">
+  <label class="visually-hidden" for="days">Zeitraum</label>
+  <select id="days" name="days">
+    {% for choice in day_choices %}<option value="{{ choice }}"{% if choice == days %} selected{% endif %}>{{ choice }} Tage</option>{% endfor %}
+  </select>
+  <button type="submit" class="button primary">Anzeigen</button>
+  <a class="button" href="{{ prefix }}/tagescheck.csv?days={{ days }}">CSV</a>
+</form>
+{% if rows %}
+<div class="table-wrap">
+<table class="daily"><caption class="visually-hidden">Tagescheck der letzten {{ days }} Tage</caption>
+  <thead><tr><th scope="col">System</th>{% for day in dates %}<th scope="col" class="day">{{ day.strftime("%d.%m.") }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for system, cells in rows %}
+    <tr>
+      <th scope="row"><a href="{{ prefix }}/systems/{{ system.sid }}">{{ system.sid }}</a></th>
+      {% for cell in cells %}
+      <td class="day">{% if cell %}<span class="cell lv-{{ cell.level }}" title="{{ level_titles[cell.level] }}{% if cell.problems %}: {{ cell.problems | join('; ') }}{% endif %}">{{ {"ok": "ok", "warn": "W", "bad": "F", "stale": "V", "none": "·"}[cell.level] }}<span class="visually-hidden"> {{ level_titles[cell.level] }}</span></span>{% else %}<span class="cell lv-none" title="kein Bericht">–<span class="visually-hidden"> kein Bericht</span></span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">ok = in Ordnung, W = Warnung, F = Fehler, V = veraltet (kein Bericht seit drei Intervallen).</p>
+{% else %}
+<section class="card"><p>Noch kein SAP-System.</p></section>
+{% endif %}
+
+<h2>Befunde</h2>
+{% if findings %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Befunde je Tag und System</caption>
+  <thead><tr><th>Tag</th><th>System</th><th>Stufe</th><th>Befunde</th></tr></thead>
+  <tbody>
+  {% for day, system, cell in findings %}
+    <tr>
+      <td data-label="Tag">{{ day.strftime("%d.%m.%Y") }}</td>
+      <td data-label="System"><a href="{{ prefix }}/systems/{{ system.sid }}">{{ system.sid }}</a></td>
+      <td data-label="Stufe">{{ pill(cell.level) }}</td>
+      <td data-label="Befunde" class="wrap">{{ cell.problems | join("; ") }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if more %}<p class="muted small">… und {{ more }} weitere.</p>{% endif %}
+{% else %}
+<p>Keine Befunde im Zeitraum.</p>
+{% endif %}
+
+<section class="card">
+  <h2>Nicht im Tagescheck</h2>
+  <p>Sperreinträge (SM12) und das Systemlog (SM21) liegen nicht in der Datenbank, sondern im Speicher bzw. in Dateien des SAP-Systems. Das Skript liest nur die Datenbank; beides fehlt deshalb hier.</p>
+</section>
+{% endblock %}

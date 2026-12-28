@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- Wartungsseite des Portals (seit 4.6.0): IIS bzw. der Proxy davor zeigt sie, solange das
+     Portal nicht antwortet (HTTP 502), etwa waehrend eines Updates. Eigenstaendig: keine
+     Dateien des Portals, weil es in dem Moment nicht laeuft. Umlaute als Entitaeten, damit
+     die Seite ohne Zeichensatz-Angabe des Servers stimmt. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="15">
+<meta name="robots" content="noindex">
+<title>Wartung &ndash; Portal</title>
+<style>
+:root{--bg:#f5f6f8;--surface:#fff;--text:#1c2430;--muted:#5f6b7a;--border:#d9dee5;--warn-bg:#fff3d6;--warn-fg:#7a5200;--bar-bg:#0f1720;--bar-text:#e4e8ee;--bar-border:#2e3744}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--surface:#1b2129;--text:#e4e8ee;--muted:#9aa5b4;--border:#2e3744;--warn-bg:#3d3110;--warn-fg:#f3cf75}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--bar-bg);color:var(--bar-text);border-bottom:1px solid var(--bar-border);padding:0 24px;height:44px;display:flex;align-items:center;gap:10px;font-weight:600}
+header svg{width:22px;height:22px}
+main{max-width:640px;margin:64px auto;padding:0 16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:28px 32px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--warn-bg);color:var(--warn-fg);border-radius:999px;padding:2px 12px;font-size:.85rem;font-weight:600;margin-bottom:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+h1{font-size:1.5rem;line-height:1.25;margin:0 0 .5rem}
+p{margin:.5rem 0}
+.muted{color:var(--muted);font-size:.9rem}
+@media (max-width:480px){main{margin:24px auto}.card{padding:20px}}
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#2357c6"/><rect x="7" y="7" width="8" height="8" rx="2" fill="#fff"/><rect x="17" y="7" width="8" height="8" rx="2" fill="#fff" fill-opacity=".55"/><rect x="7" y="17" width="8" height="8" rx="2" fill="#fff" fill-opacity=".55"/><rect x="17" y="17" width="8" height="8" rx="2" fill="#fff"/></svg>Portal</header>
+<main>
+<section class="card" role="status">
+<span class="pill"><span class="dot" aria-hidden="true"></span>Wartung</span>
+<h1>Das Portal ist gleich wieder da</h1>
+<p>Das Portal ist gerade nicht erreichbar, meist wegen eines Updates oder Neustarts. Es ist in wenigen Minuten wieder da.</p>
+<p class="muted">Diese Seite l&auml;dt sich alle 15&nbsp;Sekunden neu und zeigt danach von selbst wieder das Portal. Eingaben, die vorher nicht gespeichert wurden, bitte danach noch einmal machen.</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# OWASP ZAP Baseline: Regeln mit abweichender Behandlung (ID<TAB>IGNORE|WARN|FAIL<TAB>Grund).
+# Keine Ausnahme. Hinweise der Stufe Low aus früheren Scans sind seit 2.8.1 behoben.

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{#- Aufbau: breite Karte, Hinweis und Fehlermeldung über
+    dem Feld, Speichern-Leiste. Ein Feld mit Suchhilfe, nichts unter „Weitere Angaben“. -#}
+{% block title %}{% if error %}Fehler: {% endif %}Abhängigkeiten: {{ service.display_name or service.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/systems/{{ system.id }}#services">← Zum Server</a></p>
+<section class="card form-wide">
+  <h1>Abhängigkeiten</h1>
+  {{ error_summary(error, titles=titles) }}
+  <dl class="details">
+    <dt>Server</dt><dd>{{ system.name }}</dd>
+    <dt>Dienst</dt><dd>{{ service.display_name or service.name }}{% if service.display_name and service.display_name != service.name %}<br><span class="muted small mono">{{ service.name }}</span>{% endif %}</dd>
+    <dt>Laut letzter Abfrage</dt><dd>{{ status_titles.get(service.status, service.status) if service.status else 'Zustand nicht gemeldet' }}</dd>
+    {% if current %}<dt>Braucht</dt><dd>{% for item in current %}{{ item.title(system.id) }}: {% if item.met %}läuft{% else %}<span class="pill">{{ status_titles.get(item.status, item.status) }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+    {% if users %}<dt>Wird gebraucht von</dt><dd>{% for node in users %}{% if node.system_id != system.id %}{{ node.server }}: {% endif %}{{ node.title }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+    <dt>Automatischer Start</dt><dd>{% if auto %}bis zu {{ auto.attempts }} {{ 'Versuch' if auto.attempts == 1 else 'Versuche' }}; {% if auto.ignore_requirements %}wartet nicht auf die Abhängigkeiten{% else %}wartet, bis {{ 'eine der Abhängigkeiten läuft' if auto.require_any else 'die Abhängigkeiten laufen' }}{% endif %}{% else %}keiner{% endif %}</dd>
+  </dl>
+  <form method="post" action="{{ prefix }}/systems/{{ system.id }}/services/dependencies" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="name" value="{{ service.name }}">
+    <div class="form-grid">
+      <div class="form-full" data-suggest-block hidden>
+        <label for="field-find" class="small">Dienst im Inventar suchen und hinzufügen</label>
+        <div class="combo"><input type="search" id="field-find" autocomplete="off" spellcheck="false" placeholder="Dienst, Anzeigename oder Server/Dienst" data-suggest-url="{{ prefix }}/systems/{{ system.id }}/services/requirements?name={{ service.name|urlencode }}" data-suggest-target="field-requires" data-suggest-status="field-find-status"></div>
+        <span class="muted small" id="field-find-status" role="status"></span>
+      </div>
+      <label for="field-requires" class="form-full"><span>Dieser Dienst braucht<span class="hint">Je Zeile ein Dienst dieses Servers (<span class="mono">Dienstname</span>) oder eines anderen Servers aus dem Portal (<span class="mono">Server/Dienstname</span>). Höchstens {{ max_requirements }}. Ein leeres Feld löscht die Abhängigkeiten.</span>{{ field_error(error, "requires") }}</span>
+        <textarea id="field-requires" name="requires" rows="5" spellcheck="false" class="mono"{{ invalid(error, "requires") }}>{{ requires }}</textarea>
+      </label>
+      <p class="muted small">Die Abhängigkeiten sind eine Angabe zum Dienst und gelten unabhängig vom automatischen Start. Sie stehen im <a href="{{ prefix }}/dependencies?system={{ system.id }}&amp;name={{ service.name|urlencode }}">Abhängigkeitsbaum</a> und beim Neustart eines Servers als Hinweis. Ist für den Dienst ein automatischer Start eingestellt, wartet der, bis die Abhängigkeiten laufen. Maßgeblich ist der Stand der letzten Abfrage des jeweiligen Servers. Abhängigkeiten, die in Windows selbst am Dienst eingetragen sind, liest das Portal nicht aus; sie müssen hier nicht wiederholt werden.</p>
+    </div>
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">Speichern</button>
+      <a class="button" href="{{ prefix }}/systems/{{ system.id }}#services">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<script src="/-/static/requirement-suggest.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

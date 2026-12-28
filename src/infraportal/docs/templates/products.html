@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{% if chosen %}Produkt {{ chosen }}{% else %}Produkte{% endif %}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Produkte</h1>
+  <p class="muted">Je Produkt der Server eine Seite für Fehler, Behebung und Hinweise. Sie liegt im Ordner <span class="mono">Produkte</span> des {{ TERM.genitive }}, dem die Server mit dem Produkt angehören.</p>
+  {% if products %}
+  <form method="get" action="{{ prefix }}/produkte" class="doc-search" role="search">
+    <label for="field-product"><span class="visually-hidden">Produkt</span>
+      <input type="search" id="field-product" name="name" value="{{ wanted }}" list="product-names" maxlength="120" autocomplete="off" placeholder="Produkt wählen oder eingeben ({{ products|length }} Produkte)"{% if not chosen %} autofocus{% endif %}>
+    </label>
+    <datalist id="product-names">
+      {% for product in products %}<option value="{{ product }}">
+      {% endfor %}
+    </datalist>
+    <button type="submit" class="button">Öffnen</button>
+  </form>
+  {% if wanted and not chosen %}<p class="flash error" role="alert">Kein Server hat das Produkt „{{ wanted }}“ in einem deiner {{ TERM.many }}.</p>{% endif %}
+  {% else %}
+  <p class="empty">Noch hat kein Server in deinen {{ TERM.dative }} ein Produkt eingetragen.</p>
+  {% endif %}
+</section>
+{% if chosen %}
+{% for item in places %}
+<section class="card" aria-labelledby="place-{{ loop.index }}">
+  <h2 id="place-{{ loop.index }}">{{ chosen }} <span class="muted">· {{ item.team }} · {{ item.servers }} Server</span></h2>
+  {% if item.parts is none %}
+  <p class="muted">Der Name enthält ein Zeichen, das in Dateinamen nicht geht. Lege die Seite unter einem anderen Namen über „Dokument anlegen“ an.</p>
+  {% elif item.exists %}
+  <p class="actions">
+    <a class="button" href="{{ doc_href(item.parts|join('/')) }}">Seite öffnen</a>
+    {% if can_write %}<a class="button" href="{{ doc_href(item.parts|join('/'), 'edit') }}">Bearbeiten</a>{% endif %}
+  </p>
+  <div class="md">{{ item.body.html }}</div>
+  {% else %}
+  <p class="muted">Für {{ chosen }} gibt es in {{ item.team }} noch keine Seite.</p>
+  {% if can_write %}
+  <form method="post" action="{{ prefix }}/produkte">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="team" value="{{ item.team }}">
+    <input type="hidden" name="name" value="{{ chosen }}">
+    <button type="submit" class="button primary">Seite anlegen</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

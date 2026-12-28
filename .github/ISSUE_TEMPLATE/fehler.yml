@@ -1,0 +1,45 @@
+name: Fehler melden
+description: Etwas verhält sich anders als beschrieben.
+labels: ["fehler"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bitte keine echten Daten eintragen: keine Hostnamen, Adressen, Konten, Tokens oder
+        Zertifikate aus einer echten Umgebung. Beispielwerte wie `firma.example` genügen.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht im Portal unten auf jeder Seite.
+      placeholder: "3.48.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: auslieferung
+    attributes:
+      label: Auslieferung
+      options:
+        - Docker
+        - Windows (IIS)
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Erwartet und tatsächlich
+      description: Was sollte passieren, was passiert stattdessen? Fehlermeldungen wörtlich.
+    validations:
+      required: true
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Auszug aus dem Protokoll
+      description: Nur die betroffenen Zeilen, vorher auf echte Namen und Adressen durchsehen.
+      render: text

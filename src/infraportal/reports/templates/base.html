@@ -1,0 +1,12 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Berichte{% endblock %}
+{% block title %}Übersicht{% endblock %}
+{% block head_extra %}
+  <script src="{{ prefix }}/static/print.js{{ ("?v=" ~ portal_nav.asset_version) if portal_nav else "" }}" defer></script>
+{% endblock %}
+{% block app_nav %}
+      {#- Die Berichte als Reiter; der gewählte Zeitraum wandert mit. -#}
+      {% if tabs is defined %}{% for title, path in tabs %}
+      <a class="button" href="{{ prefix }}{{ path or "/" }}?{{ period.query }}"{% if tab == path %} aria-current="page"{% endif %}>{{ title }}</a>
+      {% endfor %}{% endif %}
+{% endblock %}

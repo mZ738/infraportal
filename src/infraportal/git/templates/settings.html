@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% from "_followups.html" import followups_notice %}
+{% block title %}Einstellungen · {{ repo.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "settings") }}
+  {% if may_lead %}
+  <h2>Allgemein</h2>
+  <form method="post" action="{{ repo_href(repo, "settings") }}" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-repo-description">Beschreibung
+      <input type="text" id="field-repo-description" name="description" value="{{ repo.description }}" maxlength="300" autocomplete="off">
+    </label>
+    <label class="checkbox wrap" for="field-repo-archived"><input type="checkbox" id="field-repo-archived" name="archived" value="1"{% if repo.archived %} checked{% endif %}> Archiviert: nur noch lesbar, kein Hochladen und kein Push; steht unter Archiv</label>
+    <div class="actions"><button type="submit" class="button">Speichern</button></div>
+  </form>
+  {% endif %}
+</section>
+{% if may_remove %}
+<section class="card git-danger" aria-labelledby="remove-title">
+  <h2 id="remove-title">Repository endgültig löschen</h2>
+  <p class="muted">Löscht das Repository mit allen Ständen, Branches und dem Verlauf der Pushes vom Server. Das lässt sich nur aus einem Backup zurückholen. Klone auf anderen Rechnern bleiben, wie sie sind.</p>
+  {{ followups_notice(followup) }}
+  <form method="post" action="{{ repo_href(repo, "remove") }}" class="stack form-narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-remove-confirm">Zur Bestätigung den Namen eingeben
+      <span class="hint">Der Name lautet <span class="mono">{{ repo.name }}</span></span>
+      <input type="text" id="field-remove-confirm" name="confirm" required autocomplete="off" spellcheck="false">
+    </label>
+    <div class="actions"><button type="submit" class="button danger">Endgültig löschen</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Lauf {{ run.run_id }} {{ title }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Lauf {{ title }}?</h1>
+  {% if problem %}<p class="flash error" role="alert">Automic hat abgelehnt: {{ problem }}</p>{% endif %}
+  <dl class="facts">
+    <dt>Objekt</dt><dd class="mono">{{ run.name }}</dd>
+    <dt>Lauf</dt><dd class="mono">{{ run.run_id }}</dd>
+    <dt>Typ</dt><dd>{{ run.type }}</dd>
+    <dt>Zustand</dt><dd>{{ run.status }}{% if run.status_text %} · {{ run.status_text }}{% endif %} <span class="muted small">(Stand des letzten Abrufs)</span></dd>
+    {% if stats %}<dt>Sonst</dt><dd>Median {{ stats.median|duration }} aus {{ stats.runs }} gelungenen Läufen</dd>{% endif %}
+  </dl>
+  {% if action == "cancel" %}
+  <p>Automic bricht den Lauf ab, bei einem Workflow mit allen Aufgaben darin. Was er bis dahin getan hat, bleibt; ob sich das zurücknehmen lässt, hängt am Job.</p>
+  {% else %}
+  <p>Automic startet den Lauf neu, mit denselben Einstellungen und ohne Eingaben. Er bekommt eine neue Nummer und erscheint nach dem nächsten Abruf in der Liste.</p>
+  {% endif %}
+  <form method="post" action="{{ prefix }}/runs/{{ run.run_id }}/aktion">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="confirm" value="1">
+    <div class="actions">
+      <button type="submit" class="button {{ "danger solid" if action == "cancel" else "primary" }}"{% if not configured %} disabled{% endif %}>{{ "Lauf abbrechen" if action == "cancel" else "Jetzt neu starten" }}</button>
+      <a class="button" href="{{ prefix }}/runs/{{ run.run_id }}">Zurück</a>
+    </div>
+  </form>
+  <p class="muted small">Steht im Änderungsprotokoll mit Benutzer, Objekt und Lauf.</p>
+</section>
+{% endblock %}

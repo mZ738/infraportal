@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Als Vorlage speichern{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/{{ task.id }}{% if kind == "checklist" %}#checkliste{% endif %}">← Zur Aufgabe</a></p>
+<section class="card form-card">
+  <h1>{% if kind == "task" %}Aufgabe als Vorlage speichern{% else %}Checkliste als Vorlage speichern{% endif %}</h1>
+  <p><strong>{{ ref_plain(task.title) }}</strong><br><span class="muted">{{ TERM.one }} {{ task.team }}; die Vorlage gehört dann zu diesem {{ TERM.one }}.</span></p>
+  {{ error_summary(error, titles=titles) }}
+  {% if kind == "task" %}
+  <dl class="details">
+    <dt>Übernommen wird</dt><dd>Titel, Beschreibung, Priorität ({{ priority_titles[task.priority] }}), Mandant ({{ task.tenants or "keiner" }}), Wiederholung ({{ task.recurrence_title }}){% if due_days is not none %}, fällig {{ "am Tag des Anlegens" if due_days == 0 else "nach " ~ due_days ~ (" Tag" if due_days == 1 else " Tagen") }} (Abstand zwischen Anlegen und Fälligkeit dieser Aufgabe){% endif %}</dd>
+    <dt>Checkliste</dt><dd>{% if items %}{{ items|length }} {{ "Punkt" if items|length == 1 else "Punkte" }} als Checklisten-Vorlage gleichen Namens, auf die die Aufgabenvorlage verweist{% else %}keine: Die Aufgabe hat keine Punkte{% endif %}{% if skipped %} <span class="muted small">({{ skipped }} an Tickets gebundene {{ "Punkt bleibt" if skipped == 1 else "Punkte bleiben" }} weg)</span>{% endif %}</dd>
+    <dt>Nicht übernommen</dt><dd>verantwortliche Person, Mitwirkende, Status, Beginn, Kommentare, Tickets, Verlauf</dd>
+  </dl>
+  {% else %}
+  {% if items %}
+  <p>Diese {{ items|length }} {{ "Punkt wird" if items|length == 1 else "Punkte werden" }} gespeichert, ohne Haken:{% if skipped %} <span class="muted small">({{ skipped }} an Tickets gebundene {{ "Punkt bleibt" if skipped == 1 else "Punkte bleiben" }} weg)</span>{% endif %}</p>
+  <ol class="preset-items">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ol>
+  {% else %}
+  <p class="flag-warn">Die Aufgabe hat keine Punkte, die sich als Vorlage speichern lassen.</p>
+  {% endif %}
+  {% endif %}
+  {% if kind == "task" or items %}
+  <form method="post" action="{{ prefix }}/{{ task.id }}/{% if kind == "checklist" %}checklist/{% endif %}template" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-name"><span>Name der Vorlage<span class="hint">je {{ TERM.one }} eindeutig</span>{{ field_error(error, "name") }}</span></label>
+    <input type="text" id="field-name" name="name" value="{{ preset_name }}" maxlength="{{ max_name }}" required autocomplete="off" autofocus{{ invalid(error, "name") }}>
+    <div class="actions">
+      <button type="submit" class="button primary">Als Vorlage speichern</button>
+      <a class="button" href="{{ prefix }}/{{ task.id }}">Abbrechen</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

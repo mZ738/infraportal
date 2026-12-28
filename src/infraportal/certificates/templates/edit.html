@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary %}
+{% block title %}{% if error %}Fehler: {% endif %}Angaben bearbeiten – {{ cert.display_name }}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/certificates/{{ cert.id }}">← {{ cert.display_name }}</a></p>
+
+<section class="card">
+  <div class="page-head">
+    <h1>Angaben bearbeiten</h1>
+    <span class="muted">{{ cert.display_name }}</span>
+  </div>
+  <p class="page-lead muted small">Daten aus dem Zertifikat selbst (Namen, Gültigkeit, Aussteller …) lassen sich nicht ändern. Für ein neues Zertifikat „Durch neues Zertifikat ersetzen“ verwenden.</p>
+  {{ error_summary(error) }}
+  <form method="post" action="{{ prefix }}/certificates/{{ cert.id }}/edit" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% with values=values, placeholder_label=cert.common_name, with_ticket=true %}{% include "_metadata_fields.html" %}{% endwith %}
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">Speichern</button>
+      <a class="button" href="{{ prefix }}/certificates/{{ cert.id }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "_git.html" as gx with context %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% block title %}Aufgaben · {{ repo.name }}{% endblock %}
+{% block content %}
+<section class="card">
+  {{ gx.head(repo, "tasks") }}
+  <p class="muted small">Aufgaben der Anwendung Aufgaben, die auf dieses Repository verweisen (<span class="mono">#git/{{ repo.id }}</span> in Titel, Beschreibung oder Kommentar). In Kommentaren zu Ständen und in Merge Requests wird <span class="mono">#12</span> zum Link auf die Aufgabe 12.</p>
+</section>
+{{ task_backlinks_section("git", repo.id) }}
+{% endblock %}

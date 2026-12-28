@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_bell.html" import bell with context %}
+{% block title %}Läufe{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% import "_run.html" as rx with context %}
+{% block content %}
+<h1>Läufe <span class="muted">({{ total }})</span></h1>
+<form class="toolbar" method="get" action="{{ prefix }}/runs" role="search">
+  <label class="visually-hidden" for="q">Objektname</label>
+  <input type="search" id="q" name="q" value="{{ filters.get("q", "") }}" maxlength="200" placeholder="Objektname">
+  <label class="visually-hidden" for="state">Zustand</label>
+  <select id="state" name="state">
+    <option value="">Alle Zustände</option>
+    {% for key, title in state_titles.items() %}<option value="{{ key }}"{% if filters.get("state") == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="type">Typ</label>
+  <select id="type" name="type">
+    <option value="">Gemeldete Typen</option>
+    <option value="{{ all_types }}"{% if filters.get("type") == all_types %} selected{% endif %}>Alle Typen</option>
+    {% for kind in type_choices %}<option value="{{ kind }}"{% if filters.get("type", "")|upper == kind %} selected{% endif %}>{{ kind }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="hours">Zeitraum</label>
+  <select id="hours" name="hours">
+    {% for value, title in ((1, "letzte Stunde"), (6, "letzte 6 Stunden"), (24, "letzte 24 Stunden"), (72, "letzte 3 Tage"), (168, "letzte 7 Tage")) %}<option value="{{ value }}"{% if span == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button primary">Filtern</button>
+  <a class="button" href="{{ prefix }}/runs">Filter zurücksetzen</a>
+</form>
+{% if runs %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Läufe nach Aktivierung, neueste zuerst</caption>
+  <thead><tr><th>Objekt</th><th>Typ</th><th>Zustand</th><th>Start</th><th>Laufzeit</th><th class="hide-lt-1050">Agent</th><th class="hide-lt-1250">Lauf</th></tr></thead>
+  <tbody>
+  {% for run in runs %}
+    <tr>
+      <td data-label="Objekt" class="mono"><a href="{{ prefix }}/runs/{{ run.run_id }}">{{ run.name }}</a>{{ bell("automic", "job", run.name, run.name) }}{% if team_of %}<div class="muted small">{{ team_of(run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+      <td data-label="Typ">{{ run.type }}</td>
+      <td data-label="Zustand"><div>{{ rx.state_pill(run) }} <span class="muted small">{{ run.status }}</span></div></td>
+      <td data-label="Start">{{ (run.start_time or run.activation_time)|localdt }}</td>
+      <td data-label="Laufzeit">{% if run.end_time %}{{ run.runtime|duration }}{% else %}{{ (now - (run.start_time or run.activation_time))|duration }}{% endif %}</td>
+      <td data-label="Agent" class="hide-lt-1050">{{ rx.agent_cell(run.agent) }}</td>
+      <td data-label="Lauf" class="hide-lt-1250 mono">{{ run.run_id }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.pages > 1 %}<p class="muted small">{{ range_text(page, "Läufe") }}</p>{% endif %}
+{{ pager(page, page_url, "Seiten der Läufe", prefix ~ "/runs") }}
+{% else %}
+<section class="card"><p>Keine Läufe{% if filters %} für diese Filter{% endif %}.</p></section>
+{% endif %}
+{% endblock %}

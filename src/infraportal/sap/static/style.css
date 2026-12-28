@@ -1,0 +1,33 @@
+/* Nur was in SAP abweicht; das Gemeinsame steht in /-/static/app.css. */
+.pill.lv-ok { border-color: var(--ok-fg); background: var(--ok-bg); color: var(--ok-fg); }
+.pill.lv-warn { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+.pill.lv-bad { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 700; }
+.pill.lv-stale { border-color: var(--arch-fg); background: var(--arch-bg); color: var(--arch-fg); }
+.pill.lv-none { color: var(--muted); }
+.db-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.db-pair .card { margin: 0; }
+.db-head { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.db-head h2 { margin: 0; }
+table.checks { border-collapse: collapse; width: 100%; margin: 12px 0; }
+table.checks th, table.checks td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+table.checks th { font-weight: 600; width: 45%; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stale-note { color: var(--arch-fg); }
+td.wrap { overflow-wrap: anywhere; }
+/* Tagescheck (seit 3.45.0): Ampel als Kürzel, nie nur Farbe. Bleibt auch schmal eine Tabelle
+   (scrollt waagrecht, System fest links); als Karten verlöre jede Zelle ihr Datum. */
+table.daily { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+table.daily th, table.daily td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+table.daily thead th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+table.daily th[scope="row"] { position: sticky; left: 0; background: var(--surface); }
+table.daily th.day, table.daily td.day { text-align: center; padding-left: 2px; padding-right: 2px; }
+/* position: Der unsichtbare Text der Zelle (visually-hidden, absolut) bleibt so im rollenden
+   Rahmen; sonst verbreitert er schmal die ganze Seite (bei 390 px um 211 px). */
+table.daily .cell { position: relative; display: inline-block; min-width: 2.2em; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; font-variant-numeric: tabular-nums; }
+table.daily .cell.lv-ok { border-color: var(--ok-fg); background: var(--ok-bg); color: var(--ok-fg); }
+table.daily .cell.lv-warn { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+table.daily .cell.lv-bad { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 700; }
+table.daily .cell.lv-stale { border-color: var(--arch-fg); background: var(--arch-bg); color: var(--arch-fg); }
+table.daily .cell.lv-none { color: var(--muted); }
+/* Was in einem Reiter unter den Datenbanken steht (Hinweis, weiterer Kasten), hält Abstand. */
+.db-pair + .card, .db-pair + p { margin-top: 14px; }

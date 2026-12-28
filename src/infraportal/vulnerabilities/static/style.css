@@ -1,0 +1,16 @@
+/* Nur was in Schwachstellen abweicht; das Gemeinsame steht in /-/static/app.css. */
+.pill.sev-4 { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 700; }
+.pill.sev-3 { border-color: var(--exp-fg); color: var(--exp-fg); font-weight: 600; }
+.pill.sev-2 { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+.pill.sev-1 { color: var(--muted); }
+.pill.late { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 600; }
+table.counts { border-collapse: collapse; }
+table.counts th, table.counts td { padding: 6px 14px 6px 0; text-align: right; }
+table.counts th:first-child, table.counts td:first-child { text-align: left; }
+table.counts td a { font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+table.counts td.zero { color: var(--muted); }
+pre.output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow-y: auto; margin: 6px 0 0; font-size: 0.85rem; }
+.toolbar label.check { display: inline-flex; gap: .3rem; align-items: center; font-weight: 400; }
+.toolbar label.check input { width: auto; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill.ext { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }

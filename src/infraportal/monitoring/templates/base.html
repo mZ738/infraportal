@@ -1,0 +1,15 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Monitoring{% endblock %}
+{% block title %}Alarme{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/acknowledged"{% if request.url.path == prefix ~ "/acknowledged" %} aria-current="page"{% endif %}>Quittiert</a>
+      <a class="button" href="{{ prefix }}/probes"{% if request.url.path == prefix ~ "/probes" %} aria-current="page"{% endif %}>Erreichbarkeit</a>
+      <a class="button" href="{{ prefix }}/push"{% if request.url.path.startswith(prefix ~ "/push") %} aria-current="page"{% endif %}>Gemeldete Prüfungen</a>
+      <a class="button" href="{{ prefix }}/availability"{% if request.url.path == prefix ~ "/availability" %} aria-current="page"{% endif %}>Verfügbarkeit</a>
+      <a class="button" href="{{ prefix }}/silences"{% if request.url.path == prefix ~ "/silences" %} aria-current="page"{% endif %}>Wartung</a>
+      <a class="button" href="{{ prefix }}/runbooks"{% if request.url.path == prefix ~ "/runbooks" %} aria-current="page"{% endif %}>Runbooks</a>
+      <a class="button" href="{{ prefix }}/receivers"{% if request.url.path.startswith(prefix ~ "/receivers") %} aria-current="page"{% endif %}>Ziele</a>
+      {% if grafana_enabled %}<a class="button" href="{{ prefix }}/grafana" target="_blank" rel="noopener">Grafana</a>{% endif %}
+      <a class="button" href="{{ prefix }}/status"{% if request.url.path == prefix ~ "/status" %} aria-current="page"{% endif %}>Zustand</a>
+{% endblock %}
+{% block app_notice %}{% if not bundle_enabled %}<p class="flash info" role="status">Prometheus und Alertmanager sind auf diesem Server nicht eingerichtet (MONITORING_CONFIG_DIR und die Adressen fehlen). Die Installation aus Docker Compose bzw. <code>install.ps1</code> ab 3.0.0 setzt sie.</p>{% endif %}{% endblock %}

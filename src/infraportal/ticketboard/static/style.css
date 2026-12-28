@@ -1,0 +1,45 @@
+/* Ticket-Übersicht (seit 3.23.0). */
+.tb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.tb-head h1 { margin: 0; }
+.tb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+.tb-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+a.tb-stat:hover { border-color: var(--accent); }
+.tb-stat.current { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tb-stat-value { font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tb-stat-label { color: var(--muted); font-size: 0.85rem; }
+/* Der Zustand steht in der Beschriftung; die Farbe am Rand kommt nur dazu. */
+.tb-stat.warn { border-left: 4px solid var(--warn-fg); }
+.tb-stat.crit { border-left: 4px solid var(--crit-fg); }
+.tb-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 16px; align-items: end; }
+.tb-filter select, .tb-filter input { width: 100%; }
+.tb-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+/* table.data setzt die Zellen linksbündig; Zahlen stehen hier rechts unter ihrer Überschrift. */
+table.data.tb-numbers td { text-align: right; font-variant-numeric: tabular-nums; }
+table.data.tb-numbers th[scope="col"]:not(:first-child):not(.tb-left) { text-align: right; }
+table.data.tb-numbers td.tb-left, table.data.tb-numbers th.tb-left { text-align: left; }
+.tb-numbers tr.tb-current th, .tb-numbers tr.tb-current td { background: var(--accent-soft); }
+.tb-tickets td { vertical-align: top; }
+.tb-title { min-width: 14rem; overflow-wrap: anywhere; }
+.tb-person { min-width: 14rem; overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
+.pill.tb-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.tb-people-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 12px; }
+.tb-people-form label { flex: 1 1 18rem; max-width: 28rem; }
+.tb-people-form input[type="text"] { width: 100%; }
+.tb-people-form label.checkbox { flex: 0 0 auto; padding-bottom: 8px; }
+.tb-people-export { margin-bottom: 12px; }
+.tb-chart { margin: 8px 0 4px; max-width: 760px; }
+.tb-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tb-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tb-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.tb-hit { fill: transparent; }
+.tb-point:hover .tb-dot { r: 5px; }
+.tb-axis { stroke: var(--field-border); stroke-width: 1; }
+.tb-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
+.tb-tick { fill: var(--muted); font-size: 11px; }
+.tb-value { fill: var(--text); font-size: 13px; font-weight: 700; }
+.tb-history summary { cursor: pointer; margin: 6px 0; }
+@media (forced-colors: active) { .tb-line { stroke: CanvasText; } .tb-dot { fill: CanvasText; } }
+/* Seit 3.28.0: Tickets je Status, kleine Linie je Zeile. */
+.tb-spark { display: inline-block; width: 160px; height: 32px; vertical-align: middle; overflow: visible; }
+.tb-head h2 { margin: 0; }

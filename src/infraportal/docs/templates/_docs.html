@@ -1,0 +1,310 @@
+{#- Dokumentation: gemeinsame Bausteine der Seiten. -#}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+
+{% macro kind(entry) -%}
+{%- set known = ("md", "pdf", "docx", "doc", "xlsx", "xls", "pptx", "jpg", "jpeg", "png", "gif", "webp", "txt") -%}
+{%- set code = entry.kind|lower -%}
+<span class="kind{% if code in known %} kind-{{ code }}{% endif %}">{{ entry.kind }}</span>
+{%- endmacro %}
+
+{#- Ordner mit Inhalt klappen auf und zu (seit 3.61.0), ohne Skript über <details>. Offen ist nur
+    der Weg zur gezeigten Seite; alles andere ist zu. Der Link steht neben dem Schalter, nicht
+    darin: Ein Link in <summary> ist für Hilfstechnik nicht bedienbar. -#}
+{% macro nodes(items) -%}
+{%- set here = (current if current is defined and current else "") ~ "/" -%}
+<ul>
+  {% for node in items -%}
+  <li{% if node.entry.is_dir and node.children %} class="tree-branch"{% endif %}>
+    {%- if node.entry.is_dir and node.children -%}
+    <a class="tree-dir" href="{{ doc_href(node.entry.rel) }}"{% if node.entry.rel == current %} aria-current="page"{% endif %}>{{ node.entry.name }}</a>
+    <details{% if here.startswith(node.entry.rel ~ "/") %} open{% endif %}>
+      <summary><span class="visually-hidden">Inhalt von {{ node.entry.name }}</span></summary>
+      {{ nodes(node.children) }}
+    </details>
+    {%- elif node.entry.is_dir -%}
+    <a class="tree-dir tree-empty" href="{{ doc_href(node.entry.rel) }}"{% if node.entry.rel == current %} aria-current="page"{% endif %}>{{ node.entry.name }}</a>
+    {%- else -%}
+    <a class="tree-file" href="{{ doc_href(node.entry.rel) }}"{% if node.entry.rel == current %} aria-current="page"{% endif %}>{{ kind(node.entry) }}<span>{{ node.entry.name }}</span></a>
+    {%- endif -%}
+  </li>
+  {% endfor -%}
+</ul>
+{%- endmacro %}
+
+{#- Linke Spalte: die Sachgebiete, das geöffnete mit seinem Ordnerbaum. -#}
+{% macro sidebar() -%}
+<nav class="card docs-tree" aria-label="Ordner">
+  <h2>Ordner</h2>
+  <ul class="tree-root">
+    {% for name in teams -%}
+    <li>
+      <a class="tree-team" href="{{ doc_href(name) }}"{% if name == current %} aria-current="page"{% endif %}>{{ name }}</a>
+      {%- if name == team %}{% if tree %}{{ nodes(tree) }}{% else %}<p class="muted small">Dieser Ordner ist leer.</p>{% endif %}{% endif %}
+    </li>
+    {% endfor -%}
+  </ul>
+  {% if tree_cut %}<p class="muted small">Der Baum ist gekürzt; die Ordnerseiten zeigen alles.</p>{% endif %}
+  <p class="muted small">Der oberste Ordner ist das {{ TERM.one }} und bestimmt, wer ihn sieht.</p>
+</nav>
+{%- endmacro %}
+
+{% macro crumbs() -%}
+<nav class="crumbs" aria-label="Pfad">
+  <ol>
+    {% for name, rel in trail -%}
+    <li>{% if loop.last %}<span aria-current="page">{{ name }}</span>{% else %}<a href="{{ doc_href(rel) }}">{{ name }}</a>{% endif %}</li>
+    {% endfor -%}
+  </ol>
+</nav>
+{%- endmacro %}
+
+{#- „Verweist hierauf“: Dokumente und Aufgaben, die auf dieses Dokument verweisen. -#}
+{% macro backlinks() -%}
+{%- if doc %}
+{{ task_backlinks_section("docs", doc.id) }}
+{%- endif %}
+{%- endmacro %}
+
+{% macro status_pill(item) -%}
+<span class="pill doc-status-{{ item.status }}">{{ item.status_title }}</span>
+{%- endmacro %}
+
+{#- „Maschinenlesbar“ (readability.py): Zeichen und Wort, nie nur die Farbe. label: im Kopf des
+    Dokuments steht davor, worum es geht; in der Pflegeliste sagt das die Spalte. Mit href ist
+    die Marke ein Link auf die Gründe. -#}
+{% macro machine_pill(rating, label="", href="") -%}
+<{{ "a" if href else "span" }} class="pill doc-machine-{{ rating.level }}"{% if href %} href="{{ href }}"{% endif %}><span aria-hidden="true">{{ rating.symbol }} </span>{{ label }}{{ rating.title }}</{{ "a" if href else "span" }}>
+{%- endmacro %}
+
+{#- Marken im Kopf eines Dokuments: Stand der Prüfung,
+    überfällig, lesbar für Maschinen. Sie stehen nur hier; die Reiter darunter zeigen, was die
+    Marken nicht sagen. „überfällig“ und die Stufe mit Gründen führen in ihren Reiter. -#}
+{% macro marks() -%}
+{%- if doc %}
+{{ status_pill(doc) }}
+{% if today is defined and doc.overdue(today) %}<a class="pill doc-overdue" href="#pruefung"><span aria-hidden="true">⚠ </span>Prüfung überfällig</a>{% endif %}
+{% if machine is defined %}{{ machine_pill(machine, "Für Maschinen: ", "#fuer-maschinen" if machine.reasons or machine.level == "offen" else "") }}{% endif %}
+{%- endif %}
+{%- endmacro %}
+
+{#- Prüfung: zuständige Person, „geprüft bis“, und was für Maschinen zu tun ist. Status,
+    „überfällig“ und die Stufe stehen als Marken im Kopf (marks). -#}
+{% macro review() -%}
+{%- if doc %}
+<section class="card doc-review" id="pruefung" aria-labelledby="doc-review-title">
+  <h2 id="doc-review-title">Prüfung</h2>
+  <dl class="details compact">
+    <dt>Zuständig</dt><dd>{% if doc.owner_id %}{{ doc.owner_name }}{% else %}<span class="doc-warn">noch niemand</span>{% endif %}</dd>
+    <dt>Geprüft bis</dt><dd>{% if doc.review_until %}<span{% if doc.overdue(today) %} class="doc-warn"{% endif %}>{{ doc.review_until|day }}</span>{% else %}<span class="doc-warn">kein Datum</span>{% endif %}</dd>
+    {% if doc.reviewed_at %}<dt>Geprüft am</dt><dd>{{ doc.reviewed_at|localdt }} von {{ doc.reviewed_by|person }}{% if doc.status == "ungeprueft" %} <span class="muted small">seither geändert</span>{% endif %}</dd>{% endif %}
+  </dl>
+  {% if machine is defined and machine.reasons %}
+  <h3 class="doc-sub" id="fuer-maschinen">Für Maschinen: was zu tun ist</h3>
+  <ul class="doc-machine-reasons small">
+    {% for reason in machine.reasons %}<li>{{ reason }}</li>
+    {% endfor %}
+  </ul>
+  {% elif machine is defined and machine.level == "offen" %}
+  <p class="muted small" id="fuer-maschinen">Für Maschinen noch nicht geprüft: Das Portal prüft neue und geänderte Dokumente einmal in der Stunde.</p>
+  {% endif %}
+  {% if can_write %}
+  <details class="doc-tag-form"{% if not doc.assigned %} open{% endif %}>
+    <summary>Prüfen oder ändern</summary>
+    <form method="post" action="{{ prefix }}/review/{{ doc.id }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="field-owner"><span>Zuständige Person</span></label>
+      <select id="field-owner" name="owner" required>
+        <option value="">bitte wählen</option>
+        {% for person in people %}<option value="{{ person.id }}"{% if person.id == doc.owner_id or (not doc.owner_id and person.id == user.id) %} selected{% endif %}>{{ person.label }}</option>
+        {% endfor %}
+      </select>
+      <label for="field-until"><span>Geprüft bis</span></label>
+      <input type="date" id="field-until" name="until" value="{{ (doc.review_until if doc.review_until and not doc.overdue(today) else proposal).isoformat() }}" min="{{ today.isoformat() }}" required>
+      <span class="hint">{% if with_tasks %}14 Tage vorher bekommt die zuständige Person eine Aufgabe, fällig an diesem Tag.{% else %}Die Anwendung Aufgaben ist aus: Fällige Dokumente stehen nur in der Pflegeliste.{% endif %} Vorschlag: {{ proposal|day }}.</span>
+      <label for="field-status"><span>Status</span></label>
+      <select id="field-status" name="status">
+        <option value="">unverändert</option>
+        <option value="entwurf">in Arbeit</option>
+        <option value="ungeprueft">ungeprüft</option>
+      </select>
+      <div class="actions">
+        <button type="submit" class="button primary" name="action" value="confirm">Als geprüft bestätigen</button>
+        <button type="submit" class="button" name="action" value="save">Nur speichern</button>
+      </div>
+      <span class="hint">„Als geprüft bestätigen“ heißt: Der Inhalt stimmt heute. Ändert sich das Dokument danach, gilt es wieder als ungeprüft.</span>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{%- endif %}
+{%- endmacro %}
+
+{#- Rückmeldung: hilfreich?, Fehler melden, offene Meldungen, Beobachten. -#}
+{% macro feedback() -%}
+{%- if doc %}
+<section class="card doc-feedback" aria-labelledby="doc-feedback-title">
+  <h2 id="doc-feedback-title">Rückmeldung</h2>
+  <form method="post" action="{{ prefix }}/vote/{{ doc.id }}" class="doc-vote">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <span>War das hilfreich?</span>
+    <button type="submit" class="button{% if votes.own is true %} primary{% endif %}" name="helpful" value="1"{% if votes.own is true %} aria-pressed="true"{% endif %}>Ja</button>
+    <button type="submit" class="button{% if votes.own is false %} primary{% endif %}" name="helpful" value="0"{% if votes.own is false %} aria-pressed="true"{% endif %}>Nein</button>
+  </form>
+  <p class="muted small">{% if votes.helpful + votes.not_helpful %}{{ votes.helpful }} von {{ votes.helpful + votes.not_helpful }} fanden es hilfreich.{% else %}Noch keine Stimme.{% endif %}</p>
+  {% if reports %}
+  <h3 class="doc-sub">Gemeldete Fehler <span class="muted">({{ reports|length }})</span></h3>
+  <ul class="doc-reports">
+    {% for item in reports %}
+    <li>
+      <p>{{ item.text }}</p>
+      <p class="muted small">{{ item.author|person }} · {{ item.created_at|localdt }}</p>
+      {% if can_write %}
+      <form method="post" action="{{ prefix }}/report/{{ doc.id }}/close" class="doc-close">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="report" value="{{ item.id }}">
+        <label class="visually-hidden" for="field-note-{{ item.id }}">Anmerkung zum Erledigen</label>
+        <input type="text" id="field-note-{{ item.id }}" name="note" maxlength="300" placeholder="Anmerkung (optional)" autocomplete="off">
+        <button type="submit" class="button">Erledigt</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <details class="doc-tag-form">
+    <summary>Fehler melden</summary>
+    <form method="post" action="{{ prefix }}/report/{{ doc.id }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="field-report"><span>Was stimmt nicht?</span></label>
+      <textarea id="field-report" name="text" rows="3" maxlength="1000" required></textarea>
+      <span class="hint">Steht am Dokument und in der Pflegeliste{% if doc.owner_id %}; {{ doc.owner_name }} ist zuständig{% endif %}.</span>
+      <div class="actions"><button type="submit" class="button">Melden</button></div>
+    </form>
+  </details>
+  <form method="post" action="{{ prefix }}/watch/{{ doc.id }}" class="doc-archive">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="on" value="{{ "0" if watching else "1" }}">
+    <button type="submit" class="button">{{ "Nicht mehr beobachten" if watching else "Beobachten" }}</button>
+    <span class="hint">{% if watching %}Du beobachtest dieses Dokument.{% else %}Beobachtete Dokumente stehen auf der Übersicht; geänderte sind markiert.{% endif %}</span>
+  </form>
+</section>
+{%- endif %}
+{%- endmacro %}
+
+{#- Hinweis auf offene Änderungsanträge über dem Text. -#}
+{% macro change_note() -%}
+{%- if doc and open_changes %}
+<p class="flash info">{{ open_changes|length }} {{ "offener Änderungsantrag" if open_changes|length == 1 else "offene Änderungsanträge" }}:
+  {% for item in open_changes %}<a href="{{ prefix }}/change/{{ item.id }}">von {{ item.author|person }}, {{ item.created_at|localdt }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{%- endif %}
+{%- endmacro %}
+
+{% macro difflines(lines) -%}
+<div class="diff" role="group" aria-label="Geänderte Zeilen">
+  {% for line in lines -%}
+  {% if line.kind == "gap" %}<div class="diff-gap" aria-hidden="true">…</div>
+  {% elif line.kind == "add" %}<div class="diff-add"><span class="diff-sign">+</span><span class="visually-hidden">neu: </span>{{ line.text }}</div>
+  {% elif line.kind == "del" %}<div class="diff-del"><span class="diff-sign">−</span><span class="visually-hidden">entfernt: </span>{{ line.text }}</div>
+  {% else %}<div class="diff-same"><span class="diff-sign"> </span>{{ line.text }}</div>
+  {% endif %}
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+{#- Angaben, Schlagwörter und Archiv eines Dokuments (Markdown, Word, PDF) in einem Kasten.
+    Ort und Versionen kennt nur die Seite eines Markdown-Dokuments. -#}
+{% macro meta() -%}
+{%- if doc %}
+<section class="card doc-meta" aria-labelledby="doc-facts-title">
+  <h2 id="doc-facts-title">Angaben</h2>
+  <dl class="details compact">
+    <dt>Nummer</dt><dd><span class="mono">{{ doc.token }}</span> <span class="muted small">für Verweise, bleibt beim Umbenennen</span></dd>
+    <dt>{{ TERM.one }}</dt><dd>{{ team }}</dd>
+    {% if location is defined %}<dt>Datei</dt><dd class="mono">{{ location }}</dd>{% endif %}
+    <dt>Größe</dt><dd>{{ size(document.size if document is defined else entry.size) }}</dd>
+    {% if versions is defined %}<dt>Versionen</dt><dd>{% if versions %}{{ versions|length }}, in <span class="mono">{{ versions_label }}</span>{% else %}noch keine; die erste entsteht beim Speichern im Portal{% endif %}</dd>{% endif %}
+  </dl>
+  <h3 class="doc-sub" id="doc-meta-title">Schlagwörter</h3>
+  {% if doc.tags %}
+  <ul class="doc-tags">
+    {% for tag in doc.tags %}<li><a class="tag" href="{{ prefix }}/list?tag={{ tag|urlencode }}">{{ tag }}</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted small">Noch keine.</p>
+  {% endif %}
+  {% if can_write %}
+  <details class="doc-tag-form">
+    <summary>Ändern</summary>
+    <form method="post" action="{{ prefix }}/tags/{{ doc.id }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="field-tags"><span>Schlagwörter, mit Komma getrennt</span></label>
+      <input type="text" id="field-tags" name="tags" value="{{ doc.tags|join(", ") }}" maxlength="400" autocomplete="off">
+      <span class="hint">Höchstens 10. Sie verbinden Dokumente quer zu den Ordnern.</span>
+      <div class="actions"><button type="submit" class="button">Speichern</button></div>
+    </form>
+  </details>
+  <form method="post" action="{{ prefix }}/archive/{{ doc.id }}" class="doc-archive">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="on" value="{{ "0" if doc.archived_at else "1" }}">
+    <button type="submit" class="button">{{ "Aus dem Archiv holen" if doc.archived_at else "Archivieren" }}</button>
+    <span class="hint">{% if doc.archived_at %}Das Dokument steht dann wieder im Ordnerbaum und in der Suche.{% else %}Nimmt das Dokument aus Ordnerbaum, Suche und Listen. Die Datei bleibt, wo sie ist.{% endif %}</span>
+  </form>
+  {% endif %}
+</section>
+{%- endif %}
+{%- endmacro %}
+
+{#- Reiter unter dem Kopf eines Dokuments (_tabs.html): „Dokument“
+    ist der Inhalt aus dem Aufruf, dahinter Angaben und Prüfung, Verweise, Rückmeldung. Vorn
+    steht der Inhalt (nach Zweck); nach dem Speichern eines Formulars der Reiter des Formulars
+    (data-tab-selected, ohne Sprung: die Meldung oben bleibt sichtbar). „Verweise“ fehlt, wenn
+    es für den Benutzer keinen seiner Abschnitte gibt. Ohne Dokument (Bild, Vorlage, Datei, die
+    sich nicht lesen ließ) bleibt es beim Inhalt ohne Reiter. refs: Verweise im Text. -#}
+{% macro tabs(refs=none) -%}
+{%- set inner = caller() -%}
+{%- if doc and votes is defined %}
+{%- set links = task_backlinks(request, "docs", doc.id, "", ()) if task_backlinks else none -%}
+{%- set own = refs|length if refs else 0 -%}
+{%- set tasks = links.tasks|length if links and links.tasks is not none else 0 -%}
+{%- set others = (links.docs|length + links.others|length) if links else 0 -%}
+{%- set with_links = own or others or (links and links.tasks is not none) -%}
+{%- set items = [("dokument", "Dokument"), ("angaben", "Angaben und Prüfung")] -%}
+{%- set counts = {"rueckmeldung": reports|length} -%}
+{%- if with_links %}{% set _ = items.append(("verweise", "Verweise")) %}{% set _ = counts.update({"verweise": own + tasks + others}) %}{% endif -%}
+{%- set _ = items.append(("rueckmeldung", "Rückmeldung")) -%}
+{%- set msg = request.query_params.get("msg", "") -%}
+{%- set front = "angaben" if msg in ("review", "confirmed", "review-bad", "tags", "archived", "unarchived") else ("rueckmeldung" if msg in ("reported", "report-bad", "report-closed", "voted", "watching", "unwatched") else "") -%}
+{{ tab_nav(items, "Bereiche des Dokuments", active=front, counts=counts) }}
+{% call tab_panel("dokument", "Inhalt") %}{{ inner }}{% endcall %}
+{% call tab_panel("angaben") %}
+<div class="doc-cards">
+{{ review() }}
+{{ meta() }}
+</div>
+{% endcall %}
+{% if with_links %}{% call tab_panel("verweise") %}
+{% if refs %}
+<section class="card" aria-labelledby="doc-refs-title">
+  <h2 id="doc-refs-title">Verweise in diesem Dokument <span class="muted">({{ refs|length }})</span></h2>
+  <ul class="plain">
+    {% for ref, found in refs %}<li><a class="task-ref" href="{{ found.href }}" title="{{ found.label }} {{ ref.token }}">{{ found.name or ref.token }}</a> <span class="muted small">{{ found.label }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{{ backlinks() }}
+{% endcall %}{% endif %}
+{% call tab_panel("rueckmeldung") %}{{ feedback() }}{% endcall %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{%- else %}{{ inner }}{% endif %}
+{%- endmacro %}
+
+{% macro archived_note() -%}
+{%- if doc and doc.archived_at %}<p class="flash warning">Dieses Dokument ist seit {{ doc.archived_at|localdt }} archiviert. Es fehlt im Ordnerbaum, in der Suche und in den Listen; über seine Adresse und Verweise bleibt es erreichbar.</p>{% endif %}
+{%- endmacro %}
+
+{% macro size(bytes) -%}
+{%- if bytes < 1024 %}{{ bytes }} B{% elif bytes < 1048576 %}{{ (bytes / 1024)|round(1) }} KiB{% else %}{{ (bytes / 1048576)|round(1) }} MiB{% endif -%}
+{%- endmacro %}

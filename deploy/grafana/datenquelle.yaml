@@ -1,0 +1,26 @@
+# Datenquelle für die Dashboards des Infrastruktur-Portals, als Datei für das Provisioning von
+# Grafana (z. B. /etc/grafana/provisioning/datasources/portal.yaml). Seit 3.4.0 das Prometheus
+# des Portals statt der API über das Plugin Infinity. Anpassen: die Adresse und den Weg zum Token.
+#
+# Die Adresse ist der Name des Portals mit dem Port, auf dem sein Prometheus über HTTPS
+# erreichbar ist (docs/monitoring.md, "Prometheus für Grafana"), ohne Pfad.
+# Das Passwort ist ein API-Token „nur lesen“ für Monitoring (Portal: API → Tokens). Es steht hier nicht im
+# Klartext: $__file{...} liest es aus einer Datei, die nur Grafana lesen darf.
+apiVersion: 1
+
+datasources:
+  - name: Infrastruktur-Portal
+    # Fest seit 3.38.0: Die Dashboards wählen diese Datenquelle von selbst (Auswahl „Portal“).
+    uid: infrastruktur-portal
+    type: prometheus
+    access: proxy
+    url: https://portal.example.com:9443
+    basicAuth: true
+    basicAuthUser: token
+    jsonData:
+      httpMethod: POST
+      # Prometheus fragt das Portal einmal je Minute ab.
+      timeInterval: 1m
+      manageAlerts: false
+    secureJsonData:
+      basicAuthPassword: $__file{/etc/grafana/portal-lesetoken}

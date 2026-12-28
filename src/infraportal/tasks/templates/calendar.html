@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% block title %}Kalender{% if team %} {{ team }}{% endif %}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Kalender{% if team %} {{ team }}{% endif %}</h1>
+{{ tx.plan_toolbar("calendar") }}
+{% if team %}
+<p class="muted small">Zwölf Monate ab {{ win.start|day }}. Je Tag die Zahl der fälligen Aufgaben; ein Tag oder ein Monatsname zeigt die Aufgaben darunter.</p>
+<p class="plan-legend small"><span class="cal-n open">3</span>fällig, offen <span class="cal-n late">2</span>überfällig <span class="cal-n done">1</span>erledigt <span class="cal-n planned">1</span>wiederkehrend, künftiger Termin</p>
+{% if year.before %}
+<section class="card cal-before">
+  <h2>Überfällig aus früheren Monaten <span class="muted">({{ year.before|length }})</span></h2>
+  <ul class="plan-list">{% for task in year.before %}<li><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }} <span class="muted small">{{ tx.due(task) }} · {{ task.status_title }} · {{ task.assignee_name or "ohne Verantwortlichen" }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<div class="cal-year">
+  {% for month in year.months %}
+  <section class="cal-month{% if picked_month and picked_month == month.first %} picked{% endif %}" aria-labelledby="cal-{{ month.key }}">
+    <h2 id="cal-{{ month.key }}"><a href="{{ prefix }}/calendar?team={{ team|urlencode }}&amp;month={{ month.key }}#auswahl">{{ month.title }}</a> <span class="muted small">{{ month.due }} fällig</span></h2>
+    <table class="cal-grid"><caption class="visually-hidden">{{ month.title }}</caption>
+      <thead><tr>{% for name in weekdays %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for week in month.weeks %}
+      <tr>
+        {% for cell in week %}
+        {%- if cell is none %}<td class="cal-off"></td>
+        {%- else %}
+        <td class="cal-day{% if loop.index > 5 %} we{% endif %}{% if cell.day == win.today %} today{% endif %}{% if picked_day and picked_day == cell.day %} picked{% endif %}">
+          {%- if cell.total %}<a href="{{ prefix }}/calendar?team={{ team|urlencode }}&amp;day={{ cell.day.isoformat() }}#auswahl" aria-label="{{ cell.day|day }}: {% if cell.open %}{{ cell.open }} offen{% endif %}{% if cell.late %} {{ cell.late }} überfällig{% endif %}{% if cell.done %} {{ cell.done }} erledigt{% endif %}{% if cell.planned %} {{ cell.planned }} wiederkehrend{% endif %}"><span class="cal-num">{{ cell.day.day }}</span><span class="cal-counts">{% if cell.late %}<span class="cal-n late">{{ cell.late }}</span>{% endif %}{% if cell.open %}<span class="cal-n open">{{ cell.open }}</span>{% endif %}{% if cell.done %}<span class="cal-n done">{{ cell.done }}</span>{% endif %}{% if cell.planned %}<span class="cal-n planned">{{ cell.planned }}</span>{% endif %}</span></a>
+          {%- else %}<span class="cal-num">{{ cell.day.day }}</span>{% endif -%}
+        </td>
+        {%- endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% if picked_title %}
+<section class="card" id="auswahl">
+  <h2>{{ picked_title }} <span class="muted">({{ picked|length + planned|length }})</span></h2>
+  {% if picked or planned %}
+  <ul class="plan-list">
+    {% for task in picked %}<li><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }} <span class="muted small">{{ tx.due(task) }} · {{ task.status_title }} · {{ task.assignee_name or "ohne Verantwortlichen" }}</span></li>{% endfor %}
+    {% for entry in planned %}<li><a href="{{ prefix }}/{{ entry.task.id }}">{{ ref_plain(entry.task.title) }}</a> {{ tx.number(entry.task.id) }} <span class="muted small">wiederkehrend ({{ entry.task.recurrence_title }}), voraussichtlich fällig {{ entry.day|day }} · {{ entry.task.assignee_name or "ohne Verantwortlichen" }}</span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Keine Aufgabe fällig.</p>
+  {% endif %}
+  <p><a href="{{ prefix }}/calendar?team={{ team|urlencode }}">Auswahl aufheben</a></p>
+</section>
+{% endif %}
+{% if year.undated %}
+<section class="card">
+  <h2>Ohne Fälligkeit <span class="muted">({{ year.undated|length }})</span></h2>
+  <ul class="plan-list">{% for task in year.undated %}<li><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }} <span class="muted small">{{ task.status_title }} · {{ task.assignee_name or "ohne Verantwortlichen" }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<p class="muted small">Künftige Termine wiederkehrender Aufgaben sind vorausberechnet: Die Folgeaufgabe entsteht erst beim Erledigen. Erledigte Aufgaben stehen {{ archive_days }} Tage im Kalender, danach im <a href="{{ prefix }}/archive">Archiv</a>.</p>
+{% endif %}
+{% endblock %}

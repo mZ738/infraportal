@@ -1,0 +1,41 @@
+{#- Gemeinsame Bausteine beider Ansichten (seit 3.22.0). -#}
+{% macro tabs(current) %}
+<nav class="tabs adv-tabs" aria-label="Ansicht">
+  <a href="{{ prefix }}/"{% if current == "users" %} aria-current="page"{% endif %}>Benutzer</a>
+  <a href="{{ prefix }}/gruppen"{% if current == "groups" %} aria-current="page"{% endif %}>Gruppen</a>
+  {% if targets_enabled %}<a href="{{ prefix }}/vorlagen"{% if current == "targets" %} aria-current="page"{% endif %}>Sollvorlagen</a>{% endif %}
+</nav>
+{% endmacro %}
+{% macro fields(letter, side, label, what, hint, suggest) %}
+      <fieldset class="adv-user">
+        <legend>{{ label }}</legend>
+        <label for="field-d{{ letter }}">Domäne
+          {% if domains %}
+          {#- Auswahl aus den Mandanten der AD-Berechtigungen; eine einzige ist vorgewählt. -#}
+          <select id="field-d{{ letter }}" name="d{{ letter }}">
+            {% if domains|length > 1 %}<option value="">Bitte wählen</option>{% endif %}
+            {% for domain, title in domains %}<option value="{{ domain }}"{% if side.domain == domain %} selected{% endif %}>{{ title }}</option>{% endfor %}
+            {% if side.domain and side.domain not in domains|map(attribute=0) %}<option value="{{ side.domain }}" selected>{{ side.domain }}</option>{% endif %}
+          </select>
+          {% else %}
+          {#- Bis 4.11.0 ein Textfeld. Gefragt wird nur eine bekannte Domäne. -#}
+          <select id="field-d{{ letter }}" name="d{{ letter }}" disabled><option value="">Keine Domäne bekannt</option></select>
+          <span class="hint">Ein Admin führt die Domäne als Mandant der AD-Berechtigungen oder als Domäne der AD-Anmeldung.</span>
+          {% endif %}
+        </label>
+        <label for="field-{{ letter }}" class="adv-suggest-field">{{ what }}<span class="hint">{{ hint }}</span>
+          <input type="text" id="field-{{ letter }}" name="{{ letter }}" value="{{ side.term }}" maxlength="100" autocomplete="off"{% if letter == "a" %} autofocus{% endif %} data-suggest="{{ prefix }}/{{ suggest }}" data-domain="field-d{{ letter }}" aria-controls="suggest-{{ letter }}"{% if what == "Gruppe" %} data-none="Keine Gruppe beginnt so."{% endif %}>
+          <ul id="suggest-{{ letter }}" class="adv-suggest" role="listbox" aria-label="Vorschläge für {{ label }}" hidden></ul>
+        </label>
+      </fieldset>
+{% endmacro %}
+{% macro options(nested_label) %}
+    <div class="adv-options">
+      <label class="checkbox"><input type="checkbox" name="nested" value="1"{% if nested %} checked{% endif %}> {{ nested_label }}</label>
+      <label class="checkbox"><input type="checkbox" name="show" value="{{ show_diff }}"{% if show == show_diff %} checked{% endif %}> nur Unterschiede</label>
+      <button type="submit" class="button primary"{% if not configured %} disabled{% endif %}>Anzeigen</button>
+    </div>
+{% endmacro %}
+{% macro export(path) -%}
+  <a class="button adv-export" href="{{ prefix }}/{{ path }}?{{ export_query }}">CSV exportieren</a>
+{%- endmacro %}

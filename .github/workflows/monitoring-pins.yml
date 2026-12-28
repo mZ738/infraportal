@@ -1,0 +1,57 @@
+name: Prüfsummen nachziehen
+
+# Renovate hebt nur Versionsnummern: Prometheus und Alertmanager in deploy/monitoring-bundle.json
+# (seit 3.0.0), SQLite in deploy/sqlite.json, seit 3.64.0 die Module der Editoren
+# (deploy/editor-vendor.json, deploy/codeeditor-vendor.json) und PowerShell (deploy/pwsh.json).
+# Prüfsummen (bei SQLite auch Kennung und Jahr, bei den Editoren die Dateien selbst) kann es nicht
+# erzeugen. Dieser Lauf holt sie aus den Quellen der Hersteller und schreibt sie in den Branch des
+# Pull Requests.
+on:
+  pull_request:
+    paths:
+      - deploy/monitoring-bundle.json
+      - deploy/sqlite.json
+      - deploy/editor-vendor.json
+      - deploy/codeeditor-vendor.json
+      - deploy/pwsh.json
+
+permissions:
+  contents: write
+
+jobs:
+  pins:
+    name: Prüfsummen nachziehen
+    # Nur Branches von Renovate im eigenen Repository; ein Fork bekommt kein Schreibrecht.
+    if: startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7  # zizmor: ignore[artipacked] der Job pusht den Commit selbst
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Monitoring-Bündel (sha256sums.txt der GitHub-Releases)
+        run: python3 deploy/monitoring_pins.py --write
+
+      - name: SQLite (Liste auf sqlite.org/download.html)
+        run: python3 deploy/sqlite_pins.py --write
+
+      - name: PowerShell (hashes.sha256 des GitHub-Releases)
+        run: python3 deploy/pwsh_pins.py --write
+
+      - name: Editor-Module (npm-Registry; Dateien, Importe, Softwareliste)
+        run: |
+          python3 deploy/editor_vendor.py --pins --write
+          python3 deploy/editor_vendor.py --holen
+          python3 deploy/software_liste.py
+
+      - name: Änderung in den Branch schreiben
+        run: |
+          git add -A deploy src
+          if git diff --cached --quiet; then
+            echo "Prüfsummen stimmen."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(deps): Prüfsummen nachgezogen"
+          git push

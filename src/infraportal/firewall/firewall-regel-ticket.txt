@@ -1,0 +1,30 @@
+# Vorlage für Tickets zu neuen oder geänderten Firewall-Ports.
+#
+# Zeilen mit # am Dateianfang sind Kommentare. Danach folgt eine Zeile "Titel: ...", alles darunter
+# ist die Beschreibung (HTML). Bearbeitet wird die Vorlage im Portal unter Verwaltung >
+# Firewall-Management; Änderungen gelten ab dem nächsten Ticket, ohne Neustart.
+#
+# Platzhalter für das ganze Ticket:
+#   {server}           Name des Servers
+#   {server_ip}        Adresse(n) des Servers in den Regeln des Tickets, mit Komma getrennt
+#   {anzahl}           Anzahl der Regeln im Ticket
+#   {link}             Direktlink ins Portal (braucht BASE_URL)
+#
+# Eine Zeile, die mit "Regel:" beginnt, wiederholt sich je Regel. Zusätzliche Platzhalter dort:
+#   {art}              neu oder erweitert
+#   {quelle}           Quelle
+#   {ziel}             Ziel
+#   {protokoll}        TCP oder UDP
+#   {neue_ports}       nur die neu hinzugekommenen Ports
+#   {bisherige_ports}  Ports vor der Änderung, bei einer neuen Regel ein Gedankenstrich
+#   {mandant}          Mandant
+#   {zweck}            Zweck
+#   {formular}         Formular-Link
+#
+# Die Werte werden in der Beschreibung HTML-maskiert. Ein unbekannter Platzhalter ist ein Fehler.
+
+Titel: Firewall-Freischaltung {server}: {anzahl} Regel(n)
+
+<div><b>Server:</b> {server} ({server_ip})</div>
+<div><b>Portal:</b> {link}</div>
+Regel: <hr><div><b>Art:</b> {art}</div><div><b>Quelle:</b> {quelle}</div><div><b>Ziel:</b> {ziel}</div><div><b>Protokoll/Neue Ports:</b> {protokoll}/{neue_ports}</div><div><b>Bisherige Ports:</b> {bisherige_ports}</div><div><b>Mandant:</b> {mandant}</div><div><b>Zweck:</b> {zweck}</div><div><b>Formular:</b> {formular}</div>

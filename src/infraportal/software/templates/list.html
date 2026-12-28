@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">Software</h1>
+<p class="muted">Jedes Produkt ist ein Ordner mit Installern. Die höchste Version im Ordner gilt als verfügbar und wird mit der installierten Software aus „Server / Systeme“ verglichen. {% if root %}Unterordner von <span class="mono">{{ root }}</span> werden automatisch aufgenommen.{% else %}Ordner werden einzeln angelegt.{% endif %} Eingelesen wird alle {{ interval }} Stunden.</p>
+{% if can_write %}
+<div class="toolbar">
+  {% if user.is_admin %}<a class="button" href="{{ prefix }}/products/new">Produkt anlegen</a>{% endif %}
+  <form method="post" action="{{ prefix }}/scan">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="button"{% if running %} disabled{% endif %}>{% if running %}Einlesen läuft …{% else %}Alle Ordner jetzt einlesen{% endif %}</button>
+  </form>
+</div>
+{% if needs_account %}<p class="flash error" role="status">Für Freigaben fehlt das Lesekonto: Verwaltung → Anbindungen.</p>{% endif %}
+{% endif %}
+
+{% if products %}
+<div class="toolbar"><a class="button" href="{{ prefix }}/products.csv">CSV exportieren</a></div>
+{% if can_write %}{{ bulk_bar(prefix ~ "/bulk", bulk_fields, bulk_modes, {}, products|length) }}{% endif %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Produkte</caption>
+  <thead>
+    <tr>
+      {% if can_write %}{{ select_head() }}{% endif %}
+      <th>Produkt</th>
+      <th class="hide-lt-1050">{{ TERM.one }}</th>
+      <th>Verfügbar</th>
+      <th class="num">Installiert auf</th>
+      <th class="num">Updates</th>
+      <th>Zuordnung</th>
+      <th class="hide-lt-1250">Zuletzt eingelesen</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for product in products %}
+    {% set latest = product.latest %}
+    {% set count = counts.get(product.id, (0, 0)) %}
+    <tr>
+      {% if can_write %}{{ select_cell(product.id, product.name) }}{% endif %}
+      <td data-label="Produkt"><a href="{{ prefix }}/products/{{ product.id }}">{{ product.name }}</a><br><span class="muted small mono break">{{ product.folder }}</span></td>
+      <td data-label="{{ TERM.one }}" class="hide-lt-1050">{% if product.team %}{{ product.team }}{% else %}<span class="muted">Standard</span>{% endif %}</td>
+      <td data-label="Verfügbar">{% if latest %}{{ latest.version }} <span class="muted small">{{ kind_titles.get(latest.kind, latest.kind) }}</span>{% else %}<span class="muted">keine lesbare Datei</span>{% endif %}</td>
+      <td data-label="Installiert auf" class="num">{{ count[0] if product.is_assigned else '—' }}</td>
+      <td data-label="Updates" class="num">{% if count[1] %}<span class="pill">{{ count[1] }}</span>{% elif product.is_assigned %}0{% else %}—{% endif %}</td>
+      <td data-label="Zuordnung">{% if product.upgrade_codes %}UpgradeCode (MSI){% elif product.has_rule %}Regel bestätigt{% else %}<span class="pill">Zuordnung prüfen</span>{% endif %}</td>
+      <td data-label="Zuletzt eingelesen" class="hide-lt-1250">{% if product.scan_error %}<span class="pill" title="{{ product.scan_error }}">Lesefehler</span> {% endif %}{% if product.scanned_at %}{{ product.scanned_at|localdt }}{% else %}<span class="muted">noch nicht</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="empty">
+  <p>Noch keine Produkte erfasst.</p>
+  {% if can_write and user.is_admin %}<a class="button primary" href="{{ prefix }}/products/new">Erstes Produkt anlegen</a>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

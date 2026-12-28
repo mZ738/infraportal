@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_docs.html" as dx with context %}
+{% block title %}Version vom {{ version.at|localdt }}: {{ entry.title }}{% endblock %}
+{% block content %}
+<div class="docs-layout two">
+  {{ dx.sidebar() }}
+  <section class="card">
+    {{ dx.crumbs() }}
+    <h1>{{ entry.title }}: Version {{ version.number }} vom {{ version.at|localdt }}</h1>
+    <p><a href="{{ doc_href(entry.rel, "history") }}">← Zum Verlauf</a></p>
+    <p class="muted small">Von {% if version.external %}„extern“ (direkt auf der Freigabe geändert){% else %}{{ version.author|person }}{% endif %}{% if is_current %} · das ist der aktuelle Stand{% endif %}</p>
+    <h2>{% if previous %}Änderungen gegenüber Version {{ previous.number }} vom {{ previous.at|localdt }}{% else %}Erster Stand{% endif %}</h2>
+    {% if lines %}
+    <div class="diff" role="group" aria-label="Geänderte Zeilen">
+      {% for line in lines -%}
+      {% if line.kind == "gap" %}<div class="diff-gap" aria-hidden="true">…</div>
+      {% elif line.kind == "add" %}<div class="diff-add"><span class="diff-sign">+</span><span class="visually-hidden">neu: </span>{{ line.text }}</div>
+      {% elif line.kind == "del" %}<div class="diff-del"><span class="diff-sign">−</span><span class="visually-hidden">entfernt: </span>{{ line.text }}</div>
+      {% else %}<div class="diff-same"><span class="diff-sign"> </span>{{ line.text }}</div>
+      {% endif %}
+      {%- endfor %}
+    </div>
+    {% else %}
+    <p class="muted">Kein Unterschied zum Stand davor.</p>
+    {% endif %}
+    {% if can_write and not is_current %}
+    <form method="post" action="{{ doc_href(entry.rel, "restore") }}" class="restore">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="version" value="{{ version.name }}">
+      <button type="submit" class="button">Diesen Stand wiederherstellen</button>
+      <span class="hint">Der Stand wird als neue Version gespeichert; der Verlauf bleibt vollständig.</span>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

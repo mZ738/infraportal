@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_level.html" import pill with context %}
+{% block title %}Übersicht{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>SAP-Systeme <span class="muted">({{ systems|length }})</span></h1>
+<p class="muted">Zustand der HANA-Datenbanken je SAP-System, gemeldet vom Skript <code>hana-abfrage.py</code> alle {{ interval }} Minuten. Bleibt ein Bericht länger als {{ interval * 3 }} Minuten aus, gilt der Stand als veraltet.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/" role="search">
+  <label class="visually-hidden" for="q">Suche</label>
+  <input type="search" id="q" name="q" value="{{ query }}" maxlength="100" placeholder="SID, Beschreibung oder Host">
+  <label class="visually-hidden" for="only">Zustand</label>
+  <select id="only" name="only">
+    <option value="">Alle</option>
+    <option value="problem"{% if only == "problem" %} selected{% endif %}>Nur auffällige</option>
+  </select>
+  <button type="submit" class="button primary">Filtern</button>
+  <a class="button push-right" href="{{ prefix }}/systems.csv">CSV</a>
+</form>
+{% if systems %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">SAP-Systeme mit dem Zustand ihrer Datenbanken</caption>
+  <thead><tr><th>SID</th><th class="hide-lt-1050">Beschreibung</th><th>Datenbanken</th><th>Auffälligkeiten</th><th class="hide-lt-1250">Host</th><th class="num">Meldungen</th><th>Letzter Bericht</th></tr></thead>
+  <tbody>
+  {% for s in systems %}
+    <tr>
+      <td data-label="SID"><a href="{{ prefix }}/systems/{{ s.sid }}"><strong>{{ s.sid }}</strong></a>{% if s.environment %} <span class="pill">{{ s.environment }}</span>{% endif %}</td>
+      <td data-label="Beschreibung" class="hide-lt-1050">{{ s.description or "—" }}</td>
+      <td data-label="Datenbanken"><div>{% for d in s.databases %}<div>{{ d.kind_title }} {{ pill(d.level(now, rules)) }}</div>{% else %}<span class="muted">keine</span>{% endfor %}</div></td>
+      <td data-label="Auffälligkeiten" class="wrap"><div>{% for d in s.databases %}{% if d.stale(now, rules) %}<div class="stale-note">{{ d.kind_title }}: kein Bericht seit {{ d.reported_at|localdt }}</div>{% else %}{% for c in d.problems(now, rules) %}<div>{{ d.kind_title }}: {{ c.title }}: {{ c.text }}</div>{% endfor %}{% endif %}{% endfor %}</div></td>
+      <td data-label="Host" class="hide-lt-1250"><div>{% for host in s.hosts %}<div>{% if host in servers %}<a class="cross-link" href="{{ systems_prefix }}/systems/{{ servers[host] }}">{{ host }}</a>{% else %}{{ host }}{% endif %}</div>{% else %}—{% endfor %}</div></td>
+      <td data-label="Meldungen" class="num">{{ s.alert_count }}</td>
+      <td data-label="Letzter Bericht">{% if s.last_report %}{{ s.last_report|localdt }}{% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card">
+  <p>{% if query or only %}Kein SAP-System passt zum Filter.{% else %}Noch kein Bericht. SAP-Systeme und Datenbanken legt der erste Bericht des Skripts <code>hana-abfrage.py</code> an; es liegt im Ordner <code>skripte</code> der Auslieferung.{% endif %}</p>
+</section>
+{% endif %}
+{% endblock %}

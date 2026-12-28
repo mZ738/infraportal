@@ -1,0 +1,10 @@
+{% extends "_app_base.html" %}
+{% block app_title %}AD-Berechtigungen{% endblock %}
+{% block title %}Auftrag{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/orders"{% if request.url.path == prefix ~ "/orders" %} aria-current="page"{% endif %}>Aufträge</a>
+      {% if user and user.is_admin %}<a class="button" href="/admin/adperm">Verwaltung</a>{% endif %}
+{% endblock %}
+{% block app_notice %}
+    {% if not ad_configured %}<p class="flash info" role="status">Der AD-Zugang ist nicht eingerichtet (Verwaltung → Anbindungen, Abschnitt „AD-Zugang“). Gruppen und Aufträge lassen sich ansehen, aber nicht prüfen oder senden.</p>{% endif %}
+{% endblock %}

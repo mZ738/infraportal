@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_bell.html" import bell with context %}
+{% from "_combo.html" import combo %}
+{% from "_form.html" import error_summary %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="aw-head">
+    <h1><span class="mono">{{ group.name }}</span> <span class="muted mono small">{{ group.domain }}</span></h1>
+    {{ bell("ad", "gruppe", group.domain ~ "\\" ~ group.name, group.name) }}
+    <a class="button" href="{{ prefix }}/">Zur Übersicht</a>
+  </div>
+  <p class="muted small" role="status">
+    {% if group.checked_at %}Zuletzt geprüft: {{ group.checked_at | localdt }}.{% else %}Noch nicht geprüft.{% endif %}
+    {% if group.baseline_at %}Beobachtet seit {{ group.baseline_at | localdt }}.{% endif %}
+    Der Aufruf dieser Seite steht im Änderungsprotokoll.
+  </p>
+  {{ error_summary(error, titles={"team": TERM.one}) }}
+  <form method="post" action="{{ prefix }}/gruppen/{{ group.id }}/team" class="stack aw-team" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ combo("team", TERM.one, team_value, team_choices(), hint="bestimmt, wer die Gruppe sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind", form_error=error, required=True) }}
+    <div class="actions"><button type="submit" class="button">{{ TERM.one }} speichern</button></div>
+  </form>
+  {% if group.checked_at and not group.ok %}<p class="flash error" role="alert">Letzte Prüfung gescheitert: {{ group.error }} Die Liste zeigt den letzten gelesenen Stand.</p>{% endif %}
+  <h2>Mitglieder ({{ members | length }})</h2>
+  {% if members %}
+  <ul class="aw-members">
+    {% for user in members %}<li><span class="mono">{{ user.sam }}</span> {{ user.display_name }}{% if user.via %} <span class="tag" title="geerbt über {{ user.via }}">indirekt über {{ user.via }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="empty">{% if group.baseline_at %}Die Gruppe hat keine Benutzer als Mitglieder.{% else %}Noch kein Stand gelesen.{% endif %}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Änderungen der letzten {{ days }} Tage</h2>
+  <div class="aw-days" role="group" aria-label="Zeitraum">
+    {% for choice in day_choices %}<a class="button" href="{{ prefix }}/gruppen/{{ group.id }}?days={{ choice }}"{% if choice == days %} aria-current="true"{% endif %}>{{ choice }} Tage</a>{% endfor %}
+  </div>
+  {% if changes %}
+  <div class="table-wrap">
+  <table class="data aw-changes"><caption class="visually-hidden">Änderungen dieser Gruppe, die jüngsten zuerst</caption>
+    <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Änderung</th><th scope="col">Konto</th><th scope="col">Name</th></tr></thead>
+    <tbody>
+    {% for change in changes %}
+      <tr>
+        <td data-label="Zeitpunkt" class="nowrap">{{ change.at | localdt }}</td>
+        <td data-label="Änderung">{% if change.kind == kinds.added %}<span class="pill aw-added">+ hinzugekommen</span>{% else %}<span class="pill late">− entfernt</span>{% endif %}</td>
+        <td data-label="Konto" class="mono">{{ change.sam }}</td>
+        <td data-label="Name">{{ change.display_name }}{% if change.via %} <span class="tag" title="geerbt über {{ change.via }}">indirekt</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Keine Änderung in diesem Zeitraum.</p>{% endif %}
+</section>
+{{ task_backlinks_section("adwatch/gruppen", group.id) }}
+{% endblock %}

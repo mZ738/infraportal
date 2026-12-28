@@ -1,0 +1,11 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Zertifikatsinventar{% endblock %}
+{% block title %}Zertifikate{% endblock %}
+{% block app_nav %}
+      <a class="button view" href="{{ prefix }}/kalender"{% if request.url.path == prefix ~ "/kalender" %} aria-current="page"{% endif %}>Kalender</a>
+      <a class="button view" href="{{ prefix }}/csr"{% if request.url.path == prefix ~ "/csr" %} aria-current="page"{% endif %}>CSR-Vorlage</a>
+      {% if monitoring_enabled %}<a class="button view" href="{{ prefix }}/monitoring"{% if request.url.path == prefix ~ "/monitoring" %} aria-current="page"{% endif %}>Überwachung</a>{% endif %}
+      {% if tickets_enabled %}<a class="button" href="{{ prefix }}/tickets"{% if request.url.path == prefix ~ "/tickets" %} aria-current="page"{% endif %}>Tickets</a>{% endif %}
+      {# Die Hauptaktion nicht auf ihrer eigenen Seite anbieten. #}
+      {% if request.url.path != prefix ~ "/certificates/new" %}<a class="button primary" href="{{ prefix }}/certificates/new">Hochladen</a>{% endif %}
+{% endblock %}

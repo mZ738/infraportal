@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_combo.html" import combo %}
+{% block title %}{% if error %}Fehler: {% endif %}{% if product %}Produkt bearbeiten{% else %}Produkt anlegen{% endif %}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{% if product %}Produkt bearbeiten{% else %}Produkt anlegen{% endif %}</h1>
+  {{ error_summary(error, titles=titles) }}
+  <form method="post" action="{{ prefix }}/products/{% if product %}{{ product.id }}/edit{% else %}new{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-name">Name</label>
+    {{ field_error(error, "name") }}
+    <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="120" required autocomplete="off"{{ invalid(error, "name") }}>
+    <label for="field-folder">Ordner <span class="muted">– \\server\freigabe\ordner</span></label>
+    {{ field_error(error, "folder") }}
+    {% if folder_editable %}
+    <input type="text" id="field-folder" name="folder" value="{{ values.folder }}" maxlength="400" required autocomplete="off" spellcheck="false" placeholder="\\dateiserver.example.com\software\notepad++" class="mono"{{ invalid(error, "folder") }}>
+    {% else %}
+    <input type="text" id="field-folder" name="folder" value="{{ values.folder }}" readonly class="mono" aria-describedby="field-folder-hint">
+    <span class="muted small" id="field-folder-hint">Den Ordner ändert ein Admin.</span>
+    {% endif %}
+    {{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer das Produkt sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind" ~ ("" if team_required else "; leer = Standard-Software, die alle sehen und auf ihren Servern installieren"), form_error=error, required=team_required) }}
+    <p class="muted small">Gelesen werden die .msi- und .exe-Dateien direkt im Ordner, nicht in Unterordnern. Das Portal lädt jede Datei einmal herunter, bildet die Prüfsumme und liest Version und Hersteller; ausgeführt wird nichts.{% if product %} Ein anderer Ordner verwirft die bisher gelesenen Dateien.{% endif %}</p>
+    <div class="actions">
+      <button type="submit" class="button">{% if product %}Speichern{% else %}Anlegen und einlesen{% endif %}</button>
+      <a class="button" href="{{ prefix }}/{% if product %}products/{{ product.id }}{% endif %}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

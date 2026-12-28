@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% block title %}{{ plugin.name }}{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% import "_finding.html" as fx with context %}
+{% block content %}
+<h1>{{ plugin.name }}</h1>
+<p>{{ fx.severity(plugin.severity) }}{% if plugin.exploit %} <span class="pill late">Exploit</span>{% endif %} <span class="pill">{{ "automatische Behebung" if plugin.automatic else "manuelle Behebung" }}</span></p>
+<dl class="details">
+  <dt>Plugin</dt><dd>{{ plugin.plugin_id }}</dd>
+  <dt>Familie</dt><dd>{{ plugin.family or "—" }}</dd>
+  <dt>CVE</dt><dd>{{ plugin.cve|replace(",", ", ") or "—" }}</dd>
+  <dt>CVSS</dt><dd>{{ plugin.cvss if plugin.cvss is not none else "—" }}</dd>
+  <dt>VPR</dt><dd>{{ plugin.vpr if plugin.vpr is not none else "—" }}</dd>
+  {% if plugin.synopsis %}<dt>Kurzfassung</dt><dd>{{ plugin.synopsis }}</dd>{% endif %}
+  {% if plugin.solution %}<dt>Lösung</dt><dd>{{ plugin.solution }}</dd>{% endif %}
+</dl>
+<section class="card">
+  <h2>Betroffene Server <span class="muted">({{ findings|selectattr("state", "equalto", "open")|list|length }} offen)</span></h2>
+  {% if findings %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Funde dieser Schwachstelle</caption>
+    <thead><tr><th>Server</th><th>Zustand</th><th class="hide-lt-1050">Erste Sichtung</th><th>Frist / behoben am</th></tr></thead>
+    <tbody>
+    {% for f in findings %}
+      <tr>
+        <td data-label="Server"><div>{{ fx.host_link(f, systems_link) }}{% if f.port %} <span class="muted small">{{ f.protocol }}/{{ f.port }}</span>{% endif %}{{ fx.marks(f) }}{{ fx.output(f) }}</div></td>
+        <td data-label="Zustand">{{ "behoben" if f.state == "fixed" else "offen" }}</td>
+        <td data-label="Erste Sichtung" class="hide-lt-1050">{% if f.first_seen %}{{ f.first_seen|day }}{% else %}—{% endif %}</td>
+        <td data-label="Frist / behoben am"><div>{{ fx.due(f, now) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine Funde.</p>{% endif %}
+</section>
+{{ task_backlinks_section("vulnerabilities/plugins", plugin.plugin_id) }}
+{% endblock %}

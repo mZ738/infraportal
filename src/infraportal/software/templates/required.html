@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Soll/Ist{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Soll/Ist <span class="muted">({{ gaps|length }} fehlende Installation{{ 'en' if gaps|length != 1 else '' }})</span></h1>
+<p class="muted">Welche Software auf welchen Server gehört, steht beim Produkt unter „Soll“: auf allen Windows-Servern, in bestimmten {{ TERM.dative }} oder bei bestimmten Produkten des Servers. {{ TERM.one }} und Produkte kommen vom Server-Eintrag im Firewall-Management. Ist ist die letzte Inventarisierung des Servers.</p>
+
+<section class="card" id="produkte">
+  <h2>Produkte mit Soll <span class="muted">({{ states|length }})</span></h2>
+  {% if states %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Soll/Ist je Produkt</caption>
+    <thead><tr><th>Produkt</th><th>Soll auf</th><th>Fehlt auf</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for s in states %}
+      <tr>
+        <td data-label="Produkt"><a href="{{ prefix }}/products/{{ s.product.id }}#soll">{{ s.product.name }}</a></td>
+        <td data-label="Soll auf">{{ s.wanted }} Server</td>
+        <td data-label="Fehlt auf">{% if not s.checkable %}<span class="pill">nicht prüfbar</span> <span class="muted small">erst mit Zuordnung</span>{% elif s.missing %}<span class="pill">{{ s.missing|length }}</span> {% for g in s.missing[:5] %}{{ g.system }}{% if not loop.last %}, {% endif %}{% endfor %}{% if s.missing|length > 5 %} …{% endif %}{% else %}vollständig{% endif %}</td>
+        {% if can_write %}<td data-label="Aktion">{% if s.checkable and s.missing and s.product.latest %}<a class="button" href="{{ prefix }}/products/{{ s.product.id }}/install?{% for g in s.missing[:max_servers] %}system={{ g.system_id }}{% if not loop.last %}&amp;{% endif %}{% endfor %}">Nachinstallieren</a>{% else %}—{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Noch bei keinem Produkt ist ein Soll eingetragen. Das geht auf der Seite des Produkts im Abschnitt „Soll“.</p>
+  {% endif %}
+</section>
+
+{% if gaps %}
+<section class="card" id="server">
+  <h2>Fehlt je Server</h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Fehlende Software je Server</caption>
+    <thead><tr><th>Server</th><th>Produkt</th><th>Grund</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for g in gaps %}
+      <tr>
+        <td data-label="Server">{% if systems_link %}<a class="cross-link" href="{{ systems_prefix }}/systems/{{ g.system_id }}">{{ g.system }}</a>{% else %}{{ g.system }}{% endif %}</td>
+        <td data-label="Produkt"><a href="{{ prefix }}/products/{{ g.product_id }}">{{ g.product }}</a></td>
+        <td data-label="Grund">{{ g.reason }}</td>
+        {% if can_write %}<td data-label="Aktion"><a class="button" href="{{ prefix }}/products/{{ g.product_id }}/install?system={{ g.system_id }}">Nachinstallieren</a></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

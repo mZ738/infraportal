@@ -1,0 +1,41 @@
+{# Filter und Neuladen der Seiten „Alarme“ und „Quittiert“ (seit 5.0.0, alertfilter.py). Die Seite
+   gibt filter, choices, claims, page und total mit. #}
+{% macro _choice(name, title, options, labels={}) -%}
+<select id="filter-{{ name }}" name="{{ name }}" aria-label="{{ title }}" data-filter-sync>
+    <option value="">{{ title }}: alle</option>
+    {% for option in options %}<option value="{{ option }}"{% if option|lower == filter[name]|lower %} selected{% endif %}>{{ labels.get(option, option) }}</option>{% endfor %}
+  </select>
+{%- endmacro %}
+
+{% macro alert_filter() -%}
+<form method="get" action="{{ prefix }}{{ page }}" class="toolbar alert-filter" role="search" data-live-filter data-filter-fields="q severity alertname server team claim">
+  <input type="search" name="q" value="{{ filter.q }}" maxlength="200" placeholder="Suche: Alarmtext, Server" aria-label="Suche in Alarmtext und Server">
+  {{ _choice("severity", "Stufe", choices.severities, severity_labels) }}
+  {{ _choice("alertname", "Alarmart", choices.alertnames) }}
+  {{ _choice("server", "Server", choices.servers) }}
+  {% if choices.teams %}{{ _choice("team", TERM.one, choices.teams) }}{% endif %}
+  <select name="claim" aria-label="In Arbeit bei">
+    <option value="">In Arbeit bei: egal</option>
+    {% for key, title in claims.items() %}<option value="{{ key }}"{% if key == filter.claim %} selected{% endif %}>In Arbeit bei: {{ title }}</option>{% endfor %}
+  </select>
+  {% if filter.show %}<input type="hidden" name="show" value="{{ filter.show }}">{% endif %}
+  <button type="submit" class="button" data-filter-submit>Filtern</button>
+  <a class="button" href="{{ prefix }}{{ page }}{% if filter.show %}?show={{ filter.show }}{% endif %}" data-filter-reset{% if not filter.active %} hidden{% endif %}>Filter zurücksetzen</a>
+</form>
+<p id="filter-status" class="visually-hidden" role="status"></p>
+{%- endmacro %}
+
+{# Mit Skript lädt autoreload.js neu und wartet, solange etwas ausgewählt oder angefangen ist.
+   Ohne Skript lädt der Browser; nach einem Eingabefehler nicht, sonst wäre die Auswahl weg. #}
+{% macro reload_head() -%}
+{% if not problem or page == "/acknowledged" %}<noscript><meta http-equiv="refresh" content="60"></noscript>{% endif %}
+{%- endmacro %}
+
+{% macro reload_note() -%}
+{% if bundle_enabled %}<p class="muted small" role="status" data-auto-reload="60" data-page="{{ prefix }}{{ page }}" data-url="{{ prefix }}{{ filter.path(page) }}">Die Seite lädt jede Minute neu.</p>
+<script src="{{ prefix }}/static/autoreload.js{{ ("?v=" ~ portal_nav.asset_version) if portal_nav else "" }}" defer></script>{% endif %}
+{%- endmacro %}
+
+{% macro filter_script() -%}
+<script src="/-/static/filters.js{{ ("?v=" ~ portal_nav.asset_version) if portal_nav else "" }}" defer></script>
+{%- endmacro %}

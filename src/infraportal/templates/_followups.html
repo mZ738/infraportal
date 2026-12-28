@@ -1,0 +1,24 @@
+{#- Hinweis auf der Bestätigungsseite vor dem Löschen (seit 3.65.0, followups.py): welche Dokumente
+    und Notizen auf den Eintrag verweisen und was nach dem Löschen geschieht.
+    Aufruf: {% from "_followups.html" import followups_notice %}{{ followups_notice(followup) }} -#}
+{% macro followups_notice(followup) -%}
+{%- if followup %}
+<div class="flash warning followups" role="note">
+  {%- if followup.referrers %}
+  <p><strong>{{ followup.referrers }} {% if followup.referrers == 1 %}Eintrag verweist{% else %}Einträge verweisen{% endif %} hierauf.</strong> Nach dem Löschen führen diese Verweise ins Leere.</p>
+  {%- if followup.shown %}
+  <ul>
+    {%- for item in followup.shown %}
+    <li><span class="muted">{{ item.label }}:</span> <a href="{{ item.url }}">{{ item.name }}</a></li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+  {%- if followup.hidden %}<p class="small">{% if followup.shown %}{{ followup.hidden }} weitere{% elif followup.hidden == 1 %}Diesen{% else %}Diese{% endif %} darfst du nicht öffnen.</p>{% endif %}
+  {%- endif %}
+  {%- if followup.with_tasks %}
+  {%- if followup.referrers %}<p class="small">Nach dem Löschen bekommt die zuständige Person jedes Dokuments eine Aufgabe mit diesen Verweisen als Checkliste. Für Notizen und Dokumente ohne zuständige Person bekommst du sie.</p>{% endif %}
+  {%- if followup.tasks %}<p class="small">{{ followup.tasks }} {% if followup.tasks == 1 %}offene Aufgabe verweist{% else %}offene Aufgaben verweisen{% endif %} hierauf und {% if followup.tasks == 1 %}bekommt{% else %}bekommen{% endif %} einen Kommentar.</p>{% endif %}
+  {%- endif %}
+</div>
+{%- endif %}
+{%- endmacro %}

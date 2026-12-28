@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Anwendung suchen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% block content %}
+<section class="card">
+  <h1>Anwendung suchen</h1>
+  <p class="muted">Auf welchen Servern ist eine Anwendung installiert, und in welcher Version. Der Name muss nur enthalten sein, die Version beginnt mit der Eingabe: <span class="mono">8.</span> findet <span class="mono">8.0.11</span>.</p>
+  {#- Seit 2.5.2 Sofortsuche (/-/static/filters.js), auch beim Tippen in „Version“. -#}
+  <form method="get" action="{{ prefix }}/software" class="toolbar" data-live-filter data-filter-fields="q version">
+    <input type="search" name="q" value="{{ query }}" placeholder="Anwendung, z. B. Laufzeitumgebung" maxlength="200" aria-label="Name der Anwendung">
+    <input type="text" name="version" value="{{ version }}" placeholder="Version beginnt mit" maxlength="100" aria-label="Version beginnt mit" class="mono version-filter">
+    <button type="submit" class="button primary" data-filter-submit>Suchen</button>
+    <a class="button" href="{{ prefix }}/software" data-filter-reset{% if not searched %} hidden{% endif %}>Zurücksetzen</a>
+  </form>
+  <p id="filter-status" class="visually-hidden" role="status"></p>
+  <div id="results">
+  {% if hits %}
+  <p class="toolbar"><a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a></p>
+  <p class="muted small">{{ range_text(page, "Treffer") }} auf {{ systems }} Server{{ 'n' if systems != 1 else '' }}</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Server mit der gesuchten Anwendung</caption>
+    <thead><tr><th>Anwendung</th><th>Version</th><th>Server</th><th class="hide-lt-1050">Hersteller</th><th class="hide-lt-1050">Installiert</th></tr></thead>
+    <tbody>
+    {% for hit in hits %}
+      <tr>
+        <td data-label="Anwendung">{{ hit.name }}</td>
+        <td data-label="Version" class="mono">{{ hit.version or '—' }}</td>
+        <td data-label="Server"><a href="{{ prefix }}/systems/{{ hit.system_id }}">{{ hit.system }}</a></td>
+        <td data-label="Hersteller" class="hide-lt-1050">{{ hit.publisher or '—' }}</td>
+        <td data-label="Installiert" class="hide-lt-1050">{{ hit.installed or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager(page, page_url, "Seiten der Treffer", prefix ~ "/software") }}
+  {% elif searched %}
+  <p class="muted">Keine Anwendung passt zur Suche.</p>
+  {% endif %}
+  </div>
+</section>
+<script src="/-/static/filters.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

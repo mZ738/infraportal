@@ -1,0 +1,17 @@
+{# Seitennavigation für lange Listen (paging.Page). url(n) liefert die Adresse von Seite n (mit
+   base davor, z. B. dem Präfix der Anwendung), label beschreibt die Liste für Screenreader.
+   Ohne JavaScript. #}
+{% macro pager(p, url, label, base="") -%}
+{%- if p.pages > 1 %}
+<nav class="pager" aria-label="{{ label }}">
+  {% if p.number > 1 %}<a href="{{ base }}{{ url(p.number - 1) }}" rel="prev">« Zurück</a>{% endif %}
+  {% for n in p.window %}{% if n is none %}<span class="gap" aria-hidden="true">…</span>{% elif n == p.number %}<span aria-current="page">{{ n }}</span>{% else %}<a href="{{ base }}{{ url(n) }}">{{ n }}</a>{% endif %}{% endfor %}
+  {% if p.number < p.pages %}<a href="{{ base }}{{ url(p.number + 1) }}" rel="next">Weiter »</a>{% endif %}
+</nav>
+{%- endif %}
+{%- endmacro %}
+
+{# "21–40 von 57 Server" bzw. "57 Server". #}
+{% macro range_text(p, noun) -%}
+{%- if p.pages > 1 %}{{ p.first }}–{{ p.end }} von {{ p.total }} {{ noun }}{% else %}{{ p.total }} {{ noun }}{% endif -%}
+{%- endmacro %}

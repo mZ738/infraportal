@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% block title %}{% if error %}Fehler: {% endif %}Auftrag{% endblock %}
+{% block content %}
+{{ error_summary(error) }}
+<section class="card">
+  <h1>Berechtigung (AD) beantragen</h1>
+  <form method="get" action="{{ prefix }}/" class="inline-form" id="selection">
+    <label for="field-tenant">Mandant
+      <select id="field-tenant" name="tenant" data-autosubmit>
+        <option value="">– wählen –</option>
+        {% for t in tenants %}<option value="{{ t.id }}"{% if tenant and t.id == tenant.id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if tenant %}
+    <label for="field-application">Applikation
+      <select id="field-application" name="application" data-autosubmit{% if focus == "application" %} autofocus{% endif %}>
+        <option value="">– wählen –</option>
+        {% for a in tenant.applications %}<option value="{{ a.id }}"{% if application and a.id == application.id %} selected{% endif %}>{{ a.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if application %}
+    <label for="field-group">AD-Gruppe
+      <select id="field-group" name="group" data-autosubmit{% if focus == "group" %} autofocus{% endif %}>
+        <option value="">– wählen –</option>
+        {% for g in application.groups %}<option value="{{ g.id }}"{% if group and g.id == group.id %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {# Ohne JavaScript lädt dieser Knopf die nächste Liste; er sagt, welche. #}
+    <button type="submit" class="button" id="selection-submit">
+      {%- if application %}Mitglieder anzeigen{% elif tenant %}AD-Gruppen anzeigen{% else %}Applikationen anzeigen{% endif -%}
+    </button>
+  </form>
+  {% if not tenants %}<p class="empty">Noch keine Mandanten. {% if user.is_admin %}<a href="/admin/adperm">Verwaltung → AD-Berechtigungen</a>{% else %}Ein Admin legt sie unter Verwaltung → AD-Berechtigungen an.{% endif %}</p>{% endif %}
+</section>
+
+{% if group %}
+<div class="columns">
+  <section class="card">
+    <h2>Mitglieder{% if members is not none %} ({{ members|length }}){% endif %}</h2>
+    {% if ad_error %}<p class="flash error" role="alert">{{ ad_error }}</p>
+    {% elif members is none %}<p class="muted">Ohne AD-Zugang nicht abrufbar.</p>
+    {% elif members %}
+    <ul class="member-list mono">{% for m in members %}{% if m.via %}<li class="nested" title="Über verschachtelte Gruppe: {{ m.via }}">{{ m.label }}<span class="visually-hidden"> (über verschachtelte Gruppe {{ m.via }})</span></li>{% else %}<li>{{ m.label }}</li>{% endif %}{% endfor %}</ul>
+    {% if members|selectattr("via")|list %}<p class="muted small"><span class="nested-key" aria-hidden="true">■</span> Orange: Mitglied über eine verschachtelte Gruppe (Gruppe und Domäne beim Darüberfahren). Entfernen geht nur in dieser Gruppe, nicht hier.</p>{% endif %}
+    {% else %}<p class="empty">Keine Benutzer in dieser Gruppe.</p>{% endif %}
+    <p class="muted small">Rekursiv über verschachtelte Gruppen, auch aus vertrauten Domänen.</p>
+  </section>
+  <section class="card write-only">
+    <h2>Benutzer</h2>
+    <form method="post" action="{{ prefix }}/send" class="stack" id="order">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="tenant" value="{{ tenant.id }}">
+      <input type="hidden" name="application" value="{{ application.id }}">
+      <input type="hidden" name="group" value="{{ group.id }}">
+      <fieldset id="field-action"{% if field_errors(error).get("action") %} aria-describedby="field-action-error"{% endif %}>
+        <legend>Aktion</legend>
+        {{ field_error(error, "action") }}
+        <label class="checkbox"><input type="radio" name="action" value="ADD"{% if action != 'REMOVE' %} checked{% endif %}> Hinzufügen</label>
+        <label class="checkbox"><input type="radio" name="action" value="REMOVE"{% if action == 'REMOVE' %} checked{% endif %}> Entfernen</label>
+      </fieldset>
+      <label for="field-users">Benutzer<span class="hint">Kontoname oder Name, einer pro Zeile</span>{{ field_error(error, "users") }}
+        <textarea id="field-users" name="users"{{ invalid(error, "users") }}{% if focus == "users" and not error %} autofocus{% endif %} class="users" maxlength="20000" required autocomplete="off" spellcheck="false">{{ entered or '' }}</textarea>
+      </label>
+      <ul class="check-list" id="check-list" aria-live="polite"></ul>
+      <p class="muted small">Auslöser in der CSV: {% if start_user %}<span class="mono">{{ start_user }}</span>{% else %}<strong>kein AD-Kontoname eingetragen</strong> – ein Admin trägt ihn unter Verwaltung → Benutzer ein{% endif %}.</p>
+      <button type="submit" class="button primary"{% if not ad_configured %} disabled{% endif %}>Senden</button>
+    </form>
+  </section>
+</div>
+{{ task_backlinks_section("adperm/groups", group.id) }}
+{% endif %}
+<script src="{{ prefix }}/static/order.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% block title %}{% if error %}Fehler: {% endif %}Wartung{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% macro server_options(selected) %}
+      <option value="">– bitte wählen –</option>
+      {% if can_broad %}<optgroup label="Mehrere Server">
+        <option value="{{ choice_all }}"{% if selected == choice_all %} selected{% endif %}>Alle Server</option>
+        {% for t in teams %}<option value="{{ choice_team }}{{ t }}"{% if selected == choice_team ~ t %} selected{% endif %}>{{ TERM.one }} {{ t }}</option>{% endfor %}
+      </optgroup>
+      <optgroup label="Ein Server">{% endif %}
+      {% for s in servers %}<option value="{{ s }}"{% if s == selected %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      {% if can_broad %}</optgroup>{% endif %}
+{% endmacro %}
+{% block content %}
+{#- Aufbau: Kopf, zwei Reiter (tabs.js wie in der Server-Akte; ohne Skript
+    stehen beide Bereiche untereinander). „Wartung einplanen“ und „Wartungsfenster anlegen“
+    sind Knöpfe über ihrer Liste (<details class="create-fold">): offen ohne Einträge, nach
+    einem Fehler, beim Bearbeiten und mit vorgewähltem Server. Nach einer Aktion an einem
+    Wartungsfenster steht dessen Reiter vorn (data-tab-selected, das tabs.js liest). -#}
+{%- set asset = portal_nav.asset_version if portal_nav else "0" %}
+{%- set on_plans = start_tab == "wartungsfenster" %}
+<div class="page-head"><h1>Wartung und Stummschaltungen</h1></div>
+<p class="muted">Eine Wartung schaltet die Meldungen eines Servers einmal stumm, ein Wartungsfenster wiederholt das von selbst.</p>
+{% if problem %}<p class="flash error" role="alert">{{ problem }}</p>{% endif %}
+<nav class="page-tabs" data-tabs{% if on_plans %} data-tab-start="wartungsfenster"{% endif %} aria-label="Bereiche der Seite Wartung">
+  <ul>
+    <li><a id="tab-stummschaltungen" href="#stummschaltungen"{% if not on_plans %} data-tab-selected{% endif %}>Stummschaltungen <span class="tab-count">{{ silences|length }}</span></a></li>
+    <li><a id="tab-wartungsfenster" href="#wartungsfenster"{% if on_plans %} data-tab-selected{% endif %}>Wartungsfenster <span class="tab-count">{{ plans|length }}</span></a></li>
+  </ul>
+</nav>
+<div class="tab-panel" id="stummschaltungen" data-tab-panel>
+<section class="card">
+  <h2>Aktive und geplante Stummschaltungen <span class="muted">({{ silences|length }})</span></h2>
+  {% if can_write and bundle_enabled %}
+  <details class="create-fold" id="wartung-einplanen"{% if error or values.server or not silences %} open{% endif %}>
+    <summary class="button primary">Wartung einplanen</summary>
+    <div class="create-fold-body narrow-form">
+    {{ error_summary(error, titles=titles) }}
+    <form method="post" action="{{ prefix }}/silences/maintenance" class="stack" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="field-server">Server</label>
+      {{ field_error(error, "server") }}
+      <select id="field-server" name="server"{{ invalid(error, "server") }}>{{ server_options(values.server) }}</select>
+      <label for="field-start">Beginn <span class="muted">– leer: sofort</span></label>
+      {{ field_error(error, "start") }}
+      <input type="datetime-local" id="field-start" name="start" value="{{ values.start }}"{{ invalid(error, "start") }}>
+      <label for="field-hours">Dauer (Stunden)</label>
+      {{ field_error(error, "hours") }}
+      <input type="number" id="field-hours" name="hours" min="1" max="336" value="{{ values.hours }}"{{ invalid(error, "hours") }}>
+      <label for="field-comment">Grund</label>
+      {{ field_error(error, "comment") }}
+      <input type="text" id="field-comment" name="comment" maxlength="300" value="{{ values.comment }}" data-refs{{ invalid(error, "comment") }}>
+      <p class="muted small">In der Wartung wird weiter geprüft und angezeigt, aber nicht gemeldet. Was danach noch gestört ist, meldet der Alertmanager.{% if can_broad %} „Alle Server“ gilt auch für Server, die später dazukommen; ein {{ TERM.one }} gilt für die Server, die ihm während der Wartung zugeordnet sind.{% endif %}</p>
+      <div class="actions"><button type="submit" class="button">Einplanen</button></div>
+    </form>
+    </div>
+  </details>
+  {% endif %}
+  {% if silences %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Stummschaltungen</caption>
+    <thead><tr><th>Gilt für</th><th>Von</th><th>Bis</th><th>Grund</th><th>Angelegt von</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for s in silences %}
+      {% set can_change = can_write and (can_broad or not (s.broad or s.unequal)) %}
+      <tr>
+        <td data-label="Gilt für" class="mono break">{% if s.broad %}{{ s.broad }}{% elif s.unequal %}{{ s.matcher_text }}{% else %}{% for name, value, regex in s.matchers %}{% if name in ("server", "alertname", "disk", "certificate", "endpoint") %}{{ name }}={{ value }} {% endif %}{% endfor %}{% endif %}</td>
+        <td data-label="Von">{% if s.starts_at %}{{ s.starts_at|localdt }}{% endif %}{% if s.state == "pending" %} <span class="pill">geplant</span>{% endif %}</td>
+        <td data-label="Bis">{% if s.ends_at and s.ends_at > unlimited_from %}unbegrenzt{% elif s.ends_at %}{{ s.ends_at|localdt }}{% endif %}</td>
+        <td data-label="Grund">{{ ref_text(request, s.comment) }}{% if can_change %}<details class="ack-edit"><summary>Grund ändern</summary><form method="post" action="{{ prefix }}/silences/{{ s.id }}/comment" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="silences"><label class="visually-hidden" for="reason-{{ s.id }}">Neuer Grund</label><textarea id="reason-{{ s.id }}" name="comment" rows="2" maxlength="300" required data-refs>{{ s.comment }}</textarea><button type="submit" class="button">Speichern</button></form></details>{% endif %}</td>
+        <td data-label="Angelegt von">{{ s.created_by|person }}</td>
+        {% if can_write %}<td>{% if can_change %}<form method="post" action="{{ prefix }}/silences/{{ s.id }}/expire"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Aufheben</button></form>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine.</p>{% endif %}
+</section>
+</div>
+<div class="tab-panel" id="wartungsfenster" data-tab-panel>
+<section class="card">
+  <h2>Wartungsfenster <span class="muted">– wiederkehrende Wartung ({{ plans|length }})</span></h2>
+  <p class="muted small">Ein Wartungsfenster wiederholt sich von selbst. Das Portal legt die Stummschaltung jedes Termins sieben Tage vorher an; sie steht dann im Reiter „Stummschaltungen“ bei den geplanten. Zeiten gelten in Ortszeit, auch über die Zeitumstellung. Patchday ist der zweite Dienstag im Monat.</p>
+  {% if can_write and bundle_enabled %}
+  {% set pv = plan_values %}
+  {% set chosen_days = pv.weekdays.split(",") if pv.weekdays else [] %}
+  <details class="create-fold" id="plan-form"{% if plan_error or editing or pv.server or not plans %} open{% endif %}>
+    <summary class="button primary">{% if editing %}Wartungsfenster bearbeiten{% else %}Wartungsfenster anlegen{% endif %}</summary>
+    <div class="create-fold-body">
+    {{ error_summary(plan_error, titles=titles) }}
+    <form method="post" action="{{ prefix }}/silences/plans{% if editing %}/{{ editing }}{% endif %}" class="stack plan-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="plan-server">Server</label>
+      {{ field_error(plan_error, "server") }}
+      {% if editing %}<input type="hidden" name="server" value="{{ pv.server }}"><p id="plan-server"><strong>{{ editing_title or pv.server }}</strong></p>{% else %}
+      <select id="plan-server" name="server"{{ invalid(plan_error, "server") }}>{{ server_options(pv.server) }}</select>{% endif %}
+      <fieldset>
+        <legend>Rhythmus</legend>
+        {{ field_error(plan_error, "rhythm") }}
+        <div class="plan-choices">{% for value, title in rhythms.items() %}<label class="checkbox"><input type="radio" name="rhythm" value="{{ value }}"{% if pv.rhythm == value %} checked{% endif %}> {{ title }}</label>{% endfor %}</div>
+      </fieldset>
+      <fieldset class="plan-weekly">
+        <legend>Wochentage <span class="muted">– bei „Wöchentlich“</span></legend>
+        {{ field_error(plan_error, "weekdays") }}
+        <div class="plan-choices">{% for name in weekdays %}<label class="checkbox"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"{% if loop.index0|string in chosen_days %} checked{% endif %}> {{ name[:2] }}</label>{% endfor %}</div>
+      </fieldset>
+      <fieldset class="plan-monthly">
+        <legend>Tag im Monat <span class="muted">– bei „Monatlich“</span></legend>
+        {{ field_error(plan_error, "nth") }}
+        <label for="plan-nth" class="visually-hidden">Woche im Monat</label>
+        <select id="plan-nth" name="nth">{% for n, title in nth_titles.items() %}<option value="{{ n }}"{% if pv.nth == n|string %} selected{% endif %}>am {{ title }}</option>{% endfor %}</select>
+        <label for="plan-weekday" class="visually-hidden">Wochentag</label>
+        <select id="plan-weekday" name="weekday">{% for name in weekdays %}<option value="{{ loop.index0 }}"{% if pv.weekday == loop.index0|string %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      </fieldset>
+      <fieldset class="plan-patchday">
+        <legend>Abstand <span class="muted">– bei „Patchday“</span></legend>
+        {{ field_error(plan_error, "offset_days") }}
+        <label for="plan-offset">Tage nach dem Patchday (0 = am Patchday)</label>
+        <input type="number" id="plan-offset" name="offset_days" min="0" max="27" value="{{ pv.offset_days }}"{{ invalid(plan_error, "offset_days") }}>
+      </fieldset>
+      <label for="plan-time">Uhrzeit (Beginn, Viertelstunden)</label>
+      {{ field_error(plan_error, "start_time") }}
+      <input type="time" id="plan-time" name="start_time" step="900" value="{{ pv.start_time }}"{{ invalid(plan_error, "start_time") }}>
+      <label for="plan-duration">Dauer (Stunden:Minuten, 0:15 bis 24:00)</label>
+      {{ field_error(plan_error, "duration") }}
+      <input type="text" id="plan-duration" name="duration" inputmode="numeric" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" value="{{ pv.duration }}"{{ invalid(plan_error, "duration") }}>
+      <label for="plan-from">Gilt ab</label>
+      {{ field_error(plan_error, "valid_from") }}
+      <input type="date" id="plan-from" name="valid_from" value="{{ pv.valid_from }}"{{ invalid(plan_error, "valid_from") }}>
+      <label for="plan-until">Gilt bis <span class="muted">– leer: unbegrenzt</span></label>
+      {{ field_error(plan_error, "valid_until") }}
+      <input type="date" id="plan-until" name="valid_until" value="{{ pv.valid_until }}"{{ invalid(plan_error, "valid_until") }}>
+      <label for="plan-comment">Grund</label>
+      {{ field_error(plan_error, "comment") }}
+      <input type="text" id="plan-comment" name="comment" maxlength="300" value="{{ pv.comment }}" data-refs{{ invalid(plan_error, "comment") }}>
+      <div class="actions"><button type="submit" class="button primary">{% if editing %}Speichern{% else %}Anlegen{% endif %}</button>{% if editing %} <a class="button" href="{{ prefix }}/silences?tab=wartungsfenster">Abbrechen</a>{% endif %}</div>
+      <p class="muted small">Beim Speichern hebt das Portal die künftigen Stummschaltungen dieses Fensters auf und plant sie neu; eine laufende endet wie geplant. Ein einzelner Termin lässt sich in der Liste aussetzen.</p>
+    </form>
+    </div>
+  </details>
+  {% endif %}
+  {% if plans %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Wartungsfenster</caption>
+    <thead><tr><th>Server</th><th>Wann</th><th>Grund</th><th>Nächste Termine</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for plan, upcoming in plans %}
+      {% set can_change = can_write and (can_broad or not plan.target.broad) %}
+      <tr{% if editing == plan.id %} class="selected"{% endif %}>
+        <td data-label="Server">{% if plan.target.broad %}<strong>{{ plan.target.title }}</strong>{% else %}<a href="{{ systems_prefix }}/systems/{{ plan.system_id }}#wartungsfenster">{{ plan.server }}</a>{% endif %}</td>
+        <td data-label="Wann">{{ plan.describe }}{% if plan.valid_until %}<br><span class="muted small">bis {{ plan.valid_until.strftime("%d.%m.%Y") }}</span>{% endif %}{% if plan.valid_from > now_date %}<br><span class="muted small">ab {{ plan.valid_from.strftime("%d.%m.%Y") }}</span>{% endif %}</td>
+        <td data-label="Grund">{{ ref_text(request, plan.comment) }}</td>
+        <td data-label="Nächste Termine">{% if upcoming %}<ul class="plain plan-days">{% for day, start, skipped in upcoming %}<li>{% if skipped %}<s>{{ start|localdt }}</s> <span class="pill">ausgesetzt</span>{% else %}{{ start|localdt }}{% endif %}{% if can_change %} <form method="post" action="{{ prefix }}/silences/plans/{{ plan.id }}/skip" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="day" value="{{ day.isoformat() }}"><input type="hidden" name="skip" value="{{ '0' if skipped else '1' }}"><button type="submit" class="button small">{{ "Wieder aufnehmen" if skipped else "Aussetzen" }}</button></form>{% endif %}</li>{% endfor %}</ul>{% else %}<span class="muted">Kein Termin mehr.</span>{% endif %}</td>
+        {% if can_write %}<td data-label="Aktion">{% if can_change %}<div class="toolbar"><a class="button" href="{{ prefix }}/silences?plan={{ plan.id }}#plan-form">Bearbeiten</a><form method="post" action="{{ prefix }}/silences/plans/{{ plan.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Löschen</button></form></div>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine.</p>{% endif %}
+</section>
+</div>
+{% if can_write %}{{ ref_help() }}{{ ref_script() }}{% endif %}
+<script src="/-/static/tabs.js?v={{ asset }}" defer></script>
+{% endblock %}

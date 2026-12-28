@@ -1,0 +1,32 @@
+{# Sitzungen eines Benutzers oder aller (show_user). Erwartet sessions, csrf_token und end_action. #}
+{% if sessions %}
+<table class="api cards"><caption class="visually-hidden">Sitzungen</caption>
+  <thead><tr>{% if show_user|default(false) %}<th>Benutzer</th>{% endif %}<th>Angemeldet</th><th>Zuletzt aktiv</th><th>Läuft ab</th><th>Adresse</th><th>Browser</th><th><span class="visually-hidden">Aktion</span></th></tr></thead>
+  <tbody>
+  {% for item in sessions %}
+    <tr>
+      {% if show_user|default(false) %}<td data-label="Benutzer"><a href="/admin/users?q={{ item.username|urlencode }}">{{ item.display_name or item.username }}</a>{% if item.display_name %} <span class="muted mono small">{{ item.username }}</span>{% endif %} <span class="muted small">· {{ 'AD' if item.ad else 'lokal' }}</span></td>{% endif %}
+      <td data-label="Angemeldet">{{ local_time(item.created_at) }}</td>
+      <td data-label="Zuletzt aktiv">{{ local_time(item.last_seen_at) }}</td>
+      <td data-label="Läuft ab">{{ local_time(item.expires_at) }}</td>
+      <td data-label="Adresse" class="mono">{{ item.ip or "–" }}</td>
+      <td data-label="Browser" class="small break">{{ item.user_agent or "–" }}</td>
+      <td data-label="">
+        {% if item.current %}<span class="muted">diese Sitzung</span>
+        {% else %}
+        <form method="post" action="{{ end_action or '/admin/users/sessions/end' }}" class="inline keep-writable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% if target %}<input type="hidden" name="username" value="{{ target }}">{% endif %}
+          <input type="hidden" name="session" value="{{ item.id }}">
+          {% if item.username %}<input type="hidden" name="owner" value="{{ item.username }}">{% endif %}
+          <button type="submit" class="button">Beenden<span class="visually-hidden">: Sitzung von {{ item.username or target }}</span></button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Keine laufende Sitzung.</p>
+{% endif %}

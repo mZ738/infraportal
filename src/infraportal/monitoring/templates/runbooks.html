@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_refs.html" import ref_help, ref_script with context %}
+{% block title %}{% if error or bad %}Fehler: {% endif %}Runbooks{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% macro target_link(target) -%}
+{%- if target.startswith("#") %}{{ ref_text(request, target) }}{% else %}<a href="{{ target }}" class="break" rel="noopener">{{ target }}</a>{% endif -%}
+{%- endmacro %}
+{% block content %}
+{#- Aufbau: Kopf, zwei Reiter (tabs.js wie in der Server-Akte; ohne Skript
+    stehen beide Bereiche untereinander), je Alarmart eine Zeile. Die Beschreibung und das
+    Formular klappen in der Zeile auf; nach dem Speichern bleibt sie offen (?open=). „Abweichung
+    eintragen“ ist ein Knopf über der Liste (<details class="create-fold">). -#}
+{%- set asset = portal_nav.asset_version if portal_nav else "0" %}
+<div class="page-head"><h1>Runbooks</h1></div>
+<p class="muted">Ein Runbook sagt, was bei einem Alarm zu tun ist. Je Alarmart gibt es eine Vorgabe; für einzelne Server kann ein anderes Ziel gelten.{% if can_write and not can_default %} Die Vorgabe gilt für alle {{ TERM.many }}; sie ändert, wer nicht auf {{ TERM.many }} eingeschränkt ist.{% endif %}</p>
+<nav class="page-tabs" data-tabs{% if start_tab == "server" %} data-tab-start="server"{% endif %} aria-label="Bereiche der Seite Runbooks">
+  <ul>
+    <li><a id="tab-alarmarten" href="#alarmarten"{% if start_tab != "server" %} data-tab-selected{% endif %}>Je Alarmart <span class="tab-count">{{ defaults|length }} von {{ types|length }}</span></a></li>
+    <li><a id="tab-server" href="#server"{% if start_tab == "server" %} data-tab-selected{% endif %}>Je Server abweichend <span class="tab-count">{{ servers|length }}</span></a></li>
+  </ul>
+</nav>
+
+<div class="tab-panel" id="alarmarten" data-tab-panel>
+<section class="card">
+  <h2>Je Alarmart <span class="muted">({{ defaults|length }} von {{ types|length }} mit Runbook)</span></h2>
+  <p class="muted small">Ziel ist ein Dokument des Portals (<code>#docs/12</code>, auch mit Abschnitt: <code>#docs/12#neustart</code>) oder eine Adresse mit <code>https://</code>. Der Link steht in der Alarmliste, in jeder Benachrichtigung (E-Mail, Teams, Webhook) und als Annotation <code>runbook_url</code> am Alarm.</p>
+  {% if bad %}<p class="flash error" role="alert">{{ bad[0] }}: {{ bad[2] }}</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data compact runbook-types"><caption class="visually-hidden">Runbook je Alarmart</caption>
+    <thead><tr><th>Alarmart</th><th>Runbook</th><th class="num">Abweichende Server</th><th>{% if can_default %}Bearbeiten{% else %}Beschreibung{% endif %}</th></tr></thead>
+    <tbody>
+    {% for name, summary in types %}
+      {% set current = defaults.get(name) %}
+      {% set is_bad = bad and bad[0] == name %}
+      <tr id="a-{{ name }}"{% if opened == name %} class="selected"{% endif %}>
+        <td data-label="Alarmart" class="mono">{{ name }}</td>
+        <td data-label="Runbook" class="runbook-target">{% if current %}<span class="pill runbook-set">gesetzt</span> <span class="runbook-short">{{ target_link(current[0]) }}</span>{% else %}<span class="muted">nicht gesetzt</span>{% endif %}</td>
+        <td data-label="Abweichende Server" class="num">{{ counts.get(name, 0) or "—" }}</td>
+        <td data-label="{% if can_default %}Bearbeiten{% else %}Beschreibung{% endif %}">
+          <details class="ack-edit runbook-edit"{% if opened == name %} open{% endif %}><summary>{% if not can_default %}Beschreibung{% elif current %}Ändern{% else %}Eintragen{% endif %}<span class="visually-hidden">: {{ name }}</span></summary>
+            <p class="break runbook-about">{{ summary }}</p>
+            {#- Schmal ist die Spalte „Abweichende Server“ ausgeblendet; die Zahl steht dann hier. -#}
+            {% if counts.get(name, 0) %}<p class="small runbook-count">Abweichende Server: {{ counts.get(name, 0) }}</p>{% endif %}
+            {% if current %}<p class="break small">Runbook: {{ target_link(current[0]) }}</p>{% endif %}
+            {% if can_default %}
+            <form method="post" action="{{ prefix }}/runbooks/default" class="toolbar">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="alertname" value="{{ name }}">
+              <label class="visually-hidden" for="rb-{{ name }}">Runbook für {{ name }}</label>
+              <input type="text" id="rb-{{ name }}" name="target" maxlength="500" placeholder="#docs/12 oder https://…" value="{% if is_bad %}{{ bad[1] }}{% elif current %}{{ current[0] }}{% endif %}" data-refs{% if is_bad %} aria-invalid="true"{% endif %}>
+              <button type="submit" class="button">Speichern</button>
+            </form>
+            {% if current %}<p class="muted small">Leer speichern entfernt die Vorgabe.</p>{% endif %}
+            {% endif %}
+          </details>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+</div>
+
+<div class="tab-panel" id="server" data-tab-panel>
+<section class="card">
+  <h2>Je Server abweichend <span class="muted">({{ servers|length }})</span></h2>
+  {% if can_write %}
+  <details class="create-fold" id="abweichung-eintragen"{% if error or values.server or not servers %} open{% endif %}>
+    <summary class="button primary">Abweichung eintragen</summary>
+    <div class="create-fold-body">
+    {{ error_summary(error, titles=titles) }}
+    <form method="post" action="{{ prefix }}/runbooks/server" class="stack plan-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="rs-server">Server</label>
+      {{ field_error(error, "server") }}
+      <select id="rs-server" name="server"{{ invalid(error, "server") }}>
+        <option value="">– bitte wählen –</option>
+        {% for s in server_names %}<option value="{{ s }}"{% if s == values.server %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+      <label for="rs-alert">Alarmart</label>
+      {{ field_error(error, "alertname") }}
+      <select id="rs-alert" name="alertname"{{ invalid(error, "alertname") }}>
+        <option value="">– bitte wählen –</option>
+        {% for name, summary in types %}<option value="{{ name }}"{% if name == values.alertname %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      <label for="rs-target">Runbook</label>
+      {{ field_error(error, "target") }}
+      <input type="text" id="rs-target" name="target" maxlength="500" placeholder="#docs/12 oder https://…" value="{{ values.target }}" data-refs{{ invalid(error, "target") }}>
+      <div class="actions"><button type="submit" class="button primary">Eintragen</button></div>
+      <p class="muted small">Ein zweiter Eintrag für denselben Server und dieselbe Alarmart ersetzt den ersten. Nach dem Speichern gleicht das Portal die Regeln ab; ein Alarm, der schon läuft, trägt den neuen Link nach der nächsten Auswertung.</p>
+    </form>
+    </div>
+  </details>
+  {% endif %}
+  {% if servers %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Runbook je Server</caption>
+    <thead><tr><th>Server</th><th>Alarmart</th><th>Runbook</th><th>Eingetragen von</th>{% if can_write %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for item in servers %}
+      <tr>
+        <td data-label="Server"><a href="{{ systems_prefix }}/systems/{{ item.system_id }}">{{ item.server }}</a></td>
+        <td data-label="Alarmart" class="mono">{{ item.alertname }}</td>
+        <td data-label="Runbook">{{ target_link(item.target) }}</td>
+        <td data-label="Eingetragen von">{{ item.updated_by|person }}</td>
+        {% if can_write %}<td><form method="post" action="{{ prefix }}/runbooks/server"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="server" value="{{ item.server }}"><input type="hidden" name="alertname" value="{{ item.alertname }}"><input type="hidden" name="remove" value="1"><button type="submit" class="button">Entfernen</button></form></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Keine. Ohne Abweichung gilt für jeden Server die Vorgabe der Alarmart.</p>{% endif %}
+</section>
+</div>
+{% if can_write %}{{ ref_help() }}{{ ref_script() }}{% endif %}
+<script src="/-/static/tabs.js?v={{ asset }}" defer></script>
+{% endblock %}

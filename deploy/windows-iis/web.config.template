@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Portal hinter IIS: Alle Anfragen werden per URL Rewrite + ARR an das lokal laufende Portal
+  weitergeleitet (nur 127.0.0.1; den Port setzt der Installer ein). Das Portal leitet
+  /certmanager/, /firewall/ usw. an die Apps weiter. Der Ordner enthält außer dieser Datei
+  nur wartung.html (seit 4.6.0); die Anwendung selbst liegt außerhalb des Webroots.
+-->
+<configuration>
+  <system.webServer>
+    <rewrite>
+      <rules>
+        <clear />
+        <!--__HTTPS_REDIRECT__-->
+        <!--__GRAFANA__-->
+        <rule name="infraportal-reverse-proxy" stopProcessing="true">
+          <match url="(.*)" />
+          <!-- CACHE_URL beginnt mit http:// bzw. https://: Schema als X-Forwarded-Proto setzen
+               (überschreibt eine Angabe des Browsers; Freigabe der Variable: install.ps1). -->
+          <conditions>
+            <add input="{CACHE_URL}" pattern="^(https?)://" />
+          </conditions>
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="{C:1}" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:__PORTAL_PORT__/{R:1}" />
+        </rule>
+      </rules>
+    </rewrite>
+    <!-- Seit 4.6.0: Antwortet das Portal nicht (ARR meldet 502, etwa während eines Updates),
+         zeigt IIS die Wartungsseite. existingResponse="Auto" lässt Antworten des Portals
+         selbst unverändert, auch seine Fehlerseiten. Der Pfad ist relativ zum Ordner der
+         Website. -->
+    <httpErrors errorMode="Custom" existingResponse="Auto">
+      <remove statusCode="502" />
+      <error statusCode="502" path="wartung.html" responseMode="File" />
+    </httpErrors>
+    <security>
+      <requestFiltering>
+        <!-- Etwas über MAX_BODY_BYTES des Portals (20 MiB); die Apps haben kleinere Grenzen. -->
+        <requestLimits maxAllowedContentLength="22020096" />
+      </requestFiltering>
+    </security>
+    <httpProtocol>
+      <customHeaders>
+        <remove name="X-Powered-By" />
+      </customHeaders>
+    </httpProtocol>
+  </system.webServer>
+  <!-- Anwendung Git (seit 3.53.0): Ein Push oder eine hochgeladene Datei darf größer sein
+       als der Rest. Die Grenze setzt das Portal selbst (GIT_MAX_PUSH_MB, höchstens
+       2048 MiB); hier steht nur dessen Obergrenze. -->
+  <location path="git">
+    <system.webServer>
+      <security>
+        <requestFiltering>
+          <requestLimits maxAllowedContentLength="2148532224" />
+        </requestFiltering>
+      </security>
+    </system.webServer>
+  </location>
+  <!--__GRAFANA_LOCATION__-->
+</configuration>

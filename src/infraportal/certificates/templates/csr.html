@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "_form.html" import form_more %}
+{#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
+    „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
+{% set form_top = ["cn", "sans", "key", "usage"] %}
+{% set form_rare = ["subject", "template", "exportable"] %}
+{#- Trägt das Feld einen Wert? Schlüssel und Verwendung haben immer eine Vorgabe. -#}
+{% set form_filled = {"key": true, "usage": true} %}
+{% set form_groups = {"subject": ["o", "ou", "l", "st", "c"]} %}
+{% macro cell(name) -%}
+{%- if name == "cn" %}
+<div class="field">
+  <label for="csr-cn">Common Name (CN)<span class="hint">DNS-Name oder IP-Adresse; er steht immer auch im SAN.</span></label>
+  <input id="csr-cn" name="cn" type="text" value="{{ values.cn }}" required autocomplete="off" spellcheck="false" placeholder="app.firma.example">
+</div>
+{%- elif name == "sans" %}
+<div class="field">
+  <label for="csr-sans">Weitere Namen (SAN) <span class="optional">(optional)</span><span class="hint">DNS-Namen (auch <span class="mono">*.firma.example</span>) und IP-Adressen, je Zeile oder durch Komma getrennt.</span></label>
+  <textarea id="csr-sans" name="sans" rows="3" spellcheck="false" placeholder="www.firma.example&#10;10.0.0.5">{{ values.sans }}</textarea>
+</div>
+{%- elif name == "key" %}
+<div class="field">
+  <label for="csr-key">Schlüssel<span class="hint">Standard RSA 3072 Bit (BSI TR-02102-1 für Schlüssel über 2023 hinaus).</span></label>
+  <select id="csr-key" name="key">
+    {% for value, title in key_choices.items() %}<option value="{{ value }}"{% if values.key == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "usage" %}
+<div class="field">
+  <label for="csr-usage">Verwendung</label>
+  <select id="csr-usage" name="usage">
+    {% for value, title in usage_choices.items() %}<option value="{{ value }}"{% if values.usage == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+{%- elif name == "subject" %}
+{% for key, short, title in subject_fields %}
+<div class="field">
+  <label for="csr-{{ key }}">{{ title }} ({{ short }}) <span class="optional">(optional)</span></label>
+  <input id="csr-{{ key }}" name="{{ key }}" type="text" value="{{ values[key] }}"{% if key == 'c' %} maxlength="2" placeholder="DE"{% endif %}>
+</div>
+{% endfor %}
+{%- elif name == "template" %}
+<div class="field">
+  <label for="csr-template">Zertifikatvorlage der Windows-CA <span class="optional">(optional)</span><span class="hint">Nur certreq. Name der Vorlage, nicht der Anzeigename.</span></label>
+  <input id="csr-template" name="template" type="text" value="{{ values.template }}" spellcheck="false" placeholder="WebServer">
+</div>
+{%- elif name == "exportable" %}
+<label class="checkbox wrap form-full"><input type="checkbox" name="exportable" value="1"{% if values.exportable == '1' %} checked{% endif %}> <span>Schlüssel exportierbar <span class="muted small">(nur certreq; nötig, um ihn später als .pfx auszurollen)</span></span></label>
+{%- endif %}
+{%- endmacro %}
+{% block title %}{% if errors %}Fehler: {% endif %}CSR-Vorlage{% endblock %}
+{% block content %}
+
+{% if errors %}
+<div class="error-summary" role="alert" aria-labelledby="error-summary-title">
+  <h2 id="error-summary-title">Bitte korrigieren</h2>
+  <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<section class="card">
+  <h1>CSR-Vorlage</h1>
+  <p class="page-lead muted">Erzeugt die Konfiguration, mit der ein Server selbst einen Schlüssel und eine Zertifikatsanforderung (CSR) erstellt: für <span class="mono">certreq</span> unter Windows oder für OpenSSL. <strong>Das Portal erzeugt und sieht keinen privaten Schlüssel</strong>; er entsteht auf dem Server und bleibt dort.</p>
+  {% if source %}<p class="flash info">Vorbelegt aus <a href="{{ prefix }}/certificates/{{ source.id }}">{{ source.display_name }}</a> (läuft ab am {{ source.not_after|localdt }}). Bitte prüfen und „Vorlage erstellen“ wählen.</p>{% endif %}
+  <form method="get" action="{{ prefix }}/csr" class="stack">
+    <div class="form-grid">
+      {% for name in form_top %}{{ cell(name) }}
+      {% endfor %}
+    </div>
+    {% call form_more(more_open(none, values, form_rare, form_filled, form_groups)) %}
+    {% for name in form_rare %}{{ cell(name) }}
+    {% endfor %}
+    {% endcall %}
+    {% if replaces %}<input type="hidden" name="ersetzt" value="{{ replaces.id }}">{% endif %}
+    <div class="actions form-bar"><button type="submit" class="button primary">Vorlage erstellen</button></div>
+  </form>
+</section>
+
+{% if result %}
+<section class="card" aria-labelledby="csr-win">
+  <h2 id="csr-win">Windows: certreq</h2>
+  {% if server_enabled and can_write %}
+  <h3 id="csr-server">Direkt auf dem Server erzeugen</h3>
+  <p class="muted">Das Portal führt <span class="mono">certreq -new</span> per WinRM auf dem Server aus, mit einem Konto mit lokalen Administratorrechten dort. Der Schlüssel entsteht im Speicher des Computers und bleibt auf dem Server; ins Portal kommt nur die Anforderung. Das Passwort wird nicht gespeichert.</p>
+  {% if server_errors %}
+  <div class="error-summary" role="alert" aria-labelledby="server-error-title">
+    <h2 id="server-error-title">Nicht erzeugt</h2>
+    <ul>{% for message in server_errors %}<li>{{ message }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <form method="post" action="{{ prefix }}/csr/server" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% for name, value in values.items() %}{% if value %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+    {% if replaces %}<input type="hidden" name="ersetzt" value="{{ replaces.id }}">{% endif %}
+    <div class="grid-2">
+      <div class="field">
+        <label for="srv-system">Server (vollständiger DNS-Name)</label>
+        <input id="srv-system" name="system" type="text" value="{{ server.system }}" required spellcheck="false" autocomplete="off" placeholder="web01.firma.example">
+      </div>
+      <div class="field">
+        <label for="srv-team">{{ TERM.one }}</label>
+        <input id="srv-team" name="team" type="text" value="{{ server.team }}" required list="srv-team-list" autocomplete="off">
+        <datalist id="srv-team-list">{% for team in suggestion_lists().get('team', []) %}<option value="{{ team }}">{% endfor %}</datalist>
+      </div>
+      <div class="field">
+        <label for="srv-account">Konto (Administrator auf dem Server)</label>
+        <input id="srv-account" name="account" type="text" value="{{ server.account }}" required autocomplete="username" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="srv-password">Passwort</label>
+        <input id="srv-password" name="password" type="password" required autocomplete="current-password">
+      </div>
+    </div>
+    <div class="actions"><button type="submit" class="button primary">Auf Server erzeugen</button></div>
+  </form>
+  <h3>Oder von Hand</h3>
+  {% endif %}
+  <ol>
+    <li>Datei auf den Server legen: <a class="button" href="{{ prefix }}/csr/certreq.inf?{{ query }}" download>{{ result.file_stem }}.inf herunterladen</a></li>
+    <li>In einer Eingabeaufforderung als Administrator: <code class="mono">{{ certreq[0] }}</code></li>
+    <li>Die Datei <span class="mono">{{ result.file_stem }}.req</span> bei der CA einreichen.</li>
+    <li>Das ausgestellte Zertifikat annehmen: <code class="mono">{{ certreq[1] }}</code>, dann im Portal hochladen.</li>
+  </ol>
+  <pre class="csr-text" tabindex="0" aria-label="Inhalt der INF-Datei">{{ inf }}</pre>
+</section>
+
+<section class="card" aria-labelledby="csr-ossl">
+  <h2 id="csr-ossl">Linux und andere: OpenSSL</h2>
+  <ol>
+    <li>Datei auf den Server legen: <a class="button" href="{{ prefix }}/csr/openssl.cnf?{{ query }}" download>{{ result.file_stem }}.cnf herunterladen</a></li>
+    <li>Schlüssel und CSR erzeugen: <code class="mono">{{ openssl }}</code></li>
+    <li>Die Datei <span class="mono">{{ result.file_stem }}.csr</span> bei der CA einreichen; <span class="mono">{{ result.file_stem }}.key</span> bleibt auf dem Server (Rechte nur für den Dienst).</li>
+  </ol>
+  <pre class="csr-text" tabindex="0" aria-label="Inhalt der OpenSSL-Konfiguration">{{ cnf }}</pre>
+</section>
+{% endif %}
+
+{% if open_requests %}
+<section class="card" aria-labelledby="csr-open">
+  <h2 id="csr-open">Offene Anforderungen auf Servern ({{ open_requests|length }})</h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Auf Servern erzeugte, noch nicht angenommene Anforderungen</caption>
+    <thead><tr><th>Name</th><th>Server</th><th>{{ TERM.one }}</th><th>Erzeugt</th></tr></thead>
+    <tbody>
+    {% for item in open_requests %}
+      <tr>
+        <td data-label="Name"><div><a href="{{ prefix }}/anforderungen/{{ item.id }}">{{ item.common_name }}</a></div></td>
+        <td data-label="Server"><div class="mono">{{ item.system }}</div></td>
+        <td data-label="{{ TERM.one }}"><div>{{ item.team }}</div></td>
+        <td data-label="Erzeugt"><div>{{ item.created_at|localdt }} von {{ item.created_by|person }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

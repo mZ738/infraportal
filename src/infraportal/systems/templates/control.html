@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_form.html" import bar_text, error_summary, field_error, invalid %}
+{#- Aufbau: Konto und Passwort nebeneinander, Hinweis
+    und Fehlermeldung über dem Feld, Speichern-Leiste. Drei Felder, nichts unter „Weitere Angaben“. -#}
+{% block title %}{% if error %}Fehler: {% endif %}{% if service %}Dienst starten{% else %}Server neu starten{% endif %}: {{ system.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ prefix }}/systems/{{ system.id }}{% if service %}#services{% endif %}">← Zum Server</a></p>
+<section class="card form-wide">
+  <h1>{% if service %}Dienst starten{% else %}Server neu starten{% endif %}</h1>
+  {{ error_summary(error, titles=titles) }}
+  <dl class="details">
+    <dt>Server</dt><dd>{{ system.name }}</dd>
+    {% if service %}
+    <dt>Dienst</dt><dd>{{ service.display_name or service.name }}{% if service.display_name and service.display_name != service.name %}<br><span class="muted small mono">{{ service.name }}</span>{% endif %}</dd>
+    <dt>Laut letzter Abfrage</dt><dd>{{ {'Running': 'läuft', 'Stopped': 'gestoppt'}.get(service.status, service.status) or 'Zustand nicht gemeldet' }}, Start {{ {'Automatic': 'automatisch', 'Manual': 'manuell', 'Disabled': 'deaktiviert', 'System': 'System'}.get(service.start_type, service.start_type) or 'unbekannt' }}</dd>
+    <dt>Läuft als</dt><dd class="mono small">{{ service.account or '—' }}</dd>
+    {% else %}
+    {% if dependents %}<dt>Abhängige Dienste</dt><dd>Von Diensten dieses Servers hängen Dienste anderer Server ab:<br>{% for item in dependents %}{{ item.server }}: {{ item.name }} <span class="muted small">(braucht {{ item.needs }})</span>{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+    <dt>Ablauf</dt><dd>Der Server fährt {{ delay_seconds }} Sekunden nach der Anforderung herunter und startet neu. Wer angemeldet ist, sieht vorher den Hinweis von Windows mit dem Grund. Nicht gespeicherte Arbeit dort geht verloren.</dd>
+    {% endif %}
+  </dl>
+  <form method="post" action="{{ prefix }}/systems/{{ system.id }}/control/{% if service %}service{% else %}restart{% endif %}" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if service %}
+    <input type="hidden" name="name" value="{{ service.name }}">
+    {% endif %}
+    <div class="form-grid">
+      {% if not service %}
+      <label for="field-reason" class="form-full"><span>Grund<span class="hint">Steht im Änderungsprotokoll des Portals und im Systemprotokoll des Servers.</span>{{ field_error(error, "reason") }}</span>
+        <input type="text" id="field-reason" name="reason" value="{{ reason }}" maxlength="{{ max_reason }}" required autocomplete="off"{{ invalid(error, "reason") }}>
+      </label>
+      {% endif %}
+      <label for="field-account"><span>Konto<span class="hint">Braucht lokale Administratorrechte auf dem Server. Als <span class="mono">DOMÄNE\benutzer</span> oder <span class="mono">benutzer@domäne</span>; ein lokales Konto des Servers als <span class="mono">SERVERNAME\benutzer</span>.</span>{{ field_error(error, "account") }}</span>
+        <input type="text" id="field-account" name="account" value="{{ account }}" maxlength="200" required autocomplete="off" spellcheck="false"{{ invalid(error, "account") }}>
+      </label>
+      <label for="field-password"><span>Passwort dieses Kontos{{ field_error(error, "password") }}</span>
+        <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
+      </label>
+      <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen einen Aufruf über WinRM und speichert das Passwort nicht. Wer es war, mit welchem Konto{% if not service %}, warum{% endif %} und mit welchem Ergebnis, steht im Änderungsprotokoll.{% if service %} Das Portal wartet bis zu {{ wait_seconds }} Sekunden, bis der Dienst läuft.{% endif %}</p>
+    </div>
+    <div class="actions form-bar">
+      <button type="submit" class="button danger solid">{% if service %}Dienst starten{% else %}{{ bar_text("Server jetzt neu starten", "Neu starten") }}{% endif %}</button>
+      <a class="button" href="{{ prefix }}/systems/{{ system.id }}{% if service %}#services{% endif %}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

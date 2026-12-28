@@ -1,0 +1,8 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Dokumentation{% endblock %}
+{% block title %}Ordner{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/"{% if request.url.path.rstrip("/") == prefix %} aria-current="page"{% endif %}>{{ TERM.many }}</a>
+      <a class="button" href="{{ prefix }}/produkte"{% if request.url.path.rstrip("/") == prefix ~ "/produkte" %} aria-current="page"{% endif %}>Produkte</a>
+      {% if can_write %}<a class="button primary" href="{{ prefix }}/new{% if new_in is defined and new_in %}?in={{ new_in|urlencode }}{% endif %}">Dokument anlegen</a>{% endif %}
+{% endblock %}

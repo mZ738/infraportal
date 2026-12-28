@@ -1,0 +1,84 @@
+{#- Leiste oben, gemeinsam für Portal und Anwendungen (seit 1.23.0).
+    Braucht portal_nav (scope.PortalNav) und user. Portalseiten setzen active, Anwendungen prefix. -#}
+{%- from "_icons.html" import app_icon, ui_icon -%}
+{%- set here_app = prefix if prefix is defined else "" -%}
+{%- set here = active if active is defined else "" -%}
+<a class="skip-link" href="#inhalt">Zum Inhalt</a>
+<div class="portalbar">
+  {#- Seit 3.16.0: Ab fünf Anwendungen in mehreren Gruppen steht je Gruppe ein Aufklappmenü
+      (<details>, geht ohne JavaScript; menus.js schließt es bei Klick daneben und mit Esc). -#}
+  <nav aria-label="Anwendungen"{% if portal_nav.grouped %} class="grouped"{% endif %}>
+    {#- Neuigkeiten: runder Knopf ganz links, immer da. Mit ungelesenen Beiträgen gefüllt
+        (has-new) und mit Zähler, sonst zurückhaltend. Ohne JavaScript ein Link auf /news;
+        news.js öffnet stattdessen eine Leiste (<dialog>, den das Skript selbst anlegt) und lädt
+        sie von data-news-panel. -#}
+    {%- set unread = portal_nav.news_unread %}
+    <a href="{{ portal_nav.news }}" class="portal-news{% if unread %} has-new{% endif %}"{% if here == "news" %} aria-current="page"{% endif %} title="Neuigkeiten" aria-label="Neuigkeiten: {% if unread == 1 %}1 neuer Beitrag{% elif unread %}{{ unread }} neue Beiträge{% else %}keine neuen Beiträge{% endif %}" data-news-panel="{{ portal_nav.news }}/panel" data-news-csrf="{{ portal_nav.csrf_token }}"><span class="news-dot">{{ ui_icon("megaphone") }}</span>{% if unread %}<span class="news-count" aria-hidden="true">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</a>
+    <a href="{{ portal_nav.home }}" class="portal-home"{% if here == "home" %} aria-current="page"{% endif %}><img src="{{ portal_nav.logo }}" alt="" width="18" height="18">Portal</a>
+    {%- if portal_nav.grouped %}
+    {%- for group in portal_nav.groups %}
+    {%- set ns = namespace(current=false) %}
+    {%- for app in group.apps %}{% if here_app and app.href.rstrip('/') == here_app %}{% set ns.current = true %}{% endif %}{% endfor %}
+    {#- Seit 3.30.0: Eine Gruppe mit nur einer Anwendung steht als einzelner Eintrag da; ein
+        Aufklappmenü mit einem einzigen Punkt wäre ein Klick zu viel. -#}
+    {%- if group.apps|length == 1 %}
+    <a href="{{ group.apps[0].href }}"{% if ns.current %} aria-current="page"{% endif %}>{{ group.apps[0].title }}</a>
+    {%- else %}
+    <details class="portal-group" name="portalbar">
+      <summary{% if ns.current %} class="current"{% endif %}>{{ group.name }}<span class="caret" aria-hidden="true">▾</span></summary>
+      <div class="portal-group-items">
+        {%- for app in group.apps %}
+        <a href="{{ app.href }}"{% if here_app and app.href.rstrip('/') == here_app %} aria-current="page"{% endif %}>{{ app_icon(app.id) }}{{ app.title }}</a>
+        {%- endfor %}
+      </div>
+    </details>
+    {%- endif %}
+    {%- endfor %}
+    {%- else %}
+    {%- for app in portal_nav.apps %}
+    <a href="{{ app.href }}"{% if here_app and app.href.rstrip('/') == here_app %} aria-current="page"{% endif %}>{{ app.title }}</a>
+    {%- endfor %}
+    {%- endif %}
+  </nav>
+  <div class="portal-user">
+    {#- Seit 3.24.0: Suche über alle Anwendungen, die der Benutzer öffnen darf. -#}
+    <form method="get" action="/search" role="search" class="portal-search">
+      <label for="portal-q" class="visually-hidden">Im Portal suchen</label>
+      <input id="portal-q" type="search" name="q" maxlength="100" placeholder="Suchen" autocomplete="off"{% if search_q is defined %} value="{{ search_q }}"{% endif %}>
+    </form>
+    <details class="portal-menu" name="portalbar">
+      {#- Seit 3.18.0 beschriftet („Mehr“ statt ☰) und mit Symbolen, wie die Menüs der Gruppen. -#}
+      <summary title="Weitere Bereiche"{% if here in ("suggestions", "api", "info", "admin", "audit") %} class="current"{% endif %}>Mehr<span class="caret" aria-hidden="true">▾</span></summary>
+      <nav aria-label="Weitere Bereiche">
+        <a href="{{ portal_nav.suggestions }}"{% if here == "suggestions" %} aria-current="page"{% endif %}>{{ ui_icon("lists") }}Vorschlagslisten</a>
+        {%- if portal_nav.admin %}
+        <a href="{{ portal_nav.admin }}"{% if here in ("admin", "audit") %} aria-current="page"{% endif %}>{{ ui_icon("admin") }}Verwaltung</a>
+        {%- endif %}
+        <a href="{{ portal_nav.api }}"{% if here == "api" %} aria-current="page"{% endif %}>{{ ui_icon("api") }}API</a>
+        <a href="{{ portal_nav.info }}"{% if here == "info" %} aria-current="page"{% endif %}>{{ ui_icon("info") }}Info</a>
+      </nav>
+    </details>
+    {#- Kalender des Portals: Symbol wie die Glocke, auf jeder Seite; nur für Benutzer, die
+        mindestens eine seiner Quellen öffnen dürfen (scope.PortalNav.calendar). -#}
+    {%- if portal_nav.calendar %}
+    <a href="{{ portal_nav.calendar }}" class="portal-calendar"{% if here == "calendar" %} aria-current="page"{% endif %} title="Kalender">{{ ui_icon("calendar") }}<span class="visually-hidden">Kalender</span></a>
+    {%- endif %}
+    {#- Anfragen auf ein Sachgebiet (web/team_requests.py): nur, solange der Benutzer über
+        mindestens eine offene entscheiden darf. Die Zahl steht sichtbar daneben. -#}
+    {%- set asked = portal_nav.team_requests_open %}
+    {%- if asked %}
+    <a href="{{ portal_nav.team_requests }}" class="portal-requests"{% if here == "requests" %} aria-current="page"{% endif %} title="Anfragen auf ein {{ TERM.one }}: {{ asked }} offen">{{ ui_icon("team-request") }}<span class="bell-count" aria-hidden="true">{{ asked if asked < 100 else "99+" }}</span><span class="visually-hidden">Anfragen auf ein {{ TERM.one }}, {{ asked }} offen</span></a>
+    {%- endif %}
+    {#- Seit 3.44.0: Glocke mit der Zahl der eigenen Abonnements, führt zur Übersicht. -#}
+    {%- if portal_nav.notifications %}
+    <a href="{{ portal_nav.notifications }}" class="portal-bell"{% if here == "notifications" %} aria-current="page"{% endif %} title="Meine Benachrichtigungen: {{ portal_nav.subscription_count }} Abonnements">{{ ui_icon("bell") }}<span class="bell-count" aria-hidden="true">{{ portal_nav.subscription_count }}</span><span class="visually-hidden">Benachrichtigungen, {{ portal_nav.subscription_count }} Abonnements</span></a>
+    {%- endif %}
+    {#- Seit 4.4.0: Der Name gehört zum Konto. Bis 4.3.0 stand er im Knopf „Abmelden“, ein Klick
+        darauf meldete ab. -#}
+    <a href="{{ portal_nav.account }}" class="portal-account"{% if here == "account" %} aria-current="page"{% endif %} title="Konto von {{ user.label }}{% if user.display_name %} ({{ user.username }}){% endif %}">Konto<span class="user-label">: {{ user.label }}</span></a>
+    <form method="post" action="{{ portal_nav.logout }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ portal_nav.csrf_token }}">
+      <button type="submit" class="link" title="Im Portal abmelden">Abmelden</button>
+    </form>
+  </div>
+</div>

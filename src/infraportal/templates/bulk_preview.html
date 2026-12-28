@@ -1,0 +1,48 @@
+{# Vorschau der Sammelbearbeitung (seit 3.46.0, infraportal/bulkedit.py). Erweitert die base.html
+   der Anwendung (deren Vorlagen stehen im Suchpfad vor denen des Portals). #}
+{% extends "base.html" %}
+{% from "_bulk.html" import all_label, bulk_controls, filter_inputs, bulk_scripts with context %}
+{% from "_form.html" import error_summary %}
+{% block title %}Auswahl bearbeiten{% endblock %}
+{% block head_extra %}{{ bulk_scripts() }}{% endblock %}
+{% block content %}
+<h1>{{ kind_title }}: Auswahl bearbeiten</h1>
+<p>{{ count }} {{ "Eintrag" if count == 1 else "Einträge" }} ausgewählt{% if selection.everything %} (alle {{ all_label(selection.filters) }}){% endif %}. <a href="{{ back }}">Zurück zur Liste</a></p>
+{{ error_summary(error, "bulk-", {"field": "Feld", "value": "Neuer Wert"}) }}
+<form method="post" action="{{ action }}" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ filter_inputs(selection.filters) }}
+  {% if selection.everything %}<input type="hidden" name="all" value="1">{% else %}{% for number in selection.ids %}<input type="hidden" name="id" value="{{ number }}">{% endfor %}{% endif %}
+  <div class="bulk-fields">
+    {{ bulk_controls(fields, modes, values, error) }}
+    <button type="submit" class="button" name="step" value="preview">Vorschau aktualisieren</button>
+  </div>
+  {% if preview %}
+  <input type="hidden" name="signature" value="{{ preview.change.signature }}">
+  <h2>Vorschau: {{ preview.change.label }}</h2>
+  {%- set n_changed, n_skipped = preview.changed|length, preview.skipped|length %}
+  <p role="status"><strong>{{ n_changed }}</strong> {{ "ändert" if n_changed == 1 else "ändern" }} sich, {{ preview.unchanged }} {{ "bleibt" if preview.unchanged == 1 else "bleiben" }} gleich{% if n_skipped %}, <strong>{{ n_skipped }}</strong> {{ "wird" if n_skipped == 1 else "werden" }} übersprungen{% endif %}.</p>
+  {% if preview.shown %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Einträge, die sich ändern oder übersprungen werden</caption>
+    <thead><tr><th>Eintrag</th><th>Bisher</th><th>Neu</th></tr></thead>
+    <tbody>
+    {% for row in preview.shown %}
+      <tr{% if row.skip %} class="muted"{% endif %}>
+        <td data-label="Eintrag">{{ row.name }}</td>
+        <td data-label="Bisher">{{ row.old or "—" }}</td>
+        <td data-label="Neu">{% if row.skip %}<span class="pill">übersprungen</span> <span class="small">{{ row.skip }}</span>{% else %}{{ row.new or "—" }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if preview.changed|length + preview.skipped|length > preview.shown|length %}<p class="muted small">Gezeigt sind {{ preview.shown|length }} von {{ preview.changed|length + preview.skipped|length }}; das Änderungsprotokoll nennt die Zahl und die ersten Namen.</p>{% endif %}
+  {% endif %}
+  <div class="actions">
+    {% if preview.changed %}<button type="submit" class="button primary" name="step" value="apply">Bestätigen: {{ preview.changed|length }} ändern</button>{% endif %}
+    <a class="button" href="{{ back }}">Abbrechen</a>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

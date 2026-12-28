@@ -1,0 +1,859 @@
+{% extends "base.html" %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% from "_bell.html" import bell with context %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{#- Seit 3.51.0: Stand der Überwachung eines Dienstes oder einer Aufgabe, mit Schalter für alle,
+    die schreiben dürfen (systems/watch.py). -#}
+{% macro watch_cell(kind, name, label, on) -%}
+{% if on %}an{% else %}<strong>aus</strong>{% endif %}{% if can_write %} <form method="post" action="{{ prefix }}/systems/{{ system.id }}/watch" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="watch" value="{{ '0' if on else '1' }}"><input type="hidden" name="all" value="{{ '1' if show_all_services else '' }}"><button type="submit" class="button small" aria-label="Überwachung von {{ label }} {{ 'ausschalten' if on else 'einschalten' }}">{{ 'ausschalten' if on else 'einschalten' }}</button></form>{% endif %}
+{%- endmacro %}
+{#- Seit 3.63.0: Befund aus einem Ereignis als geklärt markieren oder wieder öffnen (cleared.py). -#}
+{% macro clear_form(kind, name, label, reopen=false, reason=false) -%}
+{% if can_write %}<form method="post" action="{{ prefix }}/systems/{{ system.id }}/clear" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="name" value="{{ name }}">{% if reopen %}<input type="hidden" name="reopen" value="1">{% elif reason %}<label class="visually-hidden" for="clear-reason-{{ kind }}">Grund (optional)</label><input type="text" id="clear-reason-{{ kind }}" name="reason" maxlength="300" placeholder="Grund (optional)" class="clear-reason"> {% endif %}<button type="submit" class="button small">{{ "Wieder öffnen" if reopen else "Als geklärt markieren" }}<span class="visually-hidden">: {{ label }}</span></button></form>{% endif %}
+{%- endmacro %}
+{#- Seit 3.72.0: Befund zu einer Laufzeit als geklärt markieren oder wieder öffnen
+    (runtime_checks.py). -#}
+{% macro runtime_clear_form(runtime, number, reopen=false) -%}
+{% if can_write %}<form method="post" action="{{ prefix }}/systems/{{ system.id }}/runtimes/clear" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="product" value="{{ runtime.product }}"><input type="hidden" name="cycle" value="{{ runtime.cycle }}">{% if reopen %}<input type="hidden" name="reopen" value="1">{% else %}<label class="visually-hidden" for="runtime-reason-{{ number }}">Grund (optional)</label><input type="text" id="runtime-reason-{{ number }}" name="reason" maxlength="300" placeholder="Grund (optional)" class="clear-reason"> {% endif %}<button type="submit" class="button small">{{ "Wieder öffnen" if reopen else "Als geklärt markieren" }}<span class="visually-hidden">: {{ runtime.title }}</span></button></form>{% endif %}
+{%- endmacro %}
+{% macro cleared_note(mark) -%}
+<span class="muted small">geklärt von {{ mark.by|person }} am {{ mark.at|localdt }}{% if mark.reason %}: {{ mark.reason }}{% endif %}</span>
+{%- endmacro %}
+{% block title %}{{ system.name }}{% endblock %}
+{% block head_extra %}{% if checking %}<meta http-equiv="refresh" content="3; url={{ prefix }}/systems/{{ system.id }}">{% endif %}{% endblock %}
+{% block content %}
+
+{% if dns_hint %}<p class="flash warning" role="status">{{ dns_hint }} Gespeichert ist der Server trotzdem.</p>{% endif %}
+{#- Seit 3.67.0: Server-Akte mit Reitern (tabs.js). Jeder Bereich wird erst eingefangen; ein
+    Reiter erscheint nur, wenn sein Bereich etwas enthält, also nur mit den Anwendungen, die
+    der Benutzer sehen darf. Ohne JavaScript stehen alle Bereiche untereinander. -#}
+{#- Welche Reiter anderer Anwendungen es für diesen Benutzer gibt: Die Kurzverweise der
+    Übersicht zeigen dann auf den Reiter derselben Seite, sonst wie bisher in die Anwendung. -#}
+{% set fw_total = (firewall_rules[1]|length + firewall_peers|length) if firewall_rules else 0 %}
+{% set has_tab = {"firewall": fw_total > 0, "lizenzen": (licensed and (licensed[0] or licensed[1]))|default(false, true), "schwachstellen": vuln_findings|length > 0} %}
+{% set panel_uebersicht %}{% filter trim %}
+<section class="card">
+  <div class="page-head">
+    <h1>{{ system.name }}{% if not system.name_complete %} <span class="pill">Name unvollständig</span>{% endif %}</h1>
+    {{ bell("server", "server", system.id, system.name) }}
+  </div>
+  {% if can_write or may_control %}
+  <div class="actions action-bar">
+    {% if can_write %}
+    <a class="button" href="{{ prefix }}/systems/{{ system.id }}/edit">Bearbeiten</a>
+    <a class="button" href="{{ prefix }}/systems/{{ system.id }}/rename">Umbenennen</a>
+    {% endif %}
+    {# Seit 3.51.0, für jeden Benutzer: Das Formular verlangt ein Konto mit Adminrechten. #}
+    {% if may_control %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}/control/restart">Server neu starten</a>{% endif %}
+    {% if can_write %}<a class="button danger push-right" href="{{ prefix }}/systems/{{ system.id }}/delete">Löschen</a>{% endif %}
+  </div>
+  {% endif %}
+  {% if not system.name_complete %}<p class="muted">Der Name ist kein vollständiger Name (FQDN). Er stammt aus der Zeit vor Version 1.33.0.{% if can_write %} <a href="{{ prefix }}/names">Namen bereinigen</a>{% endif %}</p>{% endif %}
+  {% set age = days_since(system.last_report_at) %}
+  <dl class="details">
+    <dt>Inventarisierung</dt>
+    <dd>{{ system.inventory_title }}<br><span class="muted small">{% if system.inventory == 'auto' %}Das Portal fragt den Server selbst ab.{% elif system.inventory == 'extern' %}Die Daten kommen über die API.{% else %}Der Server wird nicht abgefragt.{% endif %}{% if can_write %} Ändern unter „Bearbeiten“.{% endif %}</span></dd>
+    <dt>Letzte Abfrage durch das Portal</dt>
+    <dd>
+      {%- if checking %}<p role="status"><strong>Abfrage läuft …</strong> <span class="muted">Die Seite lädt alle 3 Sekunden neu.</span></p>{% endif %}
+      {%- if state and state.last_check_at %}
+        {%- if state.failed %}<strong>fehlgeschlagen: {{ state.reason_title }}</strong>{% if state.error %} <span class="muted">({{ state.error }})</span>{% endif %}
+        {%- else %}erfolgreich{% if state.error %} <span class="muted">({{ state.error }})</span>{% endif %}{% endif %}, {{ state.last_check_at|localdt }}{% if inventory_method %} <span class="muted">über {{ inventory_method }}</span>{% endif %}
+        {%- if state.failing_since %}<br><span class="muted">schlägt fehl seit {{ state.failing_since|localdt }}</span>{% endif %}
+        {%- if state.paused_at %}<br><span class="muted">pausiert seit {{ state.paused_at|localdt }}; nächster Versuch nach der eingestellten Frist</span>{% endif %}
+        {%- if state.last_success_at and state.failed %}<br><span class="muted">zuletzt erfolgreich {{ state.last_success_at|localdt }}</span>{% endif %}
+      {%- elif system.inventory != 'auto' %}<span class="muted">keine: Das Portal fragt nur Server mit „automatisch“ ab.</span>
+      {%- elif not inventory_enabled %}<span class="muted">noch keine; die Abfrage durch das Portal ist aus (Verwaltung → Server / Systeme).</span>
+      {%- else %}<span class="muted">noch keine</span>{% endif %}
+      {#- Seit 3.2.0: kurzer Lauf zwischen den vollen Abfragen bzw. Meldungen. -#}
+      {%- if system.state_checked_at %}<br><span class="muted">Zustand (Neustart, Laufwerke, Dienste, Aufgaben) zuletzt gelesen {{ system.state_checked_at|localdt }}</span>{% endif %}
+      {%- if host_key %}<br><span class="muted small">SSH-Hostschlüssel {{ host_key.fingerprint }}, gemerkt seit {{ host_key.first_seen|localdt }}</span>
+        {%- if host_key.pending_fingerprint %}<br><span class="pill">Der Server zeigt seit {{ host_key.pending_seen|localdt }} einen anderen Hostschlüssel: {{ host_key.pending_fingerprint }}</span>
+        {%- if can_write %}
+      <form method="post" action="{{ prefix }}/systems/{{ system.id }}/ssh-hostkey" class="toolbar">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="button">Neuen Hostschlüssel annehmen</button>
+        <span class="muted small">Nur, wenn der Server neu aufgesetzt wurde oder sein Schlüssel bewusst gewechselt hat; sonst den Fingerabdruck auf dem Server prüfen (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub).</span>
+      </form>
+        {%- endif %}{% endif %}
+      {%- endif %}
+      {%- if can_write and inventory_enabled and system.inventory == 'auto' and not checking %}
+      <form method="post" action="{{ prefix }}/systems/{{ system.id }}/inventory/run" class="toolbar">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="button">Jetzt abfragen</button>
+      </form>
+      {%- endif %}
+    </dd>
+    <dt>Angelegt durch</dt><dd>{{ system.origin_title }}</dd>
+  </dl>
+  {% if firewall_app or certificates is not none or licensed is not none or vulnerabilities is not none %}
+  <dl class="details details-group">
+    {% if firewall_app %}
+    <dt>Firewall-Management</dt>
+    <dd>{% if has_tab.firewall %}<a href="#firewall">{{ fw_total }} {{ "Regel" if fw_total == 1 else "Regeln" }} anzeigen</a>{% elif firewall_id %}<a class="cross-link" href="/{{ firewall_app }}/servers/{{ firewall_id }}">Server und Regeln anzeigen</a>{% else %}<span class="muted">Kein Server mit diesem Namen erfasst</span>{% endif %}</dd>
+    {% endif %}
+    {% if certificates is not none %}
+    <dt>Zertifikate</dt>
+    <dd>{% if certificates %}<a class="cross-link" href="/{{ certificates_app }}/?system={{ system.name|urlencode }}">Im Zertifikatsinventar anzeigen ({{ certificates }})</a>{% else %}<span class="muted">Kein Zertifikat für diesen Server erfasst</span>{% endif %}</dd>
+    {% endif %}
+    {% if licensed is not none %}
+    <dt>Lizenzen und Zugänge</dt>
+    <dd>{% if has_tab.lizenzen %}<a href="#lizenzen">{% if licensed[0] %}{{ licensed[0]|length }} {{ "Lizenz" if licensed[0]|length == 1 else "Lizenzen" }}{% endif %}{% if licensed[0] and licensed[1] %}, {% endif %}{% if licensed[1] %}{{ licensed[1]|length }} {{ "Zugang" if licensed[1]|length == 1 else "Zugänge" }}{% endif %} anzeigen</a>{% elif licensed[0] or licensed[1] %}{% for item in licensed[0] %}<a class="cross-link" href="/{{ licenses_app }}/licenses/{{ item.id }}">{{ item.product }}</a>{% if not loop.last or licensed[1] %}, {% endif %}{% endfor %}{% for item in licensed[1] %}<a class="cross-link" href="/{{ licenses_app }}/credentials/{{ item.id }}">{{ item.name }}</a>{% if item.expires_on %} <span class="muted small">(bis {{ item.expires_on.strftime("%d.%m.%Y") }})</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="muted">keine zugeordnet</span>{% endif %}</dd>
+    {% endif %}
+    {% if vulnerabilities is not none %}
+    <dt>Schwachstellen</dt>
+    <dd>{% if vulnerabilities %}{% if has_tab.schwachstellen %}<a href="#schwachstellen">{{ vulnerabilities.values()|sum }} offen</a>{% else %}<a class="cross-link" href="/{{ vulnerabilities_app }}/findings?q={{ system.name|urlencode }}">{{ vulnerabilities.values()|sum }} offen</a>{% endif %} <span class="muted small">({% for level in (4, 3, 2, 1) if vulnerabilities.get(level) %}{{ vulnerabilities[level] }} {{ {4: "kritisch", 3: "hoch", 2: "mittel", 1: "niedrig"}[level] }}{% if not loop.last %}, {% endif %}{% endfor %})</span>{% else %}<span class="muted">keine offenen Funde</span>{% endif %}</dd>
+    {% endif %}
+  </dl>
+  {% endif %}
+
+  {#- Seit 2.6.3 immer beide Teile, leere Felder mit „—“: Server / Systeme ist das Inventar aller
+      Server, auch wenn die Abfrage scheitert oder nichts eingetragen ist. -#}
+  <h2 id="angaben">Angaben zum Server</h2>
+  {% if not server %}<p class="muted small">Noch nichts eingetragen.{% if can_write %} <a href="{{ prefix }}/systems/{{ system.id }}/edit">Bearbeiten</a>{% endif %}</p>{% endif %}
+  <dl class="details">
+    <dt>Eingetragene Adressen</dt>
+    <dd>{% if server and server.addresses %}<ul class="plain mono">{% for a in server.addresses %}<li>{{ a.ip_address }}{% if a.network %} <span class="muted">Netz {{ a.network }}</span>{% endif %}{% if a.vlan is not none %} <span class="muted">VLAN {{ a.vlan }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}—{% endif %}</dd>
+    <dt>{{ TERM.one }}</dt><dd>{{ server.team if server and server.team else '—' }}</dd>
+    <dt>Umgebung</dt><dd>{{ server.environment if server and server.environment else '—' }}</dd>
+    <dt>Extern erreichbar</dt><dd>{{ "ja" if system.external else "nein" }}{% if system.external %} <span class="muted small">Schwachstellen auf dem Server haben eine kürzere Frist.</span>{% endif %}</dd>
+    <dt>Mandanten</dt><dd>{{ server.net_tenant_list|join(', ') if server and server.net_tenant_list else '—' }}</dd>
+    <dt>Produkte</dt><dd>{{ server.products if server and server.products else '—' }}</dd>
+    {#- Seit 3.66.0: Person und Vertretung bekommen die Alarme des Servers (owners.py). -#}
+    <dt id="verantwortlich">Verantwortlich</dt>
+    <dd>{% if owners.owner %}{{ owners.owner }}{% else %}—{% endif %}{% if owners.deputy %}<br><span class="muted">Vertretung: {{ owners.deputy }}</span>{% endif %}{% if owners.note %}<br><span class="muted">{{ owners.note }}</span>{% endif %}
+      {%- if can_write %}
+      <details class="small">
+        <summary>Verantwortliche ändern</summary>
+        <form method="post" action="{{ prefix }}/systems/{{ system.id }}/owners" class="load-limits owners-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="owner-person">Person</label>
+          <select id="owner-person" name="owner" required><option value="">bitte wählen</option>{% for uid, name in owner_candidates %}<option value="{{ uid }}"{% if uid == owners.owner_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+          <label for="owner-deputy">Vertretung</label>
+          <select id="owner-deputy" name="deputy"><option value="">keine</option>{% for uid, name in owner_candidates %}<option value="{{ uid }}"{% if uid == owners.deputy_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+          <label for="owner-note">Weitere (Text)</label>
+          <input id="owner-note" type="text" name="note" maxlength="200" value="{{ owners.note }}" placeholder="z. B. Gruppe oder Dienstleister">
+          <p class="wide muted small">Zur Auswahl steht, wer den Server sehen darf. Person und Vertretung bekommen seine Alarme (kritisch und Warnung) an ihr Standardziel; wie viel, stellt jede Person unter Benachrichtigungen ein.</p>
+          <div class="wide"><button type="submit" class="button">Speichern</button></div>
+        </form>
+      </details>
+      {%- endif %}
+    </dd>
+    <dt>Anwendung</dt><dd>{{ server.applications if server and server.applications else '—' }}</dd>
+    <dt>Notizen</dt><dd class="notes">{{ ref_text(request, server.description) if server and server.description else '—' }}</dd>
+  </dl>
+
+  {#- Seit 3.51.0 ein- und ausklappbar wie die Abschnitte weiter unten (fold.js), eingeklappt als
+      Vorgabe wie alle klappbaren Abschnitte dieser Seite. -#}
+  <details class="fold" data-fold="gemeldet">
+  <summary><h2 id="gemeldet">Gemeldete Daten</h2></summary>
+  {% if not system.has_report %}<p class="muted small">Noch keine. Der Server hat noch nichts gemeldet; die Felder füllen sich mit der ersten erfolgreichen Abfrage oder Meldung.</p>{% endif %}
+  <dl class="details">
+    {% set reported = system.has_report %}
+    <dt>Vollständiger Name laut Meldung</dt><dd class="mono">{{ system.fqdn if reported and system.fqdn else '—' }}</dd>
+    <dt>Betriebssystem</dt><dd>{% if reported and system.os_label %}{{ system.os_label }}{% if system.os_build %} <span class="muted">(Build {{ system.build_label }}{% if system.os_display_version %}, {{ system.os_display_version }}{% endif %})</span>{% endif %}{% else %}—{% endif %}</dd>
+    <dt>Neustart ausstehend</dt><dd>{% if not reported or system.reboot_pending is none %}—{% elif system.reboot_pending %}<strong>ja</strong>{% else %}nein{% endif %}</dd>
+    <dt>Prozessor</dt><dd>{% if reported and system.hardware.cpu_name %}{{ system.hardware.cpu_name }}{% else %}—{% endif %}{% if reported and system.hardware.cpu_logical %} <span class="muted">({% if system.hardware.cpu_cores %}{{ system.hardware.cpu_cores }} Kerne, {% endif %}{{ system.hardware.cpu_logical }} logische Prozessoren)</span>{% endif %}</dd>
+    <dt>Arbeitsspeicher</dt><dd>{% if reported and system.memory_gb %}{{ system.memory_gb }} GB{% else %}—{% endif %}</dd>
+    {#- Seit 3.60.0: Auslastung aus dem kurzen Lauf und ihre Schwellen. -#}
+    <dt id="auslastung">Auslastung</dt>
+    <dd>{% if load.checked_at %}
+      {%- set cpu_high = load_fresh and not load.off and load.cpu_percent is not none and load.cpu_percent > load_limits.cpu_warn %}
+      {%- set memory_low = load_fresh and not load.off and load.memory_percent is not none and load.memory_percent < load_limits.memory_warn %}
+      CPU {% if load.cpu_percent is none %}<span class="muted">noch kein Mittelwert (braucht zwei Läufe ohne Neustart dazwischen)</span>{% else %}{% if cpu_high %}<span class="pill">{{ load.cpu_percent }} %</span>{% else %}{{ load.cpu_percent }} %{% endif %} <span class="muted">im Mittel über {{ load.cpu_window_minutes }} min</span>{% endif %}
+      {%- if load.memory_percent is not none %}<br>Arbeitsspeicher {% if memory_low %}<span class="pill">{{ load.memory_percent }} % verfügbar</span>{% else %}{{ load.memory_percent }} % verfügbar{% endif %} <span class="muted">({{ load.memory_text }})</span>{% endif %}
+      <br><span class="muted">gelesen {{ load.checked_at|localdt }}{% if not load_fresh %}; älter als eine Stunde, deshalb ohne Alarm{% endif %}</span>
+      {%- else %}<span class="muted">noch nicht gelesen; kommt mit der nächsten Abfrage oder dem nächsten kurzen Lauf</span>{% endif %}
+      <br><span class="muted small">{% if load.off %}Auslastung dieses Servers wird nicht überwacht.{% else %}Alarm: CPU über {{ load_limits.cpu_warn }} % (kritisch {{ load_limits.cpu_critical }} %), Arbeitsspeicher unter {{ load_limits.memory_warn }} % verfügbar (kritisch {{ load_limits.memory_critical }} %){% if load.own_limits %}, eigene Schwellen{% else %}, Vorgabe{% endif %}.{% endif %}</span>
+      {%- if can_write %}
+      <details class="small">
+        <summary>Schwellen dieses Servers ändern</summary>
+        <form method="post" action="{{ prefix }}/systems/{{ system.id }}/load-limits" class="load-limits">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="load-cpu-warn">CPU: Warnung über (Prozent)</label><input id="load-cpu-warn" type="number" name="cpu_warn" min="50" max="100" value="{{ load.cpu_warn if load.cpu_warn is not none else '' }}" placeholder="{{ load_defaults.cpu_warn }}">
+          <label for="load-cpu-critical">CPU: kritisch über (Prozent)</label><input id="load-cpu-critical" type="number" name="cpu_critical" min="50" max="100" value="{{ load.cpu_critical if load.cpu_critical is not none else '' }}" placeholder="{{ load_defaults.cpu_critical }}">
+          <label for="load-memory-warn">Arbeitsspeicher: Warnung unter (Prozent verfügbar)</label><input id="load-memory-warn" type="number" name="memory_warn" min="1" max="50" value="{{ load.memory_warn if load.memory_warn is not none else '' }}" placeholder="{{ load_defaults.memory_warn }}">
+          <label for="load-memory-critical">Arbeitsspeicher: kritisch unter (Prozent verfügbar)</label><input id="load-memory-critical" type="number" name="memory_critical" min="1" max="50" value="{{ load.memory_critical if load.memory_critical is not none else '' }}" placeholder="{{ load_defaults.memory_critical }}">
+          <label class="wide"><input type="checkbox" name="off" value="1"{% if load.off %} checked{% endif %}> Auslastung dieses Servers nicht überwachen</label>
+          <p class="wide muted small">Leer = Vorgabe (Verwaltung → Monitoring, grau im Feld). Wie lange ein Wert die Schwelle verletzen muss, gilt für alle Server.</p>
+          <div class="wide"><button type="submit" class="button">Speichern</button></div>
+        </form>
+      </details>
+      {%- endif %}
+    </dd>
+    <dt>Letztes Update</dt><dd>{{ system.last_update if reported and system.last_update else '—' }}</dd>
+    <dt>Letzter Neustart</dt><dd>{% if reported and system.last_boot %}{{ system.last_boot|localdt }}{% else %}—{% endif %}{% if health and health.patch.long_uptime %} <span class="pill">läuft seit {{ health.patch.uptime_days }} {{ "Tag" if health.patch.uptime_days == 1 else "Tagen" }}</span>{% endif %}</dd>
+    <dt>Patch-Stand</dt>
+    <dd>{% if health %}{% if health.patch.state in ("missing", "reboot", "pending") %}<span class="pill">{{ health.patch.title }}</span>{% else %}{{ health.patch.title }}{% endif %}{% for reason in health.patch.reasons %}<br><span class="muted small">{{ reason }}</span>{% endfor %}{% else %}—{% endif %}</dd>
+    <dt>Gemeldete Adressen</dt>
+    <dd>{% if reported and system.addresses %}<ul class="plain mono">{% for a in system.addresses %}<li>{{ a.label }}{% if a.network %} <span class="muted">Netz {{ a.network }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}—{% endif %}</dd>
+    <dt>Letzte Meldung</dt><dd>{% if reported %}{{ system.last_report_at|localdt }}{% if age >= stale_days %} <span class="pill">vor {{ age }} Tagen</span>{% endif %}{% else %}noch keine{% endif %}</dd>
+    <dt>Erste Meldung</dt><dd>{% if reported %}{{ system.first_report_at|localdt }} <span class="muted">({{ system.report_count }} {% if system.report_count == 1 %}Meldung{% else %}Meldungen{% endif %})</span>{% else %}noch keine{% endif %}</dd>
+  </dl>
+  </details>
+</section>
+{{ task_backlinks_section("systems", system.id, fold=true) }}
+
+{#- Seit 2.15.0: Ergebnis der Prüfungen (systems/checks.py). „nicht gemeldet“ heißt: Die letzte
+    Meldung enthielt den Teil nicht (älteres Skript oder fehlende Rechte), nicht „in Ordnung“. -#}
+{% if system.has_report and findings %}
+<section class="card" id="pruefungen">
+  <h2>Prüfungen</h2>
+  <dl class="details">
+    <dt>Support-Ende</dt>
+    <dd>{% if findings.support %}{% set s = findings.support %}{% if findings.support_state == support_ended %}<span class="pill">beendet am {{ s.ends.strftime('%d.%m.%Y') }}</span>{% elif findings.support_state == support_ending %}<span class="pill">endet am {{ s.ends.strftime('%d.%m.%Y') }}</span>{% else %}{{ s.ends.strftime('%d.%m.%Y') }}{% endif %} <span class="muted small">({{ s.product }}{% if s.esu_until %}; kostenpflichtige Sicherheitsupdates (ESU) bis {{ s.esu_until.strftime('%d.%m.%Y') }}{% endif %})</span>{% else %}<span class="muted">nicht bekannt</span> <span class="muted small">(das Portal kennt die Termine von Windows Server 2012 bis 2025, Windows 10 und Windows 11)</span>{% endif %}</dd>
+    {% if system.os_family != 'linux' %}
+    <dt>Defender</dt>
+    <dd>{% set d = system.defender %}{% if d is none %}<span class="muted">nicht gemeldet</span>{% elif d.state == 'absent' %}nicht installiert{% else %}{% if findings.defender_problems %}<span class="pill">{{ findings.defender_problems|join(', ') }}</span>{% else %}in Ordnung{% endif %}<br><span class="muted small">Echtzeitschutz {% if d.realtime is none %}unbekannt{% elif d.realtime %}an{% else %}aus{% endif %}{% if d.mode %}, Modus {{ d.mode }}{% endif %}{% if d.signature_at %}, Signaturen vom {{ d.signature_at|localdt }}{% if findings.signature_age_days is not none %} ({{ findings.signature_age_days }} Tage vor der Meldung){% endif %}{% endif %}{% if d.source == 'registry' %}; gelesen aus der Registry, ohne Administratorrechte{% endif %}</span>{% endif %}</dd>
+    {% endif %}
+    <dt>Dienste, die stehen</dt>
+    <dd>{% if findings.stopped_services %}<span class="pill">{{ findings.stopped_services|length }}</span> {% for svc in findings.stopped_services %}{{ svc.display_name or svc.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% if may_control %} <a href="#services">Starten in der Liste der Dienste</a>{% endif %}{% elif system.missing and 'Dienststatus' in system.missing %}<span class="muted">nicht gemeldet</span>{% else %}keine{% endif %}{% if findings.starting_services %}<br><span class="muted small">Automatischer Start läuft noch, deshalb nicht gemeldet: {% for svc in findings.starting_services %}{{ svc.display_name or svc.name }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}<br><span class="muted small">{% if system.os_family == 'linux' %}Dienste im Zustand „failed“ (systemd).{% else %}Start „automatisch“, aber gestoppt; ohne Windows-Dienste und Dienste, die über einen Auslöser starten.{% endif %}</span></dd>
+    {% if system.os_family != 'linux' %}
+    <dt>Geplante Aufgaben</dt>
+    <dd>{% if not system.tasks_reported %}<span class="muted">nicht gemeldet</span>{% elif findings.failed_tasks %}<span class="pill">{{ findings.failed_tasks|length }} fehlgeschlagen</span> <a href="#aufgaben">Zu den Aufgaben</a>{% else %}keine fehlgeschlagen{% endif %}{% if findings.cleared_tasks %} <span class="muted small">({{ findings.cleared_tasks|length }} fehlgeschlagen und geklärt, <a href="#aufgaben">ansehen</a>)</span>{% endif %}</dd>
+    <dt>Unerwartete Neustarts</dt>
+    <dd>{% if not system.events_reported %}<span class="muted">nicht gemeldet</span>{% elif findings.restarts %}<span class="pill">{{ findings.restarts|length }} in {{ restart_days }} Tagen</span>{% for e in findings.restarts %}<br><span class="small">{{ e.occurred_at|localdt }}: {{ e.title }}</span>{% endfor %}<br>{{ clear_form("restart", "", "Unerwartete Neustarts", reason=true) }}{% elif findings.cleared_restarts %}keine offenen in {{ restart_days }} Tagen{% else %}keine in {{ restart_days }} Tagen{% endif %}{% if findings.cleared_restarts %}<br><span class="muted small">{{ findings.cleared_restarts|length }} geklärt: {% for e in findings.cleared_restarts %}{{ e.occurred_at|localdt }}{% if not loop.last %}, {% endif %}{% endfor %}</span><br>{{ cleared_note(cleared.restart) }} {{ clear_form("restart", "", "Unerwartete Neustarts", reopen=true) }}{% endif %}{% if findings.restarts or findings.cleared_restarts %}<br><span class="muted small">„Geklärt“ gilt bis zum jüngsten Neustart beim Markieren; ein späterer zählt wieder und meldet sich.</span>{% endif %}</dd>
+    {% endif %}
+    <dt>Zertifikate</dt>
+    <dd>{% if findings.expiring_certificates or findings.unknown_certificates %}{% if findings.expiring_certificates %}<span class="pill">{{ findings.expiring_certificates|length }} läuft ab</span> {% endif %}{% if findings.unknown_certificates %}<span class="pill">{{ findings.unknown_certificates|length }} nicht im Inventar</span> {% endif %}<a href="#certificates">Zu den Zertifikaten</a>{% else %}keine Auffälligkeit{% endif %}<br><span class="muted small">Nur mit privatem Schlüssel und nicht selbstsigniert. „Läuft ab“: in höchstens 30 Tagen, abgelaufen nur, wenn IIS es noch bindet.</span></dd>
+    <dt>Laufzeiten</dt>
+    <dd>{% set open_runtimes = findings.runtime_findings %}{% if open_runtimes %}<span class="pill">{{ open_runtimes|length }} ohne Support oder kurz davor</span> {% for entry in open_runtimes %}{{ entry.runtime.title }}{% if not loop.last %}, {% endif %}{% endfor %} <a href="#laufzeiten">Zu den Laufzeiten</a>{% elif findings.runtimes %}keine ohne Support{% elif runtime_scan %}keine gefunden{% else %}<span class="muted">nicht gemeldet</span>{% endif %}<br><span class="muted small">PHP, Java, .NET und .NET Framework; ohne Ausnahmen und als geklärt Markiertes.</span></dd>
+    {% if system.missing %}<dt>Nicht gelesen</dt><dd><span class="pill">{{ system.missing|join(', ') }}</span><br><span class="muted small">Das abfragende Konto durfte diese Teile nicht lesen. Geplante Aufgaben, Systemprotokoll und IIS brauchen Administratorrechte auf dem Server; ohne sie gibt es dafür kein Kennzeichen.</span></dd>{% endif %}
+  </dl>
+  <p class="muted small">Grenzen in Verwaltung → Server / Systeme → „Prüfungen“: Support-Ende {{ support_warn_days }} Tage vorher, Signaturen von Defender höchstens {{ defender_signature_days }} Tage alt, Laufzeiten {{ runtime_warn_days }} Tage vorher, Ausnahmen für Dienste, Aufgaben und Laufzeiten. Termine: {{ support_source }}.</p>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_betrieb %}{% filter trim %}
+{% if system.disks %}
+<section class="card" id="disks">
+  <h2>Datenträger <span class="muted">({{ system.disks|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Datenträger</caption>
+    <thead><tr><th>Laufwerk</th><th class="hide-lt-1050">Bezeichnung</th><th class="hide-lt-1050">Dateisystem</th><th class="num">Größe</th><th class="num">Frei</th><th class="num">Belegt</th><th>Voll in</th><th class="hide-lt-1050">Verlauf</th></tr></thead>
+    <tbody>
+    {% for disk in system.disks %}
+      <tr>
+        <td data-label="Laufwerk" class="mono">{{ disk.name }}</td>
+        <td data-label="Bezeichnung" class="hide-lt-1050">{{ disk.label or '—' }}</td>
+        <td data-label="Dateisystem" class="hide-lt-1050">{{ disk.filesystem or '—' }}</td>
+        <td data-label="Größe" class="num">{{ '%.1f'|format(disk.size_bytes / 1073741824) }} GB</td>
+        <td data-label="Frei" class="num">{{ '%.1f'|format(disk.free_bytes / 1073741824) }} GB</td>
+        <td data-label="Belegt" class="num">{% if disk.used_percent >= disk_full_percent %}<span class="pill">{{ disk.used_percent }} %</span>{% else %}{{ disk.used_percent }} %{% endif %}</td>
+        {% set outlook = health.forecasts.get(disk.name) if health else none %}
+        <td data-label="Voll in">{% if outlook and outlook.days is not none %}{% if outlook.days <= forecast_warn_days %}<span class="pill">etwa {{ outlook.days }} {{ "Tag" if outlook.days == 1 else "Tagen" }}</span>{% else %}etwa {{ outlook.days }} Tagen{% endif %}{% if outlook.uncertain %} <span class="muted small">(unsicher, die Messwerte streuen)</span>{% endif %}<br><span class="muted small">wächst um {{ "%.2f"|format(outlook.growth_per_day / 1073741824) }} GB je Tag</span>{% elif outlook %}<span class="muted">{{ outlook.reason_title }}</span>{% if outlook.reason == "few" %}<br><span class="muted small">{{ outlook.points }} Messungen über {{ outlook.span_days }} Tage; nötig sind 5 über 7 Tage</span>{% endif %}{% else %}—{% endif %}{% if outlook and outlook.since %}<br><span class="muted small">Verlauf seit dem Sprung am {{ outlook.since|localdt }}</span>{% endif %}</td>
+        <td data-label="Verlauf" class="hide-lt-1050 small muted">{% for when, used in disk_samples.get(disk.name, [])|reverse %}<span title="{{ when|localdt }}">{{ used }} %</span>{% if not loop.last %} · {% endif %}{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Verlauf: Belegung bei den letzten Abfragen, älteste zuerst; Zeitpunkt beim Zeigen. „Voll in“ rechnet das Wachstum der letzten Tage gleichmäßig weiter; Sprünge durch Sicherungen oder Aufräumen kann die Rechnung nicht vorhersehen.</p>
+</section>
+{% endif %}
+
+{% if system.updates_reported or system.patches_reported %}
+<section class="card" id="updates">
+  <h2>Bereitgestellte Updates{% if system.updates_reported %} <span class="muted">({{ updates|length }})</span>{% endif %}</h2>
+  {% if not system.updates_reported %}
+  <p class="muted">Die Liste der bereitgestellten Updates hat der Server nicht gemeldet.</p>
+  {% elif updates %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Bereitgestellte Updates aus dem Configuration Manager</caption>
+    <thead><tr><th>Update</th><th>Zustand</th><th>Frist</th><th>Neustart bis</th></tr></thead>
+    <tbody>
+    {% for u in updates %}
+      <tr>
+        <td data-label="Update">{{ u.name }}{% if u.kb or u.link %}<br><span class="muted small">{% if u.kb %}<a class="mono" href="{{ prefix }}/patch-search?q={{ u.kb }}" title="Auf welchen Servern ist dieser Patch installiert">{{ u.kb }}</a>{% endif %}{% if u.kb and u.link %} · {% endif %}{% if u.link %}<a href="{{ u.link }}" target="_blank" rel="noopener noreferrer" title="Beschreibung beim Hersteller (neuer Tab)">Weitere Informationen</a>{% endif %}</span>{% endif %}</td>
+        <td data-label="Zustand">{% if u.failed or u.restart_needed %}<span class="pill">{{ u.state_title }}</span>{% else %}{{ u.state_title }}{% endif %}{% if u.error_label %}<br><span class="muted small mono">{{ u.error_label }}</span>{% endif %}{% if u.state in (5, 7) and u.percent %}<br><span class="muted small">{{ u.percent }} %</span>{% endif %}</td>
+        <td data-label="Frist">{% if u.deadline %}{{ u.deadline|localdt }}{% if u.deadline_reached(now) %} <span class="pill">Frist erreicht</span>{% endif %}{% else %}—{% endif %}</td>
+        <td data-label="Neustart bis">{% if u.restart_deadline %}{{ u.restart_deadline|localdt }}{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Kein bereitgestelltes Update offen.</p>
+  {% endif %}
+  {% if software_visible and system.os_family == 'windows' %}<p><a class="button small cross-link" href="/{{ software_app }}/sccm-scan?system={{ system.id }}">SCCM neu abfragen</a> <span class="muted small">Der Client scannt neu und bewertet seine Bereitstellungen neu; danach fragt das Portal den Server neu ab.</span></p>{% endif %}
+  {% if system.patches_reported %}
+  <details>
+    <summary>Vom Scan des Clients als fehlend bewertet ({{ missing_patches|length }})</summary>
+    {% if missing_patches %}
+    <ul>
+      {% for p in missing_patches %}<li>{% if p.kb %}<a class="mono" href="{{ prefix }}/patch-search?q={{ p.kb }}">{{ p.kb }}</a> {% endif %}{{ p.title }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small">Alle Updates, die der letzte Scan an diesem Server als fehlend bewertet, auch solche, die dem Server nicht bereitgestellt sind. Die Nummer öffnet die Patch-Suche über alle Server.</p>
+  </details>
+  {% endif %}
+  <p class="muted small">Aus dem Client des Configuration Manager (SCCM) auf dem Server, Stand der letzten vollständigen Abfrage: was dem Server zugewiesen ist und noch fehlt, wie im Softwarecenter. „Frist erreicht“: Der Client installiert ab der Frist, je nach Bereitstellung erst im Wartungsfenster. Diese Seite zeigt nur an; installieren lässt sich ein bereitgestelltes Update über die Patch-Suche.</p>
+</section>
+{% endif %}
+
+{% if system.folders %}
+<section class="card" id="folders">
+  <h2>Ordnergrößen <span class="muted">({{ system.folders|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Ordnergrößen</caption>
+    <thead><tr><th>Ordner</th><th class="num">Größe</th><th class="num">Dateien</th><th>Hinweis</th></tr></thead>
+    <tbody>
+    {% for folder in system.folders %}
+      <tr>
+        <td data-label="Ordner" class="mono">{{ folder.path }}</td>
+        {% if folder.exists %}
+        <td data-label="Größe" class="num">{% if not folder.complete %}mindestens {% endif %}{{ folder.size_label }}</td>
+        <td data-label="Dateien" class="num">{{ folder.file_count }}</td>
+        <td data-label="Hinweis">{% if folder.complete %}—{% else %}<span class="pill">{{ folder.reason_title }}</span>{% endif %}</td>
+        {% else %}
+        <td data-label="Größe" class="num">—</td>
+        <td data-label="Dateien" class="num">—</td>
+        <td data-label="Hinweis"><span class="muted">nicht vorhanden</span></td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Stand der letzten Abfrage: alle Dateien des Ordners samt Unterordnern, ohne Verknüpfungen. „Unvollständig“: Die Zeit für die Ordnergrößen lief ab (Verwaltung → Server / Systeme, Vorgabe 20 Sekunden für alle Ordner zusammen), oder ein Unterordner war für das abfragende Konto nicht lesbar; die Größe ist dann ein Mindestwert. „Nicht vorhanden“ steht auch bei einem Ordner, den das Konto nicht sehen darf.</p>
+</section>
+{% endif %}
+
+{% if service_total or service_query %}
+<section class="card" id="services">
+  <details class="fold" data-fold="services"{% if service_query or show_all_services %} open{% endif %}>
+  <summary><h2>Dienste <span class="muted">({{ services|length }}{% if service_query or not show_all_services %} von {{ service_total }}{% endif %})</span></h2></summary>
+  <form method="get" action="{{ prefix }}/systems/{{ system.id }}#services" class="toolbar">
+    <input type="search" name="dienst" value="{{ service_query }}" placeholder="Filter: Name, Anzeigename, Konto" maxlength="200" aria-label="Dienste filtern">
+    {% if show_all_services %}<input type="hidden" name="dienste" value="alle">{% endif %}
+    <button type="submit" class="button">Filtern</button>
+    {% if service_query %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}{% if show_all_services %}?dienste=alle{% endif %}#services">Zurücksetzen</a>{% endif %}
+    {% if show_all_services %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}#services">Ohne Windows-Dienste</a>{% else %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}?dienste=alle#services">Alle zeigen (auch {{ windows_services }} Windows-Dienste)</a>{% endif %}
+  </form>
+  {% if services %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Dienste</caption>
+    <thead><tr><th>Dienst</th><th>Status</th><th>Start</th><th>Konto</th>{% if watchable_services %}<th>Überwachung</th>{% endif %}<th>Abhängigkeiten</th>{% if autostart is not none %}<th>Automatischer Start</th>{% endif %}{% if may_control %}<th><span class="visually-hidden">Aktion</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for svc in services %}
+      <tr>
+        <td data-label="Dienst">{{ svc.display_name or svc.name }}{% if svc.display_name and svc.display_name != svc.name %}<br><span class="muted small mono">{{ svc.name }}</span>{% endif %}</td>
+        <td data-label="Status">{% set status_title = {'Running': 'läuft', 'Stopped': 'gestoppt', 'Inactive': 'inaktiv', 'Failed': 'fehlgeschlagen'}.get(svc.status, svc.status) %}{% if svc.name in stopped_service_names %}<span class="pill">{{ status_title }}</span>{% else %}{{ status_title or '—' }}{% endif %}</td>
+        <td data-label="Start">{{ {'Automatic': 'automatisch', 'Manual': 'manuell', 'Disabled': 'deaktiviert', 'System': 'System'}.get(svc.start_type, svc.start_type) or '—' }}</td>
+        <td data-label="Konto" class="mono small">{{ svc.account or '—' }}</td>
+        {% if watchable_services %}<td data-label="Überwachung">{% if svc.name in watchable_services or svc.name in unwatched.services %}{{ watch_cell("service", svc.name, svc.display_name or svc.name, svc.name not in unwatched.services) }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
+        <td data-label="Abhängigkeiten">{% set deps = requirements.get(svc.name) %}{% set users = needed_by.get(svc.name, 0) %}{% if deps %}braucht {% for item in deps %}{{ item.title(system.id) }}{% if not item.met %} <span class="pill">{{ {'Stopped': 'gestoppt', 'Inactive': 'inaktiv', 'Failed': 'fehlgeschlagen', '': 'nicht gemeldet'}.get(item.status, item.status) }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% if users %}{% if deps %}<br>{% endif %}<span class="muted small">gebraucht von {{ users }} {{ 'Dienst' if users == 1 else 'Diensten' }}</span>{% endif %}{% if not deps and not users %}<span class="muted">keine</span>{% endif %}{% if deps or users %} <a class="small" href="{{ prefix }}/dependencies?system={{ system.id }}&amp;name={{ svc.name|urlencode }}" aria-label="Abhängigkeitsbaum von {{ svc.display_name or svc.name }}">Baum</a>{% endif %}{% if can_write %} <a class="small" href="{{ prefix }}/systems/{{ system.id }}/services/dependencies?name={{ svc.name|urlencode }}" aria-label="Abhängigkeiten von {{ svc.display_name or svc.name }} pflegen">pflegen</a>{% endif %}</td>
+        {% if autostart is not none %}<td data-label="Automatischer Start">{% set auto = autostart.get(svc.name) %}{% if auto %}bis zu {{ auto.attempts }} {{ 'Versuch' if auto.attempts == 1 else 'Versuche' }}{% if auto.attempts > 1 %}, Abstand {{ auto.wait_minutes }} Min.{% endif %}{% if auto.last_try_at %}<br><span class="muted small">zuletzt {{ auto.last_try_at|localdt }}: {{ auto.last_result }}{% if auto.tries %} ({{ auto.tries }} von {{ auto.attempts }} verbraucht){% endif %}</span>{% endif %}{% if auto.requirements %}{% if auto.ignore_requirements %}<br><span class="muted small">wartet nicht auf Abhängigkeiten</span>{% elif auto.require_any and auto.requirements|length > 1 %}<br><span class="muted small">eine Abhängigkeit genügt</span>{% endif %}{% if auto.blocked and svc.status == 'Stopped' %}<br><span class="pill">wartet auf {{ auto.unmet_titles }}</span>{% endif %}{% endif %}{% else %}<span class="muted">keiner</span>{% endif %}{% if can_write %} <a class="small" href="{{ prefix }}/systems/{{ system.id }}/services/autostart?name={{ svc.name|urlencode }}" aria-label="Automatischen Start von {{ svc.display_name or svc.name }} einstellen">einstellen</a>{% endif %}</td>{% endif %}
+        {% if may_control %}<td data-label="Aktion">{% if svc.status == 'Stopped' and svc.start_type != 'Disabled' %}<a class="button small" href="{{ prefix }}/systems/{{ system.id }}/control/service?name={{ svc.name|urlencode }}" aria-label="Dienst {{ svc.display_name or svc.name }} starten">Starten</a>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{% if service_query %}Kein Dienst passt zum Filter.{% else %}Nur Windows-eigene Dienste.{% endif %}</p>
+  {% endif %}
+  {% if services and not services[0].status %}<p class="muted small">Ohne Laufstatus: Das abfragende Konto darf die Dienststeuerung nicht lesen (kein Administrator).</p>{% endif %}
+  {% if may_control and services %}<p class="muted small">Oben stehen die Dienste, die die Prüfung meldet (Start „automatisch“, aber gestoppt). „Starten“ fragt nach einem Konto mit lokalen Administratorrechten auf dem Server und seinem Passwort.</p>{% endif %}
+  {% if autostart is not none and services %}<p class="muted small">Automatischer Start: Steht der Dienst bei einer Abfrage, startet ihn das Portal mit dem Konto der Inventarisierung, bis zu dreimal mit Wartezeit dazwischen. Solange Versuche offen sind, meldet die Prüfung „Dienst steht“ ihn nicht. Hat der Dienst Abhängigkeiten, wartet der Start, bis sie laufen.</p>{% endif %}
+  {% if services %}<p class="muted small">Abhängigkeiten: je Dienst gepflegt, welche anderen Dienste er braucht, auch auf anderen Servern. <a href="{{ prefix }}/dependencies?system={{ system.id }}">Abhängigkeitsbaum dieses Servers</a>.</p>{% endif %}
+  {% if watchable_services and services %}<p class="muted small">Überwachung: Bei „aus“ meldet die Prüfung „Dienst steht“ diesen Dienst an diesem Server nicht, und er löst keinen Alarm aus. Vorgabe ist „an“.</p>{% endif %}
+  {% if not show_all_services %}<p class="muted small">Ausgeblendet sind Dienste, deren Programm im Windows-Ordner liegt (auch Rollen wie IIS), sowie Defender, Media Player und Edge.</p>{% endif %}
+  </details>
+</section>
+{% endif %}
+
+{% if tasks %}
+<section class="card" id="aufgaben">
+  <details class="fold" data-fold="aufgaben">
+  <summary><h2>Geplante Aufgaben <span class="muted">({{ tasks|length }})</span></h2></summary>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Geplante Aufgaben</caption>
+    <thead><tr><th>Aufgabe</th><th>Zustand</th><th>Letzte Ausführung</th><th>Ergebnis</th><th class="hide-lt-1050">Nächste</th><th class="hide-lt-1050">Konto</th><th>Überwachung</th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+      <tr>
+        <td data-label="Aufgabe">{{ t.name }}{% if t.folder != '\\' %}<br><span class="muted small mono">{{ t.folder }}</span>{% endif %}</td>
+        <td data-label="Zustand">{% if not t.enabled %}<span class="muted">deaktiviert</span>{% else %}{{ t.state_title or '—' }}{% endif %}</td>
+        <td data-label="Letzte Ausführung">{% if t.last_run %}{{ t.last_run|localdt }}{% else %}<span class="muted">noch nie</span>{% endif %}{% if t.missed_runs %}<br><span class="muted small">{{ t.missed_runs }} verpasst</span>{% endif %}
+          {#- Seit 3.1.0: Verlauf aus dem Protokoll der Aufgabenplanung, falls es eingeschaltet ist. -#}
+          {% if t.runs %}<details class="small"><summary>{{ t.runs|length }} Läufe in 14 Tagen{% if t.failed_runs %}, {{ t.failed_runs }} fehlgeschlagen{% endif %}</summary>
+            {% if t.failed_runs %}<p class="muted">Zuletzt erfolgreich: {% if t.last_ok_run %}{{ t.last_ok_run|localdt }}{% else %}in diesem Zeitraum nie{% endif %}</p>{% endif %}
+            <ul class="plain">{% for run in t.runs %}<li>{{ run.at|localdt }}: {% if run.ok %}erfolgreich{% else %}<span class="mono">{{ run.result_hex }}</span>{% if run.result_title %} {{ run.result_title }}{% endif %}{% endif %}</li>{% endfor %}</ul>
+          </details>{% elif t.runs is not none %}<br><span class="muted small">kein Lauf in 14 Tagen</span>{% endif %}</td>
+        <td data-label="Ergebnis" class="mono">{% if t.path in failed_task_paths %}<span class="pill">{{ t.result_hex }}</span>{% elif t.last_result is none %}—{% else %}{{ t.result_hex }}{% endif %}{% if t.result_title and t.last_result %}<br><span class="muted small">{{ t.result_title }}</span>{% endif %}{% if t.path in failed_task_paths %}<br>{{ clear_form("task", t.path, t.name) }}{% elif t.path in cleared_task_paths %}<br>{{ cleared_note(cleared.tasks[t.path]) }} {{ clear_form("task", t.path, t.name, reopen=true) }}{% endif %}</td>
+        <td data-label="Nächste" class="hide-lt-1050">{% if t.next_run %}{{ t.next_run|localdt }}{% else %}—{% endif %}</td>
+        <td data-label="Konto" class="hide-lt-1050 mono small">{{ t.account or '—' }}</td>
+        <td data-label="Überwachung">{{ watch_cell("task", t.path, t.name, t.path not in unwatched.tasks) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Ohne die Aufgaben von Windows (Ordner \Microsoft\) und die Update-Aufgaben von Edge. Hervorgehoben: Die letzte Ausführung endete mit einem Fehler. „Als geklärt markieren“ nimmt genau diesen Fehllauf aus der Prüfung; der nächste Fehllauf meldet sich wieder. 0x00000000 und die Zustandscodes des Taskplaners (0x00041300 bis 0x00041325, außer 0x00041306 „beendet“) gelten als Erfolg.</p>
+  <p class="muted small">Überwachung: Bei „aus“ meldet die Prüfung „Geplante Aufgaben“ diese Aufgabe an diesem Server nicht, und sie löst keinen Alarm aus. Vorgabe ist „an“.</p>
+  </details>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_anwendungen %}{% filter trim %}
+<section class="card" id="software">
+  {#- Seit 3.2.0 ein- und ausklappbar, eingeklappt als Vorgabe; mit Filter offen. fold.js merkt
+      sich je Server, was offen war. -#}
+  <details class="fold" data-fold="software"{% if query %} open{% endif %}>
+  <summary><h2>Installierte Anwendungen <span class="muted">({{ software|length }}{% if query %} von {{ system.software_count }}{% endif %})</span></h2></summary>
+  <form method="get" action="{{ prefix }}/systems/{{ system.id }}#software" class="toolbar">
+    <input type="search" name="q" value="{{ query }}" placeholder="Filter: Name, Version, Hersteller" maxlength="200" aria-label="Anwendungen filtern">
+    <button type="submit" class="button">Filtern</button>
+    {% if query %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}#software">Zurücksetzen</a>{% endif %}
+  </form>
+  {% if software %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Installierte Anwendungen</caption>
+    <thead><tr><th>Anwendung</th><th>Version</th><th class="hide-lt-1050">Hersteller</th><th>Installiert</th>{% if update_for %}<th>Update</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for item in software %}
+      <tr>
+        <td data-label="Anwendung"><a href="{{ prefix }}/software?q={{ item.name|urlencode }}" title="Wo läuft diese Anwendung noch?">{{ item.name }}</a></td>
+        <td data-label="Version" class="mono">{{ item.version or '—' }}</td>
+        <td data-label="Hersteller" class="hide-lt-1050">{{ item.publisher or '—' }}</td>
+        <td data-label="Installiert">{{ item.installed or '—' }}</td>
+        {%- if update_for %}
+        {%- set u = update_for.get((item.name|lower, item.version)) %}
+        <td data-label="Update">{% if u %}<a class="button small" href="/{{ software_app }}/products/{{ u.product_id }}/install?system={{ system.id }}">Update auf {{ u.available }}<span class="visually-hidden">: {{ item.name }}</span></a>{% else %}<span class="muted">—</span>{% endif %}</td>
+        {%- endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif query %}
+  <p class="muted">Keine Anwendung passt zum Filter.</p>
+  {% else %}
+  <p class="muted">Der Server hat keine Anwendungen gemeldet.</p>
+  {% endif %}
+  </details>
+</section>
+
+{#- Seit 3.72.0: Laufzeiten (PHP, Java, .NET). „nicht gelesen“ ist
+    nicht „keine“: Ohne den Teil der Abfrage steht hier höchstens PHP aus den Paketen. -#}
+{% if system.has_report and findings %}
+<section class="card" id="laufzeiten">
+  {% set runtime_unread = not runtime_scan or runtime_scan.scanned_at < system.last_report_at %}
+  {#- Ohne gelesene Laufzeiten keine „(0)“: nicht gelesen ist nicht „keine“. -#}
+  <h2>Laufzeiten{% if findings.runtimes or not runtime_unread %} <span class="muted">({{ findings.runtimes|length }})</span>{% endif %}</h2>
+  {% if findings.runtimes %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Laufzeiten des Servers: PHP, Java, .NET</caption>
+    <thead><tr><th>Laufzeit</th><th>Version</th><th class="hide-lt-1050">Hersteller</th><th class="hide-lt-1050">Pfad</th><th>Herkunft</th><th>Nutzung</th><th>Support</th></tr></thead>
+    <tbody>
+    {% for entry in findings.runtimes %}
+      {%- set r = entry.runtime %}{% set s = entry.support %}
+      <tr>
+        <td data-label="Laufzeit" class="nowrap"><a href="{{ prefix }}/runtimes?product={{ r.product }}" title="Wo läuft diese Laufzeit noch?">{{ r.title }}</a></td>
+        <td data-label="Version" class="mono">{{ r.version or '—' }}</td>
+        <td data-label="Hersteller" class="hide-lt-1050">{{ r.vendor or '—' }}</td>
+        <td data-label="Pfad" class="hide-lt-1050 mono small">{{ r.path or '—' }}</td>
+        <td data-label="Herkunft">{{ r.origin_title }}<br><span class="muted small">gelesen aus: {{ r.source_title or '—' }}</span></td>
+        <td data-label="Nutzung">{{ r.use_title or '—' }}{% if r.used_by %}<br><span class="muted small">{{ r.used_by }}</span>{% endif %}</td>
+        <td data-label="Support">{% if s.flagged %}{% if entry.open %}<span class="pill">{% endif %}{% if s.state == support_ended %}ohne Support seit {{ s.ends.strftime('%d.%m.%Y') }}{% else %}endet am {{ s.ends.strftime('%d.%m.%Y') }}{% endif %}{% if entry.open %}</span>{% endif %}{% elif s.ends %}bis {{ s.ends.strftime('%d.%m.%Y') }}{% else %}<span class="muted">unbekannt</span>{% endif %}<br><span class="muted small">{% if s.ends %}{{ s.basis_title }}: {% endif %}{{ s.note }}{% if s.extended_until %}; kostenpflichtig verlängert bis {{ s.extended_until.strftime('%d.%m.%Y') }}{% endif %}</span>{% if s.flagged and entry.excluded %}<br><span class="muted small">Ausnahme (Verwaltung → Server / Systeme → „Prüfungen“): kein Kennzeichen, kein Alarm</span>{% elif entry.mark %}<br>{{ cleared_note(entry.mark) }} {{ runtime_clear_form(r, loop.index, reopen=true) }}{% elif entry.open %}<br>{{ runtime_clear_form(r, loop.index) }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if runtime_unread %}<p class="muted small">Die letzte Abfrage hat die Laufzeiten nicht gelesen (älteres Skript oder Meldung ohne diesen Teil){% if runtime_scan %}; Stand vom {{ runtime_scan.scanned_at|localdt }}{% else %}. Hier steht nur, was sich aus den Paketen ergibt{% endif %}.</p>{% endif %}
+  {% elif runtime_unread %}
+  <p class="muted">Die letzte Abfrage hat die Laufzeiten nicht gelesen (älteres Skript oder Meldung ohne diesen Teil). Das heißt nicht, dass es keine gibt.</p>
+  {% else %}
+  <p class="muted">Keine Laufzeit gefunden (PHP, Java, .NET, .NET Framework).</p>
+  {% endif %}
+  {% if system.missing and ('Laufzeiten: IIS-Konfiguration' in system.missing or 'Laufzeiten: Prozesse' in system.missing) %}<p class="muted small">{% if 'Laufzeiten: IIS-Konfiguration' in system.missing %}Die IIS-Konfiguration (FastCGI){% if 'Laufzeiten: Prozesse' in system.missing %} und die Pfade der laufenden Prozesse wurden{% else %} wurde{% endif %}{% else %}Die Pfade der laufenden Prozesse wurden{% endif %} ohne Administratorrechte nicht gelesen: Ein PHP, das nur dort steht, fehlt, und „Nutzung“ ist unvollständig.</p>{% endif %}
+  {% if runtime_scan and runtime_scan.containers %}<p class="muted small">{{ runtime_scan.container_title }} vorhanden, Inhalt nicht inventarisiert: Laufzeiten in Containern stehen nicht in dieser Liste.</p>{% endif %}
+  <p class="muted small">Die Abfrage liest nur Metadaten (Registry, Konfiguration, Versionsangabe der Datei, Pakete) und startet keine der Laufzeiten. Welches Support-Ende gilt, bestimmt die Herkunft. Termine: {{ runtime_source }}.</p>
+</section>
+{% endif %}
+
+{% if software_updates %}
+<section class="card" id="software-updates">
+  <h2>Verfügbare Updates <span class="muted">({{ software_updates|length }})</span></h2>
+  <ul>
+  {% for u in software_updates %}
+    <li><a class="cross-link" href="/{{ software_app }}/products/{{ u.product_id }}">{{ u.product }}</a>: installiert {{ u.installed }}, verfügbar {{ u.available }} <a class="button small" href="/{{ software_app }}/products/{{ u.product_id }}/install?system={{ system.id }}">Update<span class="visually-hidden"> {{ u.product }} auf {{ u.available }}</span></a></li>
+  {% endfor %}
+  </ul>
+  <p class="muted small">Aus der Anwendung Software: Im Ordner des Produkts liegt eine höhere Version als die hier installierte.</p>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_zertifikate %}{% filter trim %}
+{% if server_certificates %}
+<section class="card" id="certificates">
+  <details class="fold" data-fold="certificates">
+  <summary><h2>Zertifikate auf dem Server <span class="muted">({{ server_certificates|length }})</span></h2></summary>
+  {#- Seit 2.17.0: auswählen und ins Zertifikatsinventar übernehmen (Prüfdialog wie beim Hochladen). -#}
+  {% if can_import_certificates %}<form method="post" action="/{{ certificates_app }}/import/system/{{ system.id }}" id="cert-import"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>{% endif %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Zertifikate auf dem Server</caption>
+    <thead><tr>{% if can_import_certificates %}<th><span class="visually-hidden">Auswahl</span></th>{% endif %}<th>Zertifikat</th><th>Gültig bis</th><th class="hide-lt-1050">Speicher</th><th class="hide-lt-1050">Privater Schlüssel</th><th>Zertifikatsinventar</th></tr></thead>
+    <tbody>
+    {% for cert in server_certificates %}
+      <tr>
+        {% if can_import_certificates %}<td data-label="Auswahl">{% if cert.der and not cert.inventory_id %}<input type="checkbox" name="fingerprint" value="{{ cert.fingerprint_sha256 }}" form="cert-import" id="cert-{{ loop.index }}" aria-label="{{ cert.label }} übernehmen"{% if not cert.self_signed and cert.private_key %} checked{% endif %}>{% endif %}</td>{% endif %}
+        <td data-label="Zertifikat">{{ cert.label }}{% if cert.dns_names|length > 1 %} <span class="muted small">+{{ cert.dns_names|length - 1 }}</span>{% endif %}{% if cert.self_signed %} <span class="muted small">selbstsigniert</span>{% endif %}{% if findings and cert.thumbprint and cert.thumbprint in findings.bound_thumbprints %} <span class="muted small">an IIS gebunden</span>{% endif %}<br><span class="muted small">{{ cert.issuer }}</span></td>
+        <td data-label="Gültig bis">{% if cert.not_after %}{% if cert.not_after < now %}<span class="pill">abgelaufen {{ cert.not_after|localdt }}</span>{% elif cert.not_after < cert_warn_until %}<span class="pill">{{ cert.not_after|localdt }}</span>{% else %}{{ cert.not_after|localdt }}{% endif %}{% else %}—{% endif %}</td>
+        <td data-label="Speicher" class="hide-lt-1050">{{ cert.store }}</td>
+        <td data-label="Privater Schlüssel" class="hide-lt-1050">{{ 'ja' if cert.private_key else 'nein' }}</td>
+        <td data-label="Zertifikatsinventar">{% if cert.inventory_id %}{% if certificates_app and certificates is not none %}<a class="cross-link" href="/{{ certificates_app }}/certificates/{{ cert.inventory_id }}">im Inventar</a>{% else %}im Inventar{% endif %}{% else %}<span class="muted">nicht im Inventar</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if can_import_certificates %}<p><button type="submit" class="button" form="cert-import">Ausgewählte ins Zertifikatsinventar übernehmen</button> <span class="muted small">Je Zertifikat öffnet sich der Prüfdialog wie beim Hochladen; übernommen wird nur das Zertifikat, nie ein Schlüssel.</span></p>{% endif %}
+  <p class="muted small">Computer-Speicher „Eigene Zertifikate“ (My) und „Webhosting“. Abgleich mit dem Zertifikatsinventar über den SHA-256-Fingerabdruck; hervorgehoben: abgelaufen oder in weniger als 30 Tagen.</p>
+  </details>
+</section>
+{% endif %}
+
+{% if iis %}
+<section class="card" id="iis">
+  <h2>IIS <span class="muted">({{ iis|length }} {{ 'Bindung' if iis|length == 1 else 'Bindungen' }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Bindungen der IIS-Sites</caption>
+    <thead><tr><th>Site</th><th>Bindung</th><th>Zertifikat</th><th>Gültig bis</th><th>Zertifikatsinventar</th></tr></thead>
+    <tbody>
+    {% for b, cert in iis %}
+      <tr>
+        <td data-label="Site">{{ b.site }}{% if b.site_state and b.site_state != 'Started' %} <span class="pill">{{ {'Stopped': 'gestoppt'}.get(b.site_state, b.site_state) }}</span>{% endif %}</td>
+        <td data-label="Bindung" class="mono"><span class="break">{{ b.protocol }} {{ b.binding }}</span></td>
+        <td data-label="Zertifikat">{% if cert %}{{ cert.label }}{% elif b.thumbprint %}<span class="pill">nicht im Speicher</span><br><span class="muted small mono">{{ b.thumbprint }}</span>{% else %}—{% endif %}</td>
+        <td data-label="Gültig bis">{% if cert and cert.not_after %}{% if cert.not_after < now %}<span class="pill">abgelaufen {{ cert.not_after|localdt }}</span>{% elif cert.not_after < cert_warn_until %}<span class="pill">{{ cert.not_after|localdt }}</span>{% else %}{{ cert.not_after|localdt }}{% endif %}{% else %}—{% endif %}</td>
+        <td data-label="Zertifikatsinventar">{% if cert and cert.inventory_id %}{% if certificates_app and certificates is not none %}<a class="cross-link" href="/{{ certificates_app }}/certificates/{{ cert.inventory_id }}">im Inventar</a>{% else %}im Inventar{% endif %}{% elif cert %}<span class="muted">nicht im Inventar</span>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Sites und Bindungen aus der Konfiguration des IIS; das Zertifikat über seinen Fingerabdruck (SHA-1) im Speicher des Servers. „Nicht im Speicher“: Die Bindung nennt ein Zertifikat, das in den Speichern „My“ und „Webhosting“ fehlt.</p>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_ueberwachung %}{% filter trim %}
+{% if monitoring %}
+<section class="card" id="monitoring">
+  <h2>Überwachung <span class="muted">({{ monitoring|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Überwachungsziele dieses Servers</caption>
+    <thead><tr><th>Status</th><th>Adresse</th><th>Ausgeliefert</th><th>Letzte Prüfung</th><th>Zuordnung über</th></tr></thead>
+    <tbody>
+    {% for view, reason in monitoring %}
+    {% set t = view.target %}
+      <tr>
+        <td data-label="Status">{{ view.label }}</td>
+        <td data-label="Adresse" class="mono"><span class="break">{{ t.endpoint }}</span></td>
+        <td data-label="Ausgeliefert">
+          {%- if view.served_id %}<a href="/{{ certificates_app }}/certificates/{{ view.served_id }}">{{ view.served_name or 'Zertifikat ' ~ view.served_id }}</a>
+          {%- elif view.served_name %}{{ view.served_name }}
+          {%- elif t.error %}<span class="muted">{{ t.error }}</span>
+          {%- else %}—{% endif -%}
+        </td>
+        <td data-label="Letzte Prüfung">{% if t.last_check_at %}{{ t.last_check_at|localdt }}{% else %}—{% endif %}</td>
+        <td data-label="Zuordnung über">{{ reason }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if reachability is not none %}
+<section class="card" id="erreichbarkeit">
+  <details class="fold" data-fold="erreichbarkeit">
+  <summary><h2>Erreichbarkeit <span class="muted">{% set n = reachability.checks|length + (1 if system.inventory in ("auto", "extern") else 0) %}({{ n }} Prüfung{{ "en" if n != 1 else "" }})</span></h2></summary>
+  {% if not reachability.enabled and system.inventory == "auto" %}
+  <p class="muted">Aktive Prüfungen laufen auf diesem Portal nicht: Der Blackbox Exporter ist nicht eingerichtet.</p>
+  {% elif system.inventory == "extern" %}
+  <p class="muted">Diesen Server prüft sein Zulieferer: das Sammelskript auf dem Verwaltungsrechner mit dem Schalter <code>-Heartbeat</code> bzw. <code>--heartbeat</code>, jede Minute.{% if reachability.collector %} Zulieferer: {{ reachability.collector }}.{% else %} Noch hat keiner gemeldet.{% endif %} <a href="/{{ monitoring_app }}/probes">Ergebnisse ansehen</a></p>
+  {% elif system.inventory != "auto" %}
+  <p class="muted">Geprüft werden nur Server mit Inventarisierung „automatisch“ oder „extern“. Eingetragene Prüfungen ruhen so lange.</p>
+  {% else %}
+  <p class="muted">Jede Minute geprüft. Der Heartbeat (Port der Abfrage, {{ reachability.winrm_port }} für WinRM bzw. {{ reachability.ssh_port }} für SSH) läuft immer und entscheidet, ob der Server als ausgefallen gilt. <a href="/{{ monitoring_app }}/probes">Ergebnisse ansehen</a></p>
+  {% endif %}
+  {% if reachability.checks %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Eingetragene Prüfungen</caption>
+    <thead><tr><th>Art</th><th>Ziel</th><th>Bedingungen</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for check in reachability.checks %}
+      <tr>
+        <td data-label="Art">{{ reachability.kinds.get(check.kind, check.kind) }}</td>
+        <td data-label="Ziel" class="break">{% if check.kind == "tcp" %}Port {{ check.target }}{% elif check.kind == "icmp" %}Ping{% else %}{{ check.target }}{% endif %}</td>
+        <td data-label="Bedingungen" class="break">{{ check.conditions|join(" · ") or "—" }}</td>
+        {% if can_write %}<td data-label="Aktion"><div class="toolbar check-actions">{% if check.kind == "http" %}<form method="post" action="/{{ monitoring_app }}/checks/{{ system.id }}/{{ check.id }}/test"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Testen</button></form>{% endif %}<form method="post" action="/{{ monitoring_app }}/checks/{{ system.id }}/{{ check.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Löschen</button></form></div></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if can_write %}
+  <form method="post" action="/{{ monitoring_app }}/checks/{{ system.id }}/add" class="toolbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="check-kind">Prüfung</label>
+    <select id="check-kind" name="kind">
+      {% for value, title in reachability.kinds.items() %}<option value="{{ value }}">{{ title }}</option>{% endfor %}
+    </select>
+    <label class="visually-hidden" for="check-target">Port oder Adresse</label>
+    <input type="text" id="check-target" name="target" maxlength="300" placeholder="Port, z. B. 443, oder https://…" aria-describedby="check-hint">
+    <fieldset class="check-http">
+      <legend>Nur HTTP(S), alles optional</legend>
+      <label for="check-status">Erwartete Statuscodes</label>
+      <input type="text" id="check-status" name="status_codes" maxlength="60" placeholder="2xx" size="12" aria-describedby="check-hint">
+      <label for="check-keyword">Muss vorkommen</label>
+      <input type="text" id="check-keyword" name="keyword" maxlength="100" placeholder="Text, z. B. OK">
+      <label for="check-absent">Darf nicht vorkommen</label>
+      <input type="text" id="check-absent" name="absent" maxlength="100" placeholder="Text, z. B. Fehler">
+      <label><input type="checkbox" name="no_redirects" value="1"> Weiterleitungen nicht folgen</label>
+      <label><input type="checkbox" name="skip_tls" value="1"> Zertifikat nicht prüfen</label>
+    </fieldset>
+    <button type="submit" class="button" formaction="/{{ monitoring_app }}/checks/{{ system.id }}/test">Testen</button>
+    <button type="submit" class="button primary">Anlegen</button>
+  </form>
+  <p class="muted small" id="check-hint">Port: eine Zahl. HTTP(S): die ganze Adresse. Erfolgreich ist die Prüfung, wenn der Status passt (Vorgabe 2xx; sonst Codes wie <code>200,401</code> oder Klassen wie <code>3xx</code>), der Text unter „Muss vorkommen“ in der Antwort steht und der unter „Darf nicht vorkommen“ fehlt; Groß- und Kleinschreibung zählen. Weiterleitungen folgt die Prüfung, außer man schaltet das ab – dann lässt sich etwa <code>301</code> erwarten. „Zertifikat nicht prüfen“ ist für interne Seiten mit eigenem Zertifikat. „Testen“ ruft die Adresse einmal vom Portal aus ab und sagt, ob die Prüfung alarmieren würde; gespeichert wird dabei nichts. Ping braucht keine Angabe und ist nur ein Hinweis.</p>
+  <form method="post" action="/{{ monitoring_app }}/checks/{{ system.id }}/parent" class="toolbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="check-parent">Hängt ab von</label>
+    <select id="check-parent" name="parent" aria-describedby="parent-hint">
+      <option value="">— keinem Server —</option>
+      {% for id, name in reachability.choices %}<option value="{{ id }}"{% if id == reachability.parent_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Speichern</button>
+  </form>
+  <p class="muted small" id="parent-hint">Ist der gewählte Server nicht erreichbar (z. B. der Hypervisor oder das Gateway davor), bleiben alle Alarme dieses Servers still; sie stehen dann in der Alarmliste unter dem Ausfall des gewählten Servers.</p>
+  {% else %}
+  {% for id, name in reachability.choices if id == reachability.parent_id %}<p>Hängt ab von {{ name }}.</p>{% endfor %}
+  {% endif %}
+  </details>
+</section>
+<section class="card" id="wartungsfenster">
+  <h2>Wartungsfenster <span class="muted">({{ reachability.plans|length }})</span></h2>
+  {% if reachability.plans %}
+  <ul class="plain">
+  {% for plan, windows in reachability.plans %}
+    <li>{% if plan.target.broad %}<span class="pill">{{ plan.target.title }}</span> {% endif %}<strong>{{ plan.describe }}</strong> – {{ plan.comment }}{% if plan.valid_until %} <span class="muted">(bis {{ plan.valid_until.strftime("%d.%m.%Y") }})</span>{% endif %}
+      {% if windows %}<br><span class="muted small">Nächste: {% for start, end in windows %}{{ start|localdt }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% else %}<br><span class="muted small">Kein Termin mehr.</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  <p class="muted small">Mit „alle Server“ oder „{{ TERM.one }} …“ gekennzeichnete Fenster gelten für mehrere Server und werden unter Monitoring → Wartung gepflegt.</p>
+  {% else %}<p class="muted">Keins. In einem Wartungsfenster schweigen die Alarme des Servers, und die Zeit zählt im Verfügbarkeitsbericht nicht als Ausfall.</p>{% endif %}
+  <p><a href="/{{ monitoring_app }}/silences?server={{ system.name|urlencode }}#wartungsfenster">{% if can_write %}Wartungsfenster bearbeiten{% else %}Alle Wartungen ansehen{% endif %}</a></p>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_verlauf %}{% filter trim %}
+<section class="card" id="changes">
+  <details class="fold" data-fold="changes">
+  <summary><h2>Verlauf <span class="muted">({{ changes|length }})</span></h2></summary>
+  {% if changes %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Verlauf der Änderungen</caption>
+    <thead><tr><th>Zeitpunkt</th><th>Änderung</th><th>Was</th><th>Vorher</th><th>Nachher</th></tr></thead>
+    <tbody>
+    {% for change in changes %}
+      <tr>
+        <td data-label="Zeitpunkt">{{ change.changed_at|localdt }}</td>
+        <td data-label="Änderung">{{ change.title }}</td>
+        <td data-label="Was">{{ change.name }}</td>
+        <td data-label="Vorher" class="mono">{{ change.old_version or '—' }}</td>
+        <td data-label="Nachher" class="mono">{{ change.new_version or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Noch keine Änderung. Der Verlauf beginnt mit der zweiten Meldung eines Servers.</p>
+  {% endif %}
+  </details>
+</section>
+{% endfilter %}{% endset %}
+{#- Reiter anderer Anwendungen zu diesem Server. Jeder erscheint nur mit Zugang zur Anwendung,
+    wenn sie läuft und etwas zu zeigen hat (systems/web/detail.py); lange Listen enden nach
+    einer festen Zahl von Zeilen (AKTE_LIMIT) mit einem Verweis in die Anwendung. Nur lesend. -#}
+{% set panel_schwachstellen %}{% filter trim %}
+{% if vuln_findings %}
+{% set vuln_total = vulnerabilities.values()|sum %}
+{% set severity_titles = {4: "kritisch", 3: "hoch", 2: "mittel", 1: "niedrig", 0: "Info"} %}
+<section class="card">
+  <h2>Offene Schwachstellen <span class="muted">({{ vuln_total }})</span></h2>
+  <p>{% for level in (4, 3, 2, 1, 0) if vulnerabilities.get(level) %}<strong>{{ vulnerabilities[level] }}</strong> {{ severity_titles[level] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Offene Schwachstellen dieses Servers</caption>
+    <thead><tr><th>Schwachstelle</th><th>Schweregrad</th><th class="hide-lt-1050">Erste Sichtung</th><th>Frist</th></tr></thead>
+    <tbody>
+    {% for f in vuln_findings %}
+      <tr>
+        <td data-label="Schwachstelle"><div><a href="/{{ vulnerabilities_app }}/plugins/{{ f.plugin_id }}">{{ f.plugin_name }}</a>{% if f.port %} <span class="muted small">{{ f.protocol }}/{{ f.port }}</span>{% endif %}{% if f.cve %}<br><span class="muted small">{{ f.cve|replace(",", ", ")|truncate(90) }}</span>{% endif %}</div></td>
+        <td data-label="Schweregrad">{% if f.severity >= 3 %}<span class="pill">{{ severity_titles.get(f.severity, f.severity) }}</span>{% else %}{{ severity_titles.get(f.severity, f.severity) }}{% endif %}{% if f.exploit %} <span class="muted small">Exploit bekannt</span>{% endif %}</td>
+        <td data-label="Erste Sichtung" class="hide-lt-1050">{% if f.first_seen %}{{ f.first_seen.strftime("%d.%m.%Y") }}{% else %}—{% endif %}</td>
+        <td data-label="Frist">{% if f.due is none %}—{% elif f.overdue(now) %}<span class="pill">{{ f.due.strftime("%d.%m.%Y") }} · überfällig</span>{% else %}{{ f.due.strftime("%d.%m.%Y") }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if vuln_total > vuln_findings|length %}<p class="muted small">Die {{ vuln_findings|length }} dringendsten von {{ vuln_total }}.</p>{% endif %}
+  <p>{% for host in vuln_hosts %}<a href="/{{ vulnerabilities_app }}/hosts/{{ host.id }}">Alle Funde von {{ host.name }} in der Anwendung Schwachstellen</a>{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+  <p class="muted small">Zugeordnet beim Abruf über Name oder Adresse des gescannten Rechners. Die Frist folgt aus Schweregrad, bekanntem Exploit und dem Kennzeichen „extern erreichbar“.</p>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_firewall %}{% filter trim %}
+{% if has_tab.firewall %}
+{% set fw_id, fw_rules = firewall_rules %}
+{% if fw_rules %}
+<section class="card">
+  <h2>Firewall-Regeln <span class="muted">({{ fw_rules|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Firewall-Regeln dieses Servers</caption>
+    <thead><tr><th>Server ist</th><th>Gegenstück</th><th>Protokoll</th><th>Port</th><th class="hide-lt-1050">Adresse des Servers</th><th>Zweck</th><th class="hide-lt-1050">Ticket</th></tr></thead>
+    <tbody>
+    {% for rule in fw_rules[:akte_limit] %}
+      <tr>
+        <td data-label="Server ist">{{ rule.server_role.title }}</td>
+        <td data-label="Gegenstück" class="mono"><span class="break">{{ rule.peer }}</span></td>
+        <td data-label="Protokoll">{{ rule.protocol.title }}</td>
+        <td data-label="Port" class="mono">{{ rule.ports or '—' }}</td>
+        <td data-label="Adresse des Servers" class="hide-lt-1050 mono">{{ rule.server_ip or '—' }}</td>
+        <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
+        <td data-label="Ticket" class="hide-lt-1050">{{ rule.ticket_numbers or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if fw_rules|length > akte_limit %}<p class="muted small">Die ersten {{ akte_limit }} von {{ fw_rules|length }}.</p>{% endif %}
+  <p><a href="/{{ firewall_app }}/servers/{{ fw_id }}">Alle Regeln im Firewall-Management</a></p>
+  <p class="muted small">Regeln, die an diesem Server eingetragen sind.</p>
+</section>
+{% endif %}
+{% if firewall_peers %}
+<section class="card">
+  <h2>Regeln anderer Server mit diesem Server als Gegenstück <span class="muted">({{ firewall_peers|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Regeln anderer Server mit diesem Server als Gegenstück</caption>
+    <thead><tr><th>Regel bei</th><th>Dieser Server ist</th><th class="hide-lt-1050">Adresse des anderen Servers</th><th>Protokoll</th><th>Port</th><th>Zweck</th><th class="hide-lt-1050">Ticket</th></tr></thead>
+    <tbody>
+    {% for match, peer_system in firewall_peers[:akte_limit] %}
+      {% set rule = match.rule %}
+      <tr>
+        <td data-label="Regel bei"><div><a href="/{{ firewall_app }}/servers/{{ match.server.id }}">{{ match.server.name }}</a>{% if peer_system %}<br><a class="small" href="{{ prefix }}/systems/{{ peer_system }}" aria-label="Server-Akte von {{ match.server.name }}">Server-Akte</a>{% endif %}</div></td>
+        <td data-label="Dieser Server ist">{{ rule.server_role.opposite.title }}</td>
+        <td data-label="Adresse des anderen Servers" class="hide-lt-1050 mono">{{ rule.server_ip or match.server.own_label }}</td>
+        <td data-label="Protokoll">{{ rule.protocol.title }}</td>
+        <td data-label="Port" class="mono">{{ rule.ports or '—' }}</td>
+        <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
+        <td data-label="Ticket" class="hide-lt-1050">{{ rule.ticket_numbers or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if firewall_peers|length > akte_limit %}<p class="muted small">Die ersten {{ akte_limit }} von {{ firewall_peers|length }}.</p>{% endif %}
+  <p><a href="/{{ firewall_app }}/servers/{{ fw_id }}#referencing">Alle Regeln anderer Server im Firewall-Management</a></p>
+  <p class="muted small">Regeln, die an einem anderen Server eingetragen sind und genau eine Adresse dieses Servers als Gegenstück nennen. Regeln über ein Netz, das die Adresse nur enthält, zeigt das Firewall-Management auf seiner Seite des Servers.</p>
+</section>
+{% endif %}
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_lizenzen %}{% filter trim %}
+{% if licensed and (licensed[0] or licensed[1]) %}
+{% if licensed[0] %}
+<section class="card">
+  <h2>Lizenzen <span class="muted">({{ licensed[0]|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Lizenzen dieses Servers</caption>
+    <thead><tr><th>Produkt</th><th>Art</th><th class="num">Gekauft</th><th class="num">Genutzt</th><th>Ablauf</th><th class="hide-lt-1050">Zuständig</th></tr></thead>
+    <tbody>
+    {% for item in licensed[0][:akte_limit] %}
+      <tr>
+        <td data-label="Produkt"><div><a href="/{{ licenses_app }}/licenses/{{ item.id }}">{{ item.product }}</a>{% if item.vendor %} <span class="muted small">{{ item.vendor }}</span>{% endif %}</div></td>
+        <td data-label="Art">{{ item.kind_title }}</td>
+        <td data-label="Gekauft" class="num">{{ item.purchased if item.purchased is not none else '—' }}</td>
+        <td data-label="Genutzt" class="num">{{ item.used if item.used is not none else '—' }}</td>
+        <td data-label="Ablauf">{% if item.ends_on %}{{ item.ends_on.strftime("%d.%m.%Y") }}{% else %}—{% endif %}</td>
+        <td data-label="Zuständig" class="hide-lt-1050">{{ item.responsible or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if licensed[0]|length > akte_limit %}<p class="muted small">Die ersten {{ akte_limit }} von {{ licensed[0]|length }}.</p>{% endif %}
+  <p><a href="/{{ licenses_app }}/licenses?q={{ system.name|urlencode }}">Alle Lizenzen dieses Servers in der Anwendung</a></p>
+</section>
+{% endif %}
+{% if licensed[1] %}
+<section class="card">
+  <h2>Zugänge <span class="muted">({{ licensed[1]|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Zugänge dieses Servers</caption>
+    <thead><tr><th>Zugang</th><th>Art</th><th>Dienst</th><th>Ablauf</th><th class="hide-lt-1050">Inhaber</th></tr></thead>
+    <tbody>
+    {% for item in licensed[1][:akte_limit] %}
+      <tr>
+        <td data-label="Zugang"><div><a href="/{{ licenses_app }}/credentials/{{ item.id }}">{{ item.name }}</a>{% if item.disabled %} <span class="muted small">deaktiviert</span>{% endif %}{% if item.lock_alert %} <span class="pill">gesperrt</span>{% endif %}</div></td>
+        <td data-label="Art">{{ item.kind_title }}</td>
+        <td data-label="Dienst">{{ item.service or '—' }}</td>
+        <td data-label="Ablauf">{% if item.expires_on %}{{ item.expires_on.strftime("%d.%m.%Y") }}{% else %}—{% endif %}</td>
+        <td data-label="Inhaber" class="hide-lt-1050">{{ item.owner or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if licensed[1]|length > akte_limit %}<p class="muted small">Die ersten {{ akte_limit }} von {{ licensed[1]|length }}.</p>{% endif %}
+  <p><a href="/{{ licenses_app }}/credentials?q={{ system.name|urlencode }}">Alle Zugänge dieses Servers in der Anwendung</a></p>
+</section>
+{% endif %}
+{% endif %}
+{% endfilter %}{% endset %}
+{% set panel_sap %}{% filter trim %}
+{% if sap_databases %}
+<section class="card">
+  <h2>SAP-Systeme <span class="muted">({{ sap_databases|map(attribute="sid")|unique|list|length }})</span></h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">SAP-Systeme, deren Datenbanken auf diesem Server laufen</caption>
+    <thead><tr><th>SAP-System</th><th>Datenbank</th><th>Gemeldeter Host</th></tr></thead>
+    <tbody>
+    {% for item in sap_databases[:akte_limit] %}
+      <tr>
+        <td data-label="SAP-System"><a class="cross-link" href="/{{ sap_app }}/systems/{{ item.sid|urlencode }}">{{ item.sid }}</a></td>
+        <td data-label="Datenbank">{{ item.database }}</td>
+        <td data-label="Gemeldeter Host" class="mono">{{ item.host }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if sap_databases|length > akte_limit %}<p class="muted small">Die ersten {{ akte_limit }} von {{ sap_databases|length }} Datenbanken.</p>{% endif %}
+  <p><a href="/{{ sap_app }}/">Alle SAP-Systeme in der Anwendung SAP</a></p>
+  <p class="muted small">Ein SAP-System gehört zu diesem Server, wenn eine seiner HANA-Datenbanken ihn als Host meldet: der volle Name oder ein Kurzname, den es nur einmal gibt.</p>
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set akte = [("uebersicht", "Übersicht", panel_uebersicht), ("betrieb", "Betrieb", panel_betrieb), ("anwendungen", "Anwendungen", panel_anwendungen), ("zertifikate", "Zertifikate", panel_zertifikate), ("ueberwachung", "Überwachung", panel_ueberwachung), ("schwachstellen", "Schwachstellen", panel_schwachstellen), ("firewall", "Firewall", panel_firewall), ("lizenzen", "Lizenzen", panel_lizenzen), ("sap", "SAP", panel_sap), ("verlauf", "Verlauf", panel_verlauf)]|selectattr("2")|list %}
+{#- Zähler nur an den Reitern anderer Anwendungen; ein Reiter ohne Inhalt fehlt ohnehin. -#}
+{% set akte_counts = {"schwachstellen": vulnerabilities.values()|sum if vulnerabilities else 0, "firewall": fw_total, "lizenzen": (licensed[0]|length + licensed[1]|length) if licensed else 0, "sap": sap_databases|map(attribute="sid")|unique|list|length} %}
+<p class="akte-name">{{ system.name }}</p>
+{#- Der gemeinsame Baustein (_tabs.html). -#}
+{{ tab_nav(akte, "Bereiche des Servers", counts=akte_counts) }}
+{% for key, title, panel in akte %}
+{% call tab_panel(key, title, tabbed=akte|length > 1) %}{{ panel }}{% endcall %}
+{% endfor %}
+<script src="/-/static/fold.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

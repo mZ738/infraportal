@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ status }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ status }} · {{ message }}</h1>
+  {% if app_title %}<p>{{ app_title }} ist gerade nicht verfügbar. Bitte später erneut versuchen.</p>{% endif %}
+  <p><a href="/">Zur Startseite</a></p>
+</section>
+{% endblock %}

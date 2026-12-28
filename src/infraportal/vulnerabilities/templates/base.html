@@ -1,0 +1,12 @@
+{% extends "_app_base.html" %}
+{% block app_title %}Schwachstellen{% endblock %}
+{% block title %}Übersicht{% endblock %}
+{% block app_nav %}
+      <a class="button" href="{{ prefix }}/findings"{% if request.url.path == prefix ~ "/findings" %} aria-current="page"{% endif %}>Funde</a>
+      <a class="button" href="{{ prefix }}/hosts"{% if request.url.path.startswith(prefix ~ "/hosts") %} aria-current="page"{% endif %}>Server</a>
+      <a class="button" href="{{ prefix }}/plugins"{% if request.url.path.startswith(prefix ~ "/plugins") %} aria-current="page"{% endif %}>Schwachstellen</a>
+      <a class="button" href="{{ prefix }}/runs"{% if request.url.path.startswith(prefix ~ "/runs") %} aria-current="page"{% endif %}>Abrufe</a>
+{% endblock %}
+{% block app_notice %}
+    {% if not configured %}<p class="flash info" role="status">Der Abruf aus dem Security Center ist nicht eingerichtet. Adresse und Schlüssel stehen in der Verwaltung unter „Schwachstellen“.</p>{% endif %}
+{% endblock %}

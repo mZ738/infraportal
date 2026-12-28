@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Abrufe{% endblock %}
+{% block content %}
+<h1>Abrufe</h1>
+<p class="muted">Das Portal holt die Funde täglich um {{ fetch_times }} Uhr aus dem Security Center.{% if next_run %} Nächster Abruf: <strong>{{ next_run|localdt }}</strong>.{% endif %} Scheitert ein Abruf, bleibt der letzte Stand stehen.{% if running %} <strong>Gerade läuft ein Abruf.</strong>{% endif %}</p>
+{% if check %}<p class="flash {{ "success" if check[0] else "error" }}" role="status">{{ check[1] }}</p>{% endif %}
+{% if can_write %}
+<div class="toolbar">
+  <form method="post" action="{{ prefix }}/runs/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button primary"{% if not configured or running %} disabled{% endif %}>Jetzt abrufen</button></form>
+  <form method="post" action="{{ prefix }}/runs/check"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button"{% if not configured %} disabled{% endif %}>Verbindung prüfen</button></form>
+</div>
+{% endif %}
+{% if runs %}
+{% if totals_note %}<p class="muted">{{ totals_note }}</p>{% endif %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Letzte Abrufe</caption>
+  <thead><tr><th>Beginn</th><th>Ende</th><th>Ergebnis</th>{% if not totals_note %}<th class="num">Offen</th><th class="num">Behoben</th>{% endif %}<th>Meldung</th></tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr>
+      <td data-label="Beginn">{{ r.started_at|localdt }}</td>
+      <td data-label="Ende">{{ r.finished_at|localdt }}</td>
+      <td data-label="Ergebnis"><div>{% if r.ok %}<span class="pill">in Ordnung</span>{% else %}<span class="pill late">gescheitert</span>{% endif %}</div></td>
+      {% if not totals_note %}<td data-label="Offen" class="num">{{ r.open_rows }}</td>
+      <td data-label="Behoben" class="num">{{ r.fixed_rows }}</td>{% endif %}
+      {#- Die Meldung eines gelungenen Abrufs nennt dieselben Zahlen. -#}
+      <td data-label="Meldung">{% if not totals_note or not r.ok %}{{ r.message }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>Noch kein Abruf.</p></section>
+{% endif %}
+{% endblock %}

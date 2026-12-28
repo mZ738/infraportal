@@ -1,0 +1,405 @@
+name: CI
+
+# Wann die CI läuft:
+#   - Pull Request: Lint & Tests und Docker; reine Doku-Änderungen (*.md) nur Lint & Tests.
+#     Die beiden Windows-Jobs laufen im Pull Request nur mit dem Label „windows“ (sie
+#     brauchen den größten Teil der Laufzeit).
+#   - Vor dem Release: volle Prüfung samt Windows, manuell auf main (Actions → CI → Run
+#     workflow, `gh workflow run ci.yml --ref main`) oder als Aufruf aus release.yml.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Änderungen erkennen
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+      windows: ${{ steps.detect.outputs.windows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          WINDOWS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'windows') }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "windows=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$WINDOWS_LABEL" = "true" ]; then
+            echo "Label windows gesetzt: Windows-Jobs laufen mit."
+            echo "windows=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Ohne Label windows: Windows-Jobs entfallen (laufen vor dem Release auf main)."
+            echo "windows=false" >> "$GITHUB_OUTPUT"
+          fi
+          changed=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "Geänderte Dateien:"; echo "$changed"
+          if echo "$changed" | grep -qvE '\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nur Dokumentation geändert: Docker- und Windows-Prüfung entfallen."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    name: Lint & Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -e ".[dev]"
+
+      - name: Workflows prüfen (actionlint)
+        if: matrix.python-version == '3.15'
+        run: |
+          python -m pip install --disable-pip-version-check actionlint-py==1.7.12.25
+          actionlint .github/workflows/*.yml
+
+      - name: Ruff (Lint)
+        run: ruff check . --output-format github
+
+      - name: Ruff (Format)
+        run: ruff format --check .
+
+      - name: Pyright (Typen)
+        run: pyright --pythonpath "$(command -v python)"
+
+      - name: Grenzen zwischen den Anwendungen (import-linter)
+        run: lint-imports
+
+      - name: Tests
+        run: pytest -W error -n auto
+
+  docker:
+    name: Docker-Build & Smoke-Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Image bauen
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          load: true
+          push: false
+          tags: infraportal:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Container gehärtet starten
+        run: |
+          docker run -d --name portal \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -v portal-data:/data -p 127.0.0.1:8080:8080 \
+            -e COOKIE_SECURE=false \
+            -e ENABLED_APPS=certmanager,firewall \
+            -e BOOTSTRAP_ADMIN_USERNAME=admin \
+            -e BOOTSTRAP_ADMIN_PASSWORD=ci-only-password-123 \
+            infraportal:ci
+
+      - name: Auf Healthcheck warten
+        run: |
+          for _ in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' portal)
+            echo "Health: $status"
+            if [ "$status" = "healthy" ]; then exit 0; fi
+            if [ "$status" = "unhealthy" ]; then break; fi
+            sleep 2
+          done
+          docker logs portal
+          exit 1
+
+      - name: Anmeldung und Weiterleitung prüfen
+        run: |
+          base=http://127.0.0.1:8080
+          curl -fsS "$base/healthz" | grep -qx ok
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' "$base/firewall/")" = "$base/login?next=%2Ffirewall%2F"
+          jar=$(mktemp)
+          token=$(curl -fsS -c "$jar" "$base/login" | sed -nE 's/.*name="csrf_token" value="([^"]+)".*/\1/p')
+          code=$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" \
+            --data-urlencode username=admin --data-urlencode password=ci-only-password-123 \
+            --data-urlencode "csrf_token=$token" "$base/login")
+          test "$code" = "303"
+          curl -fsS -b "$jar" "$base/" | grep -q 'href="/firewall/"'
+          # Die Anwendungen laufen im Portal selbst (keine eigenen Dienste). Status bei Abweichung ausgeben, nicht nur abbrechen.
+          page=$(mktemp)
+          code=$(curl -s -o "$page" -w '%{http_code}' -b "$jar" "$base/firewall/")
+          if [ "$code" != "200" ] || ! grep -q 'Firewall-Management' "$page"; then
+            echo "::error::/firewall/ nach Anmeldung: HTTP $code"; exit 1
+          fi
+          users=$(docker exec portal infraportal list-users 2>&1) || { echo "::error::list-users scheiterte: $users"; exit 1; }
+          # Ausgabe je Zeile „Name (Rolle)“, z. B. „admin (admin)“.
+          if ! printf '%s\n' "$users" | grep -qE '^admin( |$)'; then
+            echo "::error::list-users ohne admin: $users"; exit 1
+          fi
+          uid=$(docker exec portal id -u)
+          if [ "$uid" != "10001" ]; then echo "::error::Benutzer im Container: $uid"; exit 1; fi
+
+      - name: Container-Logs
+        if: always()
+        run: docker logs portal || true
+
+  # Zwei Jobs, die gleichzeitig laufen: Tests (rund 17 Minuten) und Paket mit IIS-Test
+  # (rund 7 Minuten).
+  windows-tests:
+    name: Tests unter Windows
+    runs-on: windows-2025
+    timeout-minutes: 40
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.windows == 'true'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+          architecture: x64
+
+      - name: Tests unter Windows
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -m pip install --disable-pip-version-check -e ".[dev]"
+          pytest -W error -n auto
+
+  windows:
+    name: Windows-Paket & IIS-Test
+    runs-on: windows-2025
+    timeout-minutes: 30
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.windows == 'true'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+          architecture: x64
+
+      - name: PowerShell-Skripte auf Syntaxfehler prüfen
+        run: |
+          $failed = $false
+          Get-ChildItem deploy -Filter *.ps1 -Recurse | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $failed = $true; $errors | ForEach-Object { Write-Error "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" } }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Paket bauen
+        run: ./deploy/windows-iis/build-package.ps1 -PythonExe python
+
+      # IIS richtet install.ps1 selbst ein, URL Rewrite und ARR aus den Dateien, die
+      # iis-module-laden.ps1 weiter unten bei Microsoft lädt; im Paket liegen sie nicht.
+
+      - name: Prüfskript für Aufrufe über IIS anlegen
+        run: |
+          @'
+          param([string] $HostHeader)
+          $ErrorActionPreference = "Stop"
+          $base = "http://127.0.0.1"
+          $jar = Join-Path $env:RUNNER_TEMP "portal-cookies.txt"
+          Remove-Item $jar -ErrorAction SilentlyContinue
+          function Invoke-Raw([string] $Path, [string[]] $Extra = @()) {
+            # curl folgt keinen Weiterleitungen; liefert Status, Location und Body.
+            $out = & curl.exe --noproxy "*" -s -i -H "Host: $HostHeader" -b $jar -c $jar @Extra "$base$Path"
+            $text = $out -join "`n"
+            $status = [int]([regex]::Match($text, "^HTTP/\S+ (\d{3})").Groups[1].Value)
+            $location = [regex]::Match($text, "(?im)^Location:\s*(\S+)").Groups[1].Value
+            [pscustomobject]@{ Status = $status; Location = $location; Body = $text }
+          }
+          $health = Invoke-Raw "/healthz"
+          if ($health.Status -ne 200 -or $health.Body -notmatch "(?m)^ok$") { throw "healthz über IIS: $($health.Body)" }
+          $css = Invoke-Raw "/-/static/style.css"
+          if ($css.Status -ne 200) { throw "Stylesheet über IIS: $($css.Status)" }
+          $root = Invoke-Raw "/"
+          if ($root.Status -ne 303 -or $root.Location -ne "/login") { throw "Weiterleitung ohne Anmeldung: $($root.Status) $($root.Location)" }
+          $app = Invoke-Raw "/firewall/servers/1"
+          if ($app.Status -ne 303 -or $app.Location -ne "/login?next=%2Ffirewall%2Fservers%2F1") { throw "App ohne Anmeldung: $($app.Status) $($app.Location)" }
+          $login = Invoke-Raw "/login"
+          $token = [regex]::Match($login.Body, 'name="csrf_token" value="([^"]+)"').Groups[1].Value
+          if (-not $token) { throw "Login-Seite ohne CSRF-Token" }
+          $posted = Invoke-Raw "/login" @("--data-urlencode", "username=admin", "--data-urlencode", "password=ci-only-password-123", "--data-urlencode", "csrf_token=$token")
+          if ($posted.Status -ne 303) { throw "Anmeldung über IIS fehlgeschlagen: $($posted.Status)" }
+          $start = Invoke-Raw "/"
+          if ($start.Status -ne 200 -or $start.Body -notmatch 'href="/firewall/"') { throw "Startseite nach Anmeldung: $($start.Status)" }
+          # Die Anwendungen laufen im Portal selbst (keine eigenen Dienste); die Seite trägt die Sicherheits-Header.
+          $proxied = Invoke-Raw "/firewall/"
+          if ($proxied.Status -ne 200 -or $proxied.Body -notmatch "Firewall-Management") { throw "Anwendung unter IIS: $($proxied.Status)" }
+          if ($proxied.Body -notmatch "(?im)^X-Frame-Options:\s*DENY") { throw "Seite unter App-Pfad ohne Sicherheits-Header" }
+          $task = Get-ScheduledTask -TaskName infraportal
+          if ($task.State -ne "Running") { throw "Aufgabe läuft nicht: $($task.State)" }
+          $log = Get-Content "$env:ProgramData\infraportal\logs\portal.log" -Raw
+          if ($log -notmatch "Application startup complete") { throw "Protokoll unvollständig" }
+          $acl = (Get-Acl "$env:ProgramData\infraportal\config\portal.env").Access | ForEach-Object { $_.IdentityReference.Value }
+          if ($acl -match "Users|Benutzer") { throw "Konfiguration ist für normale Benutzer lesbar: $acl" }
+          Write-Host "Prüfung über IIS erfolgreich ($HostHeader)"
+          '@ | Set-Content "$env:RUNNER_TEMP\verify-iis.ps1" -Encoding utf8BOM
+          $zip = Get-ChildItem dist -Filter "infraportal-windows-x64-*.zip" | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP\portal-pkg"
+          if (Get-ChildItem "$env:RUNNER_TEMP\portal-pkg" -Recurse -Filter *.msi) { throw "Das Paket enthält eine MSI" }
+
+      - name: IIS-Module bei Microsoft laden (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          & "$env:RUNNER_TEMP\portal-pkg\iis\iis-module-laden.ps1"
+
+      - name: Installieren, prüfen, aktualisieren, entfernen (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          # Erstinstallation ohne Zertifikat, also nur mit -AllowHttp (seit 2.10.0). Den ersten
+          # Benutzer legt seit 1.8.0 die Einrichtung im Browser an, nicht mehr install.ps1
+          # (-AdminUserName/-AdminPassword gibt es nicht mehr).
+          # install.ps1 meldet Fehler als Ausnahme; $LASTEXITCODE wäre der von robocopy & Co.
+          $output = & "$env:RUNNER_TEMP\portal-pkg\install.ps1" -HostName portal.ci.local -Port 8099 -AllowHttp *>&1 | Out-String
+          $envPath = "$env:ProgramData\infraportal\config\portal.env"
+          # Passwort mit Umlauten über --password-env: prüft die UTF-8-Übergabe aus PowerShell 5.1.
+          $umlautPassword = "Gr" + [char]0x00FC + [char]0x00DF + "e-Pa" + [char]0x00DF + "wort-" + [char]0x00E4 + "123"
+          $env:CHECK_PASSWORD = $umlautPassword
+          & "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath create-user umlaut --password-env CHECK_PASSWORD
+          if ($LASTEXITCODE -ne 0) { throw "Benutzer mit Umlaut-Passwort konnte nicht angelegt werden" }
+          $checkScript = @'
+          import os, pathlib, sys
+          from infraportal.db import Database
+          from infraportal.env import apply_env_file
+          from infraportal.repository import Repository
+          from infraportal.runtime_settings import resolve_settings
+          apply_env_file(pathlib.Path(sys.argv[1]))
+          repo = Repository(Database(resolve_settings()[0].database_path))
+          password = os.environ["CHECK_PASSWORD"]
+          if repo.authenticate("umlaut", password):
+              sys.exit(0)
+          variants = (
+              ("Fragezeichen statt Sonderzeichen", password.encode("ascii", "replace").decode()),
+              ("UTF-8 als cp1252 gelesen", password.encode("utf-8").decode("cp1252", "replace")),
+          )
+          found = [name for name, variant in variants if repo.authenticate("umlaut", variant)]
+          print("Gespeichertes Passwort weicht ab:", ", ".join(found) or "unbekannte Abweichung")
+          sys.exit(1)
+          '@
+          Set-Content "$env:RUNNER_TEMP\check_password.py" $checkScript -Encoding ascii
+          & "$env:ProgramFiles\infraportal\python\python.exe" "$env:RUNNER_TEMP\check_password.py" $envPath
+          if ($LASTEXITCODE -ne 0) { throw "Anmeldung mit dem Umlaut-Passwort aus --password-env schlägt fehl" }
+          Remove-Item Env:CHECK_PASSWORD
+          Write-Host $output
+          if ((Get-Content $envPath -Raw) -notmatch "(?m)^COOKIE_SECURE=false\s*$") { throw "COOKIE_SECURE ohne HTTPS nicht false" }
+          cmd /d /c "echo ci-only-password-123| ""%ProgramFiles%\infraportal\python\python.exe"" -m infraportal --env-file ""$envPath"" create-user admin --password-stdin"
+          if ($LASTEXITCODE -ne 0) { throw "Benutzer konnte nicht angelegt werden" }
+          & "$env:RUNNER_TEMP\verify-iis.ps1" -HostHeader portal.ci.local
+          # Die Texterkennung ist ohne Schalter dabei und muss mit dem installierten Python laden.
+          $ocrDir = "$env:ProgramFiles\infraportal\texterkennung"
+          if (-not (Test-Path "$ocrDir\tessdata\deu.traineddata")) { throw "Texterkennung nicht installiert: $ocrDir" }
+          & "$env:ProgramFiles\infraportal\python\python.exe" -c "from infraportal.docs import ocr; assert ocr.find_library('deu'), 'Bibliothek nicht nutzbar'"
+          if ($LASTEXITCODE -ne 0) { throw "Die installierte Texterkennung lädt nicht" }
+          # Update = erneute Installation mit demselben Befehl: darf nicht abbrechen, Benutzer,
+          # Konfiguration und Geheimnis bleiben erhalten; die Texterkennung bleibt installiert.
+          $before = @(& "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath list-users)
+          & "$env:RUNNER_TEMP\portal-pkg\install.ps1" -HostName portal.ci.local -Port 8099 -AllowHttp
+          if (-not (Test-Path "$ocrDir\tessdata\deu.traineddata")) { throw "Texterkennung nach dem Update nicht mehr da: $ocrDir" }
+          if ((Get-ScheduledTask -TaskName infraportal).State -ne "Running") { throw "Dienst läuft nach dem Update nicht" }
+          $after = @(& "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath list-users)
+          if (($after -join "|") -ne ($before -join "|")) { throw "Benutzer nach dem Update verändert: $($after -join ', ')" }
+          $installAcl = (Get-Acl "$env:ProgramFiles\infraportal").Access | ForEach-Object { $_.IdentityReference.Value }
+          if ($installAcl -match "Users|Benutzer") { throw "Installationsordner ist für normale Benutzer zugänglich: $installAcl" }
+          Import-Module WebAdministration
+          $arrTimeout = (Get-WebConfigurationProperty -PSPath "MACHINE/WEBROOT/APPHOST" -Filter "system.webServer/proxy" -Name "timeout").Value
+          if ($arrTimeout -lt [TimeSpan]::FromSeconds(90)) { throw "ARR-Timeout zu kurz: $arrTimeout" }
+          if (-not (Get-WebConfiguration -PSPath "MACHINE/WEBROOT/APPHOST" -Filter "system.webServer/rewrite/allowedServerVariables/add[@name='HTTP_X_FORWARDED_PROTO']")) { throw "HTTP_X_FORWARDED_PROTO nicht freigegeben" }
+          & "$env:RUNNER_TEMP\verify-iis.ps1" -HostHeader portal.ci.local
+          # Zweites Update mit abgewählter Texterkennung: Es entfernt die vorhandene Bibliothek
+          # samt DLLs und Sprachdaten, und das Portal läuft ohne sie weiter.
+          & "$env:RUNNER_TEMP\portal-pkg\install.ps1" -HostName portal.ci.local -Port 8099 -AllowHttp -SkipOcr
+          if (Test-Path $ocrDir) { throw "Abgewählte Texterkennung nicht entfernt: $ocrDir" }
+          if ((Get-ScheduledTask -TaskName infraportal).State -ne "Running") { throw "Dienst läuft nach dem Update ohne Texterkennung nicht" }
+          & "$env:RUNNER_TEMP\verify-iis.ps1" -HostHeader portal.ci.local
+          & "$env:ProgramFiles\infraportal\uninstall.ps1" -RemoveData -Confirm:$false
+          if (Get-ScheduledTask -TaskName infraportal -ErrorAction SilentlyContinue) { throw "Aufgabe nicht entfernt" }
+          if (Test-Path "$env:ProgramData\infraportal") { throw "Daten nicht entfernt" }
+          Import-Module WebAdministration
+          if (Get-Website -Name infraportal) { throw "Website nicht entfernt" }
+
+      - name: Protokolle bei Fehler
+        if: failure()
+        run: |
+          Get-Content "$env:ProgramData\infraportal\logs\portal.log" -ErrorAction SilentlyContinue | Select-Object -Last 100
+          Get-ScheduledTask -TaskName infraportal -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo
+
+      - name: Paket bereitstellen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: infraportal-windows-x64
+          path: |
+            dist/infraportal-windows-x64-*.zip
+            dist/infraportal-windows-x64-*.zip.sha256
+          if-no-files-found: error
+
+  ci-success:
+    # Einziger Pflicht-Check im Branch-Schutz; übersprungene Jobs (nur Doku) gelten als erfolgreich.
+    name: CI erfolgreich
+    runs-on: ubuntu-latest
+    needs: [changes, test, docker, windows-tests, windows]
+    if: always()
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Ergebnisse: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::Mindestens eine Prüfung ist fehlgeschlagen oder wurde abgebrochen."; exit 1 ;;
+            esac
+          done

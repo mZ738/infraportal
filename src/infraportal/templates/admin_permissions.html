@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager %}
+{% from "_icons.html" import app_icon, ui_icon %}
+{% block title %}Berechtigungen{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+<section class="card">
+  <h2>Berechtigungen</h2>
+  <p class="muted small">Die Rolle jedes Benutzers in jeder Anwendung. Ändere beliebig viele Felder und speichere einmal; die Zeile „alle angezeigten“ setzt eine Anwendung für alle Benutzer dieser Seite, die keine Admins sind. Admins haben immer alle Anwendungen. Jede Änderung steht im Änderungsprotokoll.</p>
+  <p class="muted small">In der Tabelle: <strong>–</strong> kein Zugriff · <strong>Lesen</strong> nur lesen · <strong>Benutzer</strong> lesen und ändern. Was das in einer Anwendung heißt, zeigt das „i“ an ihrer Spalte.</p>
+  {#- Seit 3.33.0: nur die Anwendungen einer Gruppe zeigen; gespeichert werden nur die gezeigten. -#}
+  {% if group_tabs|length > 2 %}
+  <nav class="tabs perm-tabs" aria-label="Anwendungen nach Gruppe">
+    {% for key, title, url in group_tabs %}<a href="{{ url }}"{% if group == key %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <form method="get" action="/admin/permissions" class="user-search" role="search">
+    {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+    <label for="perm-q">Suchen</label>
+    <input id="perm-q" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Name, Benutzername oder AD-Konto" autocomplete="off">
+    {% include "_user_filter.html" %}
+    <button type="submit" class="button">Suchen</button>
+    {% if q or team or gap %}<a href="/admin/permissions{% if group %}?group={{ group|urlencode }}{% endif %}">Alle zeigen</a>{% endif %}
+  </form>
+  <p class="muted small" role="status">
+    {% if total == 0 %}{% if q or team or gap %}Kein Benutzer passt{% if q %} zu „{{ q }}“{% endif %}{% if team or gap %} {% if q %}und {% endif %}zum Filter{% endif %}.{% else %}Noch keine Benutzer.{% endif %}
+    {% else %}{{ first_index }}–{{ last_index }} von {{ total }} Benutzer{% if total != 1 %}n{% endif %}{% if q %} für „{{ q }}“{% endif %}{% if team %}, {{ TERM.one }} {{ team }}{% endif %}{% if gap %}, {{ user_gaps[gap] }}{% endif %}{% if all_total != total %} (insgesamt {{ all_total }}){% endif %}{% endif %}
+  </p>
+  {% if users %}
+  <form method="post" action="/admin/permissions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="page" value="{{ pager_page.number }}">
+    <input type="hidden" name="group" value="{{ group }}">
+    <input type="hidden" name="team" value="{{ team }}">
+    <input type="hidden" name="ohne" value="{{ gap }}">
+    <p class="muted small">„Berechtigungen speichern“ gilt für alle Benutzer dieser Seite{% if group %} in den gezeigten Anwendungen{% endif %}. Sitzungen bleiben bestehen; die neue Rolle gilt beim nächsten Seitenaufruf.</p>
+    <div class="table-wrap">
+    <table class="data permissions"><caption class="visually-hidden">Rollen der Benutzer je Anwendung</caption>
+      <thead>
+        <tr>
+          <th rowspan="2" scope="col">Benutzer</th>
+          {% for group in groups %}<th colspan="{{ group.apps|length }}" scope="colgroup" class="perm-group">{{ group.name }}</th>{% endfor %}
+        </tr>
+        <tr>
+          {% for group in groups %}{% for app in group.apps %}<th scope="col" class="perm-app tone-{{ app.id }}{% if loop.first %} perm-first{% endif %}">{{ app_icon(app.id) }}<span>{{ app.title }}</span>{% if role_info.get(app.id) %}<button type="button" class="perm-info-button" popovertarget="perm-info-{{ app.id }}" aria-label="Was die Rollen in {{ app.title }} bedeuten" title="Was die Rollen bedeuten">{{ ui_icon("info") }}</button>{% endif %}</th>{% endfor %}{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="perm-all">
+          <th scope="row">alle angezeigten</th>
+          {% for group in groups %}{% for app in group.apps %}
+          <td{% if loop.first %} class="perm-first"{% endif %}><select name="all:{{ app.id }}" aria-label="{{ app.title }} für alle angezeigten Benutzer">
+            <option value="{{ keep }}">bleibt</option>
+            {% for value, title in app_role_titles.items() %}<option value="{{ value }}">{{ title }}</option>{% endfor %}
+          </select></td>
+          {% endfor %}{% endfor %}
+        </tr>
+        {% for row in users %}
+        <tr>
+          <th scope="row"><a href="/admin/users?open={{ row.username|urlencode }}&amp;q={{ row.username|urlencode }}">{{ row.display_name or row.username }}</a>{% if row.display_name %} <span class="muted mono small">{{ row.username }}</span>{% endif %}{% if row.disabled %} <span class="tag danger">gesperrt</span>{% endif %}</th>
+          {% if row.role == "admin" %}
+          <td colspan="{{ app_count }}" class="muted perm-first">Admin: alle Anwendungen</td>
+          {% else %}
+          {% set index = loop.index0 %}
+          {% for group in groups %}{% for app in group.apps %}
+          <td{% if loop.first %} class="perm-first"{% endif %}>{% if loop.first and loop.index0 == 0 and group == groups[0] %}<input type="hidden" name="user:{{ index }}" value="{{ row.username }}">{% endif %}<select name="role:{{ index }}:{{ app.id }}" aria-label="{{ app.title }}: {{ row.display_name or row.username }}"{% if row.role_for(app.id) != "none" %} class="perm-set"{% endif %}>
+            {% for value, title in app_role_titles.items() %}<option value="{{ value }}"{% if value == row.role_for(app.id) %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          </select></td>
+          {% endfor %}{% endfor %}
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {#- Speichern-Leiste: bleibt am unteren Fensterrand sichtbar. -#}
+    <div class="actions form-bar"><button type="submit" class="button primary">Berechtigungen speichern</button></div>
+  </form>
+  {{ pager(pager_page, page_url) }}
+  {#- Seit 3.32.0: je Anwendung, was die Rollen dort bedeuten. popover geht ohne JavaScript und
+      liegt über der Tabelle, die seitlich rollt; ohne popover stehen die Texte unter der Tabelle. -#}
+  {% for group in groups %}{% for app in group.apps %}{% set info = role_info.get(app.id) %}{% if info %}
+  <div id="perm-info-{{ app.id }}" popover class="perm-info tone-{{ app.id }}">
+    <h3>{{ app_icon(app.id) }}{{ app.title }}</h3>
+    <dl>
+      <dt>Nur-Lesen</dt><dd>{{ info.viewer }}</dd>
+      {% if info.user %}<dt>Benutzer</dt><dd>Wie Nur-Lesen, dazu: {{ info.user }}</dd>{% endif %}
+      {% if info.admin %}<dt>Nur Admins</dt><dd>{{ info.admin }}</dd>{% endif %}
+    </dl>
+    <button type="button" class="button" popovertarget="perm-info-{{ app.id }}" popovertargetaction="hide">Schließen</button>
+  </div>
+  {% endif %}{% endfor %}{% endfor %}
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

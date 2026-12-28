@@ -1,0 +1,21 @@
+{# Aus dem Zertifikat ausgelesene, unveränderliche Daten. Erwartet: c #}
+<dl class="details">
+  <dt>Common Name</dt><dd class="mono">{{ c.common_name or '—' }}</dd>
+  <dt>Subject</dt><dd class="mono">{{ c.subject or '—' }}</dd>
+  <dt>Alternative Namen</dt>
+  <dd>
+    {% if c.subject_alt_names %}
+    <ul class="plain mono">{% for san in c.subject_alt_names %}<li>{{ san }}</li>{% endfor %}</ul>
+    {% else %}—{% endif %}
+  </dd>
+  <dt>Aussteller</dt><dd class="mono">{{ c.issuer }}</dd>
+  <dt>Gültig ab</dt><dd>{{ c.not_before|localdt }}</dd>
+  <dt>Gültig bis</dt><dd><strong>{{ c.not_after|localdt }}</strong> <span class="muted">({{ timezone_name }})</span></dd>
+  <dt>Seriennummer</dt><dd class="mono break">{{ c.serial_number }}</dd>
+  <dt>SHA-256-Fingerprint</dt><dd class="mono break">{{ c.fingerprint_sha256 }}</dd>
+  <dt>Schlüssel</dt><dd>{{ c.key_description }}</dd>
+  <dt>Signaturalgorithmus</dt><dd>{{ c.signature_algorithm }}</dd>
+  <dt>Schlüsselverwendung</dt><dd>{{ c.key_usage|join(', ') or '—' }}</dd>
+  <dt>Erweiterte Verwendung</dt><dd>{{ c.extended_key_usage|join(', ') or '—' }}</dd>
+  <dt>Typ</dt><dd>{% if c.is_ca %}CA-Zertifikat{% else %}Endzertifikat{% endif %}{% if c.is_self_signed %} · selbstsigniert{% endif %}</dd>
+</dl>

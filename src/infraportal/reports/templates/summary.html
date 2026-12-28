@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_icons.html" import app_icon %}
+{% from "_head.html" import head with context %}
+{% block title %}Management-Summary {{ period.title }}{% endblock %}
+{% block content %}
+{{ head("Management-Summary", "Je Bereich eine Ampel nach festen Regeln, dazu Trend und Sätze aus den gespeicherten Zahlen. Nur Anwendungen, die Sie öffnen dürfen; Personen kommen nicht vor.") }}
+
+<section class="card summary-tools">
+  <form method="get" action="{{ report_path }}" class="summary-filter">
+    <input type="hidden" name="{{ "month" if period.kind == "monat" else "week" }}" value="{{ period.key }}">
+    <label for="summary-team">{{ TERM.one }}</label>
+    <select id="summary-team" name="team">
+      <option value="">alle</option>
+      {% for team in teams %}<option value="{{ team }}"{% if team == report.team %} selected{% endif %}>{{ team }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Anzeigen</button>
+  </form>
+  <p class="summary-actions">
+    <a class="button" href="{{ pdf_href }}">PDF-Datei</a>
+    {% if abo %}<a class="button" href="/account/notifications#berichte">Abonnieren</a>{% endif %}
+  </p>
+</section>
+
+<section class="card summary-total light-{{ report.light }}">
+  <p class="summary-light"><span class="light-dot" aria-hidden="true">{{ report.symbol }}</span><span><span class="muted">Gesamt</span> {{ report.light_title }}</span></p>
+  <p class="summary-headline">{{ report.headline }}{% if report.team %} <span class="muted">{{ TERM.one }} {{ report.team }}.</span>{% endif %}</p>
+</section>
+
+{% if report.areas %}
+<div class="summary-grid">
+{% for area in report.areas %}
+<section class="card summary-area light-{{ area.light }}">
+  <h2><span class="report-icon">{{ app_icon(area.app) }}</span><a href="{{ area.href }}">{{ area.title }}</a></h2>
+  <p class="summary-light"><span class="light-dot" aria-hidden="true">{{ area.symbol }}</span><span>{{ area.light_title }}</span>{% if area.value %}<span class="summary-value">{{ area.figure }}</span>{% endif %}{% if area.trend and area.trend.kind %} <span class="trend {{ area.trend.kind }}"><span aria-hidden="true">{{ area.trend.arrow }}</span> {{ area.trend.title }}</span>{% endif %}</p>
+  <ul class="summary-sentences">
+    {% for sentence in area.sentences %}<li>{{ sentence }}</li>{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+</div>
+{% else %}
+<section class="card"><p class="empty">Keine Anwendung mit Ampel, die Sie öffnen dürfen.</p></section>
+{% endif %}
+{% for note in report.notes %}<p class="muted small">{{ note }}</p>{% endfor %}
+
+<details class="card summary-rules" open>
+  <summary>So wird bewertet</summary>
+  <p class="muted small">Die Grenzen sind Setzungen, keine Messungen. Die Gesamtampel ist die schlechteste der Bereiche; „Keine Daten“ zählt nicht.</p>
+  <dl>
+    {% for app, title, rule in rules %}<div><dt>{{ title }}</dt><dd>{{ rule }}</dd></div>{% endfor %}
+  </dl>
+  <p class="muted small"><strong>Trend:</strong> Schwachstellen, Reifegrad und Tickets vergleichen den ersten mit dem letzten Tag des Zeitraums, die Verfügbarkeit den Zeitraum mit dem davor. Zertifikate und Firewall zeigen den heutigen Bestand.</p>
+</details>
+{% endblock %}

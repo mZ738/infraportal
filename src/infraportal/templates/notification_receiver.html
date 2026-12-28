@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% block title %}{% if error %}Fehler: {% endif %}Ziel {{ receiver.name }}{% endblock %}
+{% block content %}
+{% if owner.admin %}<h1>Verwaltung</h1>
+<div class="admin-layout">
+{% include "_admin_nav.html" %}
+<div class="admin-main">
+{% endif %}
+<p><a href="{{ owner.base }}">Zurück zu {{ owner.title }}</a></p>
+<section class="card form-wide">
+  <h2>Ziel bearbeiten</h2>
+  {{ error_summary(error) }}
+  <form method="post" action="{{ owner.base }}/receivers/{{ receiver.id }}" class="stack keep-writable" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-grid">
+    {% include "_notification_receiver_fields.html" %}
+    </div>
+    <div class="actions form-bar">
+      <button type="submit" class="button primary">Speichern</button>
+      <a class="button" href="{{ owner.base }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<section class="card form-wide">
+  <h2>Testen und löschen</h2>
+  <div class="actions">
+    {% if bundle_enabled %}<form method="post" action="{{ owner.base }}/receivers/{{ receiver.id }}/test" class="inline keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button">Testnachricht senden</button></form>{% endif %}
+    <form method="post" action="{{ owner.base }}/receivers/{{ receiver.id }}/delete" class="inline-form keep-writable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="checkbox wrap"><span><input type="checkbox" name="confirm" value="1" required> Wirklich löschen, mit allen Abonnements an dieses Ziel</span></label><button type="submit" class="button danger">Löschen</button></form>
+  </div>
+</section>
+{% if owner.admin %}</div></div>{% endif %}
+{% endblock %}

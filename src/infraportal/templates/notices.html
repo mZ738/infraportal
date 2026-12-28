@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Lizenzen{% endblock %}
+{% block content %}
+{#- Seit 2026-12-23 sind die Lizenztexte eingeklappt (<details class="license-text">): der des
+    Portals hier, die der fremden Bestandteile in notices.render. Die Softwareliste bleibt offen. -#}
+<div class="page-head"><h1>Lizenzen</h1></div>
+<p class="muted">Lizenz des Portals und der Software, die es mitbringt. Die Softwareliste steht offen, jeder Lizenztext klappt bei Klick auf. <a href="/info">Zurück zu Info</a></p>
+<nav class="card changelog-index" aria-label="Abschnitte">
+  <a href="#portal">Infrastruktur-Portal</a> · <a href="#softwareliste">Softwareliste</a> · <a href="#fremde-bestandteile">Fremde Bestandteile</a>
+</nav>
+<section class="card notices" id="portal">
+  <h2>Infrastruktur-Portal</h2>
+  {% if notices.own %}
+  {%- set own_kind = notices.own.splitlines()[0] %}
+  <details class="license-text">
+    <summary>Infrastruktur-Portal <span class="muted license-kind">· {{ own_kind }}</span><span class="visually-hidden">: Lizenztext anzeigen</span></summary>
+    <pre class="code">{{ notices.own }}</pre>
+  </details>
+  {% else %}
+  <p>Der Lizenztext fehlt in dieser Installation.</p>
+  {% endif %}
+</section>
+<section class="card notices" id="softwareliste">
+  {% if notices.software %}{{ notices.software }}{% else %}<h2>Softwareliste</h2><p>Die Softwareliste fehlt in diesem Paket.</p>{% endif %}
+</section>
+<section class="card notices" id="fremde-bestandteile">
+  {% if notices.third_party %}{{ notices.third_party }}{% else %}<h2>Fremde Bestandteile</h2><p>Die Lizenzangaben fehlen in diesem Paket.</p>{% endif %}
+</section>
+{% endblock %}

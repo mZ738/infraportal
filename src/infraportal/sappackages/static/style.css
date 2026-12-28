@@ -1,0 +1,40 @@
+/* Nur was in SAP Package Bereitstellung abweicht; das Gemeinsame steht in /-/static/app.css. */
+.due { white-space: nowrap; }
+.due.overdue { color: var(--exp-fg); font-weight: 600; }
+.item-text { margin: 2px 0 0; white-space: pre-line; max-width: 60ch; }
+/* Aufklappen der Beschreibung: Das Zeichen steht hinter dem Titel, damit Titel mit und ohne
+   Beschreibung links fluchten. */
+.item-fold > summary { cursor: pointer; list-style: none; }
+.item-fold > summary::-webkit-details-marker { display: none; }
+.item-fold > summary::after { content: "\25B8"; margin-left: 6px; color: var(--muted); font-weight: 400; }
+.item-fold > summary::after { content: "\25B8" / ""; }
+.item-fold[open] > summary::after { content: "\25BE"; }
+.item-fold[open] > summary::after { content: "\25BE" / ""; }
+.item-fold > .item-text { margin: 4px 0 0; }
+@media (min-width: 721px) {
+  /* Die Beschreibung bestimmt die Spaltenbreite nicht mit, sonst springen beim Aufklappen alle
+     Spalten rechts davon. */
+  .item-fold > .item-text { width: 0; min-width: 100%; }
+}
+@media (max-width: 720px) {
+  /* Karte: Titel rechtsbündig wie die übrigen Werte, auch wenn er umbricht. */
+  .item-fold { flex: 1; min-width: 0; text-align: right; }
+  .item-fold > .item-text { text-align: left; max-width: none; }
+}
+.mini-form { display: flex; gap: 6px; align-items: center; margin: 0; }
+.mini-form select { width: auto; min-width: 8rem; }
+.mini-form .button { padding: 4px 10px; flex: none; }
+.pill.status-in_arbeit { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
+.pill.status-erledigt { color: var(--muted); }
+.tenant-choices { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; min-width: 0; }
+.tenant-choices legend { padding: 0 4px; font-weight: 600; }
+.tenant-choices ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 20rem; overflow-y: auto; }
+.tenant-choices li { padding: 4px 0; }
+.stack .field > label { display: block; }
+.card > .confirm-delete { margin-top: 16px; }
+/* Bezugspunkt für die nur vorgelesenen Texte; sonst verbreitern sie die Seite neben der Tabelle. */
+.table-wrap { position: relative; }
+@media (min-width: 721px) and (max-width: 1049px) {
+  .mini-form { flex-wrap: wrap; }
+  .due .small { display: block; }
+}

@@ -1,0 +1,43 @@
+{# Reiter einer Seite (seit 3.67.0 in der Server-Akte, hier als gemeinsamer Baustein für alle
+   Seiten). Stile in base.css (.page-tabs, .tab-panel), Verhalten in static/tabs.js; die Seite
+   bindet tabs.js selbst ein. Ohne JavaScript stehen alle Bereiche untereinander und die Reiter
+   sind Sprungmarken. Deshalb stehen hier keine Reiter-Rollen: role, aria-selected,
+   aria-controls, aria-labelledby und den Namen der Reiterliste setzt erst tabs.js.
+
+     {% from "_tabs.html" import tab_nav, tab_panel %}
+     {% set tabs = [("ziele", "Ziele"), ("abonnements", "Abonnements")] %}
+     {{ tab_nav(tabs, "Bereiche der Benachrichtigungen", active="abonnements") }}
+     {% call tab_panel("ziele", tabbed=tabs|length > 1) %}<section class="card">…</section>{% endcall %}
+
+   tab_nav(items, label, active="", counts=none)
+     items   Liste aus (Kennung, Titel, …); die Kennung ist die id des Bereichs und steht als
+             Fragment in der Adresse (#ziele). Weitere Elemente je Eintrag bleiben unbeachtet.
+     label   Name der Zeile: ohne Skript der Navigation, mit Skript der Reiterliste
+     active  Kennung des Reiters, der ohne Fragment offen ist (etwa der mit dem Formularfehler);
+             leer oder unbekannt: der erste. Steht als data-tab-selected am Link.
+     counts  Zähler am Reiter: Zuordnung Kennung → Zahl; ein Reiter ohne Eintrag
+             darin bekommt keinen. Erscheint als <span class="tab-count">.
+     Mit weniger als zwei Einträgen entsteht keine Reiterzeile.
+   tab_panel(key, title="", tabbed=true)   mit {% call %}
+     title   unsichtbare Überschrift des Bereichs, wenn sein Inhalt keine eigene mitbringt
+     tabbed  ohne Wirkung, seit tabs.js Rolle und Verweis auf den Reiter setzt; bleibt für
+             die Aufrufe bestehen
+   Ein Fragment auf etwas innerhalb eines Bereichs (#ziel-neu) öffnet dessen Reiter. #}
+{% macro tab_nav(items, label, active="", counts=none) -%}
+{%- set keys = items|map(attribute=0)|list -%}
+{%- set chosen = active if active in keys else (keys|first) -%}
+{%- if items|length > 1 -%}
+<nav class="page-tabs" data-tabs aria-label="{{ label }}">
+  <ul>
+    {% for item in items %}<li><a id="tab-{{ item[0] }}" href="#{{ item[0] }}"{% if item[0] == chosen %} data-tab-selected{% endif %}>{{ item[1] }}{% if counts and item[0] in counts %} <span class="tab-count">{{ counts[item[0]] }}</span>{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{%- endif -%}
+{%- endmacro %}
+{% macro tab_panel(key, title="", tabbed=true) -%}
+<div class="tab-panel" id="{{ key }}" data-tab-panel>
+{% if title %}<h2 class="visually-hidden tab-title">{{ title }}</h2>
+{% endif %}{{ caller() }}
+</div>
+{%- endmacro %}

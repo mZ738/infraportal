@@ -1,0 +1,7 @@
+{% extends "_app_base.html" %}
+{% block app_title %}AD-Gruppen-Wächter{% endblock %}
+{% block title %}Änderungen an AD-Gruppen{% endblock %}
+{% block app_notice %}
+    {% if not configured %}<p class="flash info" role="status">Der AD-Zugang ist nicht eingerichtet (Verwaltung → Anbindungen, Abschnitt „AD-Zugang“).</p>
+    {% elif not has_groups %}<p class="flash info" role="status">Noch keine Gruppe eingetragen. Die beobachteten Gruppen stehen in der Verwaltung unter „AD-Gruppen-Wächter“.</p>{% endif %}
+{% endblock %}
