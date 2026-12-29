@@ -27,7 +27,13 @@ MAX_RESPONSE = 8 * 1024 * 1024
 
 
 class BundleError(Exception):
-    """Alertmanager oder Prometheus nicht erreichbar oder mit Fehler; Text ohne Secrets."""
+    """Alertmanager oder Prometheus nicht erreichbar oder mit Fehler; Text ohne Secrets.
+
+    ``status`` ist der HTTP-Status der Antwort, 0 ohne Antwort."""
+
+    def __init__(self, text: str, *, status: int = 0) -> None:
+        super().__init__(text)
+        self.status = status
 
 
 def parse_time(value: str | None) -> datetime | None:
@@ -171,7 +177,7 @@ class Silence:
 
 def _check_id(silence_id: str) -> None:
     if not silence_id or not all(ch.isalnum() or ch == "-" for ch in silence_id):
-        raise BundleError("Kennung der Stummschaltung ungültig")
+        raise BundleError("Kennung der Stummschaltung ungültig", status=400)
 
 
 class ActiveAcks:
@@ -229,7 +235,9 @@ class AlertmanagerClient:
                 raw = response.read(MAX_RESPONSE + 1)
         except urllib.error.HTTPError as exc:
             with exc:  # schließt die Fehlerantwort (Python 3.14+ warnt sonst)
-                raise BundleError(f"Alertmanager antwortet mit HTTP {exc.code}") from None
+                raise BundleError(
+                    f"Alertmanager antwortet mit HTTP {exc.code}", status=exc.code
+                ) from None
         except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
             raise BundleError(f"Alertmanager nicht erreichbar ({type(exc).__name__})") from None
         if len(raw) > MAX_RESPONSE:
@@ -334,11 +342,29 @@ class AlertmanagerClient:
         _check_id(silence_id)
         self._call("DELETE", f"/api/v2/silence/{silence_id}")
 
-    def update_comment(self, silence_id: str, comment: str) -> str:
-        """Seit 3.57.0: Grund einer aktiven oder geplanten Stummschaltung ändern.
+    def silence_ended(self, silence_id: str) -> bool:
+        """Wirkt die Stummschaltung nicht mehr (abgelaufen, aufgehoben oder unbekannt)?"""
+        try:
+            _check_id(silence_id)
+            current = self._call("GET", f"/api/v2/silence/{silence_id}")
+        except BundleError as exc:
+            if exc.status in (400, 404, 422):  # keine gültige oder keine bekannte Kennung
+                return True
+            raise
+        status = current.get("status") if isinstance(current, dict) else None
+        return isinstance(status, dict) and status.get("state") == "expired"
 
-        Die Stummschaltung geht so zurück, wie der Alertmanager sie liefert (Matcher, Beginn und
-        Ende unverändert, auch in voller Genauigkeit), nur mit neuem Kommentar; dann ändert er
+    def update_comment(self, silence_id: str, comment: str) -> str:
+        """Seit 3.57.0: Grund einer aktiven oder geplanten Stummschaltung ändern."""
+        return self._change(silence_id, comment=comment)
+
+    def update_end(self, silence_id: str, ends_at: datetime) -> str:
+        """Ende einer laufenden Stummschaltung ändern."""
+        return self._change(silence_id, endsAt=_iso(ends_at))
+
+    def _change(self, silence_id: str, **changes: str) -> str:
+        """Die Stummschaltung geht so zurück, wie der Alertmanager sie liefert (Matcher, Beginn
+        und Ende unverändert, auch in voller Genauigkeit), nur mit ``changes``; dann ändert er
         sie an Ort und Stelle. Liefert die Kennung danach (der Alertmanager darf eine neue
         vergeben)."""
         _check_id(silence_id)
@@ -354,7 +380,8 @@ class AlertmanagerClient:
             "startsAt": current.get("startsAt"),
             "endsAt": current.get("endsAt"),
             "createdBy": current.get("createdBy", ""),
-            "comment": comment,
+            "comment": current.get("comment", ""),
+            **changes,
         }
         result = self._call("POST", "/api/v2/silences", body)
         return str(result.get("silenceID", "")) if isinstance(result, dict) else silence_id

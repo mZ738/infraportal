@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import teamscope
+from ...dates import format_day, parse_day
 from ...db import utc_now
 from ...security import tokens_equal
 from ...ui.kit import SessionDep, posted, require_write
@@ -24,9 +25,9 @@ SOON_DAYS = 30
 MAX_BULK = 500
 
 
-def parse_day(raw: str) -> date | None:
+def _until(raw: str) -> date | None:
     try:
-        return date.fromisoformat(raw.strip())
+        return parse_day(raw)
     except ValueError:
         return None
 
@@ -90,7 +91,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
             today = ctx.today()
             now = utc_now()
             owner = owner_in(doc.team, fields["owner"])
-            until = parse_day(fields["until"])
+            until = _until(fields["until"])
             if owner is None or until is None or until < today:
                 return RedirectResponse(href(doc.parts) + "?msg=review-bad", status_code=303)
             by = session.user.username
@@ -105,7 +106,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
                 request,
                 session,
                 "Prüfung des Dokuments einstellen",
-                f"{doc.path}: geprüft bis {until.isoformat()}",
+                f"{doc.path}: geprüft bis {format_day(until)}",
             )
             return RedirectResponse(href(doc.parts) + "?msg=review", status_code=303)
 
@@ -129,7 +130,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
             back = f"{PREFIX}/care?team={team}"
             today = ctx.today()
             owner = owner_in(team, fields["owner"])
-            until = parse_day(fields["until"])
+            until = _until(fields["until"])
             wanted = [
                 doc.id
                 for doc in (docs.get(number) for number in chosen[:MAX_BULK])
@@ -144,7 +145,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
                 request,
                 session,
                 "Dokumente zuordnen",
-                f"{team}: {len(wanted)} Dokumente, geprüft bis {until.isoformat()}",
+                f"{team}: {len(wanted)} Dokumente, geprüft bis {format_day(until)}",
             )
             return RedirectResponse(back + "&msg=assigned", status_code=303)
 

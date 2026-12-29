@@ -68,7 +68,7 @@ def create_router(ctx: SystemsContext, store: ClearedStore, notes: AlertNotes) -
             request,
             session,
             "Befund als geklärt markieren",
-            f"{system.name}: {what}, bis {until:%Y-%m-%d %H:%M} UTC",
+            f"{system.name}: {what}, bis {until:%d.%m.%Y %H:%M} UTC",
         )
         match = {"server_id": str(system.id)} | ({"task": name} if kind == KIND_TASK else {})
         return AlertNote(

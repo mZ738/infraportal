@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from ... import fielderrors
+from ...dates import parse_moment
 from ...db import utc_now
 from ..deploy import SCHEDULE_AT, SCHEDULE_NOW
 from ..windows import MAX_WAIT, InstallWindow, window_for
@@ -82,12 +83,9 @@ class Scheduling:
     def parse_at(self, text: str) -> datetime | None:
         """Datum und Uhrzeit in der Zeitzone der Anzeige, als UTC; None = unlesbar."""
         try:
-            local = datetime.fromisoformat(text)
+            return parse_moment(text, self._zone).astimezone(UTC)
         except ValueError:
             return None
-        if local.tzinfo is not None:
-            return None
-        return local.replace(tzinfo=self._zone).astimezone(UTC)
 
     def schedule_for(
         self, fields: When, servers: list, is_admin: bool
@@ -115,7 +113,9 @@ class Scheduling:
         if fields.when == SCHEDULE_AT:
             moment = self.parse_at(fields.at)
             if moment is None:
-                return fielderrors.FormError.one("when", "Bitte Datum und Uhrzeit angeben.")
+                return fielderrors.FormError.one(
+                    "when", "Bitte Datum und Uhrzeit als TT.MM.JJJJ HH:MM angeben."
+                )
             if moment < now - timedelta(minutes=1) or moment > latest:
                 return fielderrors.FormError.one(
                     "when",

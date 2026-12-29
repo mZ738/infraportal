@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_docs.html" as dx with context %}
-{% from "_form.html" import bar_text %}
+{% from "_form.html" import bar_text, day_input %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% block title %}Pflegeliste{% endblock %}
 {% macro doc_rows(items, show_until=false) -%}
@@ -75,7 +75,7 @@
         </select>
       </label>
       <label for="field-until" class="care-until"><span class="bar-label">Geprüft bis</span>
-        <input type="date" id="field-until" name="until" value="{{ proposal.isoformat() }}" min="{{ today.isoformat() }}" required>
+        {{ day_input("field-until", "until", proposal|day, required=True) }}
       </label>
       <button type="submit" class="button primary">{{ bar_text("Gewählte zuordnen", "Zuordnen") }}</button>
     </div>

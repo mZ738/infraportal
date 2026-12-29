@@ -176,8 +176,8 @@ würde dort ebenso scheitern und nur auf die Kontosperre zählen. Die Übersicht
   fehlgeschlagen mit unbekanntem Ergebnis da, wartende als „nicht gestartet“. Das Passwort ist
   dann weg; die übrigen Server brauchen einen neuen Start.
 - **Zeitpunkt**: „Im nächsten Fenster“ (Vorgabe) startet je Server, sobald dessen Fenster offen ist;
-  ist es offen, sofort. „Zum Zeitpunkt“ startet alle gewählten Server zu Datum und Uhrzeit, die im
-  Fenster jedes Servers liegen müssen. „Sofort, auch außerhalb des Fensters“ dürfen nur Admins; das
+  ist es offen, sofort. „Zum Zeitpunkt“ startet alle gewählten Server zu Datum und Uhrzeit
+  (TT.MM.JJJJ HH:MM), die im Fenster jedes Servers liegen müssen. „Sofort, auch außerhalb des Fensters“ dürfen nur Admins; das
   Änderungsprotokoll nennt dann die Server, deren Fenster zu war. Ein Start liegt höchstens **72
   Stunden** in der Zukunft: Bis dahin lebt das Passwort nur im Speicher des Portals, nie in der
   Datenbank. Ist das Fenster beim Start eines Servers schon wieder zu (der vorige lief lange),

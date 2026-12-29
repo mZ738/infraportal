@@ -13,9 +13,14 @@ Tag. Eine solche Stummschaltung ist eine gewöhnliche Wartung: Sie steht auf der
 schweigt die Alarme des Servers und zählt im Verfügbarkeitsbericht nicht als Ausfall.
 
 Ein ausgesetzter Termin bekommt keine Stummschaltung (eine schon angelegte wird aufgehoben).
-Wird ein Plan geändert oder gelöscht, hebt das Portal seine künftigen Stummschaltungen auf; eine
-gerade laufende endet wie geplant. Dasselbe geschieht beim Abgleich mit künftigen
-Stummschaltungen, die noch für einen früheren Namen gelten (Sachgebiet umbenannt, seit 4.6.0).
+Wird ein Plan geändert oder gelöscht, hebt das Portal seine künftigen Stummschaltungen auf. Eine
+gerade laufende bekommt nach dem Ändern das neue Ende oder endet, wenn der Termin nicht mehr
+gilt; nach dem Löschen endet sie wie geplant.
+
+Führend ist der Plan: Jeder Abgleich vergleicht ihn mit dem Alertmanager und holt nach, was beim
+Ändern, Aussetzen oder Löschen nicht ging, weil der Alertmanager nicht antwortete. Dazu gehören
+künftige Stummschaltungen für einen früheren Namen (Sachgebiet umbenannt) und solche, deren Plan
+es nicht mehr gibt.
 """
 
 from __future__ import annotations
@@ -23,14 +28,17 @@ from __future__ import annotations
 import calendar
 import logging
 import sqlite3
+import threading
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from .. import teamscope
+from ..dates import format_clock, format_day, parse_clock, parse_day
 from ..db import Database, from_db_timestamp, to_db_timestamp, utc_now
+from ..shared import keep
 from ..team_term import TERM
-from .alertmanager import AlertmanagerClient, BundleError
+from .alertmanager import AlertmanagerClient, BundleError, Silence
 from .maintenance_scope import SCOPE_ALL, SCOPE_SERVER, SCOPE_TEAM, Scope
 
 logger = logging.getLogger("infraportal.monitoring.plans")
@@ -54,6 +62,8 @@ LOOKAHEAD = timedelta(days=7)
 KEEP_DAYS = 40
 """So lange bleibt die Zuordnung Tag → Stummschaltung nach dem Termin stehen."""
 COMMENT_PREFIX = "Wartungsfenster: "
+SAME_TIME = timedelta(minutes=1)
+"""Zeiten im Alertmanager und im Plan gelten bis zu diesem Abstand als gleich."""
 PATCHDAY_WEEK = 2
 """Patchday ist der zweite Dienstag eines Monats (Microsoft „Update Tuesday“)."""
 
@@ -216,10 +226,10 @@ class Plan:
             "nth": str(self.nth or 1),
             "weekday": str(self.weekday),
             "offset_days": str(self.offset_days),
-            "start_time": self.start_time.strftime("%H:%M"),
+            "start_time": format_clock(self.start_time),
             "duration": f"{hours}:{minutes:02d}",
-            "valid_from": self.valid_from.isoformat(),
-            "valid_until": self.valid_until.isoformat() if self.valid_until else "",
+            "valid_from": format_day(self.valid_from),
+            "valid_until": format_day(self.valid_until),
             "comment": self.comment,
         }
 
@@ -235,7 +245,7 @@ def default_plan_values(server: str, zone: tzinfo) -> dict[str, str]:
         "offset_days": "0",
         "start_time": "22:00",
         "duration": "2:00",
-        "valid_from": utc_now().astimezone(zone).date().isoformat(),
+        "valid_from": format_day(utc_now().astimezone(zone).date()),
         "valid_until": "",
         "comment": "",
     }
@@ -281,25 +291,25 @@ def parse_form(fields: dict[str, str], weekdays: Sequence[str]) -> PlanInput:
     if rhythm not in RHYTHMS:
         raise ValueError("rhythm: Bitte einen Rhythmus wählen.")
     try:
-        start_time = time.fromisoformat(fields.get("start_time", "").strip())
-    except ValueError:
-        raise ValueError("start_time: Uhrzeit als HH:MM angeben.") from None
-    if start_time.minute % STEP_MINUTES or start_time.second:
+        start_time = parse_clock(fields.get("start_time", ""))
+    except ValueError as exc:
+        raise ValueError(f"start_time: {exc}") from None
+    if start_time.minute % STEP_MINUTES:
         raise ValueError("start_time: Beginn auf volle Viertelstunden legen.")
     try:
         minutes = parse_minutes(fields.get("duration", ""))
     except ValueError as exc:
         raise ValueError(f"duration: {exc}") from None
     try:
-        valid_from = date.fromisoformat(fields.get("valid_from", "").strip())
-    except ValueError:
-        raise ValueError("valid_from: Bitte ein Datum angeben.") from None
+        valid_from = parse_day(fields.get("valid_from", ""))
+    except ValueError as exc:
+        raise ValueError(f"valid_from: {exc}") from None
     valid_until = None
     if fields.get("valid_until", "").strip():
         try:
-            valid_until = date.fromisoformat(fields["valid_until"].strip())
-        except ValueError:
-            raise ValueError("valid_until: Datum nicht lesbar.") from None
+            valid_until = parse_day(fields["valid_until"])
+        except ValueError as exc:
+            raise ValueError(f"valid_until: {exc}") from None
         if valid_until < valid_from:
             raise ValueError("valid_until: Das Ende liegt vor dem Beginn.")
     days: tuple[int, ...] = ()
@@ -409,6 +419,8 @@ def _same_target(target: int | Scope) -> tuple[str, tuple[object, ...]]:
 class PlanRepository:
     def __init__(self, database: Database) -> None:
         self._db = database
+        self.lock = keep(database.path, "monitoring.plans", threading.Lock)
+        """Für :func:`schedule`: Der Abgleich und eine Seite planen sonst zugleich doppelt."""
 
     def list(self, system_id: int | None = None) -> list[Plan]:
         query = _SELECT + (" WHERE p.system_id = ?" if system_id is not None else "")
@@ -560,6 +572,18 @@ class PlanRepository:
             conn.execute("DELETE FROM maintenance_plan_skips WHERE day < ?", (before.isoformat(),))
 
 
+def _lift(client: AlertmanagerClient, silence_id: str) -> bool:
+    """Eine Stummschaltung aufheben; True, wenn sie danach nicht mehr wirkt (auch, weil sie schon
+    abgelaufen oder dem Alertmanager unbekannt ist). ``BundleError``, wenn er nicht antwortet."""
+    try:
+        client.expire_silence(silence_id)
+    except BundleError as exc:
+        if not exc.status:
+            raise
+        return client.silence_ended(silence_id)
+    return True
+
+
 def withdraw(
     repository: PlanRepository,
     client: AlertmanagerClient,
@@ -569,7 +593,10 @@ def withdraw(
     day: date | None = None,
 ) -> int:
     """Künftige Stummschaltungen eines Plans aufheben (alle oder die eines Tages); laufende
-    bleiben, außer ein einzelner Tag wird ausgesetzt. Zahl der aufgehobenen."""
+    bleiben, außer ein einzelner Tag wird ausgesetzt. Zahl der aufgehobenen.
+
+    Vergessen wird eine Zuordnung nur, wenn die Stummschaltung nicht mehr wirkt. Antwortet der
+    Alertmanager nicht, holt :func:`schedule` das beim nächsten Abgleich nach."""
     moment = now or utc_now()
     done = 0
     for item in repository.tracked(plan_id):
@@ -578,13 +605,76 @@ def withdraw(
         if day is None and item.starts_at <= moment:
             continue
         try:
-            client.expire_silence(item.silence_id)
+            lifted = _lift(client, item.silence_id)
         except BundleError as exc:
-            # Schon abgelaufen oder vom Alertmanager vergessen: dann ist nichts mehr zu tun.
-            logger.info("Wartungsfenster %d: Stummschaltung nicht aufgehoben: %s", plan_id, exc)
-        repository.forget(plan_id, item.day)
-        done += 1
+            logger.warning("Wartungsfenster %d: Aufheben wird nachgeholt: %s", plan_id, exc)
+            break
+        if lifted:
+            repository.forget(plan_id, item.day)
+            done += 1
     return done
+
+
+def _settle(
+    repository: PlanRepository,
+    client: AlertmanagerClient,
+    plan: Plan,
+    item: Tracked,
+    silence: Silence | None,
+    zone: tzinfo,
+    moment: datetime,
+) -> bool:
+    """Eine angelegte Stummschaltung mit dem Plan abgleichen; False, wenn sie vergessen ist (der
+    Termin wird dann neu angelegt, falls es ihn noch gibt).
+
+    Was jemand von Hand aufgehoben hat, bleibt aufgehoben, solange der Termin gleich bleibt."""
+    wanted = next((plan.window(d, zone) for d in plan.occurrences(item.day, item.day)), None)
+    renamed = bool(item.target) and item.target != plan.target.choice
+    active = silence is not None and silence.state == "active"
+    pending = silence is not None and silence.state == "pending"
+    ends_at = silence.ends_at if silence is not None and (active or pending) else None
+    if item.starts_at > moment:
+        if (
+            wanted is not None
+            and not renamed
+            and abs(item.starts_at - wanted[0]) < SAME_TIME
+            and (ends_at is None or abs(ends_at - wanted[1]) < SAME_TIME)
+        ):
+            return True
+    else:
+        # Vorbei, von Hand aufgehoben oder noch für den früheren Namen: bleibt, wie es ist.
+        if not active or renamed:
+            return True
+        if wanted is not None and wanted[0] <= moment < wanted[1]:
+            if ends_at is not None and abs(ends_at - wanted[1]) >= SAME_TIME:
+                changed = client.update_end(item.silence_id, wanted[1])
+                if changed and changed != item.silence_id:
+                    repository.record(plan.id, item.day, changed, item.starts_at, item.target)
+            return True
+    if not _lift(client, item.silence_id):
+        logger.warning("Wartungsfenster %d: Stummschaltung nicht aufgehoben", plan.id)
+        return True
+    if wanted is not None and wanted[1] <= moment:
+        return True  # Der Termin ist mit den neuen Zeiten schon vorbei; er bleibt zugeordnet.
+    repository.forget(plan.id, item.day)
+    return False
+
+
+def _lift_orphans(
+    repository: PlanRepository, client: AlertmanagerClient, silences: Sequence[Silence]
+) -> None:
+    """Geplante Stummschaltungen aufheben, deren Wartungsfenster es nicht mehr gibt: gelöscht,
+    während der Alertmanager nicht antwortete, oder mit dem Server gelöscht."""
+    known = {item.silence_id for plan in repository.list() for item in repository.tracked(plan.id)}
+    for silence in silences:
+        if (
+            silence.state == "pending"
+            and silence.scope is not None
+            and silence.comment.startswith(COMMENT_PREFIX)
+            and silence.id not in known
+            and _lift(client, silence.id)
+        ):
+            logger.info("Stummschaltung ohne Wartungsfenster aufgehoben: %s", silence.id)
 
 
 @teamscope.unrestricted()
@@ -595,7 +685,8 @@ def schedule(
     *,
     now: datetime | None = None,
 ) -> int:
-    """Stummschaltungen für die Termine der nächsten :data:`LOOKAHEAD` anlegen; Zahl der neuen.
+    """Stummschaltungen mit den Plänen abgleichen und für die Termine der nächsten
+    :data:`LOOKAHEAD` anlegen; Zahl der neuen.
 
     Ein Termin, der schon läuft (etwa nach dem Anlegen des Plans), beginnt jetzt. Scheitert der
     Alertmanager, bricht der Lauf ab und der nächste Abgleich versucht es wieder."""
@@ -604,37 +695,34 @@ def schedule(
     created = 0
     first = moment.astimezone(zone).date() - timedelta(days=1)
     last = horizon.astimezone(zone).date()
-    for plan in repository.list():
-        target = plan.target
-        matchers, regex = target.matchers()
-        known: set[date] = set()
-        for item in repository.tracked(plan.id):
-            # Seit 4.6.0: Eine künftige Stummschaltung für einen früheren Namen (Sachgebiet
-            # umbenannt) träfe nichts mehr; sie geht und wird unten neu angelegt.
-            if item.target and item.target != target.choice and item.starts_at > moment:
-                try:
-                    client.expire_silence(item.silence_id)
-                except BundleError as exc:
-                    logger.info("Wartungsfenster %d: alte Stummschaltung bleibt: %s", plan.id, exc)
-                repository.forget(plan.id, item.day)
-                continue
-            known.add(item.day)
-        for day in plan.occurrences(first, last):
-            if day in known:
-                continue
-            start, end = plan.window(day, zone)
-            if end <= moment or start > horizon:
-                continue
-            begin = max(start, moment)
-            silence_id = client.create_silence(
-                matchers,
-                hours=(end - begin).total_seconds() / 3600,
-                created_by=plan.created_by,
-                comment=plan.silence_comment,
-                starts_at=begin,
-                regex=regex,
-            )
-            repository.record(plan.id, day, silence_id, begin, target.choice)
-            created += 1
-    repository.prune(first - timedelta(days=KEEP_DAYS))
+    with repository.lock:
+        silences = client.silences()
+        by_id = {s.id: s for s in silences}
+        for plan in repository.list():
+            target = plan.target
+            matchers, regex = target.matchers()
+            known = {
+                item.day
+                for item in repository.tracked(plan.id)
+                if _settle(repository, client, plan, item, by_id.get(item.silence_id), zone, moment)
+            }
+            for day in plan.occurrences(first, last):
+                if day in known:
+                    continue
+                start, end = plan.window(day, zone)
+                if end <= moment or start > horizon:
+                    continue
+                begin = max(start, moment)
+                silence_id = client.create_silence(
+                    matchers,
+                    hours=(end - begin).total_seconds() / 3600,
+                    created_by=plan.created_by,
+                    comment=plan.silence_comment,
+                    starts_at=begin,
+                    regex=regex,
+                )
+                repository.record(plan.id, day, silence_id, begin, target.choice)
+                created += 1
+        _lift_orphans(repository, client, silences)
+        repository.prune(first - timedelta(days=KEEP_DAYS))
     return created

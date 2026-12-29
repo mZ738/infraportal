@@ -37,6 +37,7 @@ from .test_dokumente import world as world
 
 PLAN_PATH = "Betrieb/Notfall/Wiederanlauf.md"
 FAR = (date.today() + timedelta(days=200)).isoformat()
+FAR_GERMAN = date.fromisoformat(FAR).strftime("%d.%m.%Y")
 NEAR = (date.today() + timedelta(days=9)).isoformat()
 
 
@@ -123,7 +124,9 @@ def test_confirming_marks_the_document_checked_until_it_changes(
     token = as_user(client, "anna")
     doc = plan(client, w)
     anna = str(user_id(w, "anna"))
-    assert review(client, token, doc.id, action="confirm", owner=anna, until=FAR) == "confirmed"
+    assert (
+        review(client, token, doc.id, action="confirm", owner=anna, until=FAR_GERMAN) == "confirmed"
+    )
     checked = plan(client, w)
     assert (checked.status, checked.reviewed_by) == (STATUS_CHECKED, "anna")
     assert "geprüft</span>" in client.get(DOC).text

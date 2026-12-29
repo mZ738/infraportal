@@ -32,6 +32,7 @@ from ..monitoring.availability import (
     run_availability_scheduler,
 )
 from ..monitoring.generate import prometheus_auth
+from ..monitoring.maintenance_end import run_maintenance_end
 from ..monitoring.service import run_sync_scheduler
 from ..monitoring.watchdog import run_watchdog
 from ..notifications.digest import run_weekly_scheduler
@@ -195,6 +196,11 @@ def make_lifespan(
                         AlertmanagerClient(settings.monitoring.alertmanager_url).alerts,
                         database,
                     )
+                )
+            )
+            tasks.append(
+                asyncio.create_task(
+                    run_maintenance_end(apps.monitoring.state.maintenance_end, database)
                 )
             )
             if sys.platform == "win32":

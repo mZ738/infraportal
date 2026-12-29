@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import day_input, error_summary, field_error, invalid, moment_input, time_input %}
 {% from "_refs.html" import ref_help, ref_script with context %}
 {% block title %}{% if error %}Fehler: {% endif %}Wartung{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
@@ -43,16 +43,16 @@
       <label for="field-server">Server</label>
       {{ field_error(error, "server") }}
       <select id="field-server" name="server"{{ invalid(error, "server") }}>{{ server_options(values.server) }}</select>
-      <label for="field-start">Beginn <span class="muted">– leer: sofort</span></label>
+      <label for="field-start">Beginn <span class="muted">– TT.MM.JJJJ HH:MM; leer: sofort</span></label>
       {{ field_error(error, "start") }}
-      <input type="datetime-local" id="field-start" name="start" value="{{ values.start }}"{{ invalid(error, "start") }}>
+      {{ moment_input("field-start", "start", values.start, error) }}
       <label for="field-hours">Dauer (Stunden)</label>
       {{ field_error(error, "hours") }}
       <input type="number" id="field-hours" name="hours" min="1" max="336" value="{{ values.hours }}"{{ invalid(error, "hours") }}>
       <label for="field-comment">Grund</label>
       {{ field_error(error, "comment") }}
       <input type="text" id="field-comment" name="comment" maxlength="300" value="{{ values.comment }}" data-refs{{ invalid(error, "comment") }}>
-      <p class="muted small">In der Wartung wird weiter geprüft und angezeigt, aber nicht gemeldet. Was danach noch gestört ist, meldet der Alertmanager.{% if can_broad %} „Alle Server“ gilt auch für Server, die später dazukommen; ein {{ TERM.one }} gilt für die Server, die ihm während der Wartung zugeordnet sind.{% endif %}</p>
+      <p class="muted small">In der Wartung wird weiter geprüft und angezeigt, aber nicht gemeldet. Endet sie, meldet das Portal in einer Nachricht je Ziel, welche schon vorher gemeldeten Alarme noch offen sind; was während der Wartung neu dazukam, meldet der Alertmanager selbst.{% if can_broad %} „Alle Server“ gilt auch für Server, die später dazukommen; ein {{ TERM.one }} gilt für die Server, die ihm während der Wartung zugeordnet sind.{% endif %}</p>
       <div class="actions"><button type="submit" class="button">Einplanen</button></div>
     </form>
     </div>
@@ -83,33 +83,33 @@
 <div class="tab-panel" id="wartungsfenster" data-tab-panel>
 <section class="card">
   <h2>Wartungsfenster <span class="muted">– wiederkehrende Wartung ({{ plans|length }})</span></h2>
-  <p class="muted small">Ein Wartungsfenster wiederholt sich von selbst. Das Portal legt die Stummschaltung jedes Termins sieben Tage vorher an; sie steht dann im Reiter „Stummschaltungen“ bei den geplanten. Zeiten gelten in Ortszeit, auch über die Zeitumstellung. Patchday ist der zweite Dienstag im Monat.</p>
+  <p class="muted small">Ein Wartungsfenster wiederholt sich von selbst. Das Portal legt die Stummschaltung jedes Termins sieben Tage vorher an; sie steht dann im Reiter „Stummschaltungen“ bei den geplanten. Zeiten gelten in Ortszeit, auch über die Zeitumstellung. Was nach einem Termin noch offen ist, wird gemeldet. Patchday ist der zweite Dienstag im Monat.</p>
   {% if can_write and bundle_enabled %}
   {% set pv = plan_values %}
   {% set chosen_days = pv.weekdays.split(",") if pv.weekdays else [] %}
   <details class="create-fold" id="plan-form"{% if plan_error or editing or pv.server or not plans %} open{% endif %}>
     <summary class="button primary">{% if editing %}Wartungsfenster bearbeiten{% else %}Wartungsfenster anlegen{% endif %}</summary>
     <div class="create-fold-body">
-    {{ error_summary(plan_error, titles=titles) }}
+    {{ error_summary(plan_error, prefix="plan-", titles=titles) }}
     <form method="post" action="{{ prefix }}/silences/plans{% if editing %}/{{ editing }}{% endif %}" class="stack plan-form" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label for="plan-server">Server</label>
-      {{ field_error(plan_error, "server") }}
+      {{ field_error(plan_error, "server", "plan-") }}
       {% if editing %}<input type="hidden" name="server" value="{{ pv.server }}"><p id="plan-server"><strong>{{ editing_title or pv.server }}</strong></p>{% else %}
-      <select id="plan-server" name="server"{{ invalid(plan_error, "server") }}>{{ server_options(pv.server) }}</select>{% endif %}
-      <fieldset>
+      <select id="plan-server" name="server"{{ invalid(plan_error, "server", "plan-") }}>{{ server_options(pv.server) }}</select>{% endif %}
+      <fieldset id="plan-rhythm">
         <legend>Rhythmus</legend>
-        {{ field_error(plan_error, "rhythm") }}
+        {{ field_error(plan_error, "rhythm", "plan-") }}
         <div class="plan-choices">{% for value, title in rhythms.items() %}<label class="checkbox"><input type="radio" name="rhythm" value="{{ value }}"{% if pv.rhythm == value %} checked{% endif %}> {{ title }}</label>{% endfor %}</div>
       </fieldset>
-      <fieldset class="plan-weekly">
+      <fieldset class="plan-weekly" id="plan-weekdays">
         <legend>Wochentage <span class="muted">– bei „Wöchentlich“</span></legend>
-        {{ field_error(plan_error, "weekdays") }}
+        {{ field_error(plan_error, "weekdays", "plan-") }}
         <div class="plan-choices">{% for name in weekdays %}<label class="checkbox"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"{% if loop.index0|string in chosen_days %} checked{% endif %}> {{ name[:2] }}</label>{% endfor %}</div>
       </fieldset>
       <fieldset class="plan-monthly">
         <legend>Tag im Monat <span class="muted">– bei „Monatlich“</span></legend>
-        {{ field_error(plan_error, "nth") }}
+        {{ field_error(plan_error, "nth", "plan-") }}
         <label for="plan-nth" class="visually-hidden">Woche im Monat</label>
         <select id="plan-nth" name="nth">{% for n, title in nth_titles.items() %}<option value="{{ n }}"{% if pv.nth == n|string %} selected{% endif %}>am {{ title }}</option>{% endfor %}</select>
         <label for="plan-weekday" class="visually-hidden">Wochentag</label>
@@ -117,27 +117,27 @@
       </fieldset>
       <fieldset class="plan-patchday">
         <legend>Abstand <span class="muted">– bei „Patchday“</span></legend>
-        {{ field_error(plan_error, "offset_days") }}
-        <label for="plan-offset">Tage nach dem Patchday (0 = am Patchday)</label>
-        <input type="number" id="plan-offset" name="offset_days" min="0" max="27" value="{{ pv.offset_days }}"{{ invalid(plan_error, "offset_days") }}>
+        {{ field_error(plan_error, "offset_days", "plan-") }}
+        <label for="plan-offset_days">Tage nach dem Patchday (0 = am Patchday)</label>
+        <input type="number" id="plan-offset_days" name="offset_days" min="0" max="27" value="{{ pv.offset_days }}"{{ invalid(plan_error, "offset_days", "plan-") }}>
       </fieldset>
-      <label for="plan-time">Uhrzeit (Beginn, Viertelstunden)</label>
-      {{ field_error(plan_error, "start_time") }}
-      <input type="time" id="plan-time" name="start_time" step="900" value="{{ pv.start_time }}"{{ invalid(plan_error, "start_time") }}>
+      <label for="plan-start_time">Uhrzeit (Beginn als HH:MM, Viertelstunden)</label>
+      {{ field_error(plan_error, "start_time", "plan-") }}
+      {{ time_input("plan-start_time", "start_time", pv.start_time, plan_error, "plan-") }}
       <label for="plan-duration">Dauer (Stunden:Minuten, 0:15 bis 24:00)</label>
-      {{ field_error(plan_error, "duration") }}
-      <input type="text" id="plan-duration" name="duration" inputmode="numeric" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" value="{{ pv.duration }}"{{ invalid(plan_error, "duration") }}>
-      <label for="plan-from">Gilt ab</label>
-      {{ field_error(plan_error, "valid_from") }}
-      <input type="date" id="plan-from" name="valid_from" value="{{ pv.valid_from }}"{{ invalid(plan_error, "valid_from") }}>
-      <label for="plan-until">Gilt bis <span class="muted">– leer: unbegrenzt</span></label>
-      {{ field_error(plan_error, "valid_until") }}
-      <input type="date" id="plan-until" name="valid_until" value="{{ pv.valid_until }}"{{ invalid(plan_error, "valid_until") }}>
+      {{ field_error(plan_error, "duration", "plan-") }}
+      <input type="text" id="plan-duration" name="duration" inputmode="numeric" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" value="{{ pv.duration }}"{{ invalid(plan_error, "duration", "plan-") }}>
+      <label for="plan-valid_from">Gilt ab</label>
+      {{ field_error(plan_error, "valid_from", "plan-") }}
+      {{ day_input("plan-valid_from", "valid_from", pv.valid_from, plan_error, "plan-") }}
+      <label for="plan-valid_until">Gilt bis <span class="muted">– leer: unbegrenzt</span></label>
+      {{ field_error(plan_error, "valid_until", "plan-") }}
+      {{ day_input("plan-valid_until", "valid_until", pv.valid_until, plan_error, "plan-") }}
       <label for="plan-comment">Grund</label>
-      {{ field_error(plan_error, "comment") }}
-      <input type="text" id="plan-comment" name="comment" maxlength="300" value="{{ pv.comment }}" data-refs{{ invalid(plan_error, "comment") }}>
+      {{ field_error(plan_error, "comment", "plan-") }}
+      <input type="text" id="plan-comment" name="comment" maxlength="300" value="{{ pv.comment }}" data-refs{{ invalid(plan_error, "comment", "plan-") }}>
       <div class="actions"><button type="submit" class="button primary">{% if editing %}Speichern{% else %}Anlegen{% endif %}</button>{% if editing %} <a class="button" href="{{ prefix }}/silences?tab=wartungsfenster">Abbrechen</a>{% endif %}</div>
-      <p class="muted small">Beim Speichern hebt das Portal die künftigen Stummschaltungen dieses Fensters auf und plant sie neu; eine laufende endet wie geplant. Ein einzelner Termin lässt sich in der Liste aussetzen.</p>
+      <p class="muted small">Beim Speichern hebt das Portal die künftigen Stummschaltungen dieses Fensters auf und plant sie neu; eine laufende bekommt sofort das neue Ende oder endet, wenn der Termin nicht mehr gilt. Ein einzelner Termin lässt sich in der Liste aussetzen.</p>
     </form>
     </div>
   </details>
