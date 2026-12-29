@@ -69,7 +69,7 @@
 
 {#- Aufgabe aus einem Ablauf (tasks/expiry.py): Marke als Wort, nie nur Farbe. -#}
 {% macro auto_mark(task) -%}
-{%- if task.automatic %} <span class="pill auto" title="Vom Portal angelegt, weil ein Eintrag abläuft">automatisch angelegt</span>{% endif -%}
+{%- if task.automatic %} <span class="pill auto" title="Vom Portal angelegt">automatisch angelegt</span>{% endif -%}
 {%- endmacro %}
 
 {#- Seit 3.65.0: blockiert. Symbol und Wort „Blockiert“, nie nur die gelbe Farbe; der Grund mit

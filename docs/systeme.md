@@ -361,7 +361,8 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
 
 **CSV-Export** (in allen Anwendungen gleich: UTF-8 mit BOM für Excel, Semikolon, Schutz vor
 Formeln): die Serverliste bzw. die Treffer der Suche (`/systems/systems.csv`), die Suche nach einer
-Anwendung (`/systems/software.csv`) und die Laufzeiten (`/systems/runtimes.csv`). In der Oberfläche
+Anwendung (`/systems/software.csv`), die Laufzeiten (`/systems/runtimes.csv`) und der Vergleich zweier
+Server (`/systems/vergleich.csv`). In der Oberfläche
 heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
 
 - **Übersicht** aller gemeldeten Systeme mit Betriebssystem, Adressen, letztem Update, letztem
@@ -493,6 +494,50 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
   Übersprungen wird ein Server ohne Adresse im Netz und ein Server ohne Stammdaten (nur gemeldet,
   noch nie bearbeitet). Wer auf Teams eingeschränkt ist, ändert nur Server seiner Teams und kann nur
   diese Teams setzen. Client-Netze bearbeitet das Firewall-Management ([firewall.md](firewall.md)).
+
+## Zwei Server vergleichen
+
+Die Seite „Server vergleichen“ (`/systems/vergleich`) stellt zwei Server nebeneinander, z. B. Test
+gegen Produktion. Sie steht als Knopf in der Kopfzeile; „Mit anderem Server vergleichen“ auf der
+Seite eines Servers öffnet sie mit diesem Server links. Der Vergleich liest nur, was die
+Inventarisierung gespeichert hat, und fragt keinen Server ab. Oben steht je Server der Zeitpunkt der
+letzten Meldung und des letzten kurzen Laufs, dazu, was die Abfrage nicht lesen konnte.
+
+| Bereich | Verglichen wird |
+|---|---|
+| Eckdaten | Betriebssystem, Version, Ausgabe, Build mit Revision, letztes Update, Neustart ausstehend, Prozessor, Kerne, logische Prozessoren, Arbeitsspeicher, Laufwerke mit Größe |
+| Anwendungen | Name und Versionen. Eine Version im Namen zählt nicht zum Namen: „7-Zip 24.08 (x64)“ und „7-Zip 26.06 (x64)“ sind eine Anwendung in zwei Versionen, „(x86)“ daneben eine andere |
+| Dienste | Starttyp (auch „über einen Auslöser“) und Konto, nicht der Laufstatus |
+| Patches | installierte Patches, nur aus Quellen, die beide Server melden: Bewertung des SCCM-Clients, Liste von Windows |
+| Laufzeiten | je Zweig von PHP, Java und .NET die Versionen und, wenn beide Server ihn nennen, der Hersteller |
+
+- Jede Zeile nennt ihren Stand als Text: „unterschiedlich“, „nur auf …“, „nicht vergleichbar“ oder
+  „gleich“. Gleiches ist ausgeblendet; „Gleiches zeigen“ blendet es ein. Der Zähler am Reiter nennt
+  die Unterschiede.
+- **Nicht gemeldet ist kein Unterschied.** Hat ein Server einen Bereich nicht gemeldet, steht dort
+  „nicht gemeldet“ statt eines Vergleichs. Eine leere Liste der Anwendungen oder Dienste gilt als
+  nicht gemeldet; Laufzeiten und Patches zählen als gemeldet, sobald die Abfrage sie gelesen hat,
+  auch wenn sie nichts fand. Fehlt nur eine einzelne Angabe, etwa das Konto eines Dienstes, heißt
+  die Zeile „nicht vergleichbar“ und zählt nicht als Unterschied; fehlt sie auf
+  beiden Servern, entfällt die Zeile.
+- **Windows-eigene Dienste** sind wie auf der Seite eines Servers ausgeblendet; die Seite nennt,
+  wie viele Unterschiede dadurch fehlen, und „Windows-eigene Dienste zeigen“ blendet sie ein.
+- **Patches:** „fehlt“ steht nur, wenn der SCCM-Client den Patch dort als fehlend bewertet, sonst
+  „nicht gefunden“ (siehe „Patch-Suche über alle Server“). Melden die Server ihre Patches aus
+  verschiedenen Quellen, gibt es keinen Vergleich.
+- **Windows gegen Linux** ist möglich, mit einem Hinweis: Anwendungen und Dienste heißen dort anders,
+  und Linux-Server melden keine Patches.
+- **Link:** Die Adresse enthält die Auswahl: `links` und `rechts` (Nummern der Server), `gleiche=1`
+  (Gleiches zeigen), `dienste=alle` (Windows-eigene Dienste), `bereich` und `page` (Seite eines langen
+  Bereichs, je 200 Zeilen).
+- **Export** `/systems/vergleich.csv` mit denselben Angaben, ohne Seiten: Bereich, Eintrag, je Server
+  eine Spalte, Unterschied, Einzelheiten.
+- **Rechte:** Jeder Benutzer der Anwendung darf vergleichen. Wer auf Teams eingeschränkt ist, wählt
+  nur Server seiner Teams; ein anderer Server in der Adresse ergibt „nicht gefunden“ (404).
+
+Grenzen: Versionen werden als Text verglichen, „8.9“ und „8.9.0“ gelten als unterschiedlich. Eine
+Version ohne Punkt („Java 8 Update 401“) und eine Version im Namen eines Linux-Pakets bleiben Teil des
+Namens; solche Anwendungen stehen je einmal unter „nur auf …“.
 
 ## Patch-Stand und Speicherplatz-Prognose
 

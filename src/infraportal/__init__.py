@@ -1,3 +1,3 @@
 """Infrastruktur-Portal: Anwendungen für die Verwaltung einer IT-Infrastruktur."""
 
-__version__ = "6.2.0"
+__version__ = "6.3.0"

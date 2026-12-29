@@ -24,6 +24,7 @@ from ..repository import (
     CertificateRecord,
     require_team,
 )
+from ..weakness import SECURITY_FILTERS, find_weaknesses
 from .common import (
     _METADATA_FORM_FIELDS,
     _SAFE_FILENAME,
@@ -65,6 +66,7 @@ def create_router(ctx: WebContext) -> APIRouter:
         system: str = "",
         applications: str = "",
         renewal: str = "",
+        security: str = "",
         sort: str = DEFAULT_SORT,
         direction: Annotated[str, Query(alias="dir")] = "asc",
     ) -> Response:
@@ -80,6 +82,7 @@ def create_router(ctx: WebContext) -> APIRouter:
                 "system": system.strip()[:200],
                 "applications": applications[:200],
                 "renewal": renewal[:20],
+                "security": security[:20],
             },
             sort=sort if sort in SORT_KEYS else DEFAULT_SORT,
             descending=direction == "desc",
@@ -100,6 +103,7 @@ def create_router(ctx: WebContext) -> APIRouter:
                 "Erneuerung",
                 "Archiviert",
                 "SHA-256",
+                "Sicherheit",
             ),
             (
                 (
@@ -118,6 +122,7 @@ def create_router(ctx: WebContext) -> APIRouter:
                     c.metadata.renewal,
                     "ja" if c.archived else "nein",
                     c.fingerprint_sha256,
+                    ", ".join(find_weaknesses(c).labels),
                 )
                 for c in certificates
             ),
@@ -136,6 +141,7 @@ def create_router(ctx: WebContext) -> APIRouter:
         system: str = "",
         applications: str = "",
         renewal: str = "",
+        security: str = "",
         sort: str = DEFAULT_SORT,
         direction: Annotated[str, Query(alias="dir")] = "asc",
         page: str = "1",
@@ -149,6 +155,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             "system": system.strip()[:200],
             "applications": applications[:200],
             "renewal": renewal[:20],
+            "security": security[:20],
         }
         if sort not in SORT_KEYS:
             sort = DEFAULT_SORT
@@ -197,6 +204,7 @@ def create_router(ctx: WebContext) -> APIRouter:
                 column: repository.distinct_values(column)
                 for column in ("kind", "team", "tenants", "applications", "status", "renewal")
             },
+            security_filters=SECURITY_FILTERS,
             sort=sort,
             default_sort=DEFAULT_SORT,
             descending=descending,

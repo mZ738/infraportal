@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{# Regeln eines Servers bestätigen: ankreuzen, was noch gebraucht wird. #}
+{% block title %}Regeln bestätigen{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Regeln bestätigen</h1>
+  <p><a href="{{ prefix }}/servers/{{ server.id }}#rules"><strong>{{ server.name }}</strong></a></p>
+  <p class="muted">Kreuze an, was noch gebraucht wird. Was nicht mehr gebraucht wird, bitte löschen; was offen bleibt, ändert sich nicht.{% if months %} Fällig ist eine Regel, die seit {{ months }} Monat{{ "en" if months != 1 }} niemand bestätigt hat ({{ due_total }} von {{ rules|length }}).{% endif %}</p>
+  {% if rules %}
+  <form method="post" action="{{ prefix }}/servers/{{ server.id }}/rules/confirm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Regeln dieses Servers zum Bestätigen</caption>
+      <thead><tr>
+        <th><input type="checkbox" data-select-all="confirm" aria-label="Alle Regeln ankreuzen" hidden></th>
+        <th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th><th>Ticket-Nr.</th><th>Bestätigt</th><th><span class="visually-hidden">Aktionen</span></th>
+      </tr></thead>
+      <tbody>
+      {% for rule in rules %}
+      {% set review = reviews[rule.id] %}
+        <tr>
+          <td data-label="Wird gebraucht"><input type="checkbox" name="rule" value="{{ rule.id }}|{{ rule.stamp }}" data-select="confirm" aria-label="{{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }} wird gebraucht"></td>
+          <td data-label="Quelle" class="mono">{{ rule.source(server.own_label) }}</td>
+          <td data-label="Ziel" class="mono">{{ rule.destination(server.own_label) }}</td>
+          <td data-label="Ports" class="mono">{{ rule.protocol.title }} {{ rule.ports }}</td>
+          <td data-label="Zweck">{{ rule.description or '—' }}</td>
+          <td data-label="Ticket-Nr." class="mono">{{ rule.ticket_numbers or '—' }}</td>
+          <td data-label="Bestätigt"><div>{% if review.due %}<span class="tag warn">fällig</span>{% endif %}<span class="hint">{% if review.confirmation %}{{ review.confirmation.at|localdt }} von {{ review.confirmation.by|person }}{% else %}noch nie, angelegt {{ rule.created_at|localdt }}{% endif %}</span></div></td>
+          <td class="row-actions"><a class="danger" href="{{ prefix }}/servers/{{ server.id }}/rules/{{ rule.id }}/delete">Löschen<span class="visually-hidden">: Regel {{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }}</span></a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary">Angekreuzte bestätigen</button>
+      <a class="button" href="{{ prefix }}/servers/{{ server.id }}#rules">Abbrechen</a>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">Dieser Server hat keine Regeln.</p>
+  {% endif %}
+</section>
+<script src="/-/static/select-all.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

@@ -12,7 +12,6 @@ Zuordnung eines Produkts zu einem installierten Eintrag:
 
 from __future__ import annotations
 
-import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -20,6 +19,7 @@ from datetime import datetime
 from ..db import Database, from_db_timestamp, to_db_timestamp
 from ..guids import normalize_guid
 from ..lists import split_list
+from ..systems.software_names import name_prefix
 from . import versions
 from .installer import KIND_MSI
 
@@ -28,8 +28,6 @@ ORIGIN_ROOT = "root"
 MAX_NAME = 120
 MAX_FOLDER = 400
 MAX_RULE = 200
-_VERSION_IN_NAME = re.compile(r"\s+v?\d+(?:\.\d+)+.*$")
-_TRAILING = re.compile(r"[\s(\[\-:," + chr(0x2013) + "]+$")  # auch Gedankenstrich
 
 
 class ProductConflictError(Exception):
@@ -192,12 +190,6 @@ def compare(product: Product, entry: Installed) -> Installation:
         versions.is_newer(installed, available, msi=msi),
         False,
     )
-
-
-def name_prefix(display_name: str) -> str:
-    """Anzeigename ohne Version und Rest: „PuTTY release 0.83 (64-bit)“ → „PuTTY release“."""
-    cut = _VERSION_IN_NAME.sub("", display_name)
-    return _TRAILING.sub("", cut).strip() or display_name.strip()
 
 
 class SoftwareRepository:

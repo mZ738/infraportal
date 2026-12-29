@@ -114,6 +114,7 @@
     <h2>Firewall-Regeln <span class="muted">({{ rules|length }})</span></h2>
     <div class="section-actions">
       {% if not locked %}<a class="button primary" href="{{ prefix }}/servers/{{ server.id }}/rules/edit">Regeln bearbeiten</a>{% endif %}
+      {% if rules and can_write and not locked %}<a class="button" href="{{ prefix }}/servers/{{ server.id }}/rules/confirm">Regeln bestätigen</a>{% endif %}
       {% if rules %}<a class="button" href="{{ prefix }}/servers/{{ server.id }}/rules.csv">CSV exportieren</a>{% endif %}
       {% if port_checks is not none %}<a class="button" href="{{ prefix }}/ports">Portprüfung</a>{% endif %}
       {% if rules and can_write and not server.is_client_net %}<a class="button danger" href="{{ prefix }}/servers/{{ server.id }}/rules/delete">Alle Regeln löschen</a>{% endif %}
@@ -121,6 +122,8 @@
   </div>
   {% if rules %}
   {% if overlaps %}<p class="flash info" role="status">Hinweis: {{ overlaps|length }} Regeln überschneiden sich in den Ports (gleiche Adresse, Richtung, Gegenstück und gleiches Protokoll). Das ist erlaubt; die Spalte „Port“ nennt jeweils die andere Regel.</p>{% endif %}
+  {% set due = reviews.values()|selectattr("due")|list|length %}
+  {% if due %}<p class="flash info" role="status">{{ due }} Regel{{ "n" if due != 1 }} länger nicht bestätigt.{% if can_write and not locked %} <a href="{{ prefix }}/servers/{{ server.id }}/rules/confirm">Regeln bestätigen</a>{% endif %}</p>{% endif %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Firewall-Regeln dieses Servers</caption>
     <thead>
@@ -147,7 +150,7 @@
         <td data-label="Port" class="mono">{{ rule.ports }}{% if overlaps.get(rule.id) %}<span class="hint">überschneidet sich mit {% for other in overlaps[rule.id] %}{{ other.ports }}{% if not loop.last %}; {% endif %}{% endfor %}</span>{% endif %}</td>
         <td data-label="Mandant">{{ chips(rule.tenant_list) }}</td>
         <td data-label="Ticket-Nr. / Formular" class="hide-lt-1050">{{ ticket(rule) }}</td>
-        <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
+        <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}{% if reviews[rule.id] and reviews[rule.id].confirmation %}<span class="hint">bestätigt {{ reviews[rule.id].confirmation.at|localdt }} von {{ reviews[rule.id].confirmation.by|person }}</span>{% endif %}</td>
         {% if port_checks is not none %}<td data-label="Portprüfung" class="port-cell">{{ port_check(port_checks[rule.id], server.id, rule.id, locked=locked) }}</td>{% endif %}
         <td class="row-actions">
           {% if not locked %}<a class="danger" href="{{ prefix }}/servers/{{ server.id }}/rules/{{ rule.id }}/delete">Löschen<span class="visually-hidden">: Regel {{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }}</span></a>{% endif %}

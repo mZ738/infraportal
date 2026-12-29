@@ -64,8 +64,12 @@ class SubPage:
 
 
 SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
-    CERTIFICATES_APP: (SubPage("/kalender", "Kalender"), SubPage("/csr", "CSR-Vorlage")),
-    FIREWALL_APP: (SubPage("/matrix", "Matrix"),),
+    CERTIFICATES_APP: (
+        SubPage("/kalender", "Kalender"),
+        SubPage("/laufzeiten", "Laufzeiten"),
+        SubPage("/csr", "CSR-Vorlage"),
+    ),
+    FIREWALL_APP: (SubPage("/matrix", "Matrix"), SubPage("/regelcheck", "Regel-Check")),
     AD_APP: (SubPage("/orders", "Aufträge"),),
     SYSTEMS_APP: (
         SubPage("/patches", "Patches"),
@@ -73,6 +77,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
         SubPage("/software", "Anwendung suchen"),
         SubPage("/runtimes", "Laufzeiten"),
         SubPage("/dependencies", "Abhängigkeiten"),
+        SubPage("/vergleich", "Server vergleichen"),
     ),
     SOFTWARE_APP: (
         SubPage("/updates", "Verfügbare Updates"),

@@ -40,6 +40,11 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   sobald das neue Zertifikat das alte ersetzt. Die Übersicht filtert nach Erneuerung, die CSV
   hat eine Spalte dafür, die Sammelbearbeitung setzt sie, und die API liefert das Feld
   `renewal`.
+- **Schwache Zertifikate** tragen in der Übersicht und auf der Detailseite das Kennzeichen
+  „schwach“ mit dem Grund, der Prüfdialog weist beim Hochladen darauf hin und lässt das Speichern
+  zu. Der Filter „Sicherheit“ der Übersicht zeigt „schwach“ oder „selbstsigniert“; die CSV hat
+  dafür eine Spalte, die API die Felder `weaknesses` und `self_signed`. Es entsteht kein Alarm und
+  keine Benachrichtigung. Die Regeln: [Schwache Zertifikate](#schwache-zertifikate).
 - **Aufgabe vor dem Ablauf:** Für ein Zertifikat mit Erneuerung „manuell“ legt die Anwendung
   Aufgaben vor dem Ablauf von selbst eine Aufgabe an, bei ACME und ADCS erst, wenn die
   Erneuerung ausgeblieben ist. Die Funktion ist in der Vorgabe aus (Verwaltung → Aufgaben).
@@ -79,7 +84,7 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   vollständige Liste zum Auswählen – auch wenn schon etwas eingetragen ist –, beim Tippen wird
   gefiltert, freie Eingaben bleiben möglich; **Produkte**, **Mandant** und **Server / System** sind
   kommagetrennte Listen (max. 20). Die Übersicht lässt
-  sich nach Art, Team, Mandant und Status filtern. Der manuelle Status ist unabhängig von der Ampel,
+  sich nach Art, Team, Mandant, Anwendung, Status, Erneuerung und Sicherheit filtern. Der manuelle Status ist unabhängig von der Ampel,
   die immer aus dem Ablaufdatum berechnet wird.
 - **Sortierung:** Standardmäßig nach Resttagen (kürzeste Restlaufzeit zuerst). Ein Klick auf einen
   Spaltenkopf (Name, Team, Produkte, Mandant, Status, Extern, Aussteller, Gültig bis, Resttage)
@@ -106,6 +111,25 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   plus „abgelaufen“). Fehlgeschlagener Versand wird beim nächsten Lauf wiederholt.
 - Strikte Content-Security-Policy; JavaScript nur als lokale Ergänzung für die Vorschlagslisten
   (ohne JavaScript greift die einfache Browser-Vorschlagsliste).
+
+## Schwache Zertifikate
+
+Bewertet werden die Angaben, die beim Hochladen aus dem Zertifikat gelesen wurden:
+
+| Kennzeichen | Wann |
+|---|---|
+| schwach: kurzer Schlüssel | RSA oder DSA unter 2048 Bit, ECDSA mit einer Kurve unter 256 Bit |
+| schwach: alte Signatur | Signatur mit SHA-1, MD5, MD4 oder MD2 |
+| selbstsigniert | Das Zertifikat hat sich selbst signiert und ist kein CA-Zertifikat |
+
+- „Selbstsigniert“ ist milder als „schwach“, weil es intern oft gewollt ist, und steht deshalb
+  getrennt.
+- Eine Root-CA signiert sich immer selbst, das ist kein Befund. Bei ihr und bei selbstsignierten
+  Zertifikaten zählt auch die alte Signatur nicht, weil niemand sie prüft: Vertraut wird dem
+  Zertifikat selbst. Ein kurzer Schlüssel zählt bei allen.
+- SHA-1- und MD5-Signaturen kann das Portal nicht nachrechnen. Bei ihnen gilt ein Zertifikat als
+  selbstsigniert, wenn Aussteller und Inhaber gleich sind.
+- Was die Angaben nicht hergeben, ergibt keinen Befund, z. B. der Hash einer RSASSA-PSS-Signatur.
 
 ## Kalender
 
@@ -147,6 +171,36 @@ des Portals, nicht dieses.
 - Auch „Nur-Lesen“ darf einen Link erzeugen und beenden; das ändert nur das eigene Konto.
 - Der Schlüssel steht in der Adresse und damit in Zugriffslogs eines Proxys. Für einen Link nach
   außen `BASE_URL` mit `https` setzen; ohne HTTPS weist die Seite darauf hin.
+
+## Kürzere Laufzeiten
+
+Die Seite **Laufzeiten** (`/certmanager/laufzeiten`, Knopf in der Leiste) zeigt, wie viele
+Erneuerungen pro Jahr die sinkende Höchstlaufzeit öffentlicher TLS-Zertifikate bringt. Das
+CA/Browser Forum hat sie mit dem
+[Ballot SC-081v3](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)
+beschlossen; die Tage stehen in den
+[Baseline Requirements](https://github.com/cabforum/servercert/blob/main/docs/BR.md), Abschnitt 6.3.2:
+
+| Ausstellung ab | Höchstlaufzeit |
+|---|---|
+| 15.03.2026 | 200 Tage |
+| 15.03.2027 | 100 Tage |
+| 15.03.2029 | 47 Tage |
+
+- **Tabelle:** Erneuerungen pro Jahr mit der heutigen Laufzeit und je Stufe, getrennt nach
+  Erneuerung. „manuell“ steht vorn, danach „nicht angegeben“, ACME und ADCS.
+- **Rechenweg:** je Zertifikat 365 geteilt durch die Laufzeit abzüglich 14 Tage Vorlauf. Unter 42
+  Tagen Laufzeit ist der Vorlauf ein Drittel davon. „Heute“ zählt die tatsächliche Laufzeit des
+  Zertifikats, je Stufe höchstens die Höchstlaufzeit. Das ist eine Schätzung, kein Plan.
+- **Betroffene Zertifikate**, von Hand erneuerte zuerst, mit Laufzeit, Ablauf und der Stufe, die
+  bei der nächsten Erneuerung gilt. Angenommen ist die Ausstellung am Ablauftag, bei einem
+  abgelaufenen Zertifikat heute.
+- **Öffentlich** ist ein Zertifikat, das eingebettete SCTs trägt (Certificate Transparency,
+  Erweiterung 1.3.6.1.4.1.11129.2.4.2). Der Name des Ausstellers zählt nicht. Ein öffentliches
+  Zertifikat ohne eingebettete SCTs wird nicht erkannt.
+- Interne CAs betrifft die Regel nicht. Archivierte, ersetzte und CA-Zertifikate zählen nicht.
+- Die Seite zeigt dieselben Zertifikate wie die Übersicht: Wer auf Teams eingeschränkt ist, sieht
+  nur ihre. Es gibt dazu keinen Alarm und keine Einstellung.
 
 ## CSR-Vorlage
 

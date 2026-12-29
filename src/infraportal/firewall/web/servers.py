@@ -201,6 +201,7 @@ def create_router(ctx: WebContext) -> APIRouter:
                 if ctx.port_check is not None
                 else None
             ),
+            reviews=ctx.reviews.reviews(rules) if ctx.reviews is not None else {},
             status_code=status_code,
         )
 

@@ -61,6 +61,15 @@ _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "all_rules_deleted": ("success", "Alle Regeln des Servers wurden gelöscht."),
     "port_confirmed": ("success", "Die Regel ist als offen bestätigt."),
     "port_checked": ("info", "Geprüft; das Ergebnis steht an der Regel."),
+    "rules_confirmed": ("success", "Die Regeln sind bestätigt."),
+    "confirm_none": ("info", "Nichts bestätigt: Es war keine Regel angekreuzt."),
+    "confirm_changed": (
+        "info",
+        "Nicht alles bestätigt: Mindestens eine Regel wurde inzwischen geändert oder gelöscht.",
+    ),
+    "finding_accepted": ("success", "Der Befund ist akzeptiert."),
+    "finding_reopened": ("success", "Der Befund steht wieder unter „Auffällig“."),
+    "finding_changed": ("info", "Die Regel hat sich inzwischen geändert, bitte neu ansehen."),
     "lookup_not_found": ("info", "Kein Server mit genau diesem Namen gefunden; Suchergebnisse:"),
 }
 

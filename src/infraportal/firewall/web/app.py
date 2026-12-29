@@ -37,9 +37,10 @@ from ...ui.kit import (
 from ..models import RuleRecord, ServerRecord, net_locked, nets_locked
 from ..portcheck import PortCheckService
 from ..repository import Repository
+from ..reviews import ReviewStore
 from ..tickets import RuleTicketService
 from ..validation import Protocol, ServerRole, format_ports, is_address
-from . import bulk, listing, matrix, ports, rules, rulestart, serverform, servers
+from . import bulk, listing, matrix, ports, review, rules, rulestart, serverform, servers
 from .common import (
     _FLASH_MESSAGES,
     _FORM_PART_BYTES,
@@ -107,6 +108,7 @@ def create_app(
         else None
     )
     app.state.port_check = port_check
+    reviews = ReviewStore(database, settings.firewall_review_months, settings.display_timezone)
 
     # Eigene Vorlagen zuerst, dann die des Portals (gemeinsame Leiste _portalbar.html).
     templates = make_templates(
@@ -247,6 +249,7 @@ def create_app(
         server_form=server_form,
         followups=followups,
         port_check=port_check,
+        reviews=reviews,
     )
     # Seit 3.46.0: Sammelbearbeitung, vor den übrigen Routen.
     app.include_router(bulk.create_router(ctx))
@@ -280,6 +283,7 @@ def create_app(
     if port_check is not None:
         app.include_router(ports.create_router(ctx, port_check))
     app.include_router(matrix.create_router(ctx))
+    app.include_router(review.create_router(ctx, reviews))
     app.include_router(servers.create_router(ctx))
     app.include_router(rulestart.create_router(ctx))
     app.include_router(rules.create_router(ctx))

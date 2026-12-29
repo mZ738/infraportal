@@ -22,6 +22,7 @@ from ..tickets import RuleTicketService
 if TYPE_CHECKING:
     from ...systems.web.context import MonitorView
     from ..portcheck import PortCheckService
+    from ..reviews import ReviewStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,8 @@ class WebContext:
     """Verweise vor dem Löschen zeigen, danach Aufgaben anlegen (seit 3.65.0)."""
     port_check: PortCheckService | None = None
     """Portprüfung der Regeln (seit 3.68.0), wenn Server / Systeme läuft."""
+    reviews: ReviewStore | None = None
+    """Bestätigte Regeln (firewall/reviews.py)."""
 
 
 def rule_gone(server: ServerRecord, rule: RuleRecord) -> Gone:

@@ -282,6 +282,8 @@ class Settings:
     """Gemeinsame Anbindung an Azure DevOps für alle Anwendungen."""
     firewall_tickets: FirewallTicketSettings = field(default_factory=FirewallTicketSettings)
     firewall_portcheck_nightly: bool = False
+    firewall_review_months: int = 0
+    """Abstand, in dem Firewall-Regeln bestätigt werden sollen; 0 = aus."""
     """Unbestätigte Firewall-Regeln nachts von selbst prüfen (seit 3.71.0, Vorgabe aus)."""
     adcompare_tickets: TargetTicketSettings = field(default_factory=TargetTicketSettings)
     """Tickets für fehlende AD-Gruppen aus den Sollvorlagen (seit 3.69.0)."""
@@ -570,6 +572,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         azure_devops=load_azure_devops(source),
         firewall_tickets=load_firewall_tickets(source),
         firewall_portcheck_nightly=env_bool(source, "FIREWALL_PORTCHECK_NIGHTLY", False),
+        firewall_review_months=env_int(source, "FIREWALL_REVIEW_MONTHS", 0, 0, 60),
         adcompare_tickets=load_target_tickets(source),
         backup=_load_backup(source),
         auto_update=load_auto_update(source),
