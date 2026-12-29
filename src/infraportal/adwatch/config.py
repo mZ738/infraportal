@@ -26,6 +26,8 @@ class WatchSettings:
     """So lange nach einer Änderung bleibt die Warnung stehen."""
     keep_days: int = 400
     """So lange bleiben die festgehaltenen Änderungen."""
+    idle_days: int = 90
+    """Ab so vielen Tagen ohne Anmeldung heißt ein Konto „lange nicht angemeldet“ (nur Anzeige)."""
 
 
 def parse_groups(raw: str | None) -> tuple[tuple[str, str], ...]:
@@ -59,4 +61,5 @@ def load_watch_settings(source: Mapping[str, str]) -> WatchSettings:
         alert=env_bool(env, "ADWATCH_ALERT", True),
         alert_hours=env_int(env, "ADWATCH_ALERT_HOURS", 24, 1, 720),
         keep_days=env_int(env, "ADWATCH_KEEP_DAYS", 400, 7, 3650),
+        idle_days=env_int(env, "ADWATCH_IDLE_DAYS", 90, 1, 3650),
     )

@@ -24,18 +24,27 @@
     <div class="actions"><button type="submit" class="button">{{ TERM.one }} speichern</button></div>
   </form>
   {% if group.checked_at and not group.ok %}<p class="flash error" role="alert">Letzte Prüfung gescheitert: {{ group.error }} Die Liste zeigt den letzten gelesenen Stand.</p>{% endif %}
-  <h2>Mitglieder ({{ members | length }})</h2>
+  <h2 id="mitglieder">Mitglieder ({{ total }})</h2>
+  {% if total %}
+  <div class="aw-days" role="group" aria-label="Konten filtern">
+    <a class="button" href="{{ prefix }}/gruppen/{{ group.id }}?days={{ days }}#mitglieder"{% if not account_filter %} aria-current="true"{% endif %}>alle</a>
+    {% for key, title, number in account_choices %}<a class="button" href="{{ prefix }}/gruppen/{{ group.id }}?days={{ days }}&amp;konto={{ key }}#mitglieder"{% if account_filter == key %} aria-current="true"{% endif %}>{{ title }} ({{ number }})</a>{% endfor %}
+  </div>
   {% if members %}
   <ul class="aw-members">
-    {% for user in members %}<li><span class="mono">{{ user.sam }}</span> {{ user.display_name }}{% if user.via %} <span class="tag" title="geerbt über {{ user.via }}">indirekt über {{ user.via }}</span>{% endif %}</li>{% endfor %}
+    {% for user, state in members %}<li><span class="mono">{{ user.sam }}</span> {{ user.display_name }}{% if user.via %} <span class="tag" title="geerbt über {{ user.via }}">indirekt über {{ user.via }}</span>{% endif %}
+      {%- if state.disabled %} <span class="pill late">deaktiviert</span>{% elif state.disabled is none %} <span class="pill">Kontostand unbekannt</span>{% endif %}
+      {%- if state.idle %} <span class="pill aw-added" title="Letzte bekannte Anmeldung: {{ user.last_logon.strftime('%d.%m.%Y') }}">{{ idle_title }}</span>{% elif state.idle is none %} <span class="muted small">Anmeldung unbekannt</span>{% endif %}</li>{% endfor %}
   </ul>
+  {% else %}<p class="empty">Kein Mitglied passt zu diesem Filter.</p>{% endif %}
+  <p class="muted small">Stand der letzten gelungenen Prüfung, nur zur Ansicht. Das AD führt den Zeitpunkt der Anmeldung bis zu {{ sync_days }} Tage verspätet nach; „{{ idle_title }}“ steht deshalb erst da, wenn auch diese Tage vorbei sind. „Unbekannt“ heißt: Das AD nennt keinen Wert, oder das Konto hat sich nie angemeldet.</p>
   {% else %}<p class="empty">{% if group.baseline_at %}Die Gruppe hat keine Benutzer als Mitglieder.{% else %}Noch kein Stand gelesen.{% endif %}</p>{% endif %}
 </section>
 
 <section class="card">
   <h2>Änderungen der letzten {{ days }} Tage</h2>
   <div class="aw-days" role="group" aria-label="Zeitraum">
-    {% for choice in day_choices %}<a class="button" href="{{ prefix }}/gruppen/{{ group.id }}?days={{ choice }}"{% if choice == days %} aria-current="true"{% endif %}>{{ choice }} Tage</a>{% endfor %}
+    {% for choice in day_choices %}<a class="button" href="{{ prefix }}/gruppen/{{ group.id }}?days={{ choice }}{% if account_filter %}&amp;konto={{ account_filter }}{% endif %}"{% if choice == days %} aria-current="true"{% endif %}>{{ choice }} Tage</a>{% endfor %}
   </div>
   {% if changes %}
   <div class="table-wrap">

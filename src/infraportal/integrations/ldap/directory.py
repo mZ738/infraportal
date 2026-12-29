@@ -23,6 +23,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal, Protocol
 
 with warnings.catch_warnings():
@@ -58,6 +59,10 @@ _FSP = re.compile(r"^CN=(S-1-5-[0-9-]+),", re.IGNORECASE)
 _SID = re.compile(r"^S-1-(\d+)((?:-\d+)+)$")
 _ATTRS = ["objectClass", "sAMAccountName", "displayName", "distinguishedName", "objectSid"]
 _GROUP_ATTRS = [*_ATTRS, "member"]
+_MEMBER_ATTRS = [*_ATTRS, "userAccountControl", "lastLogonTimestamp"]
+"""Beide stehen auch im Global Catalog, den :meth:`LdapDirectory._lookup_member` zuerst fragt."""
+_UAC_DISABLED = 0x2
+_FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
 _MEMBER_BATCH = 20
 """So viele ``member=``-Bedingungen in einem Filter (Gruppen eines Benutzers, Ebene für Ebene)."""
 
@@ -94,6 +99,11 @@ class AdUser:
     """Bei Mitgliedern einer Gruppe: verschachtelte Gruppe(n) mit Domäne, über die der Benutzer
     Mitglied ist, z. B. "Gruppe-Unter (firma.example)"; leer = direktes Mitglied. Solche Mitglieder
     lassen sich über die Gruppe selbst nicht entfernen."""
+    disabled: bool | None = field(default=None, compare=False)
+    """Nur bei Mitgliedern einer Gruppe: Konto deaktiviert? None = nicht gelesen."""
+    last_logon: date | None = field(default=None, compare=False)
+    """Nur bei Mitgliedern einer Gruppe: Tag aus ``lastLogonTimestamp``; die letzte Anmeldung
+    kann bis zu 14 Tage jünger sein. None = kein Wert."""
 
     @property
     def label(self) -> str:
@@ -227,6 +237,27 @@ def _dn_name(dn: str) -> str:
 def _to_user(entry) -> AdUser:
     sam = _value(entry, "sAMAccountName")
     return AdUser(sam=sam, display_name=_value(entry, "displayName").strip() or "Unbekannt")
+
+
+def _number(entry, name: str) -> int | None:
+    raw = _value(entry, name)
+    return int(raw) if raw.isascii() and raw.isdigit() else None
+
+
+def _to_member(entry, via: str) -> AdUser:
+    """Mitglied einer Gruppe, dazu der Stand des Kontos, soweit das AD ihn nennt."""
+    control, ticks = _number(entry, "userAccountControl"), _number(entry, "lastLogonTimestamp")
+    try:
+        # 100-ns-Schritte seit 1601; 0 heißt: kein Wert.
+        logon = (_FILETIME_EPOCH + timedelta(microseconds=ticks // 10)).date() if ticks else None
+    except OverflowError:
+        logon = None
+    return replace(
+        _to_user(entry),
+        via=via,
+        disabled=None if control is None else bool(control & _UAC_DISABLED),
+        last_logon=logon,
+    )
 
 
 ConnectionFactory = Callable[[str, bool], Connection]
@@ -535,9 +566,9 @@ class LdapDirectory:
         nicht alle."""
         found: dict[str, AdUser] = {}
         for entry, via in self._member_entries(group, domain, limit=limit):
-            user = _to_user(entry)
+            user = _to_member(entry, via)
             if user.sam:
-                found.setdefault(user.sam.lower(), replace(user, via=via))
+                found.setdefault(user.sam.lower(), user)
         return sorted(found.values(), key=lambda u: u.sam.lower())
 
     def member_sids(self, group: str, domain: str) -> frozenset[str]:
@@ -630,10 +661,19 @@ class LdapDirectory:
                 value = sid_filter_value(fsp.group(1))
             except ValueError:
                 return None
-            hits = self._search(gc, self._gc_base, f"(objectSid={value})", limit=1)
+            hits = self._search(
+                gc, self._gc_base, f"(objectSid={value})", limit=1, attributes=_MEMBER_ATTRS
+            )
             return hits[0] if hits else None
         for connection in (gc, conn):
-            hits = self._search(connection, member_dn, "(objectClass=*)", scope=BASE, limit=1)
+            hits = self._search(
+                connection,
+                member_dn,
+                "(objectClass=*)",
+                scope=BASE,
+                limit=1,
+                attributes=_MEMBER_ATTRS,
+            )
             if hits:
                 return hits[0]
         return None

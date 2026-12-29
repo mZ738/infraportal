@@ -9,7 +9,7 @@ Mitglieder und Änderungen.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from ..clearmark import ClearMark
 from ..db import Database, from_db_timestamp, to_db_timestamp
@@ -115,11 +115,22 @@ class WatchRepository:
     def members(self, group_id: int) -> list[AdUser]:
         with self._db.connect() as conn:
             rows = conn.execute(
-                "SELECT sam, display_name, via FROM adwatch_members WHERE group_id = ?"
-                " ORDER BY sam COLLATE NOCASE",
+                "SELECT m.sam, m.display_name, m.via, a.disabled, a.last_logon"
+                " FROM adwatch_members m LEFT JOIN adwatch_accounts a"
+                " ON a.group_id = m.group_id AND a.sam = m.sam COLLATE NOCASE"
+                " WHERE m.group_id = ? ORDER BY m.sam COLLATE NOCASE",
                 (group_id,),
             ).fetchall()
-        return [AdUser(row["sam"], row["display_name"], row["via"]) for row in rows]
+        return [
+            AdUser(
+                row["sam"],
+                row["display_name"],
+                row["via"],
+                None if row["disabled"] is None else bool(row["disabled"]),
+                date.fromisoformat(row["last_logon"]) if row["last_logon"] else None,
+            )
+            for row in rows
+        ]
 
     def apply(
         self, group_id: int, name: str, members: list[AdUser], now: datetime
@@ -157,6 +168,21 @@ class WatchRepository:
                 "INSERT INTO adwatch_members (group_id, sam, display_name, via)"
                 " VALUES (?, ?, ?, ?)",
                 [(group_id, u.sam, u.display_name, u.via) for u in fresh.values()],
+            )
+            # Der Stand der Konten ist keine Änderung der Gruppe: nur der letzte, ohne Verlauf.
+            conn.execute("DELETE FROM adwatch_accounts WHERE group_id = ?", (group_id,))
+            conn.executemany(
+                "INSERT OR REPLACE INTO adwatch_accounts (group_id, sam, disabled, last_logon)"
+                " VALUES (?, ?, ?, ?)",
+                [
+                    (
+                        group_id,
+                        u.sam,
+                        None if u.disabled is None else int(u.disabled),
+                        u.last_logon.isoformat() if u.last_logon else None,
+                    )
+                    for u in fresh.values()
+                ],
             )
             conn.execute(
                 "UPDATE adwatch_groups SET name = ?, checked_at = ?, ok = 1, error = '',"

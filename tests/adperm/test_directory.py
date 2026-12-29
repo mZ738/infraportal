@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from ldap3 import MOCK_SYNC, Connection, Server
 
@@ -40,7 +42,17 @@ def directory() -> LdapDirectory:
     seed = Connection(server, user=BIND, password="geheim", client_strategy=MOCK_SYNC)
     add = seed.strategy.add_entry
     add(BIND, {"userPassword": "geheim", "objectClass": ["top", "user"]})
-    add("CN=Max Muster,OU=Benutzer,DC=firma,DC=example", _user("mmuster", "Max", "Muster"))
+    add(
+        "CN=Max Muster,OU=Benutzer,DC=firma,DC=example",
+        _user(
+            "mmuster",
+            "Max",
+            "Muster",
+            userAccountControl="514",
+            # 100-ns-Schritte seit 1601 bis zum 01.01.2026, 12:00 Uhr (UTC).
+            lastLogonTimestamp="134117424000000000",
+        ),
+    )
     add("CN=Maxi Muster,OU=Benutzer,DC=firma,DC=example", _user("mxmuster", "Maxi", "Muster"))
     add(
         "CN=Erika Beispiel,OU=Benutzer,DC=firma,DC=example", _user("ebeispiel", "Erika", "Beispiel")
@@ -128,6 +140,13 @@ def test_members_recursive_without_computers(directory: LdapDirectory) -> None:
     assert [m.sam for m in members] == ["ebeispiel", "mmuster"]
     # Verschachtelte Mitglieder tragen den Weg mit Domäne, direkte nicht (seit 1.24.0).
     assert [m.via for m in members] == ["Gruppe-Unter (firma.example)", ""]
+
+
+def test_members_carry_the_state_of_their_account(directory: LdapDirectory) -> None:
+    """userAccountControl und lastLogonTimestamp; was das AD nicht nennt, bleibt None."""
+    erika, max_ = directory.members("Gruppe-App-Lesen", DOMAIN)
+    assert (erika.disabled, erika.last_logon) == (None, None)
+    assert (max_.disabled, max_.last_logon) == (True, date(2026, 1, 1))
 
 
 def test_members_by_distinguished_name(directory: LdapDirectory) -> None:

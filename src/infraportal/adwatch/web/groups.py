@@ -21,6 +21,7 @@ from ...repository import Session
 from ...team_term import TERM
 from ...teams import check_team
 from ...ui.kit import SessionDep, can_write, page_context, posted, require_write
+from ..accounts import DISABLED, IDLE, SYNC_DAYS, UNKNOWN, account_state
 from ..repository import ADDED, REMOVED, WatchedGroup
 from .common import _FLASH, DAYS, DEFAULT_DAYS, MAX_SHOWN, PREFIX, _days
 from .context import AdwatchContext
@@ -165,13 +166,33 @@ def create_router(ctx: AdwatchContext) -> APIRouter:
         team: str | None = None,
         error: FormError | None = None,
     ) -> Response:
+        today = utc_now().astimezone(settings.display_timezone).date()
+        members = [
+            (user, account_state(user, config.idle_days, today))
+            for user in repository.members(group.id)
+        ]
+        choices = {
+            DISABLED: "deaktiviert",
+            IDLE: f"über {config.idle_days} Tage nicht angemeldet",
+            UNKNOWN: "unbekannt",
+        }
+        wanted = request.query_params.get("konto", "")
+        wanted = wanted if wanted in choices else ""
         return templates.TemplateResponse(
             request,
             "group.html",
             {
                 **page_context(request, session, _FLASH),
                 "group": group,
-                "members": repository.members(group.id),
+                "members": [(user, state) for user, state in members if state.matches(wanted)],
+                "total": len(members),
+                "account_filter": wanted,
+                "account_choices": [
+                    (key, title, sum(state.matches(key) for _, state in members))
+                    for key, title in choices.items()
+                ],
+                "idle_title": choices[IDLE],
+                "sync_days": SYNC_DAYS,
                 "changes": repository.changes(utc_now() - timedelta(days=days), group.id),
                 "days": days,
                 "day_choices": DAYS,

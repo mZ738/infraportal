@@ -2170,6 +2170,18 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         gui_only=True,
     ),
     SettingDefinition(
+        "ADWATCH_IDLE_DAYS",
+        "Konto gilt als lange nicht angemeldet nach (Tage)",
+        _WATCH_GROUPS,
+        "90",
+        "Markiert Mitglieder auf der Seite der Gruppe, ohne Alarm. Das AD führt den Zeitpunkt der"
+        " Anmeldung bis zu 14 Tage verspätet nach; die Markierung kommt deshalb erst"
+        " 14 Tage nach dieser Grenze. 1 bis 3650.",
+        kind="int",
+        app=ADWATCH_APP,
+        gui_only=True,
+    ),
+    SettingDefinition(
         "DNS_SEARCH_SUFFIXES",
         "DNS-Suffixe für kurze Servernamen",
         _DNS,
