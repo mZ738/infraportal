@@ -279,6 +279,7 @@ source_modules = [
     "infraportal.__main__",
     "infraportal.adauth",
     "infraportal.adlogin_settings",
+    "infraportal.alertgone",
     "infraportal.alertnotes",
     "infraportal.api",
     "infraportal.apiformat",
