@@ -17,15 +17,16 @@
     {% if team_of %}<dt>{{ TERM.one }}</dt><dd>{{ team_of(run.name) or "fehlt" }}</dd>{% endif %}
     <dt>Sonst</dt><dd>{% if stats %}Median {{ stats.median|duration }}, die Hälfte zwischen {{ stats.q1|duration }} und {{ stats.q3|duration }} <span class="muted small">({{ stats.runs }} gelungene Läufe)</span>{% else %}<span class="muted">noch keine Statistik (ab 10 gelungenen Läufen)</span>{% endif %}</dd>
   </dl>
-  {% if can_write %}
   <div class="actions">
+    <a class="button" href="{{ prefix }}/jobs/verlauf?name={{ run.name|urlencode }}">Verlauf des Jobs</a>
+    {% if can_write %}
     {% if configured %}
     {% if "cancel" in actions %}<a class="button" href="{{ prefix }}/runs/{{ run.run_id }}/aktion?was=cancel">Abbrechen …</a>{% endif %}
     {% if "restart" in actions %}<a class="button" href="{{ prefix }}/runs/{{ run.run_id }}/aktion?was=restart">Neu starten …</a>{% endif %}
     {% endif %}
     {{ rx.delete_job(run.name) }}
+    {% endif %}
   </div>
-  {% endif %}
 </section>
 <section class="card" aria-labelledby="output">
   <h2 id="output">Ausgabe</h2>

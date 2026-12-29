@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Ranglisten{% endblock %}
+{% macro job(name) %}<a href="{{ prefix }}/jobs/verlauf?name={{ name|urlencode }}">{{ name }}</a>{% if team_of %}<div class="muted small">{{ team_of(name) or TERM.one ~ " fehlt" }}</div>{% endif %}{% endmacro %}
+{% block content %}
+<h1>Ranglisten</h1>
+<p class="muted">Aus den Tageswerten je Job, höchstens {{ size }} Einträge je Liste.</p>
+<section class="card" aria-labelledby="scheitert">
+  <h2 id="scheitert">Scheitert am häufigsten</h2>
+  <nav class="actions run-spans" aria-label="Zeitraum">
+    {% for days in spans %}<a class="button small{% if days == span %} primary{% endif %}" href="{{ prefix }}/ranglisten?tage={{ days }}"{% if days == span %} aria-current="true"{% endif %}>{{ days }} Tage</a>{% endfor %}
+  </nav>
+  {% if failing %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Jobs mit den meisten Fehlläufen in {{ span }} Tagen</caption>
+    <thead><tr><th>Objekt</th><th>Typ</th><th class="num">Gescheitert</th><th class="num">Erfolgsquote</th><th>Letzter Fehltag</th></tr></thead>
+    <tbody>
+    {% for item in failing %}
+      <tr>
+        <td data-label="Objekt" class="mono"><div>{{ job(item.name) }}</div></td>
+        <td data-label="Typ">{{ item.type }}</td>
+        <td data-label="Gescheitert" class="num">{{ item.quota.failed }} von {{ item.quota.judged }}</td>
+        <td data-label="Erfolgsquote" class="num">{{ item.quota.text }}</td>
+        <td data-label="Letzter Fehltag">{{ item.last_day.strftime("%d.%m.%Y") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Kein Fehllauf in {{ span }} Tagen.</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="langsamer">
+  <h2 id="langsamer">Wird langsamer</h2>
+  <p class="muted small">Median der Tagesmediane der letzten {{ recent_days }} Tage gegen die {{ before_days }} Tage davor, nur gelungene Läufe. Gezeigt wird, was mindestens 20 % und mindestens eine Minute länger dauert; es braucht mindestens 3 Tage jetzt und 5 Tage davor.</p>
+  {% if slow %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Jobs, deren Laufzeit zunimmt, größter Zuwachs zuerst</caption>
+    <thead><tr><th>Objekt</th><th class="num">Vorher</th><th class="num">Jetzt</th><th class="num">Zuwachs</th></tr></thead>
+    <tbody>
+    {% for item in slow %}
+      <tr>
+        <td data-label="Objekt" class="mono"><div>{{ job(item.name) }}</div></td>
+        <td data-label="Vorher" class="num">{{ item.before|duration }}</td>
+        <td data-label="Jetzt" class="num">{{ item.recent|duration }}</td>
+        <td data-label="Zuwachs" class="num">+{{ item.percent }} %</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Kein Job fällt auf.</p>{% endif %}
+</section>
+{% endblock %}

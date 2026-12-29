@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import tzinfo
 
 from fastapi import Request
 from fastapi.responses import Response
@@ -13,6 +14,7 @@ from ...config import AppConfig
 from ...repository import Session
 from ..agents import ServerSource
 from ..config import AutomicSettings
+from ..history import HistoryStore
 from ..reported import ReportedChecks
 from ..repository import AutomicRepository
 from ..sync import AutomicSync
@@ -27,6 +29,10 @@ class AutomicContext:
     config: AutomicSettings
     repository: AutomicRepository
     sync: AutomicSync
+    history: HistoryStore
+    """Tageswerte je Objekt für Verlauf und Ranglisten."""
+    zone: tzinfo
+    """Zeitzone der Anzeige, für die Marken der Kurven."""
     render: Callable[..., Response]
     """(Anfrage, Vorlage, Sitzung, status_code=…, **Werte) → Seite."""
     note: Callable[[Request, Session, str, str, str], None]

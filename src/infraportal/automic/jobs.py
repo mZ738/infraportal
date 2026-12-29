@@ -1,8 +1,9 @@
 """Automic: die Jobs aus den gespeicherten Läufen, und einen Job löschen.
 
 Ein Objekt gibt es im Portal nur als Name an seinen Läufen. Wer es löscht, weil es in Automic
-abgeschaltet ist, entfernt diese Läufe und die Markierung „geklärt“: Ohne Läufe gibt es weder
-Fehler noch Hänger, keinen gelernten Takt und damit keinen Alarm. ``automic_deleted`` sorgt dafür,
+abgeschaltet ist, entfernt diese Läufe, die Tageswerte (``history.py``) und die Markierung
+„geklärt“: Ohne Läufe gibt es weder Fehler noch Hänger, keinen gelernten Takt und damit keinen
+Alarm. ``automic_deleted`` sorgt dafür,
 dass der nächste Abruf dieselben Läufe nicht wieder anlegt (``AutomicRepository.store``). Ein
 später aktivierter Lauf legt das Objekt wieder an.
 """
@@ -92,7 +93,7 @@ class JobStore:
 
     @teamscope.unrestricted()
     def delete(self, name: str, *, now: datetime) -> int:
-        """Entfernt den Job samt „geklärt“; Zahl der gelöschten Läufe, 0 = gab es nicht.
+        """Entfernt den Job samt Tageswerten und „geklärt“; Zahl der Läufe, 0 = gab es nicht.
 
         Ob der Benutzer den Job sieht, prüft der Aufrufer (``find``): Die gefilterte Sicht auf
         die Läufe lässt sich nicht beschreiben, deshalb läuft das Löschen ohne Einschränkung."""
@@ -111,4 +112,5 @@ class JobStore:
                 (name, max(last, to_db_timestamp(now)), last),
             )
             conn.execute("DELETE FROM automic_cleared WHERE name = ?", (name,))
+            conn.execute("DELETE FROM automic_job_days WHERE name = ?", (name,))
             return conn.execute("DELETE FROM automic_runs WHERE name = ?", (name,)).rowcount
