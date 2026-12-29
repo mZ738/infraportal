@@ -84,7 +84,7 @@
   "crypto_floss_status": "Met",
   "crypto_floss_justification": "cryptography and OpenSSL are free software.",
   "crypto_working_status": "Met",
-  "crypto_working_justification": "The security mechanisms of the portal rely on scrypt, AES, HMAC-SHA256 and SHA-256. SHA-1 is only shown as the customary fingerprint of a certificate.",
+  "crypto_working_justification": "The portal's own mechanisms use scrypt, AES, HMAC-SHA256 and SHA-256. MD4 and MD5 occur only within NTLM, the fallback of Negotiate when Kerberos is not available, which is necessary to interoperate with Active Directory and Windows servers. SHA-1 is shown as the customary fingerprint of a certificate.",
   "crypto_password_storage_status": "Met",
   "crypto_password_storage_justification": "Passwords of local users are stored as scrypt hashes with a salt per user (src/infraportal/security.py).",
   "crypto_random_status": "Met",
@@ -104,5 +104,11 @@
   "dynamic_analysis_status": "Met",
   "dynamic_analysis_justification": "Property-based tests with Hypothesis (tests/kern/test_fuzz_eingaben.py) in every run of the suite, and a weekly OWASP ZAP baseline scan.",
   "dynamic_analysis_unsafe_status": "N/A",
-  "dynamic_analysis_unsafe_justification": "The project is written in Python and JavaScript, both memory-safe."
+  "dynamic_analysis_unsafe_justification": "The project is written in Python and JavaScript, both memory-safe.",
+  "crypto_weaknesses_status": "Unmet",
+  "crypto_weaknesses_justification": "SSH uses no CBC ciphers by default, and stored secrets use AES with HMAC-SHA256. The exception is sign-in to Active Directory and Windows servers: the default method Negotiate prefers Kerberos but falls back to NTLM, which relies on MD4 and HMAC-MD5. This is needed for interoperability. For LDAP it runs inside TLS with channel binding.",
+  "test_most_status": "Met",
+  "test_most_justification": "94 % line and branch coverage, measured in CI.",
+  "static_analysis_fixed_status": "Met",
+  "static_analysis_fixed_justification": "The findings of CodeQL and Semgrep were reviewed on 2026-12-29; none is an exploitable vulnerability of medium or higher severity."
 }

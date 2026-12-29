@@ -1,24 +1,29 @@
-name: Fehler melden
-description: Etwas verhält sich anders als beschrieben.
-labels: ["fehler"]
+name: Fehler melden / Report a bug
+description: Etwas verhält sich anders als beschrieben. / Something does not work as described.
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Bitte keine echten Daten eintragen: keine Hostnamen, Adressen, Konten, Tokens oder
-        Zertifikate aus einer echten Umgebung. Beispielwerte wie `firma.example` genügen.
+        Deutsch oder Englisch, beides ist willkommen. Bitte keine echten Daten eintragen: keine
+        Hostnamen, Adressen, Konten, Tokens oder Zertifikate aus einer echten Umgebung.
+        Beispielwerte wie `firma.example` genügen.
+
+        German or English, both are welcome. Please do not enter real data: no host names,
+        addresses, accounts, tokens or certificates from a real environment. Sample values such as
+        `company.example` are fine.
   - type: input
     id: version
     attributes:
       label: Version
-      description: Steht im Portal unten auf jeder Seite.
-      placeholder: "3.48.1"
+      description: Steht im Portal unten auf jeder Seite. / Shown at the bottom of every page.
+      placeholder: "5.0.0"
     validations:
       required: true
   - type: dropdown
     id: auslieferung
     attributes:
-      label: Auslieferung
+      label: Auslieferung / Installation
       options:
         - Docker
         - Windows (IIS)
@@ -27,19 +32,19 @@ body:
   - type: textarea
     id: schritte
     attributes:
-      label: Schritte zum Nachstellen
+      label: Schritte zum Nachstellen / Steps to reproduce
     validations:
       required: true
   - type: textarea
     id: erwartet
     attributes:
-      label: Erwartet und tatsächlich
-      description: Was sollte passieren, was passiert stattdessen? Fehlermeldungen wörtlich.
+      label: Erwartet und tatsächlich / Expected and actual behaviour
+      description: Fehlermeldungen bitte wörtlich. / Please quote error messages verbatim.
     validations:
       required: true
   - type: textarea
     id: protokoll
     attributes:
-      label: Auszug aus dem Protokoll
-      description: Nur die betroffenen Zeilen, vorher auf echte Namen und Adressen durchsehen.
+      label: Auszug aus dem Protokoll / Log excerpt
+      description: Nur die betroffenen Zeilen, vorher auf echte Namen und Adressen durchsehen. / Only the relevant lines, checked for real names and addresses first.
       render: text
