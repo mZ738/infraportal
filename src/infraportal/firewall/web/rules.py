@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -23,6 +23,7 @@ from ..tickets import RuleTicketService, ticket_payload, ticket_row
 from ..validation import RuleInput
 from .common import ViewerDep, _form_str, unlocked
 from .context import WebContext, rule_gone
+from .returnto import clean, target
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,9 @@ _NEW_ROWS_TOTAL = 20
 _ROW_FIELD = re.compile(r"^rule-(\d{1,4})-(id|stamp|[a-z_]+)$")
 # Felder je Zeile plus Kennung und Stand, dazu CSRF-Token und Schalter.
 _MAX_EDITOR_FIELDS = _MAX_EDITOR_ROWS * (len(RuleInput.FIELDS) + 2) + 4
+
+_PLAIN_SAVED = frozenset({"rules_saved", "rules_unchanged"})
+"""Meldungen ohne Hinweis zum Ticket; nach ihnen geht es zurück zur Ausgangsseite."""
 
 
 @dataclass(frozen=True)
@@ -120,8 +124,10 @@ def create_router(ctx: WebContext) -> APIRouter:
         editor_ticket: bool,
         status_code: int = 200,
         pat_refused: bool = False,
+        single: RuleRecord | None = None,
+        back: str = "",
     ) -> Response:
-        """Eigene Seite seit 1.24.0, vorher ein Dialog über der Serverseite; Adresse unverändert."""
+        """``single``: nur diese eine Regel, danach zurück zu ``back``; sonst alle des Servers."""
         return render(
             request,
             "rules_edit.html",
@@ -131,6 +137,9 @@ def create_router(ctx: WebContext) -> APIRouter:
             editor_ticket=editor_ticket,
             pat_refused=pat_refused,
             editor_errors=any(row.error for row in rows),
+            single=single,
+            back=back,
+            cancel_url=target(back, server, single.id if single else None),
             tickets_enabled=ctx.tickets is not None,
             tenant_options=ctx.suggestion_store.for_forms()["tenants"],
             status_code=status_code,
@@ -160,75 +169,128 @@ def create_router(ctx: WebContext) -> APIRouter:
             want_ticket = _form_str(form.get("create_ticket")) == "1"
 
         def handle() -> Response:
-            server = load_server(server_id)
-            if want_ticket and ctx.tickets is not None and not ctx.has_pat(session.user.id):
-                # Kein Ticket ohne eigenes Zugriffstoken: nichts gespeichert, die Eingaben bleiben.
-                return rules_edit_page(
-                    request,
-                    session,
-                    server,
-                    editor_rows(rows),
-                    editor_ticket=False,
-                    status_code=403,
-                    pat_refused=True,
-                )
-            edits: list[RuleEdit] = []
-            positions: list[int] = []
-            checked: list[EditorRow] = []
-            failed = False
-            for position, row in enumerate(rows):
-                if row.is_blank:
-                    checked.append(row)
-                    continue
-                try:
-                    address = server.address(
-                        int(row.values.address)
-                        if row.values.address.isascii() and row.values.address.isdigit()
-                        else None
-                    )
-                    if address is None:
-                        raise FormError.one("address", "Bitte eine Adresse des Servers wählen")
-                    valid = row.values.validated(address.ip_address, address.id)
-                except ValueError as exc:
-                    checked.append(replace(row, error=exc))
-                    failed = True
-                    continue
-                checked.append(row)
-                edits.append(RuleEdit(valid, row.rule_id, row.stamp))
-                positions.append(position)
-
-            def again(rows_shown: list[EditorRow]) -> Response:
-                return rules_edit_page(
-                    request,
-                    session,
-                    server,
-                    editor_rows(rows_shown),
-                    editor_ticket=want_ticket,
-                    status_code=400,
-                )
-
-            if failed:
-                return again(checked)
-            try:
-                saved = repository.save_rules(server.id, edits, session.user)
-            except RuleRowError as exc:
-                position = positions[exc.index]
-                problem: ValueError = (
-                    FormError.one(exc.field, str(exc)) if exc.field else ValueError(str(exc))
-                )
-                checked[position] = replace(checked[position], error=problem)
-                return again(checked)
-            logger.info(
-                "%d Regel(n) an Server %s von %s gespeichert",
-                len(saved),
-                server.id,
-                session.user.username,
-            )
-            ctx.note(request, session, "Firewall-Regeln speichern", f"{server.name}: {len(saved)}")
-            message = finish(server, saved, want_ticket, request, session)
-            return redirect(f"/servers/{server.id}?msg={message}#rules")
+            return save(request, session, load_server(server_id), rows, want_ticket)
 
         return await run_in_threadpool(handle)
+
+    @router.get("/servers/{server_id}/rules/{rule_id}/edit", response_class=HTMLResponse)
+    def rule_edit_form(
+        request: Request, server_id: int, rule_id: int, session: SessionDep, back: str = ""
+    ) -> Response:
+        require_write(request)
+        server = load_server(server_id)
+        rule = load_rule(server.id, rule_id)
+        return rules_edit_page(
+            request,
+            session,
+            server,
+            [EditorRow.of_rule(0, rule)],
+            editor_ticket=True,
+            single=rule,
+            back=clean(back),
+        )
+
+    @router.post("/servers/{server_id}/rules/{rule_id}/edit", response_class=HTMLResponse)
+    async def rule_edit(
+        request: Request, server_id: int, rule_id: int, session: SessionDep, back: str = ""
+    ) -> Response:
+        """Eine einzelne Regel, von jeder Seite aus, die sie zeigt."""
+        async with read_form(request, session.csrf_token, max_fields=_MAX_EDITOR_FIELDS) as form:
+            rows = [row for row in _rows_from_form(form) if row.rule_id == rule_id][:1]
+            want_ticket = _form_str(form.get("create_ticket")) == "1"
+
+        def handle() -> Response:
+            server = load_server(server_id)
+            rule = load_rule(server.id, rule_id)
+            if not rows:
+                raise StarletteHTTPException(status_code=400)
+            return save(request, session, server, rows, want_ticket, rule, clean(back))
+
+        return await run_in_threadpool(handle)
+
+    def save(
+        request: Request,
+        session: Session,
+        server: ServerRecord,
+        rows: list[EditorRow],
+        want_ticket: bool,
+        single: RuleRecord | None = None,
+        back: str = "",
+    ) -> Response:
+        """Prüft und speichert die Zeilen gemeinsam; bei einem Fehler erscheint die Seite wieder."""
+
+        def again(
+            rows_shown: list[EditorRow],
+            *,
+            status_code: int = 400,
+            editor_ticket: bool = want_ticket,
+            pat_refused: bool = False,
+        ) -> Response:
+            return rules_edit_page(
+                request,
+                session,
+                server,
+                rows_shown if single else editor_rows(rows_shown),
+                editor_ticket=editor_ticket,
+                status_code=status_code,
+                pat_refused=pat_refused,
+                single=single,
+                back=back,
+            )
+
+        if want_ticket and ctx.tickets is not None and not ctx.has_pat(session.user.id):
+            # Kein Ticket ohne eigenes Zugriffstoken: nichts gespeichert, die Eingaben bleiben.
+            return again(rows, status_code=403, editor_ticket=False, pat_refused=True)
+        edits: list[RuleEdit] = []
+        positions: list[int] = []
+        checked: list[EditorRow] = []
+        failed = False
+        for position, row in enumerate(rows):
+            if row.is_blank:
+                checked.append(row)
+                continue
+            try:
+                address = server.address(
+                    int(row.values.address)
+                    if row.values.address.isascii() and row.values.address.isdigit()
+                    else None
+                )
+                if address is None:
+                    raise FormError.one("address", "Bitte eine Adresse des Servers wählen")
+                valid = row.values.validated(address.ip_address, address.id)
+            except ValueError as exc:
+                checked.append(replace(row, error=exc))
+                failed = True
+                continue
+            checked.append(row)
+            edits.append(RuleEdit(valid, row.rule_id, row.stamp))
+            positions.append(position)
+
+        if failed:
+            return again(checked)
+        try:
+            saved = repository.save_rules(server.id, edits, session.user)
+        except RuleRowError as exc:
+            position = positions[exc.index]
+            problem: ValueError = (
+                FormError.one(exc.field, str(exc)) if exc.field else ValueError(str(exc))
+            )
+            checked[position] = replace(checked[position], error=problem)
+            return again(checked)
+        logger.info(
+            "%d Regel(n) an Server %s von %s gespeichert",
+            len(saved),
+            server.id,
+            session.user.username,
+        )
+        ctx.note(request, session, "Firewall-Regeln speichern", f"{server.name}: {len(saved)}")
+        message = finish(server, saved, want_ticket, request, session)
+        if single is None or message not in _PLAIN_SAVED:
+            # Mit einem Hinweis zum Ticket immer zum Server der Regel: Dort steht das offene Ticket.
+            return redirect(f"/servers/{server.id}?msg={message}#rules")
+        if message == "rules_saved":
+            message = "rule_saved"
+        return RedirectResponse(target(back, server, single.id, message), status_code=303)
 
     def finish(
         server: ServerRecord,
@@ -376,8 +438,9 @@ def create_router(ctx: WebContext) -> APIRouter:
 
     @router.get("/servers/{server_id}/rules/{rule_id}/delete", response_class=HTMLResponse)
     def rule_delete_confirm(
-        request: Request, server_id: int, rule_id: int, session: SessionDep
+        request: Request, server_id: int, rule_id: int, session: SessionDep, back: str = ""
     ) -> Response:
+        require_write(request)
         server = load_server(server_id)
         rule = load_rule(server.id, rule_id)
         return render(
@@ -386,12 +449,14 @@ def create_router(ctx: WebContext) -> APIRouter:
             session,
             server=server,
             rule=rule,
+            back=clean(back),
+            cancel_url=target(clean(back), server, rule.id),
             followup=followups.preview(ctx.followups, request, [rule_gone(server, rule)]),
         )
 
     @router.post("/servers/{server_id}/rules/{rule_id}/delete")
     async def rule_delete(
-        request: Request, server_id: int, rule_id: int, session: SessionDep
+        request: Request, server_id: int, rule_id: int, session: SessionDep, back: str = ""
     ) -> Response:
         async with read_form(request, session.csrf_token):
             pass
@@ -411,7 +476,9 @@ def create_router(ctx: WebContext) -> APIRouter:
             logger.info(
                 "Regel %s an Server %s von %s gelöscht", rule.id, server.id, session.user.username
             )
-            response = redirect(f"/servers/{server.id}?msg=rule_deleted#rules")
+            response = RedirectResponse(
+                target(clean(back), server, msg="rule_deleted"), status_code=303
+            )
             response.background = followups.after_delete(
                 ctx.followups, request, [rule_gone(server, rule)]
             )

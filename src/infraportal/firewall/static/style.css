@@ -55,11 +55,6 @@ h3 { font-size: 1rem; margin: 24px 0 12px; }
 
 table.data td.self { font-weight: 700; }
 
-.row-actions { white-space: nowrap; text-align: right; }
-
-.row-actions a + a { margin-left: 12px; }
-
-a.danger { color: var(--danger); }
 
 /* --- Verlinkte Gegenstücke, Abschnittsköpfe -------------------------------------------------- */
 .peer-link { margin-left: 6px; font-size: 0.85rem; white-space: nowrap; }
@@ -225,3 +220,6 @@ svg.netgraph .node text { fill: var(--text); font-size: 12px; }
 .check-accept summary { cursor: pointer; white-space: nowrap; }
 
 .check-accept form { min-width: 220px; margin-top: 8px; }
+
+/* Regel-Check: Bearbeiten und Löschen über „Akzeptieren“. */
+p.row-actions { margin: 0 0 6px; text-align: left; }

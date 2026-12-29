@@ -6,11 +6,11 @@
 <section class="card narrow">
   {% if rule %}
   <h1>Regel löschen?</h1>
+  <p><strong>{{ server.name }}</strong></p>
   <p><span class="mono">{{ rule.source(server.own_label) }} → {{ rule.destination(server.own_label) }}</span><br>
   <span class="muted">{{ rule.protocol.title }} {{ rule.ports }}{% if rule.description %} · {{ rule.description }}{% endif %}</span></p>
   <p>Die Regel wird endgültig entfernt.</p>
-  {% set action = "/servers/" ~ server.id ~ "/rules/" ~ rule.id ~ "/delete" %}
-  {% set cancel = "/servers/" ~ server.id ~ "#rules" %}
+  {% set action = "/servers/" ~ server.id ~ "/rules/" ~ rule.id ~ "/delete" ~ ("?back=" ~ back|urlencode if back else "") %}
   {% elif all_rules %}
   <h1>Alle Regeln löschen?</h1>
   <p><strong>{{ server.name }}</strong></p>
@@ -26,6 +26,6 @@
   {% set cancel = "/servers/" ~ server.id %}
   {% endif %}
   {{ followups_notice(followup) }}
-  {{ delete_actions(prefix ~ action, prefix ~ cancel) }}
+  {{ delete_actions(prefix ~ action, cancel_url if rule else prefix ~ cancel) }}
 </section>
 {% endblock %}

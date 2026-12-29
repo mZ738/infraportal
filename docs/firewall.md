@@ -22,6 +22,12 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   werden gemeinsam gespeichert. Fehler stehen oben als Übersicht mit Sprunglinks und an dem Feld,
   das sie betreffen. **Hin- und Rückweg** (mit JavaScript) übernimmt eine neue Regel in die nächste
   freie Zeile, mit getauschter Quelle und Ziel; beide werden vor dem Speichern angezeigt.
+- **Einzelne Regel:** „Bearbeiten“ und „Löschen“ stehen an jeder Regel, die das Portal zeigt: am
+  eigenen Server, unter „Regeln anderer Server“, in der Netzsuche, der Matrix, der Portprüfung, dem
+  Regel-Check, beim Bestätigen und im Reiter „Firewall“ der Seite eines Servers in Server / Systeme.
+  Die Regel bleibt bei dem Server, an dem sie eingetragen ist; das Formular nennt ihn. Danach geht es
+  zurück zur Ausgangsseite samt ihren Filtern. Es gelten dieselben Rechte wie bei „Regeln
+  bearbeiten“. Betrifft die Meldung ein Ticket, führt sie zum Server der Regel.
 - **Tickets in Azure DevOps:** Die neuen Ports eines Vorgangs landen auf Wunsch in einem gemeinsamen
   Ticket, die Nummer steht als Link an jeder betroffenen Regel: [azure-devops.md](azure-devops.md).
 - **Server** mit **Server / System** (vollständiger Name, eindeutig, Groß-/Kleinschreibung egal; ein

@@ -3,6 +3,7 @@
 {# Regeltabellen mit vielen Spalten: nutzt die Breite des Fensters. #}
 {% from "_macros.html" import address, chips, ticket %}
 {% from "_macros.html" import port_check with context %}
+{% from "_rule_actions.html" import rule_actions %}
 {% from "_server_rights.html" import server_rights %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% block title %}{{ server.name }}{% endblock %}
@@ -153,7 +154,7 @@
         <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}{% if reviews[rule.id] and reviews[rule.id].confirmation %}<span class="hint">bestätigt {{ reviews[rule.id].confirmation.at|localdt }} von {{ reviews[rule.id].confirmation.by|person }}</span>{% endif %}</td>
         {% if port_checks is not none %}<td data-label="Portprüfung" class="port-cell">{{ port_check(port_checks[rule.id], server.id, rule.id, locked=locked) }}</td>{% endif %}
         <td class="row-actions">
-          {% if not locked %}<a class="danger" href="{{ prefix }}/servers/{{ server.id }}/rules/{{ rule.id }}/delete">Löschen<span class="visually-hidden">: Regel {{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }}</span></a>{% endif %}
+          {% if can_write and not locked %}{{ rule_actions(prefix, server.id, server.name, rule, here) }}{% endif %}
         </td>
         
       </tr>
@@ -180,12 +181,13 @@
       <th>Mandant</th>
       <th class="hide-lt-1050">Ticket-Nr. / Formular</th>
       <th>Zweck</th>
+      {% if can_write %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}
     </tr>
   </thead>
   <tbody>
   {% for match in matches %}
     {% set rule = match.rule %}
-    <tr>
+    <tr id="rule-{{ rule.id }}">
       <td data-label="Regel bei"><a href="{{ prefix }}/servers/{{ match.server.id }}#rules">{{ match.server.name }}</a></td>
       <td data-label="{{ server.name }} ist"><span class="pill {{ rule.server_role.opposite.value }}">{{ rule.server_role.opposite.title }}</span></td>
       <td data-label="Quelle"{% if rule.server_role.value == 'destination' %} class="self"{% endif %}>{{ address(rule.source(match.server.own_label), peer_servers, server.id, match.server.own_label) }}</td>
@@ -195,6 +197,7 @@
       <td data-label="Mandant">{{ chips(rule.tenant_list) }}</td>
       <td data-label="Ticket-Nr. / Formular" class="hide-lt-1050">{{ ticket(rule) }}</td>
       <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
+      {% if can_write %}<td class="row-actions">{% if not net_locked(match.server) %}{{ rule_actions(prefix, match.server.id, match.server.name, rule, here) }}{% endif %}</td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
@@ -205,7 +208,7 @@
 {% call tab_panel("referencing", tabbed=tabs|length > 1) %}
 <section class="card">
   <h2>Regeln anderer Server mit {{ server.name }} als Gegenstück <span class="muted">({{ direct|length }})</span></h2>
-  <p class="muted small">Gepflegt beim jeweils anderen Server; dort bearbeiten.</p>
+  <p class="muted small">Eingetragen beim jeweils anderen Server; eine Änderung gilt dort.</p>
   {% if direct %}
   {{ referencing_table(direct) }}
   {% elif server.is_client_net and not server.net_known %}

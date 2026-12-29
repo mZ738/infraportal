@@ -315,6 +315,7 @@ def test_overview_page(checked) -> None:
     found = re.search(r"/firewall/servers/(\d+)#rule-", page.text)
     assert found is not None
     server_id = int(found.group(1))
+    assert f"/firewall/servers/{server_id}/rules/{rule_id}/edit?back=/firewall/ports" in page.text
     response = client.post(
         f"/servers/{server_id}/rules/{rule_id}/check",
         data={"csrf_token": csrf_from(page.text), "back": "ports"},

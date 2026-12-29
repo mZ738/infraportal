@@ -19,6 +19,7 @@
 {% macro cleared_note(mark) -%}
 <span class="muted small">geklärt von {{ mark.by|person }} am {{ mark.at|localdt }}{% if mark.reason %}: {{ mark.reason }}{% endif %}</span>
 {%- endmacro %}
+{% from "_rule_actions.html" import rule_actions %}
 {% block title %}{{ system.name }}{% endblock %}
 {% block head_extra %}{% if checking %}<meta http-equiv="refresh" content="3; url={{ prefix }}/systems/{{ system.id }}">{% endif %}{% endblock %}
 {% block content %}
@@ -735,7 +736,7 @@
   <h2>Firewall-Regeln <span class="muted">({{ fw_rules|length }})</span></h2>
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Firewall-Regeln dieses Servers</caption>
-    <thead><tr><th>Server ist</th><th>Gegenstück</th><th>Protokoll</th><th>Port</th><th class="hide-lt-1050">Adresse des Servers</th><th>Zweck</th><th class="hide-lt-1050">Ticket</th></tr></thead>
+    <thead><tr><th>Server ist</th><th>Gegenstück</th><th>Protokoll</th><th>Port</th><th class="hide-lt-1050">Adresse des Servers</th><th>Zweck</th><th class="hide-lt-1050">Ticket</th>{% if edit_rules %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for rule in fw_rules[:akte_limit] %}
       <tr>
@@ -746,6 +747,7 @@
         <td data-label="Adresse des Servers" class="hide-lt-1050 mono">{{ rule.server_ip or '—' }}</td>
         <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
         <td data-label="Ticket" class="hide-lt-1050">{{ rule.ticket_numbers or '—' }}</td>
+        {% if edit_rules %}<td class="row-actions">{{ rule_actions("/" ~ firewall_app, fw_id, system.name, rule, prefix ~ "/systems/" ~ system.id) }}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -761,7 +763,7 @@
   <h2>Regeln anderer Server mit diesem Server als Gegenstück <span class="muted">({{ firewall_peers|length }})</span></h2>
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Regeln anderer Server mit diesem Server als Gegenstück</caption>
-    <thead><tr><th>Regel bei</th><th>Dieser Server ist</th><th class="hide-lt-1050">Adresse des anderen Servers</th><th>Protokoll</th><th>Port</th><th>Zweck</th><th class="hide-lt-1050">Ticket</th></tr></thead>
+    <thead><tr><th>Regel bei</th><th>Dieser Server ist</th><th class="hide-lt-1050">Adresse des anderen Servers</th><th>Protokoll</th><th>Port</th><th>Zweck</th><th class="hide-lt-1050">Ticket</th>{% if edit_rules %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for match, peer_system in firewall_peers[:akte_limit] %}
       {% set rule = match.rule %}
@@ -773,6 +775,7 @@
         <td data-label="Port" class="mono">{{ rule.ports or '—' }}</td>
         <td data-label="Zweck">{{ ref_text(request, rule.description) if rule.description else '—' }}</td>
         <td data-label="Ticket" class="hide-lt-1050">{{ rule.ticket_numbers or '—' }}</td>
+        {% if edit_rules %}<td class="row-actions">{% if not (match.server.is_client_net and nets_locked) %}{{ rule_actions("/" ~ firewall_app, match.server.id, match.server.name, rule, prefix ~ "/systems/" ~ system.id) }}{% endif %}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>

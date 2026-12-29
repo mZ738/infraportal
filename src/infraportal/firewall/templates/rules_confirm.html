@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {# Regeln eines Servers bestätigen: ankreuzen, was noch gebraucht wird. #}
+{% from "_rule_actions.html" import rule_actions %}
 {% block title %}Regeln bestätigen{% endblock %}
 {% block content %}
 <section class="card">
@@ -18,7 +19,7 @@
       <tbody>
       {% for rule in rules %}
       {% set review = reviews[rule.id] %}
-        <tr>
+        <tr id="rule-{{ rule.id }}">
           <td data-label="Wird gebraucht"><input type="checkbox" name="rule" value="{{ rule.id }}|{{ rule.stamp }}" data-select="confirm" aria-label="{{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }} wird gebraucht"></td>
           <td data-label="Quelle" class="mono">{{ rule.source(server.own_label) }}</td>
           <td data-label="Ziel" class="mono">{{ rule.destination(server.own_label) }}</td>
@@ -26,7 +27,7 @@
           <td data-label="Zweck">{{ rule.description or '—' }}</td>
           <td data-label="Ticket-Nr." class="mono">{{ rule.ticket_numbers or '—' }}</td>
           <td data-label="Bestätigt"><div>{% if review.due %}<span class="tag warn">fällig</span>{% endif %}<span class="hint">{% if review.confirmation %}{{ review.confirmation.at|localdt }} von {{ review.confirmation.by|person }}{% else %}noch nie, angelegt {{ rule.created_at|localdt }}{% endif %}</span></div></td>
-          <td class="row-actions"><a class="danger" href="{{ prefix }}/servers/{{ server.id }}/rules/{{ rule.id }}/delete">Löschen<span class="visually-hidden">: Regel {{ rule.protocol.title }} {{ rule.ports }}, {{ rule.source(server.own_label) }} nach {{ rule.destination(server.own_label) }}</span></a></td>
+          <td class="row-actions">{{ rule_actions(prefix, server.id, server.name, rule, here) }}</td>
         </tr>
       {% endfor %}
       </tbody>

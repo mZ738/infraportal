@@ -8,6 +8,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from ... import teamscope
 from ...config import (
     CERTIFICATES_APP,
     FIREWALL_APP,
@@ -19,7 +20,7 @@ from ...config import (
 )
 from ...crosslinks import match_reason
 from ...db import utc_now
-from ...ui.kit import SessionDep, can_write, sees
+from ...ui.kit import SessionDep, can_write, may_write_in, sees
 from ..checks import (
     CERT_WARN_DAYS,
     RESTART_DAYS,
@@ -187,6 +188,8 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             vuln_hosts=vuln_hosts,
             firewall_rules=firewall_rules,
             firewall_peers=firewall_peers,
+            edit_rules=may_write_in(request, FIREWALL_APP),
+            nets_locked=teamscope.current() is not None,
             sap_databases=sap_databases,
             sap_app=SAP_APP,
             # Seit 2.5.0: Knopf „Update“ an der installierten Anwendung (Name und Version).

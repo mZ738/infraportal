@@ -37,6 +37,10 @@ SERVER_PAGE_SIZE = 50
 _FLASH = {
     "bulk_saved": ("success", "Sammeländerung gespeichert."),
     "deleted": ("success", "Der Server, seine Stammdaten und sein Verlauf wurden gelöscht."),
+    # Firewall-Regel aus dem Reiter „Firewall“ bearbeitet oder gelöscht (firewall/web/returnto.py).
+    "rule_saved": ("success", "Regel wurde gespeichert."),
+    "rules_unchanged": ("info", "Es gab nichts zu speichern."),
+    "rule_deleted": ("success", "Regel wurde gelöscht."),
     "renamed": ("success", "Der Server wurde umbenannt."),
     "inventory": ("success", "Die Inventarisierung wurde geändert."),
     "external": ("success", "Das Kennzeichen „extern erreichbar“ wurde geändert."),

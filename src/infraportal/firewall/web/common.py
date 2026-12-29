@@ -35,6 +35,7 @@ _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "net_saved": ("success", "Änderungen am Client-Netz wurden gespeichert."),
     "net_deleted": ("success", "Client-Netz und seine Regeln wurden gelöscht."),
     "rules_saved": ("success", "Regeln wurden gespeichert."),
+    "rule_saved": ("success", "Regel wurde gespeichert."),
     "rules_unchanged": ("info", "Es gab nichts zu speichern."),
     "rules_saved_ticket": ("success", "Regeln wurden gespeichert und das Ticket wurde angelegt."),
     "rules_saved_no_ports": (
