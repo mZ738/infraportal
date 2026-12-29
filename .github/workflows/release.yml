@@ -88,6 +88,14 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
+      # Schreibt mit, wohin dieser Job Verbindungen aufbaut, und sperrt nichts (audit). Nur hier,
+      # weil dieser Job Schreibrechte hat und veröffentlicht. Der Bericht liegt bei StepSecurity
+      # und ist in der Zusammenfassung des Laufs verlinkt.
+      - name: Verbindungen des Jobs aufzeichnen (Harden-Runner)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
