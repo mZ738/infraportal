@@ -19,6 +19,9 @@ nicht ausgeliefert werden).
 Dazu kommt deploy/texterkennung/requirements.txt: die Bibliothek der Texterkennung
 (Dokumentation). Sie steht nicht in requirements.txt, weil sie im Windows-Paket in einem eigenen
 Ordner liegt, den install.ps1 mit -SkipOcr weglässt und entfernt; das Portal läuft ohne sie.
+
+Je eine Datei in deploy/ci/ hat ein Werkzeug, das nur die CI installiert (actionlint, coverage,
+zizmor).
 """
 
 from __future__ import annotations
@@ -46,7 +49,20 @@ OCR_HEADER = (
     "# Windows-Paket ein eigener Ordner (install.ps1 -SkipOcr), das Portal läuft ohne sie.\n"
     "# Prüfsummen: python deploy/requirements_hashes.py\n"
 )
-FILES = ((FILE, HEADER), (BUILD_FILE, BUILD_HEADER), (OCR_FILE, OCR_HEADER))
+CI_HEADER = (
+    "# Werkzeug für die CI, mit Prüfsummen; nicht ausgeliefert. Prüfsummen:\n"
+    "# python deploy/requirements_hashes.py\n"
+)
+CI_FILES = tuple(
+    Path(__file__).resolve().parent / "ci" / f"requirements-{tool}.txt"
+    for tool in ("actionlint", "coverage", "zizmor")
+)
+FILES = (
+    (FILE, HEADER),
+    (BUILD_FILE, BUILD_HEADER),
+    (OCR_FILE, OCR_HEADER),
+    *((file, CI_HEADER) for file in CI_FILES),
+)
 
 
 def hashes(name: str, version: str) -> list[str]:

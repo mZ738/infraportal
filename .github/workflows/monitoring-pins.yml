@@ -18,10 +18,10 @@ on:
       - requirements.txt
       - deploy/handbuch/requirements.txt
       - deploy/texterkennung/requirements.txt
+      - deploy/ci/requirements-*.txt
 
 permissions:
-  contents: write
-  actions: write   # CI für den eigenen Commit starten
+  contents: read
 
 jobs:
   pins:
@@ -29,6 +29,9 @@ jobs:
     # Nur Branches von Renovate im eigenen Repository; ein Fork bekommt kein Schreibrecht.
     if: startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Commit in den Branch des Pull Requests
+      actions: write   # CI für den eigenen Commit starten
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7  # zizmor: ignore[artipacked] der Job pusht den Commit selbst
         with:

@@ -1,0 +1,4 @@
+# Werkzeug für die CI, mit Prüfsummen; nicht ausgeliefert. Prüfsummen:
+# python deploy/requirements_hashes.py
+actionlint-py==1.7.12.25 \
+    --hash=sha256:83f83be4cd317c79b15cbb7022787513a6994f00bfb2dd8da02fa4e62b4f640d

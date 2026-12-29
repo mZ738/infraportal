@@ -66,7 +66,7 @@ unter `deploy/pruefung/`: `seiten_fuzz.py` sendet Störwerte an alle Seiten und 
 | Abhängigkeiten | pip-audit | Release-Skript | jeder bekannten Lücke |
 | Abhängigkeiten | Dependency Review | `security.yml`, **nur öffentlich**, im Pull Request | Schwere hoch |
 | Abhängigkeiten | Dependabot-Alarme, Renovate | Einstellung des Repositorys, `renovate.json` | nichts, meldet nur |
-| Workflows | actionlint, zizmor 1.33.1 | `ci.yml`, `security.yml` | zizmor ab Stufe mittel |
+| Workflows | actionlint, zizmor | `ci.yml`, `security.yml` | zizmor ab Stufe mittel |
 | Image | Trivy | `security.yml`, wöchentlich und von Hand | hoch und kritisch mit Korrektur |
 | Scan von außen | OWASP ZAP Baseline, unangemeldet | `security.yml`, wöchentlich und von Hand | Regeln mit `FAIL` in `.zap/rules.tsv` |
 | Bewertung | OpenSSF Scorecard | `scorecard.yml`, **nur öffentlich** | nichts |
@@ -79,8 +79,9 @@ Vorlagen-Regeln von Semgrep, die jeden Makro-Aufruf in einem Tag melden, und den
 Treffern mit Schwere `ERROR` entstehen Ausnahmen in `security.yml`, für gitleaks in
 `.gitleaks.toml` und `.gitleaksignore`.
 
-Die Versionen von Semgrep, zizmor und gitleaks stehen fest in `security.yml`; Renovate zieht
-nur die Actions selbst nach, diese drei werden von Hand angehoben.
+Die Versionen von Semgrep und gitleaks stehen fest in `security.yml` und werden von Hand angehoben.
+actionlint, coverage und zizmor stehen mit Prüfsummen in `deploy/ci/requirements-*.txt`; Renovate
+hebt sie an, `monitoring-pins.yml` zieht die Prüfsummen nach.
 
 Ein neuer Treffer ist entweder ein Fehler (beheben) oder geprüft harmlos. Dann bekommt er
 eine Ausnahme **mit Grund und Datum** an der passenden Stelle: `--exclude-rule` in
