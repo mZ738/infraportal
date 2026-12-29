@@ -577,7 +577,8 @@ def test_migration_124_keeps_users_and_may_run_twice(tmp_path: Path) -> None:
         # Einstellungen ein, wenn Automic benutzt wird (OR IGNORE), 139 ebenso für Azure DevOps.
         # 141 und 142 legen nur eine Tabelle an, wenn sie fehlt, 143 auch; es baut task_expiry
         # wiederholbar um. 144 ebenso mit report_subscriptions.
-        assert latest_schema_version() == 144
+        # 145 legt nur eine Tabelle an, wenn sie fehlt.
+        assert latest_schema_version() == 145
         conn.execute("DROP TABLE news_seen")
         conn.execute("DROP TABLE news_posts")
         conn.execute("DROP TABLE task_user_options")  # 125, 126
@@ -593,7 +594,7 @@ def test_migration_124_keeps_users_and_may_run_twice(tmp_path: Path) -> None:
     Database(path).migrate()
 
     with closing(sqlite3.connect(path)) as conn, conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 144
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 145
         assert conn.execute("SELECT id, username, role FROM users ORDER BY id").fetchall() == before
         assert conn.execute("SELECT COUNT(*) FROM user_app_roles").fetchone()[0] == roles == 3
         assert conn.execute("SELECT COUNT(*) FROM news_posts").fetchone()[0] == 0

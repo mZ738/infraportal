@@ -31,3 +31,8 @@ table.daily .cell.lv-stale { border-color: var(--arch-fg); background: var(--arc
 table.daily .cell.lv-none { color: var(--muted); }
 /* Was in einem Reiter unter den Datenbanken steht (Hinweis, weiterer Kasten), hält Abstand. */
 .db-pair + .card, .db-pair + p { margin-top: 14px; }
+/* Softwarestand: eine Abweichung trägt „≠“ und fetten Text, nie nur Farbe. */
+table.daily.software td.differs { background: var(--warn-bg); color: var(--warn-fg); font-weight: 600; }
+table.daily.software td { position: relative; }
+.choose-systems summary { cursor: pointer; }
+.choose-systems fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }

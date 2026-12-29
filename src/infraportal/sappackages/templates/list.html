@@ -41,7 +41,8 @@
   <h2>{{ lists[checklist] }}: {{ system_title(system) }} <span class="muted">({{ done }} von {{ items|length }} erledigt)</span></h2>
   {% if can_write %}
   <a class="button primary" href="{{ prefix }}/new?list={{ checklist }}&amp;system={{ system|urlencode }}">Punkt anlegen</a>
-  {% if items %}<a class="button" href="{{ prefix }}/reset?list={{ checklist }}&amp;system={{ system|urlencode }}">Alle auf Offen setzen</a>{% endif %}
+  {% if items %}<a class="button" href="{{ prefix }}/copy?list={{ checklist }}&amp;system={{ system|urlencode }}">Punkte kopieren</a>
+  <a class="button" href="{{ prefix }}/reset?list={{ checklist }}&amp;system={{ system|urlencode }}">Alle auf Offen setzen</a>{% endif %}
   {% endif %}
 </div>
 {% if items %}

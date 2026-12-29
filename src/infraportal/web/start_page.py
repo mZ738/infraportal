@@ -102,6 +102,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
     ),
     SAP_APP: (
         SubPage("/tagescheck", "Tagescheck"),
+        SubPage("/softwarestand", "Softwarestand"),
         SubPage("/alerts", "Meldungen"),
         SubPage("/reports", "Berichte"),
     ),
@@ -119,6 +120,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
     AUTOMIC_APP: (
         SubPage("/runs", "Läufe"),
         SubPage("/jobs", "Jobs"),
+        SubPage("/ranglisten", "Ranglisten"),
         SubPage("/start", "Starten"),
         SubPage("/fetches", "Abrufe"),
     ),

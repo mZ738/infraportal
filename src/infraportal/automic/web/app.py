@@ -29,7 +29,7 @@ from ..evaluate import state_of as run_state
 from ..reported import ReportedChecks
 from ..repository import AutomicRepository
 from ..sync import AutomicSync
-from . import fetches, jobs, overview, run_actions, runs, start
+from . import fetches, history, jobs, overview, run_actions, runs, start
 from .common import (
     _FLASH,
     _MAX_BODY_BYTES,
@@ -58,7 +58,7 @@ def create_app(
     im Namen des Agenten steht, sagen seit 5.0.0 zwei Einstellungen (``config.agent_…``)."""
     config = settings.automic
     repository = AutomicRepository(database)
-    sync = AutomicSync(database, config, transport=transport)
+    sync = AutomicSync(database, config, transport=transport, zone=settings.display_timezone)
     app = FastAPI(title="Automic", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.repository = repository
     app.state.sync = sync
@@ -111,6 +111,7 @@ def create_app(
                 "awi_url": config.awi_url,
                 "startable": startable_for_request(config),
                 "startable_hidden": teamscope.current() is not None,
+                "shown_types": config.types,
                 "is_admin": session.user.is_admin,
                 "agent_server": agent_server(request),
                 "systems_prefix": f"/{SYSTEMS_APP}",
@@ -135,6 +136,8 @@ def create_app(
         config=config,
         repository=repository,
         sync=sync,
+        history=sync.history,
+        zone=settings.display_timezone,
         render=render,
         note=note,
         labelled=labelled,
@@ -145,6 +148,7 @@ def create_app(
     # Feste Pfade vor den Pfaden mit Nummer; Abbrechen und Neustart (seit 3.67.0) nach dem Lauf.
     app.include_router(overview.create_router(ctx))
     app.include_router(jobs.create_router(ctx))
+    app.include_router(history.create_router(ctx))
     app.include_router(runs.create_router(ctx))
     app.include_router(run_actions.create_router(ctx))
     app.include_router(start.create_router(ctx))

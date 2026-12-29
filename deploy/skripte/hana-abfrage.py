@@ -56,6 +56,9 @@ alle Mandanten (SELECT auf genau diese Tabellen):
     trfc           tRFC-Aufrufe in Fehlerzuständen je Ziel (ARFCSSTATE)
     qrfc           Ausgangs-Queues je Mandant, Queue, Ziel und Zustand (TRFCQOUT)
     idocs          IDocs der letzten 7 Tage je Mandant, Richtung, Status, Nachrichtentyp (EDIDC)
+    software       Komponenten mit Release und Support Package (CVERS). Dieses Recht kommt zu
+                   den anderen hinzu: GRANT SELECT ON "<Schema>"."CVERS" TO <Benutzer>. Fehlt
+                   es, meldet das Skript nur für diese Abfrage einen Fehler, alles andere läuft.
 
 Einzelne Abfragen abschalten: skip = idocs, shortdumps (im Abschnitt der Datenbank).
 
@@ -134,7 +137,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "3"
+VERSION = "4"
 # Unverschlüsselt nur zum eigenen Rechner, etwa für einen Test.
 URL_ERLAUBT = re.compile(r"https://|http://(127\.0\.0\.1|localhost)(:\d+)?(/|$)")
 MARK = "~R|"
@@ -311,6 +314,11 @@ _ABAP = {
         " FROM {schema}.EDIDC WHERE UPDDAT >= TO_VARCHAR(ADD_DAYS(CURRENT_DATE, -7), 'YYYYMMDD')"
         " GROUP BY MANDT, DIRECT, STATUS, MESTYP",
         "C1, C2, C3",
+    ),
+    "software": (
+        3,
+        'SELECT COMPONENT AS C1, "RELEASE" AS C2, EXTRELEASE AS C3 FROM {schema}.CVERS',
+        "C1",
     ),
 }
 """Seit Skript-Version 2: Tabellen des ABAP-Systems; laufen nur mit ``schema``."""

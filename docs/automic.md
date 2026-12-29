@@ -11,6 +11,9 @@ Monitoring. Objekte aus einer Freigabeliste lassen sich aus dem Portal starten.
 | Übersicht | Kennzahlen der letzten 24 Stunden; darunter als Reiter mit Zähler die Listen „Fehlgeschlagen“, „Läuft zu lange“, „Ungewöhnliche Laufzeit“, „Bleibt aus“. Vorn steht der erste Reiter mit Einträgen |
 | Läufe | alle Läufe mit Filtern nach Objektname, Zustand, Typ und Zeitraum (1 Stunde bis 7 Tage) |
 | Lauf | ein Lauf mit Zustand, Zeiten und Agent (mit Link auf den Server, siehe „Agent und Server“), mit „Sonst“ (Median und Spanne der letzten gelungenen Läufe) und den Knöpfen „Abbrechen …“ bzw. „Neu starten …“; darunter seine **Ausgabe**: die Reports, die Automic für ihn nennt, und der Inhalt des gewählten |
+| Jobs | alle Objekte mit gespeicherten Läufen, solche mit Befund zuerst; Löschen (siehe „Job löschen“). Der Name öffnet den Verlauf |
+| Verlauf eines Jobs | Laufzeit der Läufe als Kurve, übliche Dauer, Erfolgsquote, letzte Fehler, Median je Tag (siehe „Verlauf je Job und Ranglisten“) |
+| Ranglisten | „Scheitert am häufigsten“ und „Wird langsamer“ |
 | Starten | die Objekte der Freigabeliste mit ihrer Beschreibung; „Starten …“ öffnet eine Rückfrage |
 | Abrufe | die letzten Abrufe, „Jetzt abrufen“ und „Verbindung prüfen“ |
 
@@ -90,7 +93,7 @@ und ein letzter Fehllauf bleibt bis zu 24 Stunden stehen. Auf der Seite „Jobs�
 auf der Seite eines Laufs lässt er sich deshalb löschen (Rolle „Benutzer“, mit Rückfrage und
 freiwilligem Grund; auf „Jobs“ bis zu 100 auf einmal).
 
-- Gelöscht werden seine gespeicherten Läufe und „geklärt“. Damit enden alle Alarme dieses Jobs. In
+- Gelöscht werden seine gespeicherten Läufe, seine Tageswerte und „geklärt“. Damit enden alle Alarme dieses Jobs. In
   der Alarmliste und auf der Startseite fehlen sie sofort; Prometheus und Alertmanager folgen mit
   der nächsten Auswertung. Wer schon benachrichtigt wurde, bekommt dann noch die Entwarnung.
 - Läufe, die bis zum Löschen aktiviert wurden, übergeht der Abruf, auch wenn sie noch laufen. Für
@@ -126,6 +129,38 @@ Messwerte (`/api/v1/monitoring/metrics`): `portal_automic_configured`,
 `lang` oder `kurz`). Die Reihen mit `name` tragen dazu `server` und `server_id`, wenn der Agent zu
 einem Server gehört (Abschnitt „Agent und Server“); ohne Zuordnung fehlen beide. Objektnamen stehen
 nur in den Reihen betroffener Läufe und Jobs. Das Grafana-Dashboard heißt „Portal: Automic“.
+
+## Verlauf je Job und Ranglisten
+
+Der Objektname in „Jobs“ und in der Übersicht und der Knopf „Verlauf des Jobs“ auf der Seite eines
+Laufs öffnen den Verlauf (`/automic/jobs/verlauf?name=…`):
+
+- **Laufzeit der Läufe:** die letzten 100 gelungenen Läufe als Kurve, dazu die übliche Dauer (Median
+  der letzten 30, ab 10 Läufen). Gescheiterte Läufe (`1800`, `1850`, `1851`) zählen nirgends zur
+  Laufzeit: Sie enden oft früh oder hängen lange.
+- **Erfolgsquote:** gelungene Läufe an allen gelungenen und gescheiterten der letzten 30 Tage und
+  seit Beginn der Tageswerte. Sie wird abgerundet, 100 % steht nur ohne Fehllauf da. Läufe mit
+  einem anderen Endzustand zählen nicht mit.
+- **Letzte Fehler:** die letzten zehn, je mit Link auf den Lauf und seine Ausgabe.
+- **Verlauf je Tag:** Median der Laufzeit je Tag als Kurve. Jede Kurve hat ihre Werte als Tabelle.
+
+**Tageswerte:** Die Läufe selbst fallen nach der Aufbewahrung weg (`AUTOMIC_KEEP_DAYS`). Für Trends
+hält das Portal je Objekt und Tag die Zahl der beendeten, gelungenen und gescheiterten Läufe und den
+Median der Laufzeit fest, 180 Tage lang (mindestens so lange wie die Läufe). Der Tag ist der Tag
+der Aktivierung in der Zeitzone des Portals. Jeder Abruf rechnet die berührten Tage aus den
+gespeicherten Läufen neu; derselbe Lauf in mehreren Abrufen zählt einmal. Erfasst werden die Typen
+aus `AUTOMIC_TYPES`. Der erste Abruf füllt die Tageswerte aus den schon gespeicherten Läufen.
+
+**Ranglisten** (höchstens 20 Einträge, nur Jobs mit gespeicherten Läufen):
+
+- **Scheitert am häufigsten:** nach Zahl der Fehlläufe in 7, 30 oder 90 Tagen, bei Gleichstand
+  zuerst, wer seltener gelang.
+- **Wird langsamer:** Median der Tagesmediane der letzten 14 Tage gegen die 60 Tage davor. Gezeigt
+  wird, was mindestens 20 % und mindestens eine Minute länger dauert. Nötig sind 3 Tage mit
+  gelungenen Läufen jetzt und 5 davor; ein Job, der nur wöchentlich läuft, erscheint deshalb nicht.
+  Zeitpläne (`JSCH`) fehlen.
+
+Beides meldet nichts und löst keinen Alarm aus.
 
 ## Starten
 
@@ -333,5 +368,5 @@ Doku 26.1). Von Version und Konfiguration des Automation-Systems hängen diese P
 - **Keine Treffer in der [Suche](suche.md) und kein `#`-Verweis.** Ein Lauf hat eine Nummer
   und eine Seite, wird aber nach der Aufbewahrung gelöscht (`AUTOMIC_KEEP_DAYS`); ein Verweis
   darauf liefe ins Leere. Ein Objekt gibt es im Portal nur als Name an seinen Läufen, an der
-  Beschreibung unter „Starten“ und an „geklärt“: keine Zeile mit eigener Nummer, keine
-  eigene Seite. Ein Verweis auf ein Objekt bräuchte eine eigene Tabelle der Objekte.
+  Beschreibung unter „Starten“ und an „geklärt“: keine Zeile mit eigener Nummer. Seine Seite
+  „Verlauf“ findet der Name, sie endet mit den Läufen und Tageswerten. Ein Verweis auf ein Objekt bräuchte eine eigene Tabelle der Objekte.

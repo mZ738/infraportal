@@ -149,7 +149,10 @@ jedem die Tickets, die er selbst angelegt hat, Admins alle (tickets/repository.p
 (``task_id``) an ``tasks``. Ein Punkt mit der Aufgabe eines fremden Sachgebiets fehlt einem
 Eingeschränkten deshalb in der Anwendung, der Suche und den Verweisen (docs/suche.md)."""
 
-NO_TRIGGERS = frozenset({"automic_runs", "monitor_targets", "vuln_hosts", "vuln_findings"})
+AUTOMIC_TABLES = frozenset({"automic_runs", "automic_job_days"})
+"""Läufe und Tageswerte je Objekt: Das Sachgebiet folgt aus dem Objektnamen (Regeln)."""
+
+NO_TRIGGERS = frozenset({*AUTOMIC_TABLES, "monitor_targets", "vuln_hosts", "vuln_findings"})
 """Kommen aus Abrufen, nicht aus Formularen: Ein Abruf auf Knopfdruck schreibt sie für alle."""
 
 
@@ -332,9 +335,8 @@ class _Plan:
         if read:
             for table in OVERALL & known:
                 c[table] = lambda p: "0"
-        if "automic_runs" in known:
-            rules = scope.automic_rules
-            c["automic_runs"] = lambda p, t=teams: (
+        for table in AUTOMIC_TABLES & known:
+            c[table] = lambda p, t=teams, rules=scope.automic_rules: (
                 f"({_automic_case(rules, p + 'name')}) COLLATE NOCASE IN {t}"
             )
         if "vuln_hosts" in known:

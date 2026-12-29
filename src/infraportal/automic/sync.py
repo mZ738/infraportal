@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 from .. import teamscope
 from ..db import Database, utc_now
@@ -17,6 +17,7 @@ from ..jobs import JOB_AUTOMIC, record_job, run_if_due, run_periodic
 from ..shared import keep
 from .client import AutomicClient, AutomicError, Transport
 from .config import AutomicSettings
+from .history import HistoryStore
 from .repository import AutomicRepository
 
 logger = logging.getLogger("infraportal.automic")
@@ -30,11 +31,17 @@ class AutomicSync:
     """Ein Abruf zur Zeit; scheitert er, bleibt der gespeicherte Stand."""
 
     def __init__(
-        self, database: Database, settings: AutomicSettings, *, transport: Transport | None = None
+        self,
+        database: Database,
+        settings: AutomicSettings,
+        *,
+        transport: Transport | None = None,
+        zone: tzinfo = UTC,
     ) -> None:
         self._db = database
         self.settings = settings
         self.repository = AutomicRepository(database)
+        self.history = HistoryStore(database, zone=zone)
         self.client = AutomicClient(settings, transport=transport)
         self._lock = keep(database.path, "automic.lock", threading.Lock)
 
@@ -95,7 +102,9 @@ class AutomicSync:
                 newest.update({run.run_id: run for run in active})
                 runs = list(newest.values())
             stored = self.repository.store(runs, now=started)
+            self.history.record(runs, self.settings.types)
             self.repository.purge(started - timedelta(days=self.settings.keep_days))
+            self.history.purge(started, self.settings.keep_days)
         except AutomicError as exc:
             message = str(exc)
             self.repository.record_fetch(

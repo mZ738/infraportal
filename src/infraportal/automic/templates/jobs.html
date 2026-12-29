@@ -26,7 +26,7 @@
   {% for job in jobs %}
     <tr>
       {% if can_write %}<td class="select"><input type="checkbox" name="name" value="{{ job.name }}" data-select="jobs" aria-label="Auswählen: {{ job.name }}"></td>{% endif %}
-      <td data-label="Objekt" class="mono">{{ job.name }}{{ bell("automic", "job", job.name, job.name) }}{% if team_of %}<div class="muted small">{{ team_of(job.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+      <td data-label="Objekt" class="mono"><a href="{{ prefix }}/jobs/verlauf?name={{ job.name|urlencode }}">{{ job.name }}</a>{{ bell("automic", "job", job.name, job.name) }}{% if team_of %}<div class="muted small">{{ team_of(job.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
       <td data-label="Typ">{{ job.type }}</td>
       <td data-label="Befund">{% for key in findings.get(job.name, ()) %}<span class="pill state-{{ "failed" if key == "failed" else "running" }}">{{ finding_titles[key] }}</span> {% else %}<span class="muted">—</span>{% endfor %}</td>
       <td data-label="Zuletzt aktiviert">{{ job.last|localdt }}</td>

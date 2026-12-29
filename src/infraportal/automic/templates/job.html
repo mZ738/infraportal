@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% import "_run.html" as rx with context %}
+{% block title %}{{ job_name }} – Verlauf{% endblock %}
+{% macro line(charts, label, dot) %}
+{% for chart in charts %}
+<svg class="run-chart {{ "run-chart-wide" if loop.first else "run-chart-narrow" }}" viewBox="0 0 {{ chart.width }} {{ chart.HEIGHT }}" role="img" aria-label="{{ label }}, {{ chart.x_ticks[0].label }} bis {{ chart.x_ticks[-1].label }}, Achse bis {{ chart.y_ticks[-1].label }}; die Werte stehen in der Tabelle darunter.">
+  {% for tick in chart.y_ticks %}
+  <line class="{{ "run-axis" if loop.first else "run-grid" }}" x1="{{ chart.LEFT }}" x2="{{ chart.right }}" y1="{{ tick.at }}" y2="{{ tick.at }}"/>
+  <text class="run-tick" x="{{ chart.LEFT - 8 }}" y="{{ tick.at + 4 }}" text-anchor="end">{{ tick.label }}</text>
+  {% endfor %}
+  {% for tick in chart.x_ticks %}
+  <line class="run-axis" x1="{{ tick.at }}" x2="{{ tick.at }}" y1="{{ chart.bottom }}" y2="{{ chart.bottom + 5 }}"/>
+  <text class="run-tick" x="{{ tick.at }}" y="{{ chart.HEIGHT - 8 }}" text-anchor="{{ tick.anchor }}">{{ tick.label }}</text>
+  {% endfor %}
+  {% if chart.usual is not none %}<line class="run-usual" x1="{{ chart.LEFT }}" x2="{{ chart.right }}" y1="{{ chart.usual }}" y2="{{ chart.usual }}"/>{% endif %}
+  <polyline class="run-line" points="{{ chart.line }}"/>
+  {% for x, y, hint in chart.dots %}<circle class="run-dot" cx="{{ x }}" cy="{{ y }}" r="{{ dot }}"><title>{{ hint }}</title></circle>{% endfor %}
+</svg>
+{% endfor %}
+{% endmacro %}
+{% block content %}
+<p><a href="{{ prefix }}/jobs">← Jobs</a></p>
+<section class="card">
+  <h1 class="mono">{{ job_name }}</h1>
+  <dl class="facts">
+    {% if newest %}
+    <dt>Typ</dt><dd>{{ newest.type }}</dd>
+    <dt>Letzter Lauf</dt><dd>{{ rx.state_pill(newest) }} <a href="{{ prefix }}/runs/{{ newest.run_id }}">{{ (newest.start_time or newest.activation_time)|localdt }}</a></dd>
+    <dt>Agent</dt><dd>{{ rx.agent_cell(newest.agent) }}</dd>
+    {% else %}<dt>Letzter Lauf</dt><dd class="muted">in den letzten {{ keep_days }} Tagen keiner</dd>{% endif %}
+    {% if team_of %}<dt>{{ TERM.one }}</dt><dd>{{ team_of(job_name) or "fehlt" }}</dd>{% endif %}
+    <dt>Übliche Dauer</dt><dd>{% if stats %}{{ stats.median|duration }}, die Hälfte der Läufe zwischen {{ stats.q1|duration }} und {{ stats.q3|duration }} <span class="muted small">({{ stats.runs }} gelungene Läufe)</span>{% else %}<span class="muted">noch keine Statistik (ab 10 gelungenen Läufen)</span>{% endif %}</dd>
+    <dt>Erfolgsquote</dt><dd>{% if quota_recent.judged %}<strong>{{ quota_recent.text }}</strong> in {{ quota_days }} Tagen <span class="muted small">({{ quota_recent.failed }} von {{ quota_recent.judged }} gescheitert)</span>{% else %}<span class="muted">kein beendeter Lauf in {{ quota_days }} Tagen</span>{% endif %}{% if quota_all and quota_all.judged > quota_recent.judged %}<br>{{ quota_all.text }} seit {{ days[0].day.strftime("%d.%m.%Y") }} <span class="muted small">({{ quota_all.failed }} von {{ quota_all.judged }} gescheitert)</span>{% endif %}</dd>
+    {% if slower %}<dt>Trend</dt><dd><span class="pill state-running">wird langsamer</span> {{ slower.recent|duration }} statt {{ slower.before|duration }} (+{{ slower.percent }} %) <span class="muted small">letzte {{ recent_days }} Tage gegen die {{ before_days }} davor</span></dd>{% endif %}
+  </dl>
+  {% if can_write and newest and newest.type in shown_types %}<div class="actions">{{ rx.delete_job(job_name) }}</div>{% endif %}
+</section>
+<section class="card" aria-labelledby="laufzeit">
+  <h2 id="laufzeit">Laufzeit der Läufe</h2>
+  {% if runs_line %}
+  <p class="muted small">Die letzten {{ good|length }} gelungenen Läufe nach Aktivierung. Gescheiterte Läufe zählen nicht, sie enden oft früher.</p>
+  {{ line(runs_line, "Laufzeit der letzten " ~ good|length ~ " gelungenen Läufe", 2.5) }}
+  {% if stats %}<p class="run-legend small"><span><span class="run-key"></span> Laufzeit</span> <span><span class="run-key run-key-usual"></span> übliche Dauer (Median der letzten {{ stats.runs }})</span></p>{% endif %}
+  {% elif not good %}<p class="empty">Kein gelungener Lauf gespeichert.</p>
+  {% else %}<p class="muted">Für eine Linie braucht es mindestens zwei gelungene Läufe.</p>{% endif %}
+  {% if good %}
+  <details class="run-values">
+    <summary>Werte als Tabelle</summary>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Gelungene Läufe, neueste zuerst</caption>
+      <thead><tr><th>Start</th><th>Laufzeit</th><th>Lauf</th></tr></thead>
+      <tbody>{% for run in good %}<tr><td data-label="Start">{{ (run.start_time or run.activation_time)|localdt }}</td><td data-label="Laufzeit">{{ seconds_of(run)|duration }}</td><td data-label="Lauf" class="mono"><a href="{{ prefix }}/runs/{{ run.run_id }}">{{ run.run_id }}</a></td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+<section class="card" aria-labelledby="fehler">
+  <h2 id="fehler">Letzte Fehler</h2>
+  {% if failures %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Die letzten gescheiterten Läufe, neueste zuerst</caption>
+    <thead><tr><th>Ende</th><th>Status</th><th>Rückgabewert</th><th>Lauf</th></tr></thead>
+    <tbody>
+    {% for run in failures %}
+      <tr>
+        <td data-label="Ende">{{ (run.end_time or run.activation_time)|localdt }}</td>
+        <td data-label="Status"><div>{{ run.status }} <span class="muted small">{{ run.status_text }}</span></div></td>
+        <td data-label="Rückgabewert">{{ run.return_code }}</td>
+        <td data-label="Lauf" class="mono"><a href="{{ prefix }}/runs/{{ run.run_id }}">{{ run.run_id }}<span class="visually-hidden"> mit Ausgabe ansehen</span></a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Kein Fehllauf in den gespeicherten Läufen ({{ keep_days }} Tage).</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="tage">
+  <h2 id="tage">Verlauf je Tag</h2>
+  {% if days %}
+  <p class="muted small">Median der Laufzeit je Tag mit gelungenen Läufen. Die Tageswerte bleiben {{ keep_day_values }} Tage, die Läufe selbst {{ keep_days }} Tage.</p>
+  {% if days_line %}{{ line(days_line, "Median der Laufzeit je Tag", 2) }}{% else %}<p class="muted">Für eine Linie braucht es gelungene Läufe an mindestens zwei Tagen.</p>{% endif %}
+  <details class="run-values">
+    <summary>Werte als Tabelle</summary>
+    <div class="table-wrap">
+    <table class="data"><caption class="visually-hidden">Tageswerte, neueste zuerst</caption>
+      <thead><tr><th>Tag</th><th class="num">Beendet</th><th class="num">Gescheitert</th><th class="num">Median der Laufzeit</th></tr></thead>
+      <tbody>{% for day in days|reverse %}<tr><td data-label="Tag">{{ day.day.strftime("%d.%m.%Y") }}</td><td data-label="Beendet" class="num">{{ day.runs }}</td><td data-label="Gescheitert" class="num">{{ day.failed }}</td><td data-label="Median der Laufzeit" class="num">{{ day.median|duration }}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+  </details>
+  {% else %}<p class="empty">Noch keine Tageswerte. Sie entstehen beim Abruf aus den beendeten Läufen.</p>{% endif %}
+</section>
+{% endblock %}
