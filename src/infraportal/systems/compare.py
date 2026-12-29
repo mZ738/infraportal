@@ -170,6 +170,8 @@ def facts(left: Side, right: Side) -> Area:
     rows = []
     for name, one in ours.items():
         two = theirs[name]
+        if not one and not two:
+            continue  # auf keiner Seite bekannt: nichts zu vergleichen
         kind = UNKNOWN if not (one and two) else SAME if one == two else DIFFERENT
         rows.append(Row(name, one or NOT_REPORTED, two or NOT_REPORTED, kind))
     # Eckdaten behalten ihre Reihenfolge: Sie ist geläufiger als eine nach Art.

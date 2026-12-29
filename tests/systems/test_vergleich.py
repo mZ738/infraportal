@@ -134,6 +134,7 @@ def test_facts_name_an_empty_value_instead_of_a_difference(repository: SystemRep
     assert rows["Betriebssystem"].kind == SAME
     memory = rows["Arbeitsspeicher"]
     assert (memory.left, memory.right, memory.kind) == ("16,0 GB", NOT_REPORTED, UNKNOWN)
+    assert "Laufwerke" not in rows  # auf keinem der beiden gemeldet
     assert area.differences == 0
 
 

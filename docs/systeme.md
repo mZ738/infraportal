@@ -518,7 +518,8 @@ letzten Meldung und des letzten kurzen Laufs, dazu, was die Abfrage nicht lesen 
   „nicht gemeldet“ statt eines Vergleichs. Eine leere Liste der Anwendungen oder Dienste gilt als
   nicht gemeldet; Laufzeiten und Patches zählen als gemeldet, sobald die Abfrage sie gelesen hat,
   auch wenn sie nichts fand. Fehlt nur eine einzelne Angabe, etwa das Konto eines Dienstes, heißt
-  die Zeile „nicht vergleichbar“ und zählt nicht als Unterschied.
+  die Zeile „nicht vergleichbar“ und zählt nicht als Unterschied; fehlt sie auf
+  beiden Servern, entfällt die Zeile.
 - **Windows-eigene Dienste** sind wie auf der Seite eines Servers ausgeblendet; die Seite nennt,
   wie viele Unterschiede dadurch fehlen, und „Windows-eigene Dienste zeigen“ blendet sie ein.
 - **Patches:** „fehlt“ steht nur, wenn der SCCM-Client den Patch dort als fehlend bewertet, sonst
