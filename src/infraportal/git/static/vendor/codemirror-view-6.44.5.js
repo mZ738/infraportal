@@ -4264,6 +4264,7 @@ class DOMReader {
                 return false;
             if (tile)
                 (widgets || (widgets = [])).push(tile);
+            cur = next;
         }
         return !(widgets && widgets.some(w => { var _a; return (_a = w.overrideDOMText) === null || _a === void 0 ? void 0 : _a.length; }));
     }
@@ -5176,10 +5177,10 @@ handlers.mousedown = (view, event) => {
     }
     if (!style && event.button == 0)
         style = basicMouseSelection(view, event);
+    let { hasFocus } = view;
     if (style) {
-        let mustFocus = !view.hasFocus;
-        view.inputState.startMouseSelection(new MouseSelection(view, event, style, mustFocus));
-        if (mustFocus)
+        view.inputState.startMouseSelection(new MouseSelection(view, event, style, !hasFocus));
+        if (!hasFocus)
             view.observer.ignore(() => {
                 focusPreventScroll(view.contentDOM);
                 let active = view.root.activeElement;
@@ -5193,6 +5194,8 @@ handlers.mousedown = (view, event) => {
         }
     }
     else {
+        if (!hasFocus && event.button == 2 && !view.state.selection.main.empty)
+            view.focus();
         view.inputState.setSelectionOrigin("select.pointer");
     }
     return false;

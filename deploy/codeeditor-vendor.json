@@ -59,11 +59,11 @@
     },
     {
       "name": "@codemirror/view",
-      "version": "6.44.4",
+      "version": "6.44.5",
       "lizenz": "MIT",
       "datei": "dist/index.js",
-      "integrity": "sha512-maYm2JmzsFS2M48pVUJrWpUFb3DSt8NrmQXOhkov0poun+2ZWfVMm+46DhBmafTW1vK52pxXD7CMBZfhNMr8lA==",
-      "sha256": "bd2cb5a0ce45f05c3d54e0935a8cfe5cb05d58796ac1996b7e03c837e90f4467"
+      "integrity": "sha512-mFVeR1A4126S6l/N6kaCLENrbXu3JhLRC1ClR62l1vG8YtS8ACL5YM3WGvIM7SBezmFcrNvBVB+rnThHNM5iJQ==",
+      "sha256": "a40d995b310714b0589ed655d3f36fa8e5272f2934754867ed707714310ab539"
     },
     {
       "name": "@codemirror/streamparser",
@@ -79,7 +79,7 @@
       "lizenz": "MIT",
       "datei": "dist/index.js",
       "integrity": "sha512-zfvU2r3TyylQLMj/te+5CnQ0rSqZi8B1oTCBbQkagcLW4Xc6imab6qN+pEJhsuNOLaJqiRyBXp9UhWA1DhVvDw==",
-      "sha256": "4c5352e63525c256e3a2034c3fdedbad405a50e29d3919577b147ad4fe0b3c51"
+      "sha256": "ea381448eaef68d76483609b6f64f6b5814a787de1206327fb160caeb2692775"
     },
     {
       "name": "@codemirror/commands",
@@ -87,7 +87,7 @@
       "lizenz": "MIT",
       "datei": "dist/index.js",
       "integrity": "sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg==",
-      "sha256": "e1eab6ad865e249c418fb1d21bf27adb55e7932121340e6d66cc04e0b7e34300"
+      "sha256": "6eaa72ee01f8e9368a752430368c8da340d51fc73acf8fc45223d0829369e945"
     },
     {
       "name": "@codemirror/search",
@@ -95,7 +95,7 @@
       "lizenz": "MIT",
       "datei": "dist/index.js",
       "integrity": "sha512-pD3bONMUhzkg4+cTpk3mkh3UAveJbZ5fhqPlRhYsP7mgBPEGhyy+8aUvy7Nggsc8MlZMkS1SKGzC7iFGh4YkUw==",
-      "sha256": "c56db03a5e3f660b654efc53b185e57408da8dcedf4d4088621d713cd5a36986"
+      "sha256": "81fcd801fd62e92b1d2cbf555e68fdbc6121f0727c6cb652dd1c14fe0fd7e16d"
     },
     {
       "name": "@codemirror/lint",
@@ -103,7 +103,7 @@
       "lizenz": "MIT",
       "datei": "dist/index.js",
       "integrity": "sha512-qNvtcE73xUto/D1RvtgSRI4A1Hg8ekxlvtZpjHpdpisLBnhyu82EUEJMEgaxkjuQCA8vqnrylENWKOsEDCOHcw==",
-      "sha256": "3eedba074aae6fe4d902849cb548b3d9ca6287559cb81ea9500555fd1d531be4"
+      "sha256": "0eba615a7d093e25ff4633179ccb6ea3e8590935f93eef9199b0e6270da6fdd8"
     },
     {
       "name": "@codemirror/legacy-modes",

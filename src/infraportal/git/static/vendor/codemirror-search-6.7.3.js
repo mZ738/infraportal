@@ -1,4 +1,4 @@
-import { getDialog, showDialog, EditorView, Decoration, ViewPlugin, showPanel, runScopeHandlers, getPanel } from './codemirror-view-6.44.4.js';
+import { getDialog, showDialog, EditorView, Decoration, ViewPlugin, showPanel, runScopeHandlers, getPanel } from './codemirror-view-6.44.5.js';
 import { codePointAt, fromCodePoint, codePointSize, EditorSelection, Facet, combineConfig, CharCategory, StateEffect, StateField, RangeSetBuilder, Prec, EditorState, findClusterBreak } from './codemirror-state-6.7.6.js';
 import elt from './crelt-1.0.7.js';
 
