@@ -34,7 +34,7 @@ ZIP und `.sha256` aus dem GitHub-Release laden, Prüfsumme vergleichen, entpacke
 ```
 
 Installiert werden immer alle Anwendungen. Ein- und ausgeschaltet und sortiert werden sie im Portal
-unter **Verwaltung → Anwendungen**; `-Apps` hat keine Wirkung und warnt nur.
+unter **Verwaltung → Anwendungen**.
 
 Mit Zertifikat leitet Port 80 für diesen Namen per 301 auf HTTPS weiter. Andere Namen und die IP-Adresse bleiben bei den übrigen Websites.
 

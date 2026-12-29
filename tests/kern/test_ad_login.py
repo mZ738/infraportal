@@ -554,28 +554,6 @@ def test_recheck_with_unusable_sid_keeps_page_working(
     assert client.get("/").status_code == 200
 
 
-def test_legacy_sid_is_repaired_on_start(
-    client: TestClient, env: dict[str, str], fake: FakeAd
-) -> None:
-    sign_in(client, "alice@firma.test", AD_PW)
-    users_before = repo(env).list_users()
-    legacy = str(_sid_bytes(21, 1, 2, 3, 1101))
-    database = Database(Path(env["DATABASE_PATH"]))
-    with database.transaction() as conn:
-        conn.execute("UPDATE users SET ad_sid = ? WHERE ad_sid = ?", (legacy, SID_ALICE))
-    database.migrate()  # läuft bei jedem Start
-    with database.connect() as conn:
-        stored = conn.execute("SELECT ad_sid FROM users WHERE ad_sid IS NOT NULL").fetchall()
-    assert [row[0] for row in stored] == [SID_ALICE]
-    database.migrate()  # zweiter Lauf ändert nichts
-    # Nachprüfung und erneute Anmeldung finden dasselbe Konto.
-    age_ad_check(env, 20)
-    assert client.get("/account").status_code == 200
-    client.cookies.clear()  # neue Anmeldung
-    sign_in(client, "alice@firma.test", AD_PW)
-    assert repo(env).list_users() == users_before
-
-
 def test_favicon_without_login(client: TestClient) -> None:
     moved = client.get("/favicon.ico", follow_redirects=False)
     assert moved.status_code == 308

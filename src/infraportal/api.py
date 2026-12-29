@@ -306,8 +306,7 @@ def create_api(
             "Der Text enthält je Zeile einen Eintrag (Content-Type text/plain). Vorhandene "
             "Einträge werden nicht verdoppelt, Groß- und Kleinschreibung zählt nicht. Es wird nur "
             "ergänzt, nichts entfernt. Bei einer ungültigen Zeile ändert sich nichts. "
-            "Liste system: Server, die so kommen, fragt das Portal automatisch ab "
-            "(seit 2.13.0). "
+            "Liste system: Server, die so kommen, fragt das Portal automatisch ab. "
             f"Listen: {', '.join(sorted(suggestion_store.fields))}."
         ),
         dependencies=[Depends(require_token)],

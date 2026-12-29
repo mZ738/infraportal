@@ -817,10 +817,10 @@ def test_the_watchdog_only_runs_on_windows() -> None:
 
 def test_the_documentation_describes_the_watchdog() -> None:
     text = (ROOT / "docs" / "monitoring.md").read_text(encoding="utf-8")
-    assert "### Wächter der Dienste unter Windows (seit 4.13.0)" in text
+    assert "### Wächter der Dienste unter Windows" in text
     assert "MONITORING_WATCHDOG" in text
     for service in watchdog.SERVICES:
         assert f"`{service.task}`" in text
-    # Seit 4.14.1: Plugin-Prozesse enden mit grafana.exe; der Wächter notiert, was er sah.
-    assert "Seit 4.14.1\n  enden sie mit `grafana.exe`" in text
-    assert "darf das Portal nicht lesen" in text
+    # Plugin-Prozesse enden mit grafana.exe; der Wächter notiert, was er sah.
+    assert "Sie enden mit\n  `grafana.exe`" in text
+    assert "seinen Pfad aber nicht lesen darf" in text

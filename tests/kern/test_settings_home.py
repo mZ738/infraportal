@@ -485,7 +485,9 @@ def test_home_shows_only_the_apps(env: dict[str, str], admin: TestClient) -> Non
 
 
 def test_home_respects_enabled_apps(env: dict[str, str]) -> None:
-    with host_client({**env, **only_apps("firewall")}) as client:
+    resolve_settings(env)
+    store(env).replace(only_apps("firewall"), "test")
+    with host_client(env) as client:
         login(client)
         home = client.get("/")
     main_part = home.text.split("<main", 1)[1]

@@ -326,7 +326,7 @@ Andersherum geht es nicht, wenn das Update das Datenbankschema erhöht hat: Der 
 
 - **Zum Backup gehört die Schlüsseldatei** `C:\ProgramData\infraportal\config\portal.key`. Sie ändert sich nur bei `secret-key --rotate`; getrennt von den Backups sichern, nach einem Wechsel erneut. Ohne sie sind die Passwörter und Tokens aus der Verwaltung nach einer Wiederherstellung auf einem anderen Server neu einzugeben (`docs/betrieb.md`, „Backup“).
 - Installiert sind immer alle Anwendungen, auch solche, die mit späteren Versionen hinzukommen; sie sind dann eingeschaltet.
-- `-Apps` hat keine Wirkung und warnt nur.
+- **Direkt aktualisieren lässt sich ab Version 4.14.** Eine ältere Installation zuerst mit dem Paket 5.0.0 aktualisieren, danach mit dem neuen. `install.ps1` prüft das vor jeder Änderung.
 - Eine ausgeschaltete Anwendung ist nicht mehr erreichbar und nicht mehr sichtbar. Ihre Daten bleiben in der Datenbank und sind nach dem Einschalten wieder da.
 
 ## Mehrere Instanzen## Mehrere Instanzen auf einem Server

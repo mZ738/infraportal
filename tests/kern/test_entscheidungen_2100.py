@@ -299,8 +299,6 @@ def test_session_cookie_carries_the_host_prefix_over_https(tmp_path: Path) -> No
     settings = load_settings({**base_env(tmp_path), "COOKIE_SECURE": "true"})
     app = create_app(settings, start_scheduler=False)
     with TestClient(app, base_url=BASE) as client:
-        # Ein Cookie mit dem Namen bis 2.9.0 meldet niemanden mehr an und wird aufgeräumt.
-        client.cookies.set("portal_session", "alt", domain="portal.example.test")
         response = login(client)
         assert response.status_code == 303
         cookies = response.headers.get_list("set-cookie")
@@ -308,7 +306,6 @@ def test_session_cookie_carries_the_host_prefix_over_https(tmp_path: Path) -> No
         attributes = {part.strip().lower() for part in session.split(";")[1:]}
         assert {"secure", "httponly", "path=/", "samesite=lax"} <= attributes
         assert not any(attribute.startswith("domain") for attribute in attributes)
-        assert any(c.startswith("portal_session=") and "Max-Age=0" in c for c in cookies)
         assert client.get("/account").status_code == 200
 
         page = client.get("/account")

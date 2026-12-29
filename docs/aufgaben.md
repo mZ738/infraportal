@@ -1035,8 +1035,7 @@ Konfiguration des Servers ab.
 - Das Pop-up ohne Standardziel prüft nur, ob ein eingeschaltetes Standardziel eingetragen ist,
   nicht, ob es zustellt. Antworten ohne Seite (Umleitungen, Dateien, die Antwort 422 auf eine
   unlesbare Nummer in der Adresse) tragen es nicht.
-- `#`-Verweise gibt es auf die Arten der Tabelle oben; SAP-Systeme, Schwachstellen und Tickets
-  gehören nicht dazu. Punkte der Checkliste und „wartet auf“ werten Verweise nicht aus.
+- `#`-Verweise gibt es auf die Arten der Tabelle oben. Punkte der Checkliste und „wartet auf“ werten Verweise nicht aus.
 - Die Vorschläge suchen ohne Leerzeichen (ein Wort); die Liste steht unter dem Feld, nicht an
   der Schreibmarke.
 - Nachrichten gehen nur an das Standardziel, nicht an weitere eigene Ziele. Feiertage kennt die

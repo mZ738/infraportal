@@ -90,3 +90,18 @@ def test_the_api_description_names_no_version(tmp_path: Path) -> None:
     collect(json.loads(json.dumps(schema)))
     assert len(texts) > 100
     assert [text for text in texts if HINT.search(text)] == []
+
+
+def test_the_documentation_names_no_version() -> None:
+    """Fremde Produkte dürfen eine Version tragen („OpenSSH ab 7.2“); gesucht ist „seit 3.42.0“."""
+    root = SRC.parents[1]
+    hint = re.compile(r"\bseit (?:version |portal )?\d{1,2}\.\d{1,2}\.\d{1,3}(?!\d)", re.IGNORECASE)
+    paths = [*root.glob("*.md"), *root.glob("docs/**/*.md"), *root.glob("deploy/**/*.md")]
+    paths = [path for path in paths if "archiv" not in path.parts]
+    assert len(paths) > 40
+    found = [
+        f"{path.relative_to(root)}: {hit[0]}"
+        for path in sorted(paths)
+        for hit in hint.finditer(path.read_text(encoding="utf-8"))
+    ]
+    assert found == []

@@ -143,11 +143,10 @@ def test_startup_values_keep_running_state(admin: TestClient, env_file: Path) ->
 
 
 def test_a_setting_of_the_portal_in_the_file_is_ignored(admin: TestClient, env_file: Path) -> None:
-    append(env_file, "APPS_DISABLED=firewall")
+    append(env_file, "SMTP_HOST=mail.example.test")
     checked = check(admin)
     assert "Ignoriert, gilt nur im Portal" in checked.text
-    assert "APPS_DISABLED" in checked.text
-    assert admin.get("/firewall/", follow_redirects=False).status_code != 404
+    assert "SMTP_HOST" in checked.text
 
 
 def test_environment_beats_file(env_file: Path) -> None:

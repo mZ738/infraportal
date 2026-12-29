@@ -76,7 +76,5 @@ def test_the_installer_refuses_older_versions_before_any_change() -> None:
     script = (ROOT / "deploy/windows-iis/install.ps1").read_text(encoding="utf-8-sig")
     gate = script.index('$minimumVersion = [version]"4.14.0"')
     assert gate < script.index("Direkt aktualisieren lässt sich ab $minimumVersion")
-    assert script.index("Direkt aktualisieren lässt sich") < script.index("Stop-ScheduledTask")
-    assert script.index("Direkt aktualisieren lässt sich") < script.index(
-        "Install-WindowsFeature -"
-    )
+    for change in ("Install-WindowsFeature -", "Stop-ScheduledTask", "& robocopy"):
+        assert gate < script.index(change), change
