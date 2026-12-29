@@ -48,7 +48,18 @@ from ..repositories import SystemRepository
 from ..runtime_checks import RuntimeClearedStore
 from ..suggestion_field import SystemSuggestionField
 from ..watch import WatchStore
-from . import bulk, changes, control, dependencies, detail, lists, maturity, patches, patchsearch
+from . import (
+    bulk,
+    changes,
+    compare,
+    control,
+    dependencies,
+    detail,
+    lists,
+    maturity,
+    patches,
+    patchsearch,
+)
 from . import cleared as cleared_web
 from . import journal as journal_web
 from . import runtimes as runtimes_web
@@ -429,6 +440,7 @@ def create_app(
     app.include_router(lists.create_router(ctx))
     app.include_router(patches.create_router(ctx))
     app.include_router(patchsearch.create_router(ctx))
+    app.include_router(compare.create_router(ctx))
     # Seit 3.26.0: Reifegrad je Server; ``record`` hält den Stand des Tages fest (Zeitplan).
     maturity_router, app.state.maturity_record, app.state.maturity_ratings = maturity.create_router(
         ctx

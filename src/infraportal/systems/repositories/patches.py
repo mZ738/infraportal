@@ -120,6 +120,16 @@ class PatchesMixin(RepositoryBase):
         result.sort(key=lambda p: (p.missing, p.deployed), reverse=True)
         return result
 
+    def patches(self, system_id: int) -> list[Patch]:
+        """Alles, was die Quellen zu den Patches dieses Servers sagen (Vergleich)."""
+        with self._db.connect() as conn:
+            return [
+                self._patch_of(r)
+                for r in conn.execute(
+                    "SELECT * FROM system_patches WHERE system_id = ? ORDER BY id", (system_id,)
+                )
+            ]
+
     def missing_patches(self, system_id: int) -> list[Patch]:
         """Was der Scan des SCCM-Clients an diesem Server als fehlend bewertet."""
         with self._db.connect() as conn:

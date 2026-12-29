@@ -37,7 +37,6 @@
     <h1>{{ system.name }}{% if not system.name_complete %} <span class="pill">Name unvollständig</span>{% endif %}</h1>
     {{ bell("server", "server", system.id, system.name) }}
   </div>
-  {% if can_write or may_control %}
   <div class="actions action-bar">
     {% if can_write %}
     <a class="button" href="{{ prefix }}/systems/{{ system.id }}/edit">Bearbeiten</a>
@@ -45,9 +44,9 @@
     {% endif %}
     {# Seit 3.51.0, für jeden Benutzer: Das Formular verlangt ein Konto mit Adminrechten. #}
     {% if may_control %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}/control/restart">Server neu starten</a>{% endif %}
+    <a class="button" href="{{ prefix }}/vergleich?links={{ system.id }}">Mit anderem Server vergleichen</a>
     {% if can_write %}<a class="button danger push-right" href="{{ prefix }}/systems/{{ system.id }}/delete">Löschen</a>{% endif %}
   </div>
-  {% endif %}
   {% if not system.name_complete %}<p class="muted">Der Name ist kein vollständiger Name (FQDN).{% if can_write %} <a href="{{ prefix }}/names">Namen bereinigen</a>{% endif %}</p>{% endif %}
   {% set age = days_since(system.last_report_at) %}
   <dl class="details">

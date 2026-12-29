@@ -12,4 +12,5 @@
       <a class="button" href="{{ prefix }}/runtimes"{% if request.url.path == prefix ~ "/runtimes" %} aria-current="page"{% endif %}>Laufzeiten</a>
       {#- Seit 3.62.0: gepflegte Abhängigkeiten zwischen Diensten als Baum. -#}
       <a class="button" href="{{ prefix }}/dependencies"{% if request.url.path == prefix ~ "/dependencies" %} aria-current="page"{% endif %}>Abhängigkeiten</a>
+      <a class="button" href="{{ prefix }}/vergleich"{% if request.url.path == prefix ~ "/vergleich" %} aria-current="page"{% endif %}>Server vergleichen</a>
 {% endblock %}
