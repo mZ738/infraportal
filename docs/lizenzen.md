@@ -1,6 +1,6 @@
 # Lizenzen und Zugänge
 
-Seit 3.41.0. Die Anwendung führt Lizenzen (Anzahl gekauft und genutzt, Ablauf) und Zugänge
+Die Anwendung führt Lizenzen (Anzahl gekauft und genutzt, Ablauf) und Zugänge
 (Token, API-Schlüssel, Dienstkonten mit Ablauf) mit den Servern, auf denen sie gebraucht werden,
 und meldet über das Monitoring, was abläuft oder aufgebraucht ist. Dienstkonten aus dem AD und
 das PAT der Azure-DevOps-Anbindung kommen automatisch. Gespeichert werden nur Angaben, **nie der
@@ -12,7 +12,7 @@ Wert eines Tokens oder Passworts**.
 |---|---|
 | Übersicht (`/licenses/`) | Zahlen (Lizenzen, Zugänge, Warnung, kritisch, abgelaufen, überbucht), was abläuft, Auslastung |
 | Lizenzen (`/licenses/licenses`) | Liste nach Ablauf, Filter nach Stufe und Text, CSV-Export, anlegen und bearbeiten |
-| Pools (`/licenses/pools`) | Lizenzpools (seit 3.43.0): gekauft, genutzt, Stufe, Lizenzen; CSV-Export, anlegen und bearbeiten; Seite des Pools mit Aufschlüsselung und Verlauf |
+| Pools (`/licenses/pools`) | Lizenzpools: gekauft, genutzt, Stufe, Lizenzen; CSV-Export, anlegen und bearbeiten; Seite des Pools mit Aufschlüsselung und Verlauf |
 | Zugänge (`/licenses/credentials`) | Liste nach Ablauf, Filter nach Stufe, Herkunft und Text, „Deaktivierte ausblenden“, CSV-Export, anlegen und bearbeiten |
 | Abrufe (`/licenses/fetches`) | Stand der Quellen, letzte Abrufe, „Jetzt abrufen“ |
 
@@ -27,11 +27,11 @@ Portals (`/calendar`, Symbol in der Leiste oben) und in dessen Abo: [kalender.md
 ## Lizenzen und Zugänge
 
 **Lizenz:** Produkt, Hersteller, Art (Abo, Kauf mit Wartung, sonstige), Anzahl gekauft und
-genutzt, Beginn, Ablauf bzw. Ende der Wartung, Lizenznummer (seit 3.46.0), Mandant (seit
-3.46.0), Vertragsnummer, Kündigungsfrist, Zuständig, Team, Server/Systeme, eigene Fristen,
-Bemerkung. Im Formular stehen Lizenznummer, Vertragsnummer, Kündigungsfrist, Mandant,
-Lizenzpool und eigene Fristen unter „Weitere Angaben“, beim Zugang
-Server/Systeme und eigene Fristen; der Bereich ist offen, sobald dort ein Wert steht.
+genutzt, Beginn, Ablauf bzw. Ende der Wartung, Lizenznummer, Mandant, Vertragsnummer,
+Kündigungsfrist, Zuständig, Team, Server/Systeme, eigene Fristen, Bemerkung. Im Formular stehen
+Lizenznummer, Vertragsnummer, Kündigungsfrist, Mandant, Lizenzpool und eigene Fristen unter „Weitere
+Angaben“, beim Zugang Server/Systeme und eigene Fristen; der Bereich ist offen, sobald dort ein Wert
+steht.
 
 **Zugang:** Name, Art (Token, API-Schlüssel, Dienstkonto, Passwort mit Ablauf), System bzw.
 Dienst, Besitzer, Team, Ablauf, Server/Systeme, eigene Fristen, Bemerkung; dazu Herkunft (von Hand, AD,
@@ -47,7 +47,7 @@ Schalter aus: [aufgaben.md](aufgaben.md), „Aufgaben aus Abläufen“.
 Server wählt man aus dem Inventar („Server / Systeme“), mehrere mit Komma. Einen Namen, den es
 dort nicht gibt, nimmt das Formular nicht an.
 
-**Team** (seit 3.44.0, seit 3.45.0 Pflicht im Formular): an Lizenzen, Pools und Zugängen, mit Vorschlägen aus der
+**Team** (Pflicht im Formular): an Lizenzen, Pools und Zugängen, mit Vorschlägen aus der
 gemeinsamen Vorschlagsliste „Team“ ([vorschlagslisten.md](vorschlagslisten.md)); wer dort
 einen Wert umbenennt, ändert ihn auch hier. Die Listen Lizenzen und Zugänge filtern danach, die
 Suche findet es, der CSV-Export hat am Ende die Spalte „Sachgebiet“. Alarme zu einem Eintrag
@@ -55,45 +55,43 @@ tragen es als Label `sachgebiet` (für persönliche Abonnements). Es bestimmt au
 Eintrag sieht, wenn Benutzer auf Teams eingeschränkt sind. Eine Lizenz in
 einem Pool hat dasselbe Team wie der Pool; der Pool nimmt keine Lizenz mit einem anderen
 Team auf. Ein älterer Eintrag ohne Team bleibt, bis ihn jemand bearbeitet; eine Lizenz
-ohne Team darf im Pool bleiben. Die Meldung über die API (`/api/v1/licenses/report`) kann
-seit 3.46.0 ein Team mitbringen (`team`); es gilt nur, solange die Lizenz noch keins hat.
+ohne Team darf im Pool bleiben. Die Meldung über die API (`/api/v1/licenses/report`) kann ein Team
+mitbringen (`team`); es gilt nur, solange die Lizenz noch keins hat.
 
-**Mandant** (seit 3.46.0): an Lizenzen, mehrere mit Komma, mit Vorschlägen aus der gemeinsamen
+**Mandant**: an Lizenzen, mehrere mit Komma, mit Vorschlägen aus der gemeinsamen
 Vorschlagsliste „Mandant“ wie an Zertifikaten und Servern; Umbenennen dort ändert ihn auch hier.
 Die Liste zeigt ihn als Spalte, die Suche findet ihn und die Lizenznummer, der CSV-Export hat am
 Ende die Spalten „Mandant“ und „Lizenznummer“.
 
-**Nutzung im Verlauf** (seit 3.42.0): Jede Änderung von „Anzahl gekauft“ oder „Anzahl genutzt“
+**Nutzung im Verlauf**: Jede Änderung von „Anzahl gekauft“ oder „Anzahl genutzt“
 legt einen Punkt an, ebenso die Anlage einer Lizenz. Die Seite der Lizenz zeigt den Verlauf als
-Stufenlinie (genutzt, gekauft gestrichelt) und als Tabelle, neueste zuerst. Lizenzen, die es vor
-dem Update auf 3.42.0 gab, beginnen mit dem Stand zum Zeitpunkt des Updates. Grafana zeigt den
+Stufenlinie (genutzt, gekauft gestrichelt) und als Tabelle, neueste zuerst. Grafana zeigt den
 Verlauf der letzten 40 Tage (Panel „Nutzung im Verlauf“); der vollständige steht im Portal.
 
-**Gemeldete Lizenzen** (seit 3.42.0): Kennt ein Programm seine Zahlen selbst (etwa im Protokoll
+**Gemeldete Lizenzen**: Kennt ein Programm seine Zahlen selbst (etwa im Protokoll
 eines Laufs), meldet ein Skript sie per API (`POST /api/v1/licenses/report`, siehe „API“). Je
 Herkunft (`source`) und Schlüssel (`key`) entsteht mit der ersten Meldung eine Lizenz; Produkt
 ist das gemeldete Produkt, sonst der gemeldete Name, Art „sonstige“. Danach ändert eine Meldung
 „Anzahl gekauft“ und „Anzahl genutzt“ (fehlt eine Zahl, bleibt die alte) und legt wie das
 Formular einen Punkt im Verlauf an, wenn sich eine Zahl ändert. Im Formular sind die beiden
-Zahlen gesperrt. Seit 3.46.0 kann die Meldung außerdem Produkt, Hersteller, Lizenznummer und
+Zahlen gesperrt. Die Meldung kann außerdem Produkt, Hersteller, Lizenznummer und
 Ablauf liefern: Jede Meldung setzt sie, im Formular sind sie dann ebenfalls gesperrt (liefert
 eine spätere Meldung ein Feld nicht mehr, bleibt der Wert und das Feld ist wieder frei). Mandant
 und Team setzt die Meldung nur, solange sie leer sind; danach pflegt man sie im Portal.
 Den Mandanten ordnet das Portal der Vorschlagsliste „Mandant“ zu: Ein gleicher Eintrag gewinnt,
 sonst der eine Eintrag, der den gemeldeten Wert als eigenes Wort enthält („Nord“ →
-„12 Nord“; Wörter trennen Leerzeichen, Komma, Klammern und Ähnliches, nicht der Bindestrich;
-seit 3.47.1 zählt bei „Nord-12“ oder „12-Nord“, also Wort mit angehängter Nummer, beides auch
-einzeln).
-Trifft er keinen oder mehrere, bleibt der Mandant leer und wird von Hand nachgetragen.
-Zuständig, Server und Fristen pflegt man wie bei jeder Lizenz. Kommt länger als „Gemeldete
-Lizenz veraltet nach“ (Vorgabe 1440 Minuten) keine Meldung, steht die Lizenz als „Meldung
-veraltet“ in der Übersicht und es gibt den Alarm `LizenzMeldungVeraltet`. Ob der Lauf des Skripts
-selbst geklappt hat (Exit-Code, fehlendes Protokoll), gehört nicht an die Lizenz: Das meldet das
-Skript als gemeldete Prüfung an die Anwendung Monitoring ([monitoring.md](monitoring.md),
-„Gemeldete Prüfungen“). Löschen geht; meldet das Skript die Lizenz weiter, entsteht sie neu.
-Beispielskript: [`deploy/skripte/lizenzen-melden.ps1`](../deploy/skripte/lizenzen-melden.ps1).
+„12 Nord“; Wörter trennen Leerzeichen, Komma, Klammern und Ähnliches, nicht der Bindestrich; bei
+„Nord-12“ oder „12-Nord“, also Wort mit angehängter Nummer, zählt beides auch einzeln). Trifft er
+keinen oder mehrere, bleibt der Mandant leer und wird von Hand nachgetragen. Zuständig, Server und
+Fristen pflegt man wie bei jeder Lizenz. Kommt länger als „Gemeldete Lizenz veraltet nach“ (Vorgabe
+1440 Minuten) keine Meldung, steht die Lizenz als „Meldung veraltet“ in der Übersicht und es gibt
+den Alarm `LizenzMeldungVeraltet`. Ob der Lauf des Skripts selbst geklappt hat (Exit-Code, fehlendes
+Protokoll), gehört nicht an die Lizenz: Das meldet das Skript als gemeldete Prüfung an die Anwendung
+Monitoring ([monitoring.md](monitoring.md), „Gemeldete Prüfungen“). Löschen geht; meldet das Skript
+die Lizenz weiter, entsteht sie neu. Beispielskript:
+[`deploy/skripte/lizenzen-melden.ps1`](../deploy/skripte/lizenzen-melden.ps1).
 
-**Weitere Kennzahlen** (seit 3.50.0): Kennt das Programm neben „gekauft“ und „genutzt“ noch
+**Weitere Kennzahlen**: Kennt das Programm neben „gekauft“ und „genutzt“ noch
 andere Zahlen (etwa wie viele Datensätze einer Art ein Lauf gelesen hat), schickt die Meldung sie
 je Lizenz unter `figures` mit. Die Seite der Lizenz zeigt sie im Abschnitt „Weitere Kennzahlen“:
 je Kennzahl den aktuellen Wert und seit wann er gilt, darunter den Verlauf, sobald sich ein Wert
@@ -104,7 +102,7 @@ CSV-Export und in den Messwerten und lösen keinen Alarm aus. Nennt eine später
 bleibt ihr letzter Wert stehen; weg ist sie erst mit der Lizenz. „Verlauf der Nutzung
 aufbewahren“ gilt auch für diesen Verlauf.
 
-**Lizenzpools** (seit 3.43.0): Teilen sich mehrere Lizenzen einen gekauften Bestand (etwa je
+**Lizenzpools**: Teilen sich mehrere Lizenzen einen gekauften Bestand (etwa je
 Mandant gemeldete Lizenzen eines Produkts mit gemeinsamem Kontingent), fasst ein Pool sie
 zusammen. Man legt ihn unter „Pools“ an (Name, Zuständig, Team, Bemerkung, optional eine eigene
 Warnschwelle in Prozent) und kreuzt die Lizenzen an; im Lizenzformular wählt das Feld
@@ -118,19 +116,19 @@ ankreuzt, nimmt sie aus dem alten heraus. Gemeldete Lizenzen können Mitglied se
 - **Genutzt** ist die Summe; Lizenzen ohne Wert zählen 0 (die Seite des Pools nennt sie).
 - Warnschwelle (Vorgabe `LICENSES_USAGE_WARN_PERCENT`) und Überbuchung gelten für den Pool. Die
   Lizenzen darin melden keine eigene Auslastung mehr (die Liste zeigt ihre Prozentzahl weiter),
-  ihr Ablauf meldet wie bisher.
+  ihr Ablauf meldet weiter.
 - Der **Verlauf** des Pools wird aus dem seiner heutigen Lizenzen berechnet: an jeder Änderung
   einer Lizenz gekauft = höchster, genutzt = Summe der letzten Stände. Wer früher im Pool war,
   zählt nicht.
 - Pool löschen: Die Lizenzen bleiben, ohne Pool, und melden ihre Auslastung wieder selbst.
-- Seit 3.65.0 nennt die Bestätigung beim Löschen einer Lizenz, eines Pools und eines Zugangs
-  die Dokumente und Notizen, die darauf verweisen; danach bekommen die Zuständigen eine Aufgabe
-  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)).
+- Die Bestätigung beim Löschen einer Lizenz, eines Pools und eines Zugangs nennt die Dokumente und
+  Notizen, die darauf verweisen; danach bekommen die Zuständigen eine Aufgabe
+  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 
-### Auswahl bearbeiten (seit 3.46.0)
+### Auswahl bearbeiten
 
 Wer schreiben darf, sieht in den Listen Lizenzen, Lizenzpools und Zugänge vor jeder Zeile einen
-Haken und, sobald mindestens einer gesetzt ist (seit 3.47.1; ohne JavaScript immer), über der
+Haken und, sobald mindestens einer gesetzt ist (ohne JavaScript immer), über der
 Tabelle die Leiste **Auswahl bearbeiten**. So lässt sich nach dem Filtern ein
 Feld für viele Einträge auf einmal setzen:
 
@@ -189,12 +187,12 @@ und der des AD-Zugangs. Nicht gefunden oder mehrdeutig ist kein Fehler, sondern 
 Abrufe. Ein Konto, das auch Dienstkonto ist, steht einmal da; System bzw. Dienst nennt die
 Anbindung. Passwörter liest das Portal dafür nie.
 
-**Sperre der AD-Konten** (seit 3.42.0): Ein eigener kurzer Prüflauf, Vorgabe
-alle 5 Minuten (`LICENSES_LOCKOUT_MINUTES`, 0 = aus), liest für alle schon bekannten AD-Konten
-(Dienstkonten und Konten der Anbindungen; nicht deaktivierte, nicht verschwundene), ob sie nach zu
-vielen falschen Kennwörtern gesperrt sind. Je Domäne eine Suche für bis zu 50 Konten. Gesperrt
-heißt Alarm `ZugangGesperrt` (kritisch) und „gesperrt seit …“ am Zugang; mit dem Entsperren im AD
-verschwindet beides beim nächsten Lauf. Quellen (Microsoft-Doku):
+**Sperre der AD-Konten**: Ein eigener kurzer Prüflauf, Vorgabe alle 5 Minuten
+(`LICENSES_LOCKOUT_MINUTES`, 0 = aus), liest für alle schon bekannten AD-Konten (Dienstkonten und
+Konten der Anbindungen; nicht deaktivierte, nicht verschwundene), ob sie nach zu vielen falschen
+Kennwörtern gesperrt sind. Je Domäne eine Suche für bis zu 50 Konten. Gesperrt heißt Alarm
+`ZugangGesperrt` (kritisch) und „gesperrt seit …“ am Zugang; mit dem Entsperren im AD verschwindet
+beides beim nächsten Lauf. Quellen (Microsoft-Doku):
 
 - [`msDS-User-Account-Control-Computed`](https://learn.microsoft.com/en-us/windows/win32/adschema/a-msds-user-account-control-computed):
   „much like userAccountControl, but the attribute's value can contain additional bits that are
@@ -221,23 +219,17 @@ gelungene Prüfung danach; die Seite „Abrufe“ nennt oben den letzten Lauf.
   PAT-Lifecycle-API mit dem PAT der Anbindung. Lehnt sie ab (401/403) oder nennt sie mehr als ein
   aktives Token, gilt das Datum von Hand; geraten wird nicht.
 - Die Abschaltung globaler PATs, die Microsoft angekündigt hat, betrifft nur den Cloud-Dienst.
-- **Seit 3.41.1 im Eintrag pflegbar:** Das Feld „Ablauf“ des Eintrags „PAT der
-  Azure-DevOps-Anbindung“ ist für alle mit der Rolle „Benutzer“ bearbeitbar, solange die API nicht
-  gefragt wird, also bei ausgeschaltetem „Ablauf über die API lesen“ oder ohne Adresse von Azure
-  DevOps Services. Gespeichert wird es als „PAT läuft ab am“, beides ist dieselbe Angabe; das
-  Änderungsprotokoll nennt das Datum. Wird die API gefragt, bleibt das Feld gesperrt, mit Verweis
-  auf den Schalter.
+- **Im Eintrag pflegbar:** Das Feld „Ablauf“ des Eintrags „PAT der Azure-DevOps-Anbindung“ ist für
+  alle mit der Rolle „Benutzer“ bearbeitbar, solange die API nicht gefragt wird, also bei
+  ausgeschaltetem „Ablauf über die API lesen“ oder ohne Adresse von Azure DevOps Services.
+  Gespeichert wird es als „PAT läuft ab am“, beides ist dieselbe Angabe; das Änderungsprotokoll
+  nennt das Datum. Wird die API gefragt, bleibt das Feld gesperrt, mit Verweis auf den Schalter.
 
-**Token der Automic-Anbindung:** seit 3.41.1 ein normaler Zugang von Hand,
-z. B. Name „Token der Automic-Anbindung“, Art Token, System „Automic“. *(In 3.41.0 gab es dafür
-die Einstellung „Token läuft ab am“, `LICENSES_AUTOMIC_EXPIRES`, und einen automatisch angelegten
-Zugang. Beim Update auf 3.41.1 wird beides einmal in einen Zugang von Hand übernommen; Server,
-Bemerkung und Fristen bleiben, der gespeicherte Wert der Einstellung entfällt. Ein Wert in
-`portal.env` wird nicht mehr gelesen und einmal im Protokoll genannt.)*
+**Token der Automic-Anbindung:** ein normaler Zugang von Hand, z. B. Name „Token der
+Automic-Anbindung“, Art Token, System „Automic“.
 
-**Datumseingabe:** Seit 3.41.1 überall im Portal als `TT.MM.JJJJ` (Textfeld statt
-Datumsauswahl des Browsers, deren Anzeige der Browsersprache folgte). `JJJJ-MM-TT` wird weiter
-angenommen.
+**Datumseingabe:** überall im Portal als `TT.MM.JJJJ` (Textfeld statt Datumsauswahl des Browsers,
+deren Anzeige der Browsersprache folgt). `JJJJ-MM-TT` wird auch angenommen.
 
 ## Alarme
 
@@ -245,12 +237,12 @@ angenommen.
 |---|---|---|
 | `LizenzLaeuftAb`, `ZugangLaeuftAb` | Warnung | bis `LICENSES_WARN_DAYS` (60) Tage vor dem Ablauf |
 | `LizenzLaeuftAb`, `ZugangLaeuftAb` | kritisch | bis `LICENSES_CRITICAL_DAYS` (14) Tage vorher und danach |
-| `LizenzFastAufgebraucht` | Warnung | ab `LICENSES_USAGE_WARN_PERCENT` (90 %) genutzt; bei einem Lizenzpool dessen eigene Schwelle (seit 3.43.0, Text „Lizenzpool …“) |
+| `LizenzFastAufgebraucht` | Warnung | ab `LICENSES_USAGE_WARN_PERCENT` (90 %) genutzt; bei einem Lizenzpool dessen eigene Schwelle (Text „Lizenzpool …“) |
 | `LizenzUeberbucht` | kritisch | mehr genutzt als gekauft; Lizenz oder Lizenzpool |
-| `LizenzpoolUneinheitlich` | Warnung | die Lizenzen eines Pools nennen verschiedene Werte für gekauft (seit 3.43.0) |
+| `LizenzpoolUneinheitlich` | Warnung | die Lizenzen eines Pools nennen verschiedene Werte für gekauft |
 | `ZugangQuelleScheitert` | Warnung | ab `LICENSES_FAILURES_ALERT` (3) gescheiterten Abrufen einer Quelle in Folge (Quelle `adlock`: Prüfung auf Sperre) |
-| `ZugangGesperrt` | kritisch | AD-Konto gesperrt (seit 3.42.0); Entwarnung mit dem Entsperren |
-| `LizenzMeldungVeraltet` | Warnung | gemeldete Lizenz: länger als `LICENSES_REPORT_STALE_MINUTES` (1440) Minuten keine Meldung (seit 3.42.0) |
+| `ZugangGesperrt` | kritisch | AD-Konto gesperrt; Entwarnung mit dem Entsperren |
+| `LizenzMeldungVeraltet` | Warnung | gemeldete Lizenz: länger als `LICENSES_REPORT_STALE_MINUTES` (1440) Minuten keine Meldung |
 
 Eigene Fristen je Eintrag gehen der Vorgabe vor. Die Meldung nennt Zuständig bzw. Besitzer und
 die Server. Wohin sie geht, Wartungsfenster und Quittieren: Anwendung Monitoring.
@@ -293,15 +285,16 @@ AD-Zugang und Azure-DevOps-Anbindung selbst stehen unter Verwaltung → Anbindun
 |---|---|
 | Lizenz anlegen, ändern, löschen | Produkt und Nummer |
 | Zugang anlegen, ändern, löschen | Name und Nummer |
-| Lizenzpool anlegen, ändern, löschen (seit 3.43.0) | Name und Nummer |
-| Lizenzen / Lizenzpools / Zugänge: Sammeländerung (seit 3.46.0) | Feld, Wert, Zahl und Namen der geänderten, Zahl der übersprungenen (gekürzt auf 200 Zeichen) |
+| Lizenzpool anlegen, ändern, löschen | Name und Nummer |
+| Lizenzen / Lizenzpools / Zugänge: Sammeländerung | Feld, Wert, Zahl und Namen der geänderten, Zahl der übersprungenen (gekürzt auf 200 Zeichen) |
 | Lizenzen exportieren, Lizenzpools exportieren, Zugänge exportieren | Zahl der Zeilen |
 | Lizenzen und Zugänge abrufen | AD und Azure DevOps (gestartet, läuft schon) |
-| Lizenzen melden (Akteur „API-Token“, seit 3.42.0) | Herkunft, Zahl neu angelegter und aktualisierter Lizenzen |
+| Lizenzen melden (Akteur „API-Token“) | Herkunft, Zahl neu angelegter und aktualisierter Lizenzen |
 
 ## API
 
-`POST /api/v1/licenses/report` (seit 3.42.0; braucht ein API-Token mit Schreibrecht für Lizenzen und Zugänge, siehe [api.md](api.md)): Lizenzzahlen melden.
+`POST /api/v1/licenses/report` (braucht ein API-Token mit Schreibrecht für Lizenzen und Zugänge,
+siehe [api.md](api.md)): Lizenzzahlen melden.
 
 ```json
 {
@@ -318,28 +311,26 @@ AD-Zugang und Azure-DevOps-Anbindung selbst stehen unter Verwaltung → Anbindun
 
 `source` und `key` (je höchstens 200 Zeichen) bilden den Schlüssel; `name` gilt nur beim
 Anlegen (ohne `name` der `key`); `purchased` und `used` sind ganze Zahlen oder `null` (nicht
-ermittelt, der letzte Wert bleibt). Seit 3.46.0 optional: `product`, `vendor`,
-`license_number` (Text) und `ends_on` (`JJJJ-MM-TT`) setzt jede Meldung und sperrt sie im
-Formular; fehlt eines oder ist es `null`, bleibt der Wert. `tenant` (ein Mandant, wird der
-Vorschlagsliste zugeordnet) und `team` (Team) gelten nur, solange die Lizenz dort leer ist.
-Seit 3.50.0 optional `figures`: ein Objekt mit bis zu 10 weiteren Kennzahlen, Name (höchstens 60
-Zeichen) → ganze Zahl; `null` lässt eine aus. Siehe „Weitere Kennzahlen“.
-Höchstens 1 MB und 1000 Lizenzen; JSON mit BOM (Windows PowerShell 5.1) wird angenommen. Antwort
-`{"added": 1, "updated": 1}`; ließ sich ein `tenant` nicht eindeutig zuordnen, dazu
-`"tenants_unresolved": ["M2"]` mit den Schlüsseln (seit 3.46.0). Ein Fehler nennt das Feld
-(HTTP 422).
+ermittelt, der letzte Wert bleibt). Optional: `product`, `vendor`, `license_number` (Text) und
+`ends_on` (`JJJJ-MM-TT`) setzt jede Meldung und sperrt sie im Formular; fehlt eines oder ist es
+`null`, bleibt der Wert. `tenant` (ein Mandant, wird der Vorschlagsliste zugeordnet) und `team`
+(Team) gelten nur, solange die Lizenz dort leer ist. Ebenfalls optional `figures`: ein Objekt mit
+bis zu 10 weiteren Kennzahlen, Name (höchstens 60 Zeichen) → ganze Zahl; `null` lässt eine aus.
+Siehe „Weitere Kennzahlen“. Höchstens 1 MB und 1000 Lizenzen; JSON mit BOM (Windows PowerShell 5.1)
+wird angenommen. Antwort `{"added": 1, "updated": 1}`; ließ sich ein `tenant` nicht eindeutig
+zuordnen, dazu `"tenants_unresolved": ["M2"]` mit den Schlüsseln. Ein Fehler nennt das Feld (HTTP
+422).
 
 Die Messwerte stehen unter `/api/v1/monitoring/metrics`
-(`portal_licenses_*`); Grafana-Dashboard „Portal: Lizenzen und Zugänge“. Seit 3.42.0 für alle
-Lizenzen `portal_licenses_purchased` und `portal_licenses_used` (Labels `id`, `name`; ohne Zahl
-keine Reihe); `portal_licenses_usage_percent` trägt die Zahlen nicht mehr als Labels. Ebenfalls
-seit 3.42.0: `portal_licenses_locked` (1 je gesperrtem AD-Konto, Labels `id`, `name`,
-`responsible`, `servers`; nur gesperrte haben eine Reihe) und `portal_licenses_locked_accounts`
-(Zahl). Für gemeldete Lizenzen (seit 3.42.0): `portal_licenses_report_stale_hours` (Stunden seit
-der letzten Meldung, nur veraltete; Labels `id`, `name`, `source`, `responsible`) und
-`portal_licenses_reports` (Zahl je `state` ok, stale). Lizenzpools (seit 3.43.0): je Pool eine
-Reihe in `portal_licenses_purchased` und `portal_licenses_used` mit `kind="pool"` und
-`id="pool-<n>"` (die Reihen der Lizenzen bleiben unverändert), in
+(`portal_licenses_*`); Grafana-Dashboard „Portal: Lizenzen und Zugänge“. Für alle Lizenzen
+`portal_licenses_purchased` und `portal_licenses_used` (Labels `id`, `name`; ohne Zahl keine Reihe);
+`portal_licenses_usage_percent` trägt die Zahlen nicht als Labels. Dazu `portal_licenses_locked` (1
+je gesperrtem AD-Konto, Labels `id`, `name`, `responsible`, `servers`; nur gesperrte haben eine
+Reihe) und `portal_licenses_locked_accounts` (Zahl). Für gemeldete Lizenzen:
+`portal_licenses_report_stale_hours` (Stunden seit der letzten Meldung, nur veraltete; Labels `id`,
+`name`, `source`, `responsible`) und `portal_licenses_reports` (Zahl je `state` ok, stale).
+Lizenzpools: je Pool eine Reihe in `portal_licenses_purchased` und `portal_licenses_used` mit
+`kind="pool"` und `id="pool-<n>"` (die Reihen der Lizenzen bleiben unverändert), in
 `portal_licenses_usage_percent` ab der Warnschwelle ebenso mit `kind="pool"`;
 `portal_licenses_pool_mismatch` (1 je Pool mit abweichendem gekauft) und
 `portal_licenses_entries{kind="pool"}`. Heißen Pool und Lizenz gleich, legt Grafana sie in der

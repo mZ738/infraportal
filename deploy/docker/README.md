@@ -26,10 +26,8 @@ Weitere Benutzer: im Portal unter **Verwaltung** oder
 ## Anwendungen auswählen
 
 Installiert sind immer alle Anwendungen. Ein- und ausgeschaltet und sortiert werden sie im Portal
-unter **Verwaltung → Anwendungen**, ohne Neustart. `ENABLED_APPS` in `portal.env` gilt seit 1.40.0
-nicht mehr; ein vorhandener Wert wird beim ersten Start einmalig übernommen, danach kann die Zeile
-weg. Eine ausgeschaltete Anwendung hat keine Adressen und keinen Menüeintrag; ihre Daten bleiben in
-der Datenbank.
+unter **Verwaltung → Anwendungen**, ohne Neustart. Eine ausgeschaltete Anwendung hat keine Adressen
+und keinen Menüeintrag; ihre Daten bleiben in der Datenbank.
 
 ## Update
 
@@ -38,18 +36,18 @@ Neue Version in `.env` (`PORTAL_VERSION`) oder in `docker-compose.yml` eintragen
 ```sh
 docker compose pull
 docker compose stop portal
-docker compose run --rm portal backup --before-update <bisherige Version>   # ab 1.17.0
+docker compose run --rm portal backup --before-update <bisherige Version>
 docker compose up -d
 ```
 
 Die Sicherung läuft mit dem **neuen** Image, migriert aber nichts: Sie behält das Schema der
-bisherigen Version, damit ein Rückweg möglich bleibt (docs/betrieb.md, „Vor einem Update“). Ein
-Image vor 1.17.0 kennt die Option nicht. Die Datenbank migriert erst der Start mit `up -d`.
+bisherigen Version, damit ein Rückweg möglich bleibt (docs/betrieb.md, „Vor einem Update“). Die
+Datenbank migriert erst der Start mit `up -d`.
 
-Seit 3.70.2 sichert der Start selbst, bevor er migriert, wenn keine Sicherung desselben Schemas
-aus der letzten Stunde vorliegt. Der Handschritt oben ist damit nicht mehr nötig, nennt aber die
-bisherige Version im Dateinamen; ohne ihn steht dort die zuletzt gelaufene Version
-(docs/betrieb.md, „Sicherung beim Start“).
+Der Start sichert auch selbst, bevor er migriert, wenn keine Sicherung desselben Schemas aus der
+letzten Stunde vorliegt. Der Handschritt oben ist damit nicht nötig, nennt aber die bisherige
+Version im Dateinamen; ohne ihn steht dort die zuletzt gelaufene Version (docs/betrieb.md,
+„Sicherung beim Start“).
 
 ## Zurück auf die bisherige Version
 
@@ -71,8 +69,8 @@ erhöht hat.
 
 ## Tickets und API einrichten (optional)
 
-Seit 1.19.0 im Portal unter **Verwaltung**: Azure DevOps unter **Portal > Anbindungen**, Projekt
-und Zuweisung auf der Seite der Anwendung. Die API-Tokens legt ein Admin seit 4.0.0 auf der
+Im Portal unter **Verwaltung**: Azure DevOps unter **Portal > Anbindungen**, Projekt
+und Zuweisung auf der Seite der Anwendung. Die API-Tokens legt ein Admin auf der
 Seite **API**, Reiter „Tokens“ an, je Client eines ([docs/api.md](../../docs/api.md)). Tokens speichert das Portal verschlüsselt mit
 dem Schlüssel aus `SECRET_KEY_FILE` (ohne Eintrag `/data/portal.key`, siehe
 [docs/konfiguration.md](../../docs/konfiguration.md#passwörter-und-tokens)). Danach:
@@ -121,20 +119,19 @@ Applikationen und AD-Gruppen anlegen und je Mandant „AD prüfen“. Beschreibu
 
 ## Backup
 
-Das Portal sichert regelmäßig nach `/data/backup` im Volume (seit 1.19.0 ohne Einstellung; ein
+Das Portal sichert regelmäßig nach `/data/backup` im Volume (ohne Einstellung; ein
 anderer Ordner unter Verwaltung > Portal > Betrieb), von Hand:
 `docker compose exec portal infraportal backup`. Die Dateien zusätzlich vom Host wegkopieren.
 Wiederherstellen: siehe [docs/betrieb.md](../../docs/betrieb.md#backup).
 
-## Grafana (optional, seit 3.38.0)
+## Grafana (optional)
 
 In `.env` `COMPOSE_PROFILES=grafana` und `GRAFANA_PUBLIC_URL` setzen, dann `docker compose up -d`.
-Seit 3.39.0 geht auch eine Unterseite des Portals, `https://<Portal>/grafana`: Der Proxy reicht
-`/grafana/` **unverändert** (ohne den Pfad abzuschneiden) an `127.0.0.1:3000` weiter, alles andere
-wie bisher an das Portal. Sonst eine eigene Adresse `https://<Name>[:<Port>]` ohne Pfad mit eigenem
-Eingang am Proxy (`GRAFANA_PORT` in `.env` ändert den Port am Host). Im Portal muss
-`BASE_URL` gesetzt sein. Anmeldung, Rollen und Neustart: [docs/monitoring.md](../../docs/monitoring.md),
-„Grafana im Bündel“.
+Es geht auch eine Unterseite des Portals, `https://<Portal>/grafana`: Der Proxy reicht `/grafana/`
+**unverändert** (ohne den Pfad abzuschneiden) an `127.0.0.1:3000` weiter, alles andere an das
+Portal. Sonst eine eigene Adresse `https://<Name>[:<Port>]` ohne Pfad mit eigenem Eingang am Proxy
+(`GRAFANA_PORT` in `.env` ändert den Port am Host). Im Portal muss `BASE_URL` gesetzt sein.
+Anmeldung, Rollen und Neustart: [docs/monitoring.md](../../docs/monitoring.md), „Grafana im Bündel“.
 
 ## Reverse Proxy
 
@@ -149,5 +146,5 @@ vorhandenen Netz, in `.env` `APPS_SUBNET` setzen und `APPS_GATEWAY` auf dessen G
 
 Ein eigener Upload-Grenzwert im Proxy muss zu `MAX_UPLOAD_BYTES` passen (Standard 1 MiB).
 
-Seit 4.6.0 liegt eine Wartungsseite bei, die der Proxy zeigt, solange das Portal nicht antwortet,
+Eine Wartungsseite liegt bei, die der Proxy zeigt, solange das Portal nicht antwortet,
 etwa während `up -d`: [`../wartung/README.md`](../wartung/README.md), mit einem Beispiel für Traefik.

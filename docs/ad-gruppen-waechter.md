@@ -1,6 +1,6 @@
 # AD-Gruppen-Wächter
 
-Anwendung unter `/adwatch/` (seit 3.25.0): beobachtet eingetragene AD-Gruppen und hält fest,
+Anwendung unter `/adwatch/`: beobachtet eingetragene AD-Gruppen und hält fest,
 wer dazukam und wer wegfiel. Nur lesend gegenüber dem AD.
 
 ## Wie er arbeitet
@@ -38,7 +38,7 @@ Gruppen und ihre Änderungen.
 Der Aufruf einer Gruppe, der Export, „Jetzt prüfen“ und das Setzen des Teams stehen im
 Änderungsprotokoll.
 
-## Team (seit 3.45.0)
+## Team
 
 Jede Gruppe hat ein **Team** aus der gemeinsamen Vorschlagsliste
 ([vorschlagslisten.md](vorschlagslisten.md)). Es bestimmt, wer die Gruppe sieht, wenn Benutzer
@@ -72,17 +72,16 @@ Monitoring; ohne das Monitoring im Lieferumfang gibt es keine Warnung, die Seite
 Änderungen trotzdem. Nach einer Änderung an Gruppen oder Warnung schreibt der Abgleich des
 Monitorings die Regeln neu.
 
-**Änderungen als geklärt markieren (seit 3.63.0):** Die Warnung `AdGruppeGeaendert` endete bisher
-erst, wenn das Fenster abgelaufen war. In der Übersicht (Spalte „Warnung“) und in der Alarmliste
-des Monitorings gibt es deshalb „Als geklärt markieren“, mit freiwilligem Grund (höchstens 300
-Zeichen).
+**Änderungen als geklärt markieren:** Die Warnung `AdGruppeGeaendert` endet von selbst erst, wenn
+das Fenster abgelaufen ist. In der Übersicht (Spalte „Warnung“) und in der Alarmliste des
+Monitorings gibt es deshalb „Als geklärt markieren“, mit freiwilligem Grund (höchstens 300 Zeichen).
 
 - Geklärt wird **je Gruppe** bis zur jüngsten Änderung im Fenster der Warnung. Eine spätere
   Änderung meldet sich wieder.
 - Die Spalte zeigt „N offen · zuletzt …“ oder wer wann geklärt hat; „Wieder öffnen“ nimmt die
   Markierung zurück.
 - Die Listen der Änderungen zeigen weiter alles; die Markierung wirkt nur auf die Warnung und
-  auf `portal_ad_group_changes`, das seit 3.63.0 nur noch offene Änderungen zählt.
+  auf `portal_ad_group_changes`, das nur offene Änderungen zählt.
 - Steht die Warnung gerade, bekommen ihre Ziele einen Hinweis „Geklärt: …“ mit Benutzer und
   Grund ([monitoring.md](monitoring.md), „Ich kümmere mich und Hinweise an die Ziele“).
 - Markieren darf die Rolle „Benutzer“. Im Änderungsprotokoll stehen „AD-Gruppe: Änderungen als
@@ -92,8 +91,8 @@ Die Warnung trägt die Annotation `occurred` (jüngste offene Änderung), aus de
 der Alarmliste stammt.
 
 Messwerte: `portal_ad_group_changes{domain,group}`,
-`portal_ad_group_last_change_timestamp_seconds{domain,group}` (seit 3.63.0, Unixzeit) und
-`portal_ad_group_check_failed{domain,group}`, seit 3.45.0 mit `sachgebiet`, wenn die Gruppe eines
+`portal_ad_group_last_change_timestamp_seconds{domain,group}` (Unixzeit) und
+`portal_ad_group_check_failed{domain,group}`, mit `sachgebiet`, wenn die Gruppe eines
 hat (für Abonnements und eingeschränkte Benutzer).
 
 ## Einstellungen (Verwaltung → AD-Gruppen-Wächter)

@@ -1,6 +1,6 @@
 # Wartungsseite
 
-Seit 4.6.0. Antwortet das Portal nicht, etwa während eines Updates oder Neustarts, zeigt der
+Antwortet das Portal nicht, etwa während eines Updates oder Neustarts, zeigt der
 Webserver davor statt seiner Fehlerseite [`wartung.html`](wartung.html): eine Seite im Aussehen des
 Portals, die sich alle 15 Sekunden neu lädt und danach von selbst wieder das Portal zeigt. Sie
 braucht keine Datei des Portals und keinen Zugriff ins Internet; Umlaute stehen als
@@ -15,10 +15,6 @@ unverändert.
 Nichts zu tun: `install.ps1` legt `wartung.html` in den Ordner der Website, und die `web.config`
 zeigt sie bei HTTP 502 (`httpErrors`, `existingResponse="Auto"`). Der Pfad ist relativ, weil eine
 Website in ihrer `web.config` keinen absoluten Pfad für Fehlerseiten setzen darf.
-
-Beim Update von einer Version vor 4.6.0 schreibt der Installer die neue `web.config` erst, nachdem
-er das Portal angehalten hat. Bei diesem einen Update erscheint die Seite deshalb noch nicht oder
-nur kurz, ab dem nächsten immer.
 
 ## Docker hinter Traefik
 

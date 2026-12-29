@@ -1,9 +1,9 @@
 # Startseite und eigene Bausteine
 
 Die Startseite (`/`, „Portal“ oben links) zeigt die Kacheln der freigegebenen Anwendungen.
-Seit 4.10.0 steht darüber der Block **„Für mich“**: Bausteine, die aus den Anwendungen
-zusammentragen, was den angemeldeten Benutzer heute betrifft. Welche Bausteine dort stehen, in
-welcher Reihenfolge und wie breit, legt jeder für sein Konto selbst fest.
+Darüber steht der Block **„Für mich“**: Bausteine, die aus den Anwendungen zusammentragen, was den
+angemeldeten Benutzer heute betrifft. Welche Bausteine dort stehen, in welcher Reihenfolge und wie
+breit, legt jeder für sein Konto selbst fest.
 
 ## Bausteine
 

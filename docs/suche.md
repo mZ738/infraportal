@@ -1,6 +1,6 @@
 # Suche über alle Anwendungen
 
-Seit 3.24.0 steht in der Leiste oben ein Suchfeld; die Ergebnisse zeigt `/search`. Die Suche
+In der Leiste oben steht ein Suchfeld; die Ergebnisse zeigt `/search`. Die Suche
 durchsucht, was das Portal gespeichert hat, und fragt weder das Active Directory noch Azure
 DevOps ab.
 
@@ -23,16 +23,17 @@ DevOps ab.
 | Ticket-Übersicht | Liegengebliebenes Ticket | Titel, Nummer, Projekt |
 | Tickets | Angelegte Aufgabe | Titel, Nummer, Projekt, Mandanten |
 | Aufgaben | Aufgabe | Titel, Nummer, Team, Mandant |
-| Dokumentation (seit 3.52.0) | Dokument | Titel, Pfad, Schlagwörter, Nummer; ohne archivierte und fehlende. Den Text der Dokumente durchsucht die Suche der Anwendung ([dokumentation.md](dokumentation.md)) |
-| Git (seit 3.56.0) | Git-Repository | Name, Beschreibung, Team, Nummer; ohne archivierte |
+| Dokumentation | Dokument | Titel, Pfad, Schlagwörter, Nummer; ohne archivierte und fehlende. Den Text der Dokumente durchsucht die Suche der Anwendung ([dokumentation.md](dokumentation.md)) |
+| Git | Git-Repository | Name, Beschreibung, Team, Nummer; ohne archivierte |
 | Monitoring | Gemeldete Prüfung | Name, meldender Rechner, Team, Nummer; nicht der gemeldete Text |
 | AD-Gruppen-Wächter | Beobachtete Gruppe | Name, Domäne, Team, Nummer; die gespeicherte Zeile der Gruppe, nicht ihre Mitglieder und Änderungen |
 | AD-Berechtigungen | AD-Gruppe | Gruppe, Applikation, Mandant und Nummer aus der Auswahl der Anwendung; der Treffer öffnet das Auftragsformular mit dieser Auswahl |
 | SAP Package Bereitstellung | Punkt | Punkt, System, Mandant, Name der Checkliste, Nummer; offene zuerst. Der Treffer öffnet die Checkliste beim Punkt |
 | Neuigkeiten | Beitrag | Titel und Text; der Treffer öffnet `/news` beim Beitrag |
 
-Lizenzen, Lizenzpools, Zugänge und Aufgaben sind seit 3.47.0 dabei (Verweise per #, [aufgaben.md](aufgaben.md)). Bemerkungen an Lizenzen und Zugängen sowie
-Beschreibung und Kommentare einer Aufgabe durchsucht die Suche nicht.
+Lizenzen, Lizenzpools, Zugänge und Aufgaben sind dabei (Verweise per #, [aufgaben.md](aufgaben.md)).
+Bemerkungen an Lizenzen und Zugängen sowie Beschreibung und Kommentare einer Aufgabe durchsucht die
+Suche nicht.
 
 Nicht durchsucht: das Active Directory selbst (Benutzer, Gruppen, Mitglieder), Aufträge der
 AD-Berechtigungen, Mitglieder und Änderungen im AD-Gruppen-Wächter, installierte Software je

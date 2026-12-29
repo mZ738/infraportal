@@ -1,9 +1,8 @@
 # Git
 
-Seit 3.53.0. Skripte und andere Dateien je Team in Git-Repositories, die im Datenordner
-des Portals liegen. Man arbeitet im Browser (ansehen, hoch- und herunterladen, Verlauf,
-Vergleich) oder mit dem Programm `git` (Klonen und Pushen). Auf dem Server braucht es kein
-`git`.
+Skripte und andere Dateien je Team in Git-Repositories, die im Datenordner des Portals liegen. Man
+arbeitet im Browser (ansehen, hoch- und herunterladen, Verlauf, Vergleich) oder mit dem Programm
+`git` (Klonen und Pushen). Auf dem Server braucht es kein `git`.
 
 Die Anwendung liegt unter `/git/`. Ein- und ausgeschaltet wird sie unter Verwaltung →
 Anwendungen; ausgeschaltet bleiben Repositories und Daten erhalten, und auch `git` erreicht
@@ -23,9 +22,9 @@ sie nicht mehr.
 - **Endgültig löschen** können nur Admins, nur ein archiviertes Repository und nur mit dem
   Namen als Bestätigung. Das entfernt alle Stände, Branches und den Verlauf der Pushes vom
   Server; zurück kommt es nur aus einem Backup. Der Vorgang steht im Änderungsprotokoll.
-  Seit 3.65.0 nennen die Einstellungen davor die Dokumente und Notizen, die auf das Repository
+  Die Einstellungen nennen davor die Dokumente und Notizen, die auf das Repository
   oder seine Merge Requests verweisen; danach bekommen die Zuständigen eine Aufgabe
-  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)).
+  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 
 ## Seiten
 
@@ -37,19 +36,19 @@ sie nicht mehr.
 | Verlauf | `/git/r/<Name>/history` | Stände von `main` nach Tagen, auch je Datei; wer sie gebracht hat; überschriebene und gelöschte Branches |
 | Stand, Vergleich | `/git/r/<Name>/commit/<Kennung>`, `/git/r/<Name>/compare?a=…&b=…` | geänderte Dateien mit Zahl der neuen und entfernten Zeilen und den Unterschieden |
 | Branches | `/git/r/<Name>/branches` | alle Branches mit letztem Stand, Abstand zu `main`, Vergleich und Verlauf |
-| Merge Requests | `/git/r/<Name>/merge_requests`, `…/merge_requests/<Nummer>` | offene, gemergte und geschlossene Merge Requests; je Merge Request Übersicht, Stände, Änderungen, Kommentare, Mergen (seit 3.56.0) |
-| Aufgaben | `/git/r/<Name>/tasks` | Aufgaben, die auf das Repository verweisen, Aufgabe anlegen; nur mit der Anwendung Aufgaben (seit 3.56.0) |
+| Merge Requests | `/git/r/<Name>/merge_requests`, `…/merge_requests/<Nummer>` | offene, gemergte und geschlossene Merge Requests; je Merge Request Übersicht, Stände, Änderungen, Kommentare, Mergen |
+| Aufgaben | `/git/r/<Name>/tasks` | Aufgaben, die auf das Repository verweisen, Aufgabe anlegen; nur mit der Anwendung Aufgaben |
 | Einstellungen | `/git/r/<Name>/settings` | Beschreibung, Archivieren; für Admins endgültig löschen. Nur für die Leitung des Teams und Admins |
 | Meine Token | `/git/tokens` | Token für `git` anlegen und widerrufen |
 
-Die Oberfläche ändert nur `main`. Seit 3.56.0 zeigt sie auch die übrigen Branches: Auswahl
+Die Oberfläche ändert nur `main`. Sie zeigt auch die übrigen Branches: Auswahl
 in der Leiste über der Dateiliste, Reiter **Branches** mit letztem Stand, Abstand zu `main`
 (Stände vor und hinter, höchstens 2000 gelesen) und „Mit main vergleichen“. Dateien, Verlauf
 und ZIP gehen je Branch (`?at=<Branch>`); Hochladen, Löschen und Wiederherstellen nur auf
 `main`. Branches entstehen und ändern sich per `git`.
 
-Seit 3.56.0 ist sie nach dem Vorbild von GitLab aufgebaut: Kopf mit Team und Name,
-Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, darunter eine Leiste mit Branch und Pfad.
+Sie ist nach dem Vorbild von GitLab aufgebaut: Kopf mit Team und Name, Reiter Dateien, Verlauf,
+Branches, Merge Requests, Aufgaben und Einstellungen, darunter eine Leiste mit Branch und Pfad.
 
 - **Letzte Änderung je Eintrag:** Die Ordneransicht sucht dafür höchstens 2000 Stände entlang
   der ersten Eltern zurück; ältere Einträge bleiben in der Spalte leer.
@@ -63,7 +62,7 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
   auf `main`. Gleichnamige Dateien werden ersetzt. Namen müssen unter Windows möglich sein
   (keine Zeichen `< > : " | ? * \`, kein Punkt oder Leerzeichen am Ende, nicht `CON`, `NUL`
   und Ähnliches).
-- **Ordner hochladen (seit 3.56.0):** einen ganzen Ordner mit allen Unterordnern wählen oder
+- **Ordner hochladen:** einen ganzen Ordner mit allen Unterordnern wählen oder
   in das gestrichelte Feld ziehen, mit Kommentar. Der Ordner selbst kommt mit: Aus
   `werkzeug\lib\Hilfe.psm1` wird `<Ziel>/werkzeug/lib/Hilfe.psm1`. Höchstens 500 Dateien
   und zusammen `GIT_MAX_PUSH_MB`; alles ergibt einen Stand. Was in einem Ordner `.git` liegt
@@ -71,12 +70,12 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
   Unterordner braucht die Seite ihr Skript; ohne Skript fehlt der Abschnitt. Getestet in
   Edge (Ordner wählen); Hineinziehen nutzt dieselbe Schnittstelle der Browser
   (`webkitGetAsEntry`).
-- **Bearbeiten und neue Datei (seit 3.56.0):** Textdateien bis 512 KiB in UTF-8 lassen sich
+- **Bearbeiten und neue Datei:** Textdateien bis 512 KiB in UTF-8 lassen sich
   auf `main` im Browser ändern („Bearbeiten“ auf der Dateiseite) oder neu anlegen
   („Hinzufügen“ → „Neue Datei“, Unterordner mit `/` im Namen). Zeilenenden (CRLF oder LF)
   und ein BOM der bisherigen Datei bleiben erhalten; neue Dateien bekommen LF. Gibt es beim
   Speichern inzwischen einen neueren Stand, bleibt der eingegebene Text auf der Seite stehen.
-- **PowerShell und Batch (seit 3.65.0):** Neue `.ps1`, `.psm1` und `.psd1` bekommen UTF-8 mit
+- **PowerShell und Batch:** Neue `.ps1`, `.psm1` und `.psd1` bekommen UTF-8 mit
   BOM und CRLF, neue `.bat` und `.cmd` CRLF ohne BOM. Grund: Windows PowerShell 5.1 liest eine
   Datei ohne BOM als ANSI, Umlaute in Meldungen werden dann zu Zeichensalat; `cmd.exe` liest
   einen BOM als Zeichen. Ein Skript mit `#!` in der ersten Zeile (pwsh unter Linux) bekommt
@@ -84,20 +83,19 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
   LF“). Bei einer bestehenden PowerShell-Datei ohne BOM bietet die Seite „Mit BOM
   speichern“ an; das Häkchen ist gesetzt, wenn die Datei Zeichen außerhalb von ASCII
   enthält. Hochladen und Push ändern Dateien nie.
-- **Hinweis auf Zugangsdaten (seit 3.65.0):** Der Editor markiert Kennwörter, Token und
-  private Schlüssel, die als Wert in der Datei stehen, gelb an der Zeile, in jeder Datei,
-  auch ohne Syntaxprüfung. Beim Speichern fragt das Portal dann einmal nach („Trotzdem
-  speichern“), wie bei einem Syntaxfehler. Erkannt werden unter anderem `$password =
-  "…"`, `ConvertTo-SecureString "…"`, Parameter wie `-Password "…"`, `password: …` in
-  YAML, INI und `.env`, `Password=…` in Verbindungszeichenfolgen, `https://name:kennwort@…`,
-  `-----BEGIN … PRIVATE KEY-----` sowie Token von GitHub, GitLab, AWS und Slack. Platzhalter
-  wie `$env:…`, `${…}`, `<…>`, `!secret …` oder `changeme` gelten nicht als Wert. Gemeldet
-  werden nur Zeile, Spalte und Art, nie der Wert. Die Regeln sind bewusst eng: Ein Fund
+- **Hinweis auf Zugangsdaten:** Der Editor markiert Kennwörter, Token und private Schlüssel, die als
+  Wert in der Datei stehen, gelb an der Zeile, in jeder Datei, auch ohne Syntaxprüfung. Beim
+  Speichern fragt das Portal dann einmal nach („Trotzdem speichern“), wie bei einem Syntaxfehler.
+  Erkannt werden unter anderem `$password = "…"`, `ConvertTo-SecureString "…"`, Parameter wie
+  `-Password "…"`, `password: …` in YAML, INI und `.env`, `Password=…` in Verbindungszeichenfolgen,
+  `https://name:kennwort@…`, `-----BEGIN … PRIVATE KEY-----` sowie Token von GitHub, GitLab, AWS und
+  Slack. Platzhalter wie `$env:…`, `${…}`, `<…>`, `!secret …` oder `changeme` gelten nicht als Wert.
+  Gemeldet werden nur Zeile, Spalte und Art, nie der Wert. Die Regeln sind bewusst eng: Ein Fund
   fehlt eher, als dass harmlose Zeilen gemeldet werden.
-- **Änderungen ansehen (seit 3.65.0):** Der Knopf unter dem Editor zeigt den Zeilenvergleich
+- **Änderungen ansehen:** Der Knopf unter dem Editor zeigt den Zeilenvergleich
   gegen den gespeicherten Stand und wie die Datei gespeichert würde (BOM, Zeilenenden).
   Solange die Vorschau offen ist, folgt sie dem Tippen.
-- **Entwurf im Browser (seit 3.65.0):** Ungespeicherter Text bleibt im Browser (localStorage)
+- **Entwurf im Browser:** Ungespeicherter Text bleibt im Browser (localStorage)
   liegen, je Datei und Seite. Wer die Seite mit ungespeicherten Änderungen verlässt, bekommt
   die Rückfrage des Browsers. Kommt man wieder, bietet die Seite den Entwurf an
   („Entwurf wiederherstellen“ oder „Verwerfen“), mit dem Hinweis, wenn die Datei
@@ -105,15 +103,15 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
   scheitert das Speichern (Sitzung abgelaufen, Netz weg), bleibt er. Entwürfe älter als
   sieben Tage löscht der Editor. Der Entwurf liegt im Browserprofil des Rechners: Auf einem
   geteilten Rechner nach der Arbeit „Verwerfen“ wählen oder speichern.
-- **Code-Editor (seit 3.64.0):** Statt des Textfelds steht ein Editor mit Zeilennummern,
-  Farben je Sprache, Klammerpaaren und Suche (Strg+F, Ersetzen Strg+H). Tab rückt ein; Esc
-  und danach Tab verlässt den Editor. Die Sprache folgt der Endung:
+- **Code-Editor:** Statt des Textfelds steht ein Editor mit Zeilennummern, Farben je Sprache,
+  Klammerpaaren und Suche (Strg+F, Ersetzen Strg+H). Tab rückt ein; Esc und danach Tab verlässt den
+  Editor. Die Sprache folgt der Endung:
 
   | Sprache | Endungen | Syntaxprüfung |
   |---|---|---|
   | YAML | `.yml`, `.yaml` | ja (PyYAML) |
   | PowerShell | `.ps1`, `.psm1`, `.psd1` | ja, mit dem Parser von PowerShell; das Skript wird nicht ausgeführt |
-  | Python (seit 3.69.0) | `.py` | ja, mit dem Parser von Python; das Skript wird nicht ausgeführt |
+  | Python | `.py` | ja, mit dem Parser von Python; das Skript wird nicht ausgeführt |
   | JSON | `.json` | ja |
   | XML | `.xml`, `.config`, `.ps1xml`, `.xaml`, `.xsd`, `.xsl`, `.xslt`, `.csproj`, `.props`, `.targets`, `.resx`, `.nuspec` | ja; Dateien mit Entity-Deklarationen in der DTD gelten als Fehler und werden nicht ausgewertet |
   | TOML | `.toml` | ja |
@@ -129,9 +127,9 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
   bringt `pwsh` mit (`deploy/pwsh.json`). Fehlt beides, sagt der Editor „nicht verfügbar“,
   und gespeichert wird ohne Prüfung. Ohne JavaScript bleibt das einfache Textfeld; geprüft
   wird dann nur beim Speichern.
-- **Hinweise (seit 3.69.0):** Gut vier Sekunden nach der letzten Eingabe prüft der Editor
+- **Hinweise:** Gut vier Sekunden nach der letzten Eingabe prüft der Editor
   PowerShell zusätzlich mit [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer)
-  und Python mit [pyflakes](https://github.com/PyCQA/pyflakes) (seit 3.71.0; in 3.69.0 bis 3.70.2 ruff), jeweils mit deren Standardregeln.
+  und Python mit [pyflakes](https://github.com/PyCQA/pyflakes), jeweils mit deren Standardregeln.
   Die Funde stehen als Hinweis (blau) an der Zeile mit Regelname, unter dem Editor die Anzahl.
   Sie halten das Speichern nicht auf. Syntaxfehler meldet nur die Syntaxprüfung. Höchstens 100
   Hinweise je Datei, Zeitlimit 40 Sekunden. Das Docker-Image bringt das Modul mit
@@ -144,7 +142,7 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
   das Portal ab, statt ihn zu überschreiben.
 - Als Autor steht der Anzeigename mit der Adresse `<Benutzername>@<Host des Portals>`.
 
-## Lesen und suchen (seit 3.56.0)
+## Lesen und suchen
 
 - **Zeilenlinks:** Die Zeilennummer einer Datei ist ein Link (`#L12`); die Zeile wird
   markiert, die Adresse lässt sich weitergeben.
@@ -155,7 +153,7 @@ Reiter Dateien, Verlauf, Branches, Merge Requests, Aufgaben und Einstellungen, d
 - **Blame:** je Zeile der Stand, der sie zuletzt geändert hat. Nur für Textdateien bis 512 KiB
   mit höchstens 500 Ständen; Umbenennungen werden nicht verfolgt.
 
-## Merge Requests (seit 3.56.0)
+## Merge Requests
 
 Ein Merge Request bittet darum, einen Branch nach `main` zu übernehmen. Bewusst schlank:
 Ziel ist immer `main`, es gibt keine Freigaben, Prüfer oder Pipelines.
@@ -176,7 +174,7 @@ Ziel ist immer `main`, es gibt keine Freigaben, Prüfer oder Pipelines.
 - **Nachrichten:** Anlegen, Kommentar, Mergen und Schließen gehen an die Beobachter
   ([benachrichtigungen.md](benachrichtigungen.md#git)).
 
-## Aufgaben (seit 3.56.0)
+## Aufgaben
 
 Aufgaben der Anwendung [Aufgaben](aufgaben.md) übernehmen die Rolle von Issues:
 
@@ -189,18 +187,18 @@ Aufgaben der Anwendung [Aufgaben](aufgaben.md) übernehmen die Rolle von Issues:
   sonst bleibt der Text. Achtung bei importierten Repositories: `#12` aus einem anderen
   System (etwa „Merge pull request #12“) zeigt auf die Aufgabe 12 des Portals, falls es sie
   gibt.
-- **Merge Requests als Ziel (seit 3.57.0):** `#git/mr/<Nummer>` verweist aus jeder Anwendung
+- **Merge Requests als Ziel:** `#git/mr/<Nummer>` verweist aus jeder Anwendung
   auf einen Merge Request; die Nummer ist die im Portal (Vorschläge beim Tippen finden sie),
   nicht die mit „!“. Die Seite des Merge Requests zeigt „Aufgaben, die hierauf verweisen“.
-- **Rückverweise (seit 3.57.0):** Beschreibung und Kommentare eines Merge Requests und
-  Kommentare zu Ständen erscheinen auf dem Ziel unter „Weitere Einträge, die hierauf
-  verweisen“. Bei Ständen zählen nur ausgeschriebene Verweise (`#tasks/12`), festgehalten beim
-  Push und beim Speichern ([aufgaben.md](aufgaben.md#verweise-in-notizen-anderer-anwendungen)).
-  Ein Stand, der nach einem überschriebenen Verlauf nicht mehr existiert, bleibt dort stehen.
+- **Rückverweise:** Beschreibung und Kommentare eines Merge Requests und Kommentare zu Ständen
+  erscheinen auf dem Ziel unter „Weitere Einträge, die hierauf verweisen“. Bei Ständen zählen nur
+  ausgeschriebene Verweise (`#tasks/12`), festgehalten beim Push und beim Speichern
+  ([aufgaben.md](aufgaben.md#verweise-in-notizen-anderer-anwendungen)). Ein Stand, der nach einem
+  überschriebenen Verlauf nicht mehr existiert, bleibt dort stehen.
 - **Vorschläge beim Tippen von `#`** in „Kommentar zum Stand“ und in Beschreibung und
-  Kommentar eines Merge Requests (seit 3.57.0).
+  Kommentar eines Merge Requests.
 - Die Portal-Suche und die Vorschläge beim Tippen von `#` finden Repositories nach Name,
-  Beschreibung und Team (archivierte nicht), seit 3.57.0 auch Merge Requests nach Titel,
+  Beschreibung und Team (archivierte nicht), auch Merge Requests nach Titel,
   Branch und Nummer.
 
 ## Mit git arbeiten
@@ -228,13 +226,12 @@ git clone https://portal.firma.example/git/skripte.git
   darf, darf auch einen Verlauf überschreiben (`--force`) und Branches löschen. Das Portal
   hält jeden gesetzten Branch fest: wer, wann, von welchem auf welchen Stand, und ob dabei
   Verlauf überschrieben wurde. Das steht im Änderungsprotokoll und auf der Verlaufsseite.
-- **Hinweis auf Zugangsdaten beim Push (seit 3.65.0):** Der Push wird immer angenommen.
-  Stehen in den neuen Ständen mögliche Zugangsdaten, meldet `git push` sie als Zeilen mit
-  `remote:` (Pfad, Zeile, Spalte, Art; nie der Wert). Geprüft wird jeder neue Stand gegen
-  seinen Vorgänger, auch einer, dessen Kennwort ein späterer Stand im selben Push wieder
-  entfernt: Im Verlauf steht es trotzdem. Bei einem neuen Branch zählt nur, was nicht schon
-  auf `main` liegt; höchstens 200 Stände und 2000 Dateien je Push. Dieselben Regeln wie im
-  Editor.
+- **Hinweis auf Zugangsdaten beim Push:** Der Push wird immer angenommen. Stehen in den neuen
+  Ständen mögliche Zugangsdaten, meldet `git push` sie als Zeilen mit `remote:` (Pfad, Zeile,
+  Spalte, Art; nie der Wert). Geprüft wird jeder neue Stand gegen seinen Vorgänger, auch einer,
+  dessen Kennwort ein späterer Stand im selben Push wieder entfernt: Im Verlauf steht es trotzdem.
+  Bei einem neuen Branch zählt nur, was nicht schon auf `main` liegt; höchstens 200 Stände und 2000
+  Dateien je Push. Dieselben Regeln wie im Editor.
 - **Hooks:** Skripte im Ordner `hooks` eines Repositorys führt das Portal nie aus.
 - **Nur Smart-HTTP:** Klonen und Pushen laufen über HTTP(S). SSH gibt es nicht.
 
@@ -263,7 +260,7 @@ gibt es das Repository nicht, auch nicht für `git`.
 
 **Hinter einem Webserver** gilt zusätzlich dessen Grenze für die Größe einer Anfrage:
 
-- **IIS:** Die `web.config` des Portals lässt unter `/git` seit 3.53.0 Anfragen bis zur
+- **IIS:** Die `web.config` des Portals lässt unter `/git` Anfragen bis zur
   Obergrenze der Einstellung zu; für alle anderen Adressen bleibt es bei rund 21 MiB.
   `install.ps1` schreibt die Datei bei jedem Update neu.
 - **Anderer Reverse-Proxy** (nginx, Traefik): die Grenze für `/git/` dort passend setzen,

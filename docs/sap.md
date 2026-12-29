@@ -1,11 +1,10 @@
 # SAP
 
-Anwendung unter `/sap/` (seit 3.13.0): Zustand der HANA-Datenbanken je SAP-System.
+Anwendung unter `/sap/`: Zustand der HANA-Datenbanken je SAP-System.
 
-**Stand:** Seit 3.45.0 Stufen 1 bis 4: Datenbanken, dazu Zertifikate, Sicherheitsstand und
-Backup-Größen der HANA, Jobs und Fehler des ABAP-Systems (mit `schema`), Tagescheck, Messwerte,
-Grafana-Dashboard „SAP“ und Alarme mit Bereich „SAP“ in den Benachrichtigungen. Siehe
-„Bekannte Grenzen“.
+**Umfang:** Datenbanken, dazu Zertifikate, Sicherheitsstand und Backup-Größen der HANA, Jobs und
+Fehler des ABAP-Systems (mit `schema`), Tagescheck, Messwerte, Grafana-Dashboard „SAP“ und Alarme
+mit Bereich „SAP“ in den Benachrichtigungen. Siehe „Bekannte Grenzen“.
 
 ## So fließen die Daten
 
@@ -17,12 +16,12 @@ fragt sie ab und meldet an die API des Portals. Es liest nur.
   ist ein Abschnitt in der Konfiguration des Skripts. Mehrere Systeme auf einem Host sind
   mehrere Abschnitte.
 - **Das Portal legt System und Datenbank beim ersten Bericht an.** Von Hand pflegt man nur
-  Beschreibung, Umgebung und (seit 3.45.0) das **Team**.
-- **Team** (seit 3.45.0): Ein neues System bekommt es beim ersten Bericht aus den
-  Zuordnungsregeln unter Verwaltung → SAP → „Team nach SID“, eine Regel je Zeile
-  („P* = Team A“, „H01 = Finanzen“; `*` steht für beliebigen Text, die erste passende gilt). Ein
-  späterer Bericht ändert es nicht. Auf der Seite des Systems ist es Pflicht, wenn man die Angaben
-  speichert. Es bestimmt, wer das System sieht, wenn Benutzer auf Teams eingeschränkt sind.
+  Beschreibung, Umgebung und das **Team**.
+- **Team**: Ein neues System bekommt es beim ersten Bericht aus den Zuordnungsregeln unter
+  Verwaltung → SAP → „Team nach SID“, eine Regel je Zeile („P* = Team A“, „H01 = Finanzen“; `*`
+  steht für beliebigen Text, die erste passende gilt). Ein späterer Bericht ändert es nicht. Auf der
+  Seite des Systems ist es Pflicht, wenn man die Angaben speichert. Es bestimmt, wer das System
+  sieht, wenn Benutzer auf Teams eingeschränkt sind.
 - **Jeder Bericht ersetzt den Stand.** Bleiben drei Berichte aus, zeigt die Anwendung den Stand
   als „veraltet“ statt als grün.
 
@@ -32,7 +31,7 @@ fragt sie ab und meldet an die API des Portals. Es liest nur.
    Das Skript braucht ein API-Token der Art „nur schreiben“ für SAP ([api.md](api.md)).
 2. **In jeder Datenbank** einen Benutzer anlegen, der nur lesen darf. Der Administration Guide
    von SAP nennt für das Lesen der Systemsichten das Systemrecht `CATALOG READ` und `SELECT` auf
-   das Schema `_SYS_STATISTICS`. Für die Abfragen auf das ABAP-System (seit 3.45.0, nur mit
+   das Schema `_SYS_STATISTICS`. Für die Abfragen auf das ABAP-System (nur mit
    `schema`, siehe unten) braucht der Benutzer des Tenants zusätzlich `SELECT` auf die Tabellen
    `TBTCO`, `SNAP_BEG`, `VBHDR`, `ARFCSSTATE`, `TRFCQOUT` und `EDIDC` im Schema des
    ABAP-Systems. Ob für diese Lesezugriffe die Lizenz reicht, ist mit SAP zu klären.
@@ -77,7 +76,7 @@ fragt sie ab und meldet an die API des Portals. Es liest nur.
    Alle Schalter stehen im Kopf des Skripts. Die Datei mit dem Token und eine Passwortdatei
    darf nur das Konto des Skripts lesen.
 
-   Seit Skript-Version 2 (3.45.0) kennt ein Abschnitt `[db:…]` zwei weitere Schalter:
+   Ein Abschnitt `[db:…]` kennt zwei weitere Schalter:
 
    ```ini
    [db:H01-Tenant]
@@ -91,7 +90,8 @@ fragt sie ab und meldet an die API des Portals. Es liest nur.
    ; skip = idocs, qrfc
    ```
 
-   Ein Skript der Version 1 meldet weiter; dem Portal fehlen dann nur die neuen Prüfungen.
+   Auch ein älteres Skript meldet; dem Portal fehlen dann nur die Prüfungen, deren Abfragen es nicht
+   kennt.
 6. **Probelauf ohne Portal:** `python3 hana-abfrage.py --dry-run` fragt ab und gibt den Bericht
    aus.
 7. **Zeitplan:** alle 5 Minuten, zum Beispiel mit cron:
@@ -108,7 +108,7 @@ Konfiguration fehlerhaft, 2 das Portal hat den Bericht nicht angenommen.
 ## Ohne Verbindung zum Portal
 
 Erreicht der Rechner mit dem HANA-Client das Portal nicht, schreibt `hana-abfrage.py --output
-<Datei>` den Bericht in eine Datei (seit 3.34.0); `[portal]` braucht dann weder `url` noch
+<Datei>` den Bericht in eine Datei; `[portal]` braucht dann weder `url` noch
 `token_file`. Den Bericht übergibt `portal-uebergabe.ps1` als Ausgabe an einen Rechner, der das
 Portal erreicht: [uebergabe.md](uebergabe.md).
 
@@ -127,31 +127,30 @@ Portal erreicht: [uebergabe.md](uebergabe.md).
 | Lizenz | `SYS.M_LICENSE` | beide | Fehler bei abgelaufen, ungültig oder Lockdown; Warnung 30 Tage vor Ablauf und bei temporärer Lizenz |
 | Meldungen | `_SYS_STATISTICS.STATISTICS_ALERTS` | System-DB | Fehler ab Bewertung 4, Warnung ab 2 |
 | Prüfer des Statistikdienstes | `_SYS_STATISTICS.STATISTICS_SCHEDULE` | System-DB | Warnung, wenn Prüfer den Zustand `Disabled` tragen |
-| Zertifikate der HANA (seit 3.45.0) | `SYS.PSE_CERTIFICATES` mit `SYS.CERTIFICATES`, nur `OWN` | beide | Fehler, wenn abgelaufen; Warnung 30 Tage vorher (einstellbar) |
-| Sicherheitsstand (seit 3.45.0) | `SYS.USERS`, `SYS.M_INIFILE_CONTENTS` (`global_auditing_state`), `SYS.AUDIT_POLICIES`, `SYS.M_PASSWORD_POLICY` | beide | Warnung, wenn der Benutzer `SYSTEM` aktiv ist, das Auditing aus ist oder keine Audit-Policy aktiv ist; die Kennwortrichtlinie steht nur auf der Seite |
-| Dauer und Größe der Daten-Backups (seit 3.45.0) | `SYS.M_BACKUP_CATALOG` mit `SYS.M_BACKUP_CATALOG_FILES`, 30 Tage | beide | ohne Wertung; Tabelle, Messwerte und Dashboard |
-| Data und Log (seit 3.67.0, Skript-Version 3) | `SYS.M_DISKS`, `USAGE_TYPE` `DATA` und `LOG` | beide | Warnung, wenn ein Bereich bei gleichem Wachstum in weniger als 30 Tagen voll ist; Fehler unter 7 Tagen, wenn die Prognose sicher ist |
-| Abgebrochene Jobs (seit 3.45.0) | `TBTCO`, Status `A`, seit gestern | mit `schema` | Warnung ab 1 |
-| Kurzdumps heute (seit 3.45.0) | `SNAP_BEG` | mit `schema` | Warnung ab der eingestellten Zahl je Mandant (Vorgabe 1) |
-| Verbuchung (seit 3.45.0) | `VBHDR` | mit `schema` | Warnung, wenn ein Auftrag älter als eine Stunde ist |
-| tRFC (seit 3.45.0) | `ARFCSSTATE` | mit `schema` | Fehler bei `SYSFAIL`, `ANORETRY`, `VBERROR`; Warnung bei `ARETRY`, `CPICERR`, `RETRY` |
-| qRFC (seit 3.45.0) | `TRFCQOUT` (ausgehend) | mit `schema` | Fehler bei `SYSFAIL`, `ANORETRY`, `VBERROR`; Warnung bei `STOP`, `CPICERR` |
-| IDocs mit Fehler (seit 3.45.0) | `EDIDC`, sieben Tage | mit `schema` | Warnung, wenn ein Status aus der Einstellung „IDoc-Status, die als Fehler zählen“ vorkommt |
+| Zertifikate der HANA | `SYS.PSE_CERTIFICATES` mit `SYS.CERTIFICATES`, nur `OWN` | beide | Fehler, wenn abgelaufen; Warnung 30 Tage vorher (einstellbar) |
+| Sicherheitsstand | `SYS.USERS`, `SYS.M_INIFILE_CONTENTS` (`global_auditing_state`), `SYS.AUDIT_POLICIES`, `SYS.M_PASSWORD_POLICY` | beide | Warnung, wenn der Benutzer `SYSTEM` aktiv ist, das Auditing aus ist oder keine Audit-Policy aktiv ist; die Kennwortrichtlinie steht nur auf der Seite |
+| Dauer und Größe der Daten-Backups | `SYS.M_BACKUP_CATALOG` mit `SYS.M_BACKUP_CATALOG_FILES`, 30 Tage | beide | ohne Wertung; Tabelle, Messwerte und Dashboard |
+| Data und Log | `SYS.M_DISKS`, `USAGE_TYPE` `DATA` und `LOG` | beide | Warnung, wenn ein Bereich bei gleichem Wachstum in weniger als 30 Tagen voll ist; Fehler unter 7 Tagen, wenn die Prognose sicher ist |
+| Abgebrochene Jobs | `TBTCO`, Status `A`, seit gestern | mit `schema` | Warnung ab 1 |
+| Kurzdumps heute | `SNAP_BEG` | mit `schema` | Warnung ab der eingestellten Zahl je Mandant (Vorgabe 1) |
+| Verbuchung | `VBHDR` | mit `schema` | Warnung, wenn ein Auftrag älter als eine Stunde ist |
+| tRFC | `ARFCSSTATE` | mit `schema` | Fehler bei `SYSFAIL`, `ANORETRY`, `VBERROR`; Warnung bei `ARETRY`, `CPICERR`, `RETRY` |
+| qRFC | `TRFCQOUT` (ausgehend) | mit `schema` | Fehler bei `SYSFAIL`, `ANORETRY`, `VBERROR`; Warnung bei `STOP`, `CPICERR` |
+| IDocs mit Fehler | `EDIDC`, sieben Tage | mit `schema` | Warnung, wenn ein Status aus der Einstellung „IDoc-Status, die als Fehler zählen“ vorkommt |
 
 - **Schwellen** für Lizenz, Alter der Backups, Zertifikate, Kurzdumps und die Liste der
   IDoc-Status stehen in Verwaltung → SAP; 0 schaltet eine Prüfung ab. Ohne Log-Backup im
   Katalog wird dessen Alter nicht geprüft.
-- **Neue Prüfungen nur, wenn die Abfrage lief:** Meldet ein Skript der Version 1 oder fehlt
+- **Eine Prüfung nur, wenn die Abfrage lief:** Kennt ein älteres Skript die Abfrage nicht oder fehlt
   `schema`, fehlen diese Zeilen, statt grün oder rot zu stehen.
-- **Data und Log** (seit 3.67.0): Das Portal merkt sich je Stunde Größe und Belegung des
-  Dateisystems (60 Tage) und rechnet wie bei den Laufwerken der Server eine Gerade über die
-  letzten 30 Tage ([systeme.md](systeme.md), „Speicherplatz-Prognose“): mindestens 5 Messungen
-  über 7 Tage, nur bei Wachstum, Neubeginn nach einem Sprung über 10 % der Größe, „unsicher“
-  bei stark streuenden Werten. Unsicher gibt es höchstens eine Warnung. Liegen System-DB und
-  Tenant auf demselben Dateisystem, melden beide dieselbe Zahl. Die Spalten von `SYS.M_DISKS`
-  stammen aus Beispielen der SAP Community und von Herstellern von Überwachung; die
-  Referenzseite von SAP lag dabei nicht vor. Der Benutzer braucht dafür
-  nichts weiter als `CATALOG READ`.
+- **Data und Log**: Das Portal merkt sich je Stunde Größe und Belegung des Dateisystems (60 Tage)
+  und rechnet wie bei den Laufwerken der Server eine Gerade über die letzten 30 Tage
+  ([systeme.md](systeme.md), „Speicherplatz-Prognose“): mindestens 5 Messungen über 7 Tage, nur bei
+  Wachstum, Neubeginn nach einem Sprung über 10 % der Größe, „unsicher“ bei stark streuenden Werten.
+  Unsicher gibt es höchstens eine Warnung. Liegen System-DB und Tenant auf demselben Dateisystem,
+  melden beide dieselbe Zahl. Die Spalten von `SYS.M_DISKS` stammen aus Beispielen der SAP Community
+  und von Herstellern von Überwachung; die Referenzseite von SAP lag dabei nicht vor. Der Benutzer
+  braucht dafür nichts weiter als `CATALOG READ`.
 - **Mandant:** Jobs, Kurzdumps, Verbuchung, qRFC und IDocs tragen den Mandanten als Spalte
   (Jobs: `AUTHCKMAN`, sonst `MANDT` bzw. `VBMANDT`); die Seite des Systems filtert danach.
   `ARFCSSTATE` (tRFC) hat keinen Mandanten.
@@ -177,24 +176,23 @@ schicken.
 | Seite | Inhalt |
 |---|---|
 | Übersicht | eine Zeile je SAP-System: Zustand je Datenbank, Auffälligkeiten, Host, offene Meldungen, letzter Bericht; Suche, Filter „nur auffällige“, CSV |
-| System | je Datenbank die Prüfungen, Dienste, Replikation, Backups, Daten-Backups der letzten 30 Tage (Dauer, Größe), Data und Log mit „voll in“ (seit 3.67.0), Zertifikate, Kennwortrichtlinie und Meldungen; Abschnitt „ABAP-System“ mit Filter nach Mandant: Jobs heute, Verlauf der Jobs (14 Tage), abgebrochene Jobs (90 Tage), Kurzdumps, Verbuchung, tRFC, qRFC, IDocs; Beschreibung, Umgebung und Team ändern; System entfernen (seit 3.65.0 mit den Dokumenten und Notizen, die darauf verweisen, und danach Aufgaben für die Zuständigen, [aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)) |
-| Tagescheck (seit 3.45.0) | je System und Tag die schlechteste Stufe des Tages mit den Befunden; 7, 14, 30 oder 90 Tage; CSV |
+| System | je Datenbank die Prüfungen, Dienste, Replikation, Backups, Daten-Backups der letzten 30 Tage (Dauer, Größe), Data und Log mit „voll in“, Zertifikate, Kennwortrichtlinie und Meldungen; Abschnitt „ABAP-System“ mit Filter nach Mandant: Jobs heute, Verlauf der Jobs (14 Tage), abgebrochene Jobs (90 Tage), Kurzdumps, Verbuchung, tRFC, qRFC, IDocs; Beschreibung, Umgebung und Team ändern; System entfernen (mit den Dokumenten und Notizen, die darauf verweisen, und danach Aufgaben für die Zuständigen, [aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)) |
+| Tagescheck | je System und Tag die schlechteste Stufe des Tages mit den Befunden; 7, 14, 30 oder 90 Tage; CSV |
 | Meldungen | offene Meldungen aller System-Datenbanken, Filter nach Bewertung und System |
 | Berichte | die letzten Berichte je Zulieferer mit der Zahl nicht erreichbarer Datenbanken und gescheiterter Abfragen |
 
 - Der Host einer Datenbank verlinkt auf den Server in „Server / Systeme“, wenn der Name dort
-  eindeutig vorkommt und der Benutzer die Anwendung sieht. Seit 3.69.0 hängt das SAP-System
-  damit von diesem Server ab: Server / Systeme → Abhängigkeiten zeigt es, und fällt der Server
-  aus, schweigen die Alarme des SAP-Systems ([monitoring.md](monitoring.md), „Unterdrückung“).
-  Die Seite des Servers nennt die SAP-Systeme im Reiter „SAP“, wenn der Benutzer diese
-  Anwendung sieht ([systeme.md](systeme.md), „Reiter anderer Anwendungen“).
+  eindeutig vorkommt und der Benutzer die Anwendung sieht. Das SAP-System hängt damit von diesem
+  Server ab: Server / Systeme → Abhängigkeiten zeigt es, und fällt der Server aus, schweigen die
+  Alarme des SAP-Systems ([monitoring.md](monitoring.md), „Unterdrückung“). Die Seite des Servers
+  nennt die SAP-Systeme im Reiter „SAP“, wenn der Benutzer diese Anwendung sieht
+  ([systeme.md](systeme.md), „Reiter anderer Anwendungen“).
 - **Tagescheck:** Nach jedem Bericht merkt sich das Portal je System die schlechteste Stufe des
   Tages (Tag in der Zeitzone des Portals) und die Prüfungen mit Befund; 90 Tage bleiben. Ein Fehler am Morgen bleibt
   stehen, auch wenn der Abend grün ist. „–“ heißt: kein Bericht an dem Tag.
 - **Verlauf der Jobs und Tagescheck:** Beide zählen je Tag in der Zeitzone des Portals
-  (`DISPLAY_TIMEZONE`): Ein Bericht um 0:30 Uhr dort steht beim neuen Tag. Bis 4.11.0 zählte
-  der Tag in UTC; früher gespeicherte Tage bleiben, wie sie sind. „Kurzdumps heute“ rechnet
-  weiter mit dem Tag in UTC.
+  (`DISPLAY_TIMEZONE`): Ein Bericht um 0:30 Uhr dort steht beim neuen Tag. „Kurzdumps heute“ rechnet
+  mit dem Tag in UTC.
 - „Nur-Lesen“ sieht alles, ändert nichts. Ein entferntes System legt der nächste Bericht neu
   an; soll es wegbleiben, zuerst den Abschnitt aus der Konfiguration des Skripts nehmen.
 
@@ -205,7 +203,7 @@ schicken.
 | `POST /api/v1/sap/report` | Bericht des Skripts; braucht ein Token mit Schreibrecht |
 | `GET /api/v1/sap/databases` | je Datenbank Zustand, Host, Version, offene Meldungen und Auffälligkeiten; braucht ein Token mit Leserecht |
 
-## Messwerte, Dashboard und Alarme (seit 3.45.0)
+## Messwerte, Dashboard und Alarme
 
 - **Messwerte** unter `/metrics` des Portals, Labels `sid`, `datenbank`, `art` und `sachgebiet`:
   `portal_sap_database_level` (0 in Ordnung, 1 Warnung, 2 Fehler, 3 veraltet),
@@ -214,8 +212,7 @@ schicken.
   `portal_sap_backup_size_bytes`, `portal_sap_backup_duration_seconds`,
   `portal_sap_blocked_transactions`, `portal_sap_table_locks`, `portal_sap_alerts{rating}`,
   `portal_sap_certificate_expiry_seconds{pse,subject}`, `portal_sap_jobs{mandant,status}`,
-  `portal_sap_abap_entries{eintrag,mandant}` und seit 3.67.0
-  `portal_sap_disk_used_ratio{usage,path}` und
+  `portal_sap_abap_entries{eintrag,mandant}`, `portal_sap_disk_used_ratio{usage,path}` und
   `portal_sap_disk_forecast_days{usage,path,uncertain}`.
 - **Dashboard** „Portal: SAP“ (`portal-sap.json`) ohne das Grafana-Plugin: Stufe je Datenbank,
   Befunde, Backups, Zertifikate, Jobs, Auffälligkeiten je Mandant, Verläufe.
@@ -243,7 +240,7 @@ Konfiguration der Datenbank hängen diese Punkte ab und sind nach der Einrichtun
 - **Rechte:** ob `CATALOG READ` und `SELECT` auf `_SYS_STATISTICS` für alle Abfragen reichen,
   und ob `PSE_CERTIFICATES` ohne `TRUST ADMIN` Zeilen liefert (sonst bleibt die Tabelle der
   Zertifikate leer, ohne Wertung).
-- **Abfragen seit Version 2:** Spalten der Tabellen des ABAP-Systems sind aus dem Data
+- **Abfragen auf das ABAP-System:** Die Spalten seiner Tabellen sind aus dem Data
   Dictionary belegt; nicht belegt sind das Format von `VBDATE` (angenommen
   `JJJJMMTTHHMMSS`), ob `SNAP_BEG` je Kurzdump über `DATUM`, `UZEIT`, `AHOST`, `UNAME` und `MODNO`
   eindeutig gezählt wird, und die Zeitzone von `CURRENT_DATE` gegenüber dem Tag in UTC, mit dem

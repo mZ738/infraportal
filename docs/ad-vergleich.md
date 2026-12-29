@@ -1,7 +1,7 @@
 # AD-Vergleich
 
-Anwendung unter `/adcompare/` (seit 3.20.0): die AD-Gruppen eines Benutzers anzeigen oder die
-zweier Benutzer nebeneinander vergleichen. Seit 3.22.0 auch von der Gruppe aus (Reiter
+Anwendung unter `/adcompare/`: die AD-Gruppen eines Benutzers anzeigen oder die
+zweier Benutzer nebeneinander vergleichen. Das geht auch von der Gruppe aus (Reiter
 „Gruppen“): die Mitglieder einer Gruppe oder die zweier Gruppen nebeneinander, und beide
 Ansichten als CSV. Nur lesend; sie ändert im AD nichts und speichert nichts im Portal.
 
@@ -21,7 +21,7 @@ Ansichten als CSV. Nur lesend; sie ändert im AD nichts und speichert nichts im 
 
 Die Adresse der Seite enthält die Eingaben und lässt sich weitergeben.
 
-## Von der Gruppe aus (seit 3.22.0)
+## Von der Gruppe aus
 
 Der Reiter **Gruppen** dreht den Blick um:
 
@@ -47,7 +47,7 @@ Gezählt werden Benutzerkonten. Rechner fehlen, ebenso Mitglieder aus anderen Do
 nicht nachschlagen lassen. Die Mitglieder liest dieselbe Abfrage wie in den
 AD-Berechtigungen.
 
-## CSV-Export (seit 3.22.0)
+## CSV-Export
 
 Über jedem Ergebnis steht **CSV exportieren**. Die Datei enthält, was die Seite gerade zeigt,
 mit denselben Schaltern (also auch „nur Unterschiede“): Semikolon, UTF-8 mit BOM, für Excel.
@@ -75,7 +75,7 @@ Namen gleich sind, sobald man jede Ziffernfolge durch einen Platzhalter ersetzt
 Hat ein Benutzer mehrere Gruppen desselben Musters (`app-lesen-01`, `app-lesen-02`), stehen zuerst
 die namensgleichen Paare zusammen, dann die übrigen der Reihe nach.
 
-## Sollvorlagen (seit 3.69.0)
+## Sollvorlagen
 
 Eine **Sollvorlage** nennt die Gruppen, die ein Benutzer für eine Aufgabe haben soll, eine je
 Zeile mit dem genauen Namen wie im AD. Gepflegt werden sie im Reiter **Sollvorlagen**: „Neue
@@ -97,7 +97,7 @@ Vorlage“ ist ein Knopf über der Liste und klappt dort auf, ebenso „Bearbeit
 - Pflegen und Beantragen braucht die Rolle „Benutzer“ in AD-Vergleich, Ansehen reicht
   „Nur-Lesen“. Im Änderungsprotokoll stehen „AD-Sollvorlage anlegen/ändern/löschen“ und
   „AD-Gruppen beantragen“: nach Erfolg mit der Ticketnummer, gescheiterte mit dem Grund und
-  dem Ergebnis „fehlgeschlagen“ (bis 4.11.0 „Fehler“, ohne Grund und ohne Nummer).
+  dem Ergebnis „fehlgeschlagen“.
 - Tabellen `ad_target_templates` und `ad_target_requests` (Migration 108).
 
 ## Was gelesen wird
@@ -111,7 +111,7 @@ Vorlage“ ist ein Knopf über der Liste und klappt dort auf, ebenso „Bearbeit
 ## Einrichtung und Rechte
 
 - Die Anwendung nutzt den **AD-Zugang** unter Verwaltung → Anbindungen; ohne ihn sagt sie das
-  auf der Seite. Eigene Einstellungen hat sie seit 3.69.0 nur für die Tickets der Sollvorlagen
+  auf der Seite. Eigene Einstellungen hat sie nur für die Tickets der Sollvorlagen
   (Verwaltung → AD-Vergleich).
 - Die Domänen zur Auswahl stammen aus den Mandanten der AD-Berechtigungen (mit ihrem Namen),
   den Domänen der AD-Anmeldung und der Domäne des Dienstkontos. Eine weitere Domäne kommt
@@ -120,10 +120,8 @@ Vorlage“ ist ein Knopf über der Liste und klappt dort auf, ebenso „Bearbeit
 - **Gefragt wird nur eine Domäne dieser Auswahl** (Groß- und Kleinschreibung egal). Für jede
   andere, auch von Hand in die Adresse geschrieben, antwortet die Seite „Bitte eine Domäne
   wählen.“; die Vorschläge beim Tippen bleiben leer, der Export ergibt 404, und das Portal
-  baut keine Verbindung auf. Bis 4.11.0 nahm die Anwendung jeden Namen mit Punkt an, auch
-  einen fremden Host oder eine IP-Adresse, und meldete sich dort mit dem Dienstkonto an; das
-  ging mit jeder Rolle, auch „Nur-Lesen“. Kennt das Portal gar keine Domäne, ist die Auswahl
-  leer und gesperrt (bis 4.11.0 ein Textfeld).
+  baut keine Verbindung auf. So meldet sich das Dienstkonto nie an einem fremden Host an. Kennt das
+  Portal gar keine Domäne, ist die Auswahl leer und gesperrt.
 - Nutzen darf sie, wer unter Verwaltung → Berechtigungen eine Rolle in „AD-Vergleich“ hat;
   „Nur-Lesen“ genügt.
 - **Jede Abfrage steht im Änderungsprotokoll** („AD-Gruppen ansehen“ mit Konto und Domäne,

@@ -4,32 +4,30 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
 
 ## Funktionen
 
-- **Server anlegen und bearbeiten** liegt seit 2.5.0 in [Server / Systeme](systeme.md): Die Knöpfe
+- **Server anlegen und bearbeiten** liegt in [Server / Systeme](systeme.md): Die Knöpfe
   „Server anlegen“ und „Bearbeiten“ hier führen dorthin, nach dem Speichern zurück zum Server.
-  Regeln pflegt man weiter hier. Ist Server / Systeme ausgeschaltet, bleibt das Formular hier.
+  Regeln pflegt man hier. Ist Server / Systeme ausgeschaltet, bleibt das Formular hier.
 - **Servernamen vorschlagen:** „Server anlegen“ schlägt die Einträge der Liste Server / System vor,
   zu denen es noch keinen Server gibt. Angelegte Server erscheinen umgekehrt als Vorschlag im
   Zertifikatsinventar.
-- **Regeln bearbeiten:** Neue und bestehende Regeln eines Servers stehen auf einer eigenen Seite
-  (bis 1.23.0 ein Popup über der Serverseite, Adresse unverändert) und werden gemeinsam
-  gespeichert. Fehler stehen oben als Übersicht mit Sprunglinks und an dem Feld, das sie betreffen.
-  **Hin- und Rückweg** (seit 1.27.0, mit JavaScript) übernimmt eine neue Regel in die nächste freie
-  Zeile, mit getauschter Quelle und Ziel; beide werden vor dem Speichern angezeigt.
+- **Regeln bearbeiten:** Neue und bestehende Regeln eines Servers stehen auf einer eigenen Seite und
+  werden gemeinsam gespeichert. Fehler stehen oben als Übersicht mit Sprunglinks und an dem Feld,
+  das sie betreffen. **Hin- und Rückweg** (mit JavaScript) übernimmt eine neue Regel in die nächste
+  freie Zeile, mit getauschter Quelle und Ziel; beide werden vor dem Speichern angezeigt.
 - **Tickets in Azure DevOps:** Die neuen Ports eines Vorgangs landen auf Wunsch in einem gemeinsamen
   Ticket, die Nummer steht als Link an jeder betroffenen Regel: [azure-devops.md](azure-devops.md).
-- **Server** mit **Server / System** (vollständiger Name, eindeutig, Groß-/Kleinschreibung egal;
-  seit 1.33.0 ein FQDN und zugleich ein Eintrag in „Server / Systeme“, siehe [systeme.md](systeme.md)), einer oder
-  mehreren **Adressen** (seit 1.27.0; je IP-Adresse, optional Netz (CIDR) und VLAN-ID (1–4094),
-  z. B. Netzwerkkarten in verschiedenen VLANs), **Anwendung** (seit 1.29.0: was genau dort
-  läuft, z. B. eine SAP-SID; mehrere mit Komma),
-  **Team** (seit 3.45.0 Pflicht, siehe [systeme.md](systeme.md)), **Umgebung** (seit 2.6.0, Vorschlagsliste mit Test, Entwicklung,
-  Qualitätssicherung, Produktion), **Produkte** (mehrere,
-  kommagetrennt, max. 20) und **Notizen** (max. 20 000 Zeichen) anlegen, bearbeiten und löschen
-  (mit Bestätigung; die Regeln des Servers werden mitgelöscht). Seit 3.65.0 nennt die
-  Bestätigung eines Servers und einer Regel die Dokumente und Notizen, die darauf verweisen,
-  beim Server auch auf seine Regeln; danach bekommen die Zuständigen eine Aufgabe
-  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)).
-- **Client-Netze** (seit 3.37.0, „Client-Netz anlegen“ oben rechts): für Freischaltungen, die für
+- **Server** mit **Server / System** (vollständiger Name, eindeutig, Groß-/Kleinschreibung egal; ein
+  FQDN und zugleich ein Eintrag in „Server / Systeme“, siehe [systeme.md](systeme.md)), einer oder
+  mehreren **Adressen** (je IP-Adresse, optional Netz (CIDR) und VLAN-ID (1–4094), z. B.
+  Netzwerkkarten in verschiedenen VLANs), **Anwendung** (was genau dort läuft, z. B. eine SAP-SID;
+  mehrere mit Komma), **Team** (Pflicht, siehe [systeme.md](systeme.md)), **Umgebung**
+  (Vorschlagsliste mit Test, Entwicklung, Qualitätssicherung, Produktion), **Produkte** (mehrere,
+  kommagetrennt, max. 20) und **Notizen** (max. 20 000 Zeichen) anlegen, bearbeiten und löschen (mit
+  Bestätigung; die Regeln des Servers werden mitgelöscht). Die Bestätigung eines Servers und einer
+  Regel nennt die Dokumente und Notizen, die darauf verweisen, beim Server auch auf seine Regeln;
+  danach bekommen die Zuständigen eine Aufgabe
+  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
+- **Client-Netze** („Client-Netz anlegen“ oben rechts): für Freischaltungen, die für
   ein ganzes Netz gelten, auch wenn sein Bereich unbekannt ist. Ein Client-Netz hat einen freien
   **Namen** (z. B. „Clients Standort Nord“), optional **IP oder Netz** (leer = unbekannt; `0.0.0.0`
   wird abgelehnt), **Art des Netzes** (Vorschlagsliste mit Clients intern, VPN, Dienstleister /
@@ -42,23 +40,16 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
     Bereich eingetragen, muss er zur IP-Version der Regeln passen; die Suche nach einem Netz und
     „Regeln anderer Server“ finden ihn dann.
   - In der Übersicht trägt es das Kennzeichen „Client-Netz“. Statt Team, Produkte und
-    Anwendung zeigen die Spalten Art, Verantwortlich und Mandant, seit 3.39.0 mit dieser Vorsilbe
+    Anwendung zeigen die Spalten Art, Verantwortlich und Mandant, mit dieser Vorsilbe
     in der Zelle. Filter: **Server / Client-Netze**
     und **Bereich bekannt / unbekannt**; der Filter Mandant wirkt auch über den Mandanten des Netzes.
-  - **Umstellung beim Update auf 3.37.0:** Jeder Server, dessen einzige Adresse `0.0.0.0` ist,
-    wird zum Client-Netz. Stand am Server ein Netz (außer `0.0.0.0/0`), wird es der Bereich. Der
-    Eintrag in Server / Systeme entfällt, wenn er nur vom Firewall-Management stammt und nichts
-    daran hängt (keine Meldung, keine Abfrage, kein Zertifikat); sonst bleibt er und verliert nur
-    die Verknüpfung. Jede Umstellung steht im Änderungsprotokoll („Server zu Client-Netz“).
-    Ein dabei stehen gebliebenes Team entfernt das Update auf 4.7.1 (Schema 123): Ein
-    Client-Netz gehört keinem Team.
-  - **Auf Teams eingeschränkte Benutzer** (seit 4.7.0) sehen jedes Client-Netz, ändern es
+  - Ein Client-Netz gehört keinem Team.
+  - **Auf Teams eingeschränkte Benutzer** sehen jedes Client-Netz, ändern es
     aber nicht: kein „Client-Netz anlegen“, kein Bearbeiten, Löschen oder „Regeln bearbeiten“,
     in der Sammelbearbeitung wird es übersprungen; der direkte Aufruf ergibt 403. Von den
     Regeln des Netzes sehen sie die, deren Gegenstück genau eine Adresse eines Servers ihrer
-    Teams ist (ein Gegenstück als Netz zählt nicht), dazu wie bisher die Regeln ihrer
-    Server, die das Netz nennen. Bis 4.6.0 sahen sie Client-Netze gar nicht
-    ([betrieb.md](betrieb.md#auf-teams-einschränken-seit-3450)).
+    Teams ist (ein Gegenstück als Netz zählt nicht), dazu die Regeln ihrer Server, die das Netz
+    nennen ([betrieb.md](betrieb.md#auf-teams-einschränken)).
   - IPv4 und IPv6; Eingaben werden normalisiert (z. B. `2001:DB8:0::1` → `2001:db8::1`,
     `10.0.0.0/255.255.255.0` → `10.0.0.0/24`).
   - Ist ein Netz angegeben, muss die IP-Adresse darin liegen. Ein Netz mit gesetzten Hostbits
@@ -82,10 +73,10 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
     keine doppelte Regel. `/32` bzw. `/128` wird zur einfachen Adresse.
     Als doppelt gilt nur die genau gleiche Portliste. Überschneiden sich die Ports zweier sonst
     gleicher Regeln (443 neben 400-500), wird gespeichert, und die Seite des Servers weist
-    darauf hin (seit 2.10.0).
+    darauf hin.
   - Die IP-Version eines Servers lässt sich nicht ändern, solange Regeln der bisherigen Version
     existieren.
-  - **IP oder Netz unbekannt** (seit 3.33.0): Mit dem Haken unter dem Feld gilt das Gegenstück
+  - **IP oder Netz unbekannt**: Mit dem Haken unter dem Feld gilt das Gegenstück
     als Freitext, höchstens 100 Zeichen, z. B. „Netz Standort Nord“. Ohne Haken bleibt die
     Prüfung streng, damit ein Tippfehler in einer Adresse nicht als Freitext gespeichert wird;
     eine Adresse oder ein Netz mit Haken wird abgelehnt. Die Tabellen zeigen solche Regeln mit
@@ -107,22 +98,22 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   sowie Gegenstück, Mandant, Ticket-Nr. und Zweck der Regeln (Teiltreffer, z. B. `10.0.20` oder
   `web`). Die VLAN-ID wird exakt gesucht: `20`, `VLAN 20` oder `vlan20` finden VLAN 20, aber
   nicht 120.
-- **Sortieren und Filtern** (seit 1.24.0, wie im Zertifikatsinventar): Ein Klick auf einen
+- **Sortieren und Filtern** (wie im Zertifikatsinventar): Ein Klick auf einen
   Spaltenkopf (Server / System, IP-Adresse, Netz, VLAN, Team, Produkte, Regeln) sortiert
   danach, ein zweiter kehrt die Richtung um; IP-Adressen und Netze werden numerisch sortiert,
   IPv4 vor IPv6 (bei mehreren Adressen nach der ersten). Filter für Team, Produkt, Mandant
-  (aus den Regeln, seit 1.27.0) und VLAN (jede Adresse); mit JavaScript wirken Suche und Filter
+  (aus den Regeln) und VLAN (jede Adresse); mit JavaScript wirken Suche und Filter
   sofort. Alles steht in der Adresse und lässt sich als Link weitergeben.
-- **Nur Einträge mit Regeln (seit 3.70.0):** Server / Systeme legt jeden Server auch hier an,
+- **Nur Einträge mit Regeln:** Server / Systeme legt jeden Server auch hier an,
   ob er Regeln hat oder nicht. Die Übersicht zeigt deshalb zuerst nur Server und Client-Netze mit
   mindestens einer Regel; der Filter „Regeln“ wählt „ohne Regeln“ oder „mit und ohne Regeln“
   (`regeln=ohne`, `regeln=alle`). Über der Liste steht, wie viele Einträge unter den übrigen
   Filtern Regeln haben und wie viele nicht, mit „alle zeigen“, wenn welche ausgeblendet sind. Das
   gilt auch für die Suche nach Namen und für „Auswahl bearbeiten“ mit allen Treffern. Der
   Querverweis aus anderen Anwendungen (`/servers/lookup`) sucht immer in allen Einträgen.
-- **Große Bestände:** Die Übersicht zeigt 200 Einträge je Seite (bis 1.23.0 „Weitere 200
-  anzeigen“). Die Regeln zu einem Netz haben eigene Seiten. Suche, Filter und Sortierung gelten
-  immer für alle Einträge; der CSV-Export enthält alle Treffer der Suche.
+- **Große Bestände:** Die Übersicht zeigt 200 Einträge je Seite. Die Regeln zu einem Netz haben
+  eigene Seiten. Suche, Filter und Sortierung gelten immer für alle Einträge; der CSV-Export enthält
+  alle Treffer der Suche.
 - **Auswahlfelder mit Vorschlagsliste** (wie im Zertifikatsinventar) für Team, Produkte
   und Mandant: Über den Pfeil rechts im Feld (oder Pfeiltaste ↓) öffnet sich jederzeit die
   vollständige Liste, beim Tippen wird gefiltert, freie Eingaben bleiben möglich. Bei Produkten
@@ -130,10 +121,10 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   ausgeblendet. Ohne JavaScript greift die einfache Browser-Vorschlagsliste.
 - Die **Vorschlagslisten** für Team, Produkte und Mandant werden im Portal gepflegt und
   gelten auch für das Zertifikatsinventar.
-- **Adressen aus „Server / Systeme“** (seit 1.31.0): Hat das System mit diesem Namen seine Daten gemeldet,
+- **Adressen aus „Server / Systeme“**: Hat das System mit diesem Namen seine Daten gemeldet,
   nimmt „Adresse nachschlagen“ Adressen und Netz von dort statt aus dem DNS, und die Serveransicht
   weist auf Abweichungen hin: [systeme.md](systeme.md), „Nutzung in den anderen Anwendungen“.
-- **Adresse nachschlagen** (seit 1.28.0): Der Knopf unter dem Namen sucht die IP-Adresse per DNS
+- **Adresse nachschlagen**: Der Knopf unter dem Namen sucht die IP-Adresse per DNS
   und trägt sie ins leere Feld ein; eine schon eingetragene Adresse bleibt. Bei mehreren Adressen
   nennt die Seite alle, und „Alle Adressen übernehmen“ trägt die übrigen unter „Weitere
   Adressen“ ein. Liegt die Adresse im Netz eines erfassten Servers, übernimmt das Formular
@@ -142,17 +133,16 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   (`DNS_SEARCH_SUFFIXES`), der Reihe nach, zuletzt ohne Suffix. Je Name wartet es höchstens zwei
   Sekunden.
 - **Weitere Adressen:** Das Formular zeigt unter „Weitere Angaben“ eine leere Zeile. Ist sie
-  ausgefüllt, erscheint die
-  nächste (seit 1.28.0, vorher zwei feste Zeilen), bis zu 16 Adressen je Server. Ohne JavaScript
+  ausgefüllt, erscheint die nächste, bis zu 16 Adressen je Server. Ohne JavaScript
   kommt die nächste leere Zeile nach dem Speichern.
 - **Hinweis nach dem Speichern:** Zeigt der Name laut DNS auf eine andere Adresse als die
   eingetragenen oder ist er nicht auflösbar, steht das auf der Serverseite. Der Server ist
   trotzdem gespeichert; nicht jeder Server hat einen DNS-Eintrag.
-- **Überwachung in der Serveransicht** (seit 1.28.0): Läuft das Zertifikatsinventar mit
-  Überwachung, zeigt der Server die Überwachungsziele, die zu ihm gehören: gleiche Adresse (die
-  zuletzt aufgelöste des Ziels) oder gleicher Name, auch nur der Teil vor dem ersten Punkt. Die
-  Spalte „Zuordnung über“ nennt den Grund. Sichtbar nur für Benutzer mit Zugang zum
-  Zertifikatsinventar. Einen festen Verweis in der Datenbank gibt es nicht.
+- **Überwachung in der Serveransicht**: Läuft das Zertifikatsinventar mit Überwachung, zeigt der
+  Server die Überwachungsziele, die zu ihm gehören: gleiche Adresse (die zuletzt aufgelöste des
+  Ziels) oder gleicher Name, auch nur der Teil vor dem ersten Punkt. Die Spalte „Zuordnung über“
+  nennt den Grund. Sichtbar nur für Benutzer mit Zugang zum Zertifikatsinventar. Einen festen
+  Verweis in der Datenbank gibt es nicht.
 - **Einheitliche Feldnamen mit dem Zertifikatsinventar:** Server / System, Team, Produkte,
   Notizen und Zweck heißen in beiden Apps gleich; Fehlermeldungen sind gleich formuliert.
 - **Verlinkte Gegenstücke**: Entspricht ein Gegenstück genau der IP-Adresse eines erfassten
@@ -171,7 +161,7 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   Port, Mandant, Ticket-Nr., Formular-Link, Zweck, Gegenstück-Server. Zellen, die mit
   `=`, `+`, `-`, `@` oder Tab beginnen, erhalten ein vorangestelltes `'` (Schutz vor
   Formel-Injection).
-- **Auswahl bearbeiten** (seit 3.46.0): Wer schreiben darf, kreuzt in der Übersicht Server und
+- **Auswahl bearbeiten**: Wer schreiben darf, kreuzt in der Übersicht Server und
   Client-Netze an (Kopf-Haken: alle der Seite; „alle … Treffer des Filters“: auch die übrigen
   Seiten) und setzt für alle ein Feld: Team, Umgebung, Mandant, Anwendungen, Produkte
   (Mandant, Anwendungen und Produkte: hinzufügen, ersetzen oder entfernen), **Netz und VLAN** oder
@@ -185,7 +175,7 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
 - Strikte Content-Security-Policy; JavaScript nur für „Link kopieren“, die Vorschlagslisten, die
   Sofortsuche und die Haken der Sammelbearbeitung.
 
-### Kommunikationsmatrix (seit 3.68.0)
+### Kommunikationsmatrix
 
 Schaltfläche **Matrix**: wer mit wem spricht, als Tabelle und als Netzgraph.
 
@@ -204,7 +194,7 @@ Schaltfläche **Matrix**: wer mit wem spricht, als Tabelle und als Netzgraph.
   Bis 40 Gruppen; darüber gröber gruppieren oder filtern.
 - Höchstens 60 Zeilen bzw. Spalten; darüber steht ein Hinweis.
 
-### Portprüfung (seit 3.68.0)
+### Portprüfung
 
 Prüft, ob die Firewall eine Regel wirklich durchlässt: Das Portal meldet sich mit dem Konto der
 Inventarisierung auf dem **Quellserver** an (WinRM bzw. SSH, wie die Inventarisierung) und baut
@@ -220,10 +210,9 @@ Windows nutzt `System.Net.Sockets.TcpClient`, Linux `bash` mit `/dev/tcp` (sonst
   kein Dienst hört, manche Firewalls weisen aber auch so ab) oder keine Antwort (3 Sekunden).
   Unter Linux mit `nc` statt `bash` heißt beides „abgewiesen“. **Bestätigt** ist eine Regel, wenn
   alle geprüften Ports offen sind.
-- **Nächtliche Prüfung nur mit Schalter (seit 3.71.0):** „Regeln nachts automatisch prüfen“
-  (`FIREWALL_PORTCHECK_NIGHTLY`, Einstellungen des Firewall-Managements), Vorgabe aus. Bis 3.70.x
-  lief sie von selbst, sobald die Inventarisierung eingeschaltet war. „Jetzt prüfen“ braucht den
-  Schalter nicht.
+- **Nächtliche Prüfung nur mit Schalter:** „Regeln nachts automatisch prüfen“
+  (`FIREWALL_PORTCHECK_NIGHTLY`, Einstellungen des Firewall-Managements), Vorgabe aus. „Jetzt
+  prüfen“ braucht den Schalter nicht.
 - **Nur bis zur Bestätigung:** Mit dem Schalter prüft das Portal nachts zwischen 01:00 und 05:00 Uhr
   (Anzeige-Zeitzone) jede unbestätigte Regel höchstens alle 20 Stunden. Ist eine Regel einmal
   bestätigt, prüft es sie nicht mehr von selbst. Die Bestätigung gilt für Quelle, Ziel und Ports
@@ -257,17 +246,16 @@ Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltun
 Änderungsprotokoll): „Server anlegen“, „Server ändern“, „Server löschen“, „Firewall-Regeln speichern“,
 „Firewall-Regel löschen“, „Firewall-Ticket anlegen“ und „Firewall-Ticket erneut anlegen“ (mit
 der Ticketnummer; ein Fehlschlag steht mit dem Grund und dem Ergebnis „fehlgeschlagen“ dabei),
-„Firewall-Ticket verwerfen“, seit
-3.68.0 „Firewall-Port prüfen“ (nur „Jetzt prüfen“; die nächtlichen Läufe stehen unter Letzte
-Läufe) und seit 3.46.0 „Server: Sammeländerung“ bzw. „Regeln: Sammeländerung“ (Feld, Wert, Zahl und Namen,
-übersprungene; gekürzt auf 200 Zeichen). Abgewiesene und gescheiterte Anfragen stehen mit
-Methode und Pfad darin.
+„Firewall-Ticket verwerfen“, „Firewall-Port prüfen“ (nur „Jetzt prüfen“; die nächtlichen Läufe
+stehen unter Letzte Läufe) und „Server: Sammeländerung“ bzw. „Regeln: Sammeländerung“ (Feld, Wert,
+Zahl und Namen, übersprungene; gekürzt auf 200 Zeichen). Abgewiesene und gescheiterte Anfragen
+stehen mit Methode und Pfad darin.
 
 ## API
 
 | Endpunkt | Wirkung |
 |---|---|
-| `GET /api/v1/firewall/servers` | Server mit Adressen und Zahl der Regeln lesen (seit 1.44.0) |
+| `GET /api/v1/firewall/servers` | Server mit Adressen und Zahl der Regeln lesen |
 | `POST /api/v1/firewall/servers/<Nr.>/rules/<Nr.>/ticket` | Ticket mit allen Ports einer Regel anlegen |
 
 Anmeldung, Tokens und Antworten: [api.md](api.md).

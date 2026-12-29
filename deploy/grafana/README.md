@@ -1,13 +1,12 @@
 # Grafana-Dashboards
 
-13 Dashboards zeigen, was im Portal Aufmerksamkeit braucht. **Seit 3.38.0 bringt das Portal
-auf Wunsch ein eigenes Grafana mit, in dem sie schon stehen** ([docs/monitoring.md](../../docs/monitoring.md),
+13 Dashboards zeigen, was im Portal Aufmerksamkeit braucht. **Das Portal bringt auf Wunsch ein
+eigenes Grafana mit, in dem sie schon stehen** ([docs/monitoring.md](../../docs/monitoring.md),
 „Grafana im Bündel“). Diese Anleitung gilt für ein vorhandenes Grafana außerhalb. Die
-Dashboard-Dateien liegen seit 3.38.0 unter
+Dashboard-Dateien liegen unter
 [src/infraportal/monitoring/dashboards](../../src/infraportal/monitoring/dashboards/) (im
-Windows-Paket weiter im Ordner `grafana`); erzeugt werden sie mit `erzeugen.py` hier. Seit 3.4.0 lesen sie das
-**Prometheus des Portals** (Datenquelle vom Typ Prometheus). Bis 3.3.0 lasen sie die API des
-Portals über das Plugin Infinity; das Plugin ist dafür nicht mehr nötig.
+Windows-Paket im Ordner `grafana`); erzeugt werden sie mit `erzeugen.py` hier. Sie lesen das
+**Prometheus des Portals** (Datenquelle vom Typ Prometheus); ein Plugin brauchen sie nicht.
 
 **Einzustellen sind nur die Adresse des Prometheus und die Anmeldung.** Beides steht in der
 Datenquelle von Grafana. Die Dashboards nennen nur Abfragen und passen deshalb unverändert zu
@@ -18,16 +17,16 @@ jedem Portal.
 | Portal: Übersicht | `portal-uebersicht.json` | Was braucht Aufmerksamkeit, und wohin zuerst? |
 | Portal: Zertifikate | `portal-zertifikate.json` | Was läuft wann ab, und liefern die Adressen das richtige Zertifikat aus? |
 | Portal: Server | `portal-server.json` | Patch-Stand, Speicherplatz mit Prognose und Verlauf, Ordnergrößen, Befunde, Software-Updates |
-| Portal: Alarme | `portal-alarme.json` | Was steht gerade an, und wie hat es sich entwickelt? (neu seit 3.4.0) |
-| Portal: Betrieb | `portal-betrieb.json` | Läuft die Abfrage des Portals, und was umfasst der Bestand? (neu seit 3.4.0) |
-| Portal: Schwachstellen | `portal-schwachstellen.json` | Funde aus Tenable Security Center: offen, überfällig, behoben; je Server und je Fund (neu seit 3.6.0) |
-| Portal: Verfügbarkeit | `portal-verfuegbarkeit.json` | Wie viel Prozent der Zeit war jeder Server erreichbar, ohne Wartung? (neu seit 3.11.0) |
-| Portal: Tickets | `portal-tickets.json` | Liegengebliebene Tickets, Termin überschritten, Bestand je Status und Projekt, Verlauf (neu seit 3.29.0) |
-| Portal: Reifegrad | `portal-reifegrad.json` | Reifegrad je Server, woran es liegt, Verlauf (neu seit 3.29.0) |
-| Portal: AD-Gruppen | `portal-ad-gruppen.json` | Beobachtete AD-Gruppen: Mitglieder, Änderungen, Prüfbarkeit; ohne Namen (neu seit 3.29.0) |
-| Portal: Automic | `portal-automic.json` | Läufe aus Automic: Fehler, Hänger, ausbleibende Jobs, Stille, Abruf; Objektnamen nur betroffener Läufe (neu seit 3.40.0) |
-| Portal: SAP | `portal-sap.json` | SAP-Systeme: Stufe je Datenbank, Befunde, Backups (Alter, Größe, Dauer), Zertifikate der HANA, Jobs und Auffälligkeiten je Mandant; Auswahl „SAP-System“; ohne das Grafana-Plugin für SAP HANA (neu seit 3.45.0) |
-| Portal: Lizenzen und Zugänge | `portal-lizenzen.json` | Ablauf von Lizenzen und Zugängen, Auslastung, gescheiterte Abrufe; Namen nur betroffener Einträge (neu seit 3.41.0). Seit 3.42.0 Panel „Nutzung im Verlauf“ (gekauft und genutzt je Lizenz, Auswahl „Lizenz“; 40 Tage, der vollständige Verlauf steht im Portal) und Kachel und Tabelle „Gesperrt“ (gesperrte AD-Konten) |
+| Portal: Alarme | `portal-alarme.json` | Was steht gerade an, und wie hat es sich entwickelt? |
+| Portal: Betrieb | `portal-betrieb.json` | Läuft die Abfrage des Portals, und was umfasst der Bestand? |
+| Portal: Schwachstellen | `portal-schwachstellen.json` | Funde aus Tenable Security Center: offen, überfällig, behoben; je Server und je Fund |
+| Portal: Verfügbarkeit | `portal-verfuegbarkeit.json` | Wie viel Prozent der Zeit war jeder Server erreichbar, ohne Wartung? |
+| Portal: Tickets | `portal-tickets.json` | Liegengebliebene Tickets, Termin überschritten, Bestand je Status und Projekt, Verlauf |
+| Portal: Reifegrad | `portal-reifegrad.json` | Reifegrad je Server, woran es liegt, Verlauf |
+| Portal: AD-Gruppen | `portal-ad-gruppen.json` | Beobachtete AD-Gruppen: Mitglieder, Änderungen, Prüfbarkeit; ohne Namen |
+| Portal: Automic | `portal-automic.json` | Läufe aus Automic: Fehler, Hänger, ausbleibende Jobs, Stille, Abruf; Objektnamen nur betroffener Läufe |
+| Portal: SAP | `portal-sap.json` | SAP-Systeme: Stufe je Datenbank, Befunde, Backups (Alter, Größe, Dauer), Zertifikate der HANA, Jobs und Auffälligkeiten je Mandant; Auswahl „SAP-System“; ohne das Grafana-Plugin für SAP HANA |
+| Portal: Lizenzen und Zugänge | `portal-lizenzen.json` | Ablauf von Lizenzen und Zugängen, Auslastung, gescheiterte Abrufe; Namen nur betroffener Einträge. Dazu Panel „Nutzung im Verlauf“ (gekauft und genutzt je Lizenz, Auswahl „Lizenz“; 40 Tage, der vollständige Verlauf steht im Portal) und Kachel und Tabelle „Gesperrt“ (gesperrte AD-Konten) |
 
 Die Übersicht ist der Einstieg; oben führen Links zu den anderen. In den Tabellen führt der Name
 eines Zertifikats oder Servers auf seine Seite im Portal (dafür muss im Portal `BASE_URL` gesetzt
@@ -35,13 +34,12 @@ sein).
 
 ## Voraussetzungen
 
-- Portal ab 3.4.0 mit eingeschaltetem Monitoring (Prometheus und Alertmanager des Bündels).
+- Portal mit eingeschaltetem Monitoring (Prometheus und Alertmanager des Bündels).
 - Prometheus des Portals ist für Grafana erreichbar: über HTTPS mit Anmeldung, siehe
   [docs/monitoring.md](../../docs/monitoring.md), „Prometheus für Grafana“. Unter Windows/IIS
-  richtet `install.ps1` das seit 3.4.1 von selbst auf Port 9443 ein.
-- Im Portal ein Lese-Token: Seite API → Tokens, Art „nur lesen“, Anwendung Monitoring (seit
-  4.0.0; bis 3.x `API_READ_TOKEN`, das beim Update übernommen wird). Mit ihm lässt sich nichts
-  ändern. Gibt es mehrere solche Tokens, gilt für Prometheus das älteste gültige.
+  richtet `install.ps1` das von selbst auf Port 9443 ein.
+- Im Portal ein Lese-Token: Seite API → Tokens, Art „nur lesen“, Anwendung Monitoring. Mit ihm lässt
+  sich nichts ändern. Gibt es mehrere solche Tokens, gilt für Prometheus das älteste gültige.
 - Grafana vertraut dem Zertifikat des Portals. Kein Plugin nötig: Die Datenquelle Prometheus
   bringt Grafana mit.
 
@@ -58,14 +56,14 @@ sein).
    in Grafana“. Als Datei statt in der Oberfläche: [`datenquelle.yaml`](datenquelle.yaml).
 2. **Dashboards importieren.** Dashboards → New → Import, die 13 JSON-Dateien nacheinander.
    Gibt es nur eine Prometheus-Datenquelle, ist sie schon gewählt. Gibt es mehrere, zeigt die
-   Auswahl „Portal“ oben im Dashboard alle (seit 3.4.2 ohne Filter auf den Namen) und steht
+   Auswahl „Portal“ oben im Dashboard alle (ohne Filter auf den Namen) und steht
    zunächst auf der Standard-Datenquelle von Grafana: dort die des Portals wählen, sonst bleiben
    die Kacheln leer.
 
 Mehrere Portale: je Portal eine Datenquelle anlegen. Die Auswahl „Portal“ oben im Dashboard
 schaltet zwischen ihnen um.
 
-## Provisioning statt Import (seit 3.38.0)
+## Provisioning statt Import
 
 Grafana kann Datenquelle und Dashboards aus Dateien lesen und prüft sie regelmäßig auf Änderungen
 ([Grafana, Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)).
@@ -110,7 +108,7 @@ Die Kennzeichen rechnet das Portal; Prometheus speichert sie jede Minute.
 Server mit Inventarisierung „keine“ stehen nur in der Liste der Server; Befunde, Laufwerke und
 Alarme gibt es für sie nicht.
 
-## Die neuen Dashboards (seit 3.29.0)
+## Dashboards für Tickets, Reifegrad und AD-Gruppen
 
 - **Tickets:** Zahlen der Ticket-Übersicht. Ein Wert je Abruf aus Azure DevOps (Vorgabe alle
   sechs Stunden); dazwischen bleibt die Linie stehen. Oben die Auswahl „Projekt“.
@@ -134,29 +132,29 @@ Alle Reihen beginnen mit `portal_`. Die wichtigsten für eigene Abfragen:
 |---|---|---|
 | `portal_system_info` | `server`, `server_id`, `os`, `build`, `patch`, `last_update`, `inventory` | 1 |
 | `portal_system_disk_free_ratio`, `…_size_bytes`, `…_free_bytes` | `server`, `disk` | Anteil 0 bis 1, Byte |
-| `portal_system_cpu_usage_ratio`, `portal_system_memory_available_ratio`, `portal_system_memory_available_bytes` (seit 3.60.0) | `server` | Anteil 0 bis 1 (CPU: Mittel zwischen zwei Läufen), Byte |
-| `portal_system_load_threshold_ratio` (seit 3.60.0) | `server`, `resource` (`cpu`, `memory`), `level` (`warning`, `critical`) | Schwelle des Servers, Anteil 0 bis 1 |
+| `portal_system_cpu_usage_ratio`, `portal_system_memory_available_ratio`, `portal_system_memory_available_bytes` | `server` | Anteil 0 bis 1 (CPU: Mittel zwischen zwei Läufen), Byte |
+| `portal_system_load_threshold_ratio` | `server`, `resource` (`cpu`, `memory`), `level` (`warning`, `critical`) | Schwelle des Servers, Anteil 0 bis 1 |
 | `portal_system_disk_forecast_days` | `server`, `disk`, `uncertain` | Tage, bis das Laufwerk voll ist |
 | `portal_system_boot_timestamp_seconds`, `…_last_report_timestamp_seconds` | `server` | Unixzeit |
 | `portal_system_finding` | `server`, `check` | 1 je Prüfung, die anschlägt |
 | `portal_system_task_failed` | `server`, `task`, `result`, `result_text` | letzte Ausführung (Unixzeit) |
-| `portal_system_restart_timestamp_seconds` (seit 3.63.0) | `server`, `server_id` | jüngster unerwarteter Neustart, der nicht als geklärt markiert ist (Unixzeit) |
-| `portal_automic_run_failed_timestamp_seconds` (seit 3.63.0) | `run_id` | Ende des Fehllaufs, sonst seine Aktivierung (Unixzeit); nur für Läufe mit `portal_automic_run_failed` |
-| `portal_ad_group_last_change_timestamp_seconds` (seit 3.63.0) | `domain`, `group` | jüngste Änderung der Gruppe, die nicht als geklärt markiert ist (Unixzeit) |
-| `portal_system_service_waiting` (seit 3.60.0) | `server`, `server_id`, `service`, `requirement` | 1 je Dienst, den der automatische Start wegen einer Voraussetzung nicht startet |
+| `portal_system_restart_timestamp_seconds` | `server`, `server_id` | jüngster unerwarteter Neustart, der nicht als geklärt markiert ist (Unixzeit) |
+| `portal_automic_run_failed_timestamp_seconds` | `run_id` | Ende des Fehllaufs, sonst seine Aktivierung (Unixzeit); nur für Läufe mit `portal_automic_run_failed` |
+| `portal_ad_group_last_change_timestamp_seconds` | `domain`, `group` | jüngste Änderung der Gruppe, die nicht als geklärt markiert ist (Unixzeit) |
+| `portal_system_service_waiting` | `server`, `server_id`, `service`, `requirement` | 1 je Dienst, den der automatische Start wegen einer Voraussetzung nicht startet |
 | `portal_system_service_stopped` | `server`, `service` | 1 |
 | `portal_system_folder_size_bytes`, `…_files` | `server`, `path` | Byte, Anzahl |
 | `portal_certificate_expiry_timestamp_seconds` | `certificate`, `certificate_id`, `status`, `team`, `systems`, `ticket` | Ablauf (Unixzeit) |
 | `portal_endpoint_info` | `endpoint`, `status`, `origin` | 1 |
 | `portal_software_update_available` | `server`, `product`, `installed`, `available` | 1 |
-| `portal_system_vulnerabilities`, `…_overdue` | `server`, `server_id`, `severity`, `remediation` | Zahl offener bzw. überfälliger Funde (seit 3.6.0) |
+| `portal_system_vulnerabilities`, `…_overdue` | `server`, `server_id`, `severity`, `remediation` | Zahl offener bzw. überfälliger Funde |
 | `portal_vulnerabilities_fixed` | `severity`, `remediation` | Zahl behobener Funde im aufbewahrten Zeitraum |
 | `portal_vulnerability_due_timestamp_seconds` | `server`, `host_id`, `plugin`, `plugin_id`, `port`, `protocol`, `severity`, `remediation`, `exploit`, `external`, `first_seen` | Frist eines offenen Fundes (Unixzeit); eine Reihe je Fund bis zur Grenze |
 | `portal_vulnerability_fixed_timestamp_seconds` | wie oben | behoben am (Unixzeit); eine Reihe je Fund bis zur Grenze |
 | `probe_success` (Job `blackbox`), `portal_probe_success` | `server`, `server_id`, `check`, `probe`, gegebenenfalls `parent`, `collector` | 1 = erreichbar; Blackbox Exporter bzw. Zulieferer |
-| `portal_maintenance` | `server` | 1, solange der Server in Wartung ist (seit 3.11.0) |
+| `portal_maintenance` | `server` | 1, solange der Server in Wartung ist |
 | `portal_vulnerabilities_listed` | `state` | Funde mit eigener Reihe (`open`, `fixed`) |
-| `portal_vulnerabilities_today` | `severity`, `change` | Funde des laufenden Tages: `new`, `closed`, `unchanged` (seit 3.7.0) |
+| `portal_vulnerabilities_today` | `severity`, `change` | Funde des laufenden Tages: `new`, `closed`, `unchanged` |
 | `portal_vulnerabilities_last_success_timestamp_seconds` | – | letzter erfolgreicher Abruf (Unixzeit) |
 | `ALERTS` | `alertname`, `severity`, `server`, … (mit `source="portal"`) | 1, solange der Alarm ansteht |
 
@@ -164,9 +162,8 @@ Alle Reihen beginnen mit `portal_`. Die wichtigsten für eigene Abfragen:
 
 - Prometheus fragt das Portal einmal je Minute ab; die Dashboards laden ebenso oft neu. Das
   Portal selbst erfährt Neues mit dem kurzen Lauf (alle 15 Minuten) bzw. der vollen Abfrage.
-- Der Verlauf reicht so weit zurück, wie Prometheus speichert (Vorgabe des Bündels: 40 Tage),
-  und beginnt mit dem Update auf 3.4.0. Ältere Messpunkte der Laufwerke aus der Datenbank des
-  Portals stehen nicht in Prometheus.
+- Der Verlauf reicht so weit zurück, wie Prometheus speichert (Vorgabe des Bündels: 40 Tage). Ältere
+  Messpunkte der Laufwerke aus der Datenbank des Portals stehen nicht in Prometheus.
 - Texte stehen als Labels an den Reihen. Ändert sich ein Text (z. B. der Patch-Stand eines
   Servers), beginnt eine neue Reihe; die Tabellen zeigen immer den aktuellen Stand.
 - Prometheus kennt keine Lese-Rolle. Der HTTPS-Zugang lässt deshalb nur lesende Abfragen durch;

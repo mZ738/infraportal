@@ -4,14 +4,14 @@ Anwendung des Portals unter `/certmanager/`, ein- und ausschaltbar unter Verwalt
 
 ## Funktionen
 
-**CSV-Export** (seit 1.43.0 in allen Anwendungen gleich: UTF-8 mit BOM für Excel, Semikolon,
+**CSV-Export** (in allen Anwendungen gleich: UTF-8 mit BOM für Excel, Semikolon,
 Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/certificates.csv`).
 
 - Upload von **PEM, DER (.crt/.cer), PKCS#7 (.p7b) und PKCS#12 (.pfx/.p12, auch
   passwortgeschützt)**. Bei Ketten wird das erste Zertifikat übernommen. Aus PKCS#12 wird nur das
   Zertifikat übernommen; **privater Schlüssel und Passwort werden verworfen** und weder gespeichert
   noch geloggt. PEM-Dateien mit privatem Schlüssel werden abgelehnt.
-- **Rollout auf Server (seit 3.62.0):** Beim Hochladen und beim Ersetzen fragt das Formular
+- **Rollout auf Server:** Beim Hochladen und beim Ersetzen fragt das Formular
   „Danach auf Server ausrollen“, wenn der Benutzer die Anwendung „Software“ sieht. Mit dem
   Haken braucht es eine .pfx/.p12-Datei samt privatem Schlüssel. Datei und Passwort bleiben
   dann höchstens 30 Minuten im Arbeitsspeicher des Portals (nie in der Datenbank, in einer
@@ -21,7 +21,7 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   Prüfdialog und „Nicht ausrollen“ verwerfen die Datei sofort, ein Neustart des Portals auch.
   Für ein Zertifikat, das schon im Inventar steht, gibt es auf seiner Seite „Auf Server
   ausrollen“: Die Datei kommt dort noch einmal, weil das Inventar sie nie gespeichert hat, und
-  muss genau dieses Zertifikat enthalten. Ohne den Haken bleibt alles wie bisher.
+  muss genau dieses Zertifikat enthalten. Ohne den Haken wird nur gespeichert.
 - Ausgelesen werden: Subject/CN, SANs (DNS, IP, E-Mail, URI), Aussteller, Seriennummer,
   Gültigkeit, Schlüsseltyp/-größe, Signaturalgorithmus, Key Usage, Extended Key Usage,
   CA-Flag, selbstsigniert, SHA-256-Fingerprint.
@@ -29,10 +29,10 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   Bezeichnung, Art, Status, Team, Verantwortlich, Produkte, Mandant, Externe Abhängigkeit
   (Ja/Nein, auch als Spalte in der Übersicht), Server / System, Anwendung, Zweck, Workflow (Beschreibung des
   Deployments) und Notizen. Gespeichert wird erst nach Bestätigung; nicht bestätigte Uploads
-  verfallen nach 30 Minuten. Seit 3.45.0 ist das **Team** Pflicht, beim Hochladen wie beim
+  verfallen nach 30 Minuten. Das **Team** ist Pflicht, beim Hochladen wie beim
   Bearbeiten (es bestimmt, wer das Zertifikat sieht, wenn Benutzer auf Teams eingeschränkt
   sind); ein älteres Zertifikat ohne Team bleibt, bis es jemand bearbeitet.
-- **Erneuerung** (seit 3.68.0): ACME, ADCS (Autoenrollment), manuell oder nicht angegeben; eine
+- **Erneuerung**: ACME, ADCS (Autoenrollment), manuell oder nicht angegeben; eine
   Auswahl, kein freier Text. ACME und ADCS erneuern sich selbst. Steht ein solches Zertifikat
   **14 Tage vor Ablauf** noch im Inventar (nicht ersetzt, nicht archiviert), meldet das
   Monitoring den kritischen Alarm „Zertifikat: Erneuerung ausgeblieben“
@@ -48,28 +48,27 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   Aufgabe selbst: [aufgaben.md](aufgaben.md), „Aufgaben aus Abläufen“.
 - **Externe Abhängigkeit** gilt in beide Richtungen: Das Zertifikat wird von Externen genutzt
   oder von Externen bereitgestellt (Dienstleister, Partner, Kunde).
-- **Anwendung** (seit 1.29.0) nennt, was genau dort läuft, z. B. eine SAP-SID; „Produkte“ bleibt
+- **Anwendung** nennt, was genau dort läuft, z. B. eine SAP-SID; „Produkte“ bleibt
   für das Produkt. Mehrere Einträge mit Komma, eigene Vorschlagsliste, in der Übersicht Spalte,
   Filter und Sortierung.
-- **Auswahl bearbeiten** (seit 3.46.0): Wer schreiben darf, kreuzt in der Übersicht Zertifikate
+- **Auswahl bearbeiten**: Wer schreiben darf, kreuzt in der Übersicht Zertifikate
   an (Kopf-Haken: alle der Seite; „alle … Treffer des Filters“: auch die übrigen Seiten) und setzt
   für alle ein Feld: Team, Art, Status, Verantwortlich, Mandant, Anwendung, Produkte (die
-  drei: hinzufügen, ersetzen oder entfernen) oder seit 3.68.0 Erneuerung. Geprüft wird wie im Formular; das
+  drei: hinzufügen, ersetzen oder entfernen) oder Erneuerung. Geprüft wird wie im Formular; das
   Team lässt sich nicht leeren. „Server / System“ fehlt bewusst, weil daran die
   Verknüpfung mit Server / Systeme hängt. Erst eine Vorschau (bisher → neu), dann „Bestätigen“;
   ein Eintrag im Änderungsprotokoll je Sammeländerung.
 - **Server / System** nimmt mehrere Einträge (kommagetrennt, max. 20). Jeder Eintrag ist einzeln
   mit dem Firewall-Management verknüpft, und der Filter findet ein Zertifikat über jeden davon.
-  Seit 1.34.0 ist jeder Eintrag ein vollständiger Name (FQDN) und ein System in
-  [„Server / Systeme“](systeme.md). Seit 2.5.0 nur ein **vorhandener** Server: Ein unbekannter
-  Name wird abgelehnt, „Server anlegen“ neben dem Feld öffnet das Formular in Server / Systeme
-  in einem neuen Tab. Bis 2.4.x entstand ein fehlender Server beim Speichern, und ein geänderter
-  Name ließ den alten ohne Bezug zurück. Ein Kurzname wird über die DNS-Suffixe ergänzt, ein
-  schon gespeicherter älterer Eintrag bleibt erlaubt. Läuft weder Server / Systeme noch das
-  Firewall-Management, entsteht ein fehlender Server wie bisher beim Speichern.
+  Jeder Eintrag ist ein vollständiger Name (FQDN) und ein System in [„Server /
+  Systeme“](systeme.md), und zwar ein **vorhandener** Server: Ein unbekannter Name wird abgelehnt,
+  „Server anlegen“ neben dem Feld öffnet das Formular in Server / Systeme in einem neuen Tab. Ein
+  Kurzname wird über die DNS-Suffixe ergänzt, ein schon gespeicherter älterer Eintrag bleibt
+  erlaubt. Läuft weder Server / Systeme noch das Firewall-Management, entsteht ein fehlender Server
+  beim Speichern.
 - **Bearbeiten**: Die manuell gepflegten Felder lassen sich jederzeit auf der Seite „Angaben
-  bearbeiten“ ändern (bis 1.23.0 ein Dialog). Daten aus
-  dem Zertifikat selbst (Namen, Gültigkeit, Aussteller …) sind bewusst nicht editierbar.
+  bearbeiten“ ändern. Daten aus dem Zertifikat selbst (Namen, Gültigkeit, Aussteller …) sind bewusst
+  nicht editierbar.
 - **Ersetzen**: Neues Zertifikat hochladen, die bisherigen Angaben sind auf der Prüfseite
   vorausgefüllt.
   Das alte Zertifikat wird archiviert, erhält den Status „Ersetzt“ und wird mit dem neuen
@@ -79,20 +78,20 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   vollständige Liste zum Auswählen – auch wenn schon etwas eingetragen ist –, beim Tippen wird
   gefiltert, freie Eingaben bleiben möglich; **Produkte**, **Mandant** und **Server / System** sind
   kommagetrennte Listen (max. 20). Die Übersicht lässt
-  sich nach Art, Team, Mandant (seit 1.27.0) und Status filtern. Der manuelle Status ist unabhängig von der Ampel,
+  sich nach Art, Team, Mandant und Status filtern. Der manuelle Status ist unabhängig von der Ampel,
   die immer aus dem Ablaufdatum berechnet wird.
 - **Sortierung:** Standardmäßig nach Resttagen (kürzeste Restlaufzeit zuerst). Ein Klick auf einen
   Spaltenkopf (Name, Team, Produkte, Mandant, Status, Extern, Aussteller, Gültig bis, Resttage)
   sortiert danach, ein zweiter Klick kehrt die Richtung um. Leere Werte und archivierte
   Zertifikate stehen immer am Ende. Sortierung und Filter stehen in der URL und lassen sich als
-  Link weitergeben. 200 Zertifikate je Seite (bis 1.23.0 „Weitere anzeigen“).
-- **Liste scannen (seit 3.68.0):** eine Liste Host:Port einmal prüfen und fehlende Zertifikate
-  von dort übernehmen, siehe [ueberwachung.md](ueberwachung.md#liste-scannen-seit-3680).
+  Link weitergeben. 200 Zertifikate je Seite.
+- **Liste scannen:** eine Liste Host:Port einmal prüfen und fehlende Zertifikate
+  von dort übernehmen, siehe [ueberwachung.md](ueberwachung.md#liste-scannen).
 - Duplikaterkennung über den Fingerprint.
 - Suche über alle Felder inkl. Notizen (max. 200 Zeichen je Feld, Notizen max. 20 000).
-- Archivieren (keine Benachrichtigungen mehr) und Löschen mit Bestätigung. Seit 3.65.0 nennt
-  die Bestätigung Dokumente und Notizen, die auf das Zertifikat verweisen; danach bekommen die
-  Zuständigen eine Aufgabe ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)).
+- Archivieren (keine Benachrichtigungen mehr) und Löschen mit Bestätigung. Die Bestätigung nennt
+  Dokumente und Notizen, die auf das Zertifikat verweisen; danach bekommen die Zuständigen eine
+  Aufgabe ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 - PEM-Download des gespeicherten Zertifikats.
 - **Direktlinks:** Jedes Zertifikat hat einen dauerhaften Link
   (`<BASE_URL>/certmanager/certificates/<Nr.>`),
@@ -107,7 +106,7 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
 - Strikte Content-Security-Policy; JavaScript nur als lokale Ergänzung für die Vorschlagslisten
   (ohne JavaScript greift die einfache Browser-Vorschlagsliste).
 
-## Kalender (seit 3.68.0)
+## Kalender
 
 Die Seite **Kalender** (`/certmanager/kalender`, Knopf in der Leiste der Anwendung) zeigt:
 
@@ -130,7 +129,7 @@ zusammen mit Lizenzen, Zugängen, Wartungen und Aufgaben, und in dessen Abo:
 Link der Form `/kalender/zertifikate/<Schlüssel>.ics` für Outlook, Thunderbird oder das Telefon. Je
 Zertifikat steht dort ein ganztägiger Termin am Ablauftag mit Server, Team, Erneuerung,
 Aussteller und Link zur Detailseite; dazu bis zu 90 Tage abgelaufene, nicht archivierte
-Zertifikate. Seit 4.13.0 steht der Link zusätzlich als letzte Zeile im Text des Termins („Im
+Zertifikate. Der Link steht zusätzlich als letzte Zeile im Text des Termins („Im
 Portal öffnen: https://…“), weil Outlook die Eigenschaft `URL` nicht auswertet
 ([kalender.md](kalender.md), „Link im Termin“). Filter am Link kennt nur das Abo des Kalenders
 des Portals, nicht dieses.
@@ -148,7 +147,7 @@ des Portals, nicht dieses.
 - Der Schlüssel steht in der Adresse und damit in Zugriffslogs eines Proxys. Für einen Link nach
   außen `BASE_URL` mit `https` setzen; ohne HTTPS weist die Seite darauf hin.
 
-## CSR-Vorlage (seit 3.68.0)
+## CSR-Vorlage
 
 Die Seite **CSR-Vorlage** (`/certmanager/csr`, Knopf in der Leiste) erzeugt die Konfiguration, mit
 der ein Server **selbst** Schlüssel und Zertifikatsanforderung erstellt. Das Portal erzeugt keinen
@@ -171,7 +170,7 @@ Schlüssel und bekommt keinen zu sehen; gespeichert wird nichts, die Seite liest
 - Auf der Detailseite eines Zertifikats füllt **„CSR-Vorlage zum Erneuern“** das Formular mit
   Namen, Subject, Schlüsseltyp und Verwendung des bisherigen Zertifikats vor.
 
-### Direkt auf dem Windows-Server (seit 3.68.0)
+### Direkt auf dem Windows-Server
 
 Unter der Vorschau für Windows steht **„Auf Server erzeugen“** (nur mit Schreibrecht in der
 Anwendung). Angaben: Server (vollständiger DNS-Name), Team, Konto mit lokalen
@@ -200,14 +199,13 @@ Administratorrechten auf dem Server und sein Passwort.
 
 ## Benachrichtigungen
 
-**Seit 3.0.0 verschickt der Alertmanager des [Monitorings](monitoring.md)**, nicht mehr das
-Zertifikatsinventar selbst. Je Zertifikat in einer Stufe entsteht ein Alarm „Zertifikat läuft
-ab“; abgelaufen und die kleinste Stufe sind kritisch, die übrigen Stufen Warnungen. Seit 3.68.0
-kommt für Zertifikate mit Erneuerung ACME oder ADCS ab 14 Tagen vor Ablauf „Erneuerung
-ausgeblieben“ dazu (kritisch, Messwert `portal_certificate_renewal_missing`, Wert = Tage bis zum
-Ablauf, Label `erneuerung`). Erreicht ein
-Zertifikat die nächste Stufe, kommt eine neue Nachricht. Wohin, steht bei den Zielen der
-Anwendung Monitoring.
+**Es verschickt der Alertmanager des [Monitorings](monitoring.md)**, nicht das Zertifikatsinventar
+selbst. Je Zertifikat in einer Stufe entsteht ein Alarm „Zertifikat läuft ab“; abgelaufen und die
+kleinste Stufe sind kritisch, die übrigen Stufen Warnungen. Für Zertifikate mit Erneuerung ACME oder
+ADCS kommt ab 14 Tagen vor Ablauf „Erneuerung ausgeblieben“ dazu (kritisch, Messwert
+`portal_certificate_renewal_missing`, Wert = Tage bis zum Ablauf, Label `erneuerung`). Erreicht ein
+Zertifikat die nächste Stufe, kommt eine neue Nachricht. Wohin, steht bei den Zielen der Anwendung
+Monitoring.
 
 | Variable | Bedeutung | Standard |
 |---|---|---|
@@ -217,12 +215,9 @@ Anwendung Monitoring.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` | Mailserver für den Alertmanager: `starttls` (587), `tls` (465) oder `none` (25) | –, nach Sicherung, `starttls` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | optional, nur gemeinsam | – |
 | `SMTP_FROM` | Absender | – |
-| `SMTP_TO`, `WEBHOOK_URL`, `WEBHOOK_BEARER_TOKEN` | seit 3.21.0 entfernt (bis 3.20 einmalige Übernahme als Ziele des Monitorings) | – |
 | `BASE_URL` | für Links in den Nachrichten, ohne Pfad | – |
 
-**Bruch in 3.0.0:** Der Webhook liefert das JSON des Alertmanagers statt des eigenen Formats
-(`event: certificate_expiry`, `event: monitor_change`); wer ihn auswertet, stellt um. Den Befehl
-`infraportal notify-now` gibt es nicht mehr.
+Der Webhook liefert das JSON des Alertmanagers.
 
 ## Einstellungen
 
@@ -241,14 +236,13 @@ Einzelheiten: [betrieb.md](betrieb.md), „Rolle je Anwendung“.
 Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltung →
 Änderungsprotokoll): „Zertifikat hinzufügen“, „Zertifikat ersetzen“, „Zertifikat ändern“, „Zertifikat
 archivieren“, „Zertifikat reaktivieren“, „Zertifikat löschen“, „Überwachungsziel anlegen“,
-„… pausieren“, „… fortsetzen“, „… löschen“, „Überwachung jetzt prüfen“, seit 3.68.0 „Adressen
+„… pausieren“, „… fortsetzen“, „… löschen“, „Überwachung jetzt prüfen“, „Adressen
 scannen“, „Überwachungsziele aus Scan anlegen“, „Kalender-Abo: Link erzeugen“ und
 „Kalender-Abo: beenden“, „CSR auf Server erzeugen“, „Zertifikat auf Server annehmen“ und
 „Zertifikatsanforderung verwerfen“ (Server, Name und Konto, nie das Passwort), „Ticket-Lauf
 starten“, je Ticket „Zertifikats-Ticket anlegen“ (mit der Ticketnummer, ein Fehlschlag mit dem
-Grund) und
-seit 3.46.0 „Zertifikate: Sammeländerung“ (Feld, Wert, Zahl und Namen). Abgewiesene und gescheiterte Anfragen stehen mit
-Methode und Pfad darin.
+Grund) und „Zertifikate: Sammeländerung“ (Feld, Wert, Zahl und Namen). Abgewiesene und gescheiterte
+Anfragen stehen mit Methode und Pfad darin.
 
 ## API
 
@@ -264,5 +258,5 @@ Anmeldung, Tokens und Antworten: [api.md](api.md).
 
 - Das Portal stellt keine Zertifikate aus und erneuert keine; es führt den Bestand.
 - Private Schlüssel speichert es nicht: PEM-Dateien mit privatem Schlüssel werden abgelehnt, aus
-  PKCS#12 wird nur das Zertifikat übernommen. Für einen Rollout (seit 3.62.0) liegt die Datei
+  PKCS#12 wird nur das Zertifikat übernommen. Für einen Rollout liegt die Datei
   höchstens 30 Minuten im Arbeitsspeicher, siehe oben.

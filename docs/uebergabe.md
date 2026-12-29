@@ -1,7 +1,7 @@
 # Übergabe über die Ausgabe eines Skripts
 
-Seit 3.34.0. Für Umgebungen, in denen **kein Rechner zugleich die Server und das Portal
-erreicht**, zum Beispiel zwei Agenten eines Job-Schedulers (Broadcom Automic):
+Für Umgebungen, in denen **kein Rechner zugleich die Server und das Portal erreicht**, zum Beispiel
+zwei Agenten eines Job-Schedulers (Broadcom Automic):
 
 - **Rechner 1** erreicht die Server und die HANA-Datenbanken, aber nicht das Portal.
 - **Rechner 2** erreicht das Portal, aber nicht die Server.
@@ -128,7 +128,7 @@ andere Richtung:
   weiterlaufen. Ist sie älter als `-ChecksMaxAgeHours` (Vorgabe 24), endet er mit Ergebnis `4`,
   statt mit einem alten Stand weiterzuprüfen.
 - **Takt:** Das Portal erwartet den Heartbeat externer Zulieferer alle
-  `MONITORING_HEARTBEAT_MINUTES` Minuten (Verwaltung → Monitoring, Vorgabe 1, seit 3.34.0).
+  `MONITORING_HEARTBEAT_MINUTES` Minuten (Verwaltung → Monitoring, Vorgabe 1).
   Bleiben drei Läufe aus (plus eine Minute Spiel), zählen die Ergebnisse nicht mehr und der
   Alarm `ZuliefererMeldetNicht` steht an: bei 1 nach 4 Minuten, bei 5 nach 16. Die Prüfungen,
   die das Portal selbst ausführt, laufen weiter jede Minute. Mit einem längeren Takt fällt ein

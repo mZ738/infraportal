@@ -1,26 +1,20 @@
 # Berichte
 
-Anwendung unter `/reports/` (als Seiten des Portals seit 3.27.0, eigene Anwendung seit 3.30.0):
-die Kennzahlen aller Anwendungen für einen Monat oder eine Kalenderwoche, dazu ein
-Schwachstellenbericht und ein Ticketbericht. Jeder Bericht lässt sich als PDF speichern. Die
-Anwendung liest nur.
+Anwendung unter `/reports/`: die Kennzahlen aller Anwendungen für einen Monat oder eine
+Kalenderwoche, dazu ein Schwachstellenbericht und ein Ticketbericht. Jeder Bericht lässt sich als
+PDF speichern. Die Anwendung liest nur.
 
 | Reiter | Adresse | Wer ihn sieht |
 |---|---|---|
 | Übersicht | `/reports/` | jeder mit Zugriff auf Berichte |
 | Schwachstellen | `/reports/schwachstellen` | zusätzlich Zugriff auf die Anwendung Schwachstellen |
 | Tickets | `/reports/tickets` | zusätzlich Zugriff auf die Ticket-Übersicht |
-| Management-Summary (seit 3.68.0) | `/reports/zusammenfassung` | jeder mit Zugriff auf Berichte |
-
-Die Adressen bis 3.29 (`/report`, `/report/schwachstellen`, `/report/tickets`) leiten dorthin
-um und behalten den Zeitraum.
+| Management-Summary | `/reports/zusammenfassung` | jeder mit Zugriff auf Berichte |
 
 ## Wer was sieht
 
 - **Zugriff auf Berichte** vergibt ein Admin je Benutzer wie bei jeder Anwendung (Verwaltung →
-  Benutzer oder Berechtigungen). „Nur-Lesen“ und „Benutzer“ unterscheiden sich hier nicht. Das
-  Update auf 3.30.0 hat jedem Benutzer mit mindestens einer Anwendung „Nur-Lesen“ gegeben, weil
-  bis dahin jeder Angemeldete die Berichte sah.
+  Benutzer oder Berechtigungen). „Nur-Lesen“ und „Benutzer“ unterscheiden sich hier nicht.
 - **Was ein Bericht zeigt, folgt den Rechten an den Anwendungen:** Jeder sieht nur die
   Anwendungen, die eingeschaltet sind und die er öffnen darf. Wer nur Monitoring und die
   Ticket-Übersicht hat, sieht Verfügbarkeit und Tickets, sonst nichts. Admins sehen alles. Eine
@@ -48,7 +42,7 @@ der Veränderung in Worten, der Linie und den übrigen Zahlen der Anwendung.
 | Kachel | Große Zahl | Wertung | Weitere Zahlen |
 |---|---|---|---|
 | Reifegrad (Server / Systeme) | Durchschnitt am Ende | höher ist besser | Stufen gut, mittel, schwach; Server im Portal |
-| Schwachstellen | offen, kritisch und hoch, am Ende | weniger ist besser | unverändert offen (seit 3.31.0), neu / geschlossen |
+| Schwachstellen | offen, kritisch und hoch, am Ende | weniger ist besser | unverändert offen, neu / geschlossen |
 | Verfügbarkeit (Monitoring) | alle Server über den ganzen Zeitraum, ohne Wartungszeiten | keine | bis zu drei Server unter 100 %, niedrigster zuerst |
 | Tickets (Ticket-Übersicht) | liegengeblieben am Ende | weniger ist besser | Termin überschritten, nicht zugewiesen, offen, abgeschlossen |
 
@@ -75,7 +69,7 @@ So liest man die Kacheln (steht auch eingeklappt am Ende jeder Seite):
   beide stehen darunter, Datum und Wert des ersten und letzten Tages an den Enden. Steht die
   Maus über der Linie, zeigt der Browser Tag und Wert.
 - **Der Bericht zeigt, was gespeichert ist.** Verläufe gibt es erst, seit die jeweilige
-  Anwendung sie festhält (Reifegrad seit 3.26.0, Tickets seit 3.23.0).
+  Anwendung sie festhält.
 - **Bestandszahlen sind von heute**, nicht vom Ende des Zeitraums: Server, Zertifikate (Bestand,
   abgelaufen, bald ablaufend), Firewall-Regeln, beobachtete Gruppen.
 
@@ -85,11 +79,11 @@ Ein eigener Bericht nur für die Schwachstellen, mit eigenem PDF.
 
 - **Tabelle je Schweregrad:** offen zu Beginn und am Ende, davon unverändert, Änderung, neu und
   geschlossen (aus den Abrufen), erstmals gesehen und behoben (aus den Funden).
-- **Davon unverändert (seit 3.31.0):** Funde, die schon vor dem Zeitraum zum ersten Mal gesehen
+- **Davon unverändert:** Funde, die schon vor dem Zeitraum zum ersten Mal gesehen
   wurden und am Ende noch offen sind. Grundlage ist die erste Sichtung je Fund (eine
   Schwachstelle auf einem Server), wie der Scanner sie meldet; in der Anwendung Schwachstellen
   steht sie als Spalte „Erste Sichtung“.
-- **Wie lange offen (seit 3.31.0):** die am Ende offenen Funde je Schweregrad nach Alter seit
+- **Wie lange offen:** die am Ende offenen Funde je Schweregrad nach Alter seit
   der ersten Sichtung: unter 30 Tage, 30 bis 90 Tage, über 90 Tage. Funde ohne Datum stehen in
   einer eigenen Spalte, wenn es welche gibt.
 - **Verlauf:** kritisch und hoch, alle offenen Funde, je mit der Veränderung in Worten.
@@ -106,14 +100,14 @@ als am Ende offen, was heute offen ist oder erst danach behoben wurde. Behobene 
 die Anwendung nach `VULN_KEEP_FIXED_DAYS` (Vorgabe 90 Tage); für ältere Zeiträume fallen beide
 Zahlen deshalb zu niedrig aus. Der Schweregrad ist der heutige.
 
-## Ticketbericht (seit 3.28.0)
+## Ticketbericht
 
 Je Projekt eine Tabelle: jeder Status mit seiner Kategorie, Bestand zu Beginn und am Ende des
 Zeitraums (erster und letzter Tag mit einem Stand), Änderung, die Summe „offen“ und die Zahl der
 im Zeitraum abgeschlossenen Tickets. Die Status stammen je Projekt aus Azure DevOps; wie gezählt
 wird, steht unter [Ticket-Übersicht](ticket-uebersicht.md).
 
-## Management-Summary (seit 3.68.0)
+## Management-Summary
 
 Eine Seite für die Leitung: je Bereich eine Ampel, die Veränderung und Sätze, die aus festen
 Regeln entstehen. Es schreibt kein Sprachmodell mit. Wie die
@@ -140,12 +134,11 @@ Regeln entstehen. Es schreibt kein Sprachmodell mit. Wie die
 - **Team:** Der Filter zeigt Funde, Verfügbarkeit und Regeln der Server dieses
   Teams und seine Zertifikate. Reifegrad und Tickets gibt es nur für alle zusammen, weil
   ihre Tagesstände nicht je Team festgehalten werden; mit Filter entfallen sie mit einem
-  Hinweis. Eingeschränkte sehen ohnehin nur ihre Teams; seit 4.7.0 entfallen für sie
-  deshalb der Reifegrad und der Trend der Schwachstellen, mit Hinweis, auch im PDF und im Abo.
-  Ebenso zeigen ihnen der Monats- und Wochenbericht und der Schwachstellenbericht keine
-  Verläufe und keine Zahlen aus den Tagesständen (Beginn, Ende, neu, geschlossen), denn die
-  zählen über alle Teams. Die Zahlen aus ihren eigenen Funden bleiben
-  ([betrieb.md](betrieb.md#auf-teams-einschränken-seit-3450)).
+  Hinweis. Eingeschränkte sehen ohnehin nur ihre Teams; für sie entfallen deshalb der Reifegrad und
+  der Trend der Schwachstellen, mit Hinweis, auch im PDF und im Abo. Ebenso zeigen ihnen der Monats-
+  und Wochenbericht und der Schwachstellenbericht keine Verläufe und keine Zahlen aus den
+  Tagesständen (Beginn, Ende, neu, geschlossen), denn die zählen über alle Teams. Die Zahlen aus
+  ihren eigenen Funden bleiben ([betrieb.md](betrieb.md#auf-teams-einschränken)).
 - **PDF-Datei:** „PDF-Datei“ lädt die Summary als PDF, die das Portal selbst erzeugt
   (`/reports/zusammenfassung.pdf`, Standardschrift Helvetica, A4). Dieselbe Datei hängt am Abo.
 - **Abonnieren** führt zu Mein Konto → Benachrichtigungen, Abschnitt „Management-Summary“
@@ -158,4 +151,4 @@ Der Knopf „Als PDF speichern“ öffnet den Druckdialog des Browsers; dort als
 speichern“ wählen. Das Drucklayout ist für A4 gemacht: hell (auch im dunklen oder grauen
 Design), ohne Leiste, Reiter und Knöpfe, zwei Spalten, Kacheln und Karten bleiben auf einer
 Seite, mit Seitenzahlen, wo der Browser sie unterstützt. Eine eigene PDF-Datei erzeugt das
-Portal nur für die Management-Summary (seit 3.68.0).
+Portal nur für die Management-Summary.
