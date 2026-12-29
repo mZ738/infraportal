@@ -264,7 +264,7 @@
     <dt>Mandant</dt><dd>{{ task.tenants or "—" }}</dd>
     <dt>Angelegt</dt><dd>{{ task.created_at|localdt }}{% if task.created_by %} von {{ task.created_by|person }}{% endif %}</dd>
     {#- Aufgabe aus einem Ablauf (tasks/expiry.py): Herkunft als Wort, nicht nur als Marke. -#}
-    {% if task.automatic %}<dt>Herkunft</dt><dd id="herkunft">Automatisch angelegt: {{ auto_titles.get(task.auto_kind, "Eintrag") }} läuft ab. <span class="muted small">Das Portal erledigt die Aufgabe selbst, sobald der Eintrag verlängert, ersetzt oder gelöscht ist; für dasselbe Ablaufdatum legt es keine zweite an.</span></dd>{% endif %}
+    {% if task.automatic %}<dt>Herkunft</dt><dd id="herkunft">{% if task.auto_kind == "rules" %}Automatisch angelegt: Firewall-Regeln sind zu bestätigen. <span class="muted small">Das Portal erledigt die Aufgabe selbst, sobald alle fälligen Regeln des Servers bestätigt oder gelöscht sind.</span>{% else %}Automatisch angelegt: {{ auto_titles.get(task.auto_kind, "Eintrag") }} läuft ab. <span class="muted small">Das Portal erledigt die Aufgabe selbst, sobald der Eintrag verlängert, ersetzt oder gelöscht ist; für dasselbe Ablaufdatum legt es keine zweite an.</span>{% endif %}</dd>{% endif %}
   </dl>
   <h3 id="mitwirkende">Mitwirkende</h3>
   {% if helpers %}

@@ -10,5 +10,6 @@
       {% if request.url.path != prefix ~ "/networks/new" and not nets_locked() %}<a class="button" href="{{ prefix }}/networks/new">Client-Netz anlegen</a>{% endif %}
       {#- Seit 3.68.0. -#}
       {% if request.url.path != prefix ~ "/matrix" %}<a class="button" href="{{ prefix }}/matrix">Matrix</a>{% endif %}
+      {% if request.url.path != prefix ~ "/regelcheck" %}<a class="button" href="{{ prefix }}/regelcheck">Regel-Check</a>{% endif %}
       {% if port_check_enabled and request.url.path != prefix ~ "/ports" %}<a class="button" href="{{ prefix }}/ports">Portprüfung</a>{% endif %}
 {% endblock %}

@@ -32,6 +32,7 @@ from ..config import TASKS_APP
 from ..db import Database, to_db_timestamp, utc_now
 from ..expirytasks import (
     KIND_PLURALS,
+    KIND_RULES,
     KIND_TITLES,
     Candidate,
     Current,
@@ -53,6 +54,10 @@ START_SECONDS = 150
 FOOTER = (
     "Diese Aufgabe hat das Portal angelegt. Es erledigt sie selbst, sobald der Eintrag"
     " verlängert, ersetzt oder gelöscht ist."
+)
+
+FOOTER_OCCASION = (
+    "Diese Aufgabe hat das Portal angelegt. Es erledigt sie selbst, sobald nichts mehr zu tun ist."
 )
 
 Audit = Callable[[str, str], None]
@@ -136,8 +141,9 @@ def describe(candidate: Candidate, note: str = "") -> str:
         text += "\n\n" + "\n".join(candidate.lines)
     if note:
         text += "\n\n" + note
-    room = MAX_DESCRIPTION - len(FOOTER) - 2
-    return text[:room].rstrip() + "\n\n" + FOOTER
+    footer = FOOTER_OCCASION if candidate.occasion else FOOTER
+    room = MAX_DESCRIPTION - len(footer) - 2
+    return text[:room].rstrip() + "\n\n" + footer
 
 
 def _why(kind: str, row_day: date, current: Current | None) -> str | None:
@@ -147,6 +153,8 @@ def _why(kind: str, row_day: date, current: Current | None) -> str | None:
         return f"{name} gelöscht"
     if current.ended:
         return f"{name} {current.ended}"
+    if current.still_open:
+        return None
     if current.expires_on == row_day:
         return None
     if current.expires_on is None:
@@ -207,7 +215,7 @@ class ExpiryTasks:
                 rule = self._settings.rule(source.kind)
                 if rule.enabled:
                     result = result.plus(self._create(source, rule.days, people, today, now))
-                else:
+                elif source.kind != KIND_RULES:  # der Schalter liegt im Firewall-Management
                     result = result.plus(Result(off=(KIND_PLURALS[source.kind],)))
         return result
 
@@ -257,6 +265,8 @@ class ExpiryTasks:
             if not candidate.team.strip():
                 without_team += 1
                 continue
+            if candidate.one_open and self._has_open(candidate):
+                continue
             row_id = self._claim(candidate, now)
             if row_id is None:
                 continue
@@ -295,7 +305,8 @@ class ExpiryTasks:
                     f" {TERM.one} nicht wählbar"
                 )
                 unassigned += 1
-            note = f"angelegt: Ablauf am {_day(candidate.expires_on)}, {who}"
+            what = candidate.occasion or f"Ablauf am {_day(candidate.expires_on)}"
+            note = f"angelegt: {what}, {who}"
             with self._db.transaction() as conn:
                 conn.execute(
                     "UPDATE task_expiry SET task_id = ?, made_at = ? WHERE id = ?",
@@ -305,10 +316,19 @@ class ExpiryTasks:
             self._note(
                 "Aufgabe anlegen",
                 f"#{task_id} ({candidate.team}), automatisch:"
-                f" {KIND_TITLES[candidate.kind]} läuft ab",
+                f" {candidate.occasion or KIND_TITLES[candidate.kind] + ' läuft ab'}",
             )
             created += 1
         return Result(created=created, unassigned=unassigned, without_team=without_team)
+
+    def _has_open(self, candidate: Candidate) -> bool:
+        with self._db.connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM task_expiry e JOIN tasks t ON t.id = e.task_id"
+                " WHERE e.kind = ? AND e.object_id = ? AND t.status <> ? LIMIT 1",
+                (candidate.kind, candidate.object_id, STATUS_DONE),
+            ).fetchone()
+        return row is not None
 
     def _claim(self, candidate: Candidate, now: datetime) -> int | None:
         """Merkt den Eintrag mit seinem Ablaufdatum vor; None, wenn es dazu schon eine Aufgabe

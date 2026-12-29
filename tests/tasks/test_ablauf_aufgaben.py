@@ -29,6 +29,7 @@ from infraportal.expirytasks import (
     KIND_CERTIFICATE,
     KIND_CREDENTIAL,
     KIND_LICENSE,
+    KIND_RULES,
     ExpiryRule,
     ExpiryTaskSettings,
 )
@@ -723,11 +724,12 @@ def test_job_needs_tasks_and_a_source_application(tmp_path: Path) -> None:
         job = expiry_job(settings, database)
         return None if job is None else [source.kind for source in job._sources]
 
-    assert kinds() == [KIND_CERTIFICATE, KIND_LICENSE, KIND_CREDENTIAL]
+    assert kinds() == [KIND_CERTIFICATE, KIND_LICENSE, KIND_CREDENTIAL, KIND_RULES]
     assert kinds(APPS_DISABLED="tasks") is None
-    assert kinds(APPS_DISABLED="certmanager") == [KIND_LICENSE, KIND_CREDENTIAL]
-    assert kinds(APPS_DISABLED="licenses") == [KIND_CERTIFICATE]
-    assert kinds(APPS_DISABLED="licenses,certmanager") is None
+    assert kinds(APPS_DISABLED="certmanager") == [KIND_LICENSE, KIND_CREDENTIAL, KIND_RULES]
+    assert kinds(APPS_DISABLED="licenses") == [KIND_CERTIFICATE, KIND_RULES]
+    assert kinds(APPS_DISABLED="licenses,certmanager") == [KIND_RULES]
+    assert kinds(APPS_DISABLED="licenses,certmanager,firewall") is None
 
 
 def test_settings_default_bounds_and_definitions(tmp_path: Path) -> None:

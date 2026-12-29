@@ -11,9 +11,11 @@ from __future__ import annotations
 from ..audit import AuditLog
 from ..certificates.expiry import CertificateExpiry
 from ..certificates.repository import Repository as CertificateRepository
-from ..config import CERTIFICATES_APP, LICENSES_APP, TASKS_APP, Settings
+from ..config import CERTIFICATES_APP, FIREWALL_APP, LICENSES_APP, TASKS_APP, Settings
 from ..db import Database
 from ..expirytasks import Source
+from ..firewall.repository import Repository as FirewallRepository
+from ..firewall.reviews import ReviewStore, RuleReviews
 from ..licenses.expiry import CredentialExpiry, LicenseExpiry
 from ..licenses.repository import LicenseRepository
 from ..monitoring.sources import RENEWAL_MISSING_DAYS
@@ -38,6 +40,9 @@ def expiry_job(settings: Settings, database: Database) -> ExpiryTasks | None:
     if settings.is_enabled(LICENSES_APP):
         licenses = LicenseRepository(database)
         sources += [LicenseExpiry(licenses), CredentialExpiry(licenses)]
+    if settings.is_enabled(FIREWALL_APP):
+        store = ReviewStore(database, settings.firewall_review_months, settings.display_timezone)
+        sources.append(RuleReviews(FirewallRepository(database), store))
     if not sources:
         return None
     audit = AuditLog(database, retention_days=settings.audit_retention_days)

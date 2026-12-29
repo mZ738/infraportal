@@ -92,6 +92,7 @@ _LOGIN = "Anmeldung mit dem AD-Konto"
 _CERT_TICKETS = "Tickets für Zertifikate"
 _FIREWALL_TICKETS = "Tickets für Firewall-Regeln"
 _FIREWALL_PORTS = "Portprüfung"
+_FIREWALL_REVIEW = "Regeln bestätigen"
 _ADCOMPARE_TICKETS = "Tickets für fehlende AD-Gruppen"
 _SYSTEMS = "Verlauf"
 _PATCH = "Patch-Stand"
@@ -2209,6 +2210,18 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "Inventarisierung, braucht „Server selbst abfragen“). Ohne diesen Schalter prüft das "
         "Portal nur auf „Jetzt prüfen“.",
         kind="bool",
+        app=FIREWALL_APP,
+        gui_only=True,
+    ),
+    SettingDefinition(
+        "FIREWALL_REVIEW_MONTHS",
+        "Regeln bestätigen lassen alle (Monate)",
+        _FIREWALL_REVIEW,
+        "0",
+        "0 = aus, höchstens 60, üblich sind 12. Ist eine Regel so lange nicht bestätigt, gilt sie "
+        "als fällig, und die verantwortliche Person des Servers bekommt eine Aufgabe für alle "
+        "fälligen Regeln des Servers (Anwendung Aufgaben).",
+        kind="int",
         app=FIREWALL_APP,
         gui_only=True,
     ),

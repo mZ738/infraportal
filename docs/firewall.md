@@ -232,9 +232,45 @@ Windows nutzt `System.Net.Sockets.TcpClient`, Linux `bash` mit `/dev/tcp` (sonst
 - Gespeichert wird je Regel das letzte Ergebnis (Tabelle `firewall_rule_checks`, Migration 105).
 - Nur mit der Anwendung Server / Systeme; ohne sie fehlt die Verknüpfung zum System.
 
+### Regel-Check
+
+Schaltfläche **Regel-Check**: welche eingetragenen Regeln überflüssig oder riskant sind. Das Portal
+vergleicht nur sein Verzeichnis; es fragt keine Firewall ab und ändert nichts.
+
+| Befund | Wann |
+|---|---|
+| sehr großes Netz | Quelle oder Ziel ist ein Netz ab /16 (IPv6: /48) oder größer |
+| Verwaltungsport für ein Netz | SSH, SMB, RDP, VNC oder WinRM aus einem Netz größer als /24 (IPv6: /64) |
+| unverschlüsselter Fernzugang | FTP, Telnet, TFTP, rexec, rlogin oder rsh |
+| sehr viele Ports | mehr als 1000 Ports in einer Regel |
+| schon abgedeckt | eine andere Regel desselben Servers erlaubt schon alles, was diese erlaubt (gleiche Adresse, Richtung und Protokoll) |
+
+- **Akzeptieren:** Mit einer Begründung (höchstens 500 Zeichen) wandert der Befund in den Reiter
+  „Akzeptiert“, mit Name und Zeitpunkt. Ändern sich Quelle, Ziel, Ports oder der Befund, steht die
+  Regel wieder unter „Auffällig“. „Wieder öffnen“ nimmt die Annahme zurück.
+- **CSV exportieren:** alle Befunde samt Begründung.
+- Regeln mit unbekannter IP lassen sich nur nach ihren Ports beurteilen. Abgedeckt meldet das
+  Portal nur, wenn eine einzelne Regel genügt, nicht mehrere zusammen, und nicht über zwei Server
+  hinweg.
+
+### Regeln bestätigen
+
+Damit niemand vergessene Regeln stehen lässt, bestätigt jemand regelmäßig, was noch gebraucht wird.
+
+- **„Regeln bestätigen“** auf der Seite des Servers: ankreuzen, was noch gebraucht wird. Was
+  offen bleibt, ändert sich nicht; Überflüssiges dort löschen. Das geht immer, auch ohne Abstand.
+- **Abstand:** „Regeln bestätigen lassen alle (Monate)“ (`FIREWALL_REVIEW_MONTHS`), Vorgabe 0 = aus.
+  Fällig ist eine Regel, wenn ihre letzte Bestätigung so lange her ist, ohne Bestätigung ab dem
+  Anlegen. Eine Änderung an der Regel zählt nicht als Bestätigung. Beim ersten Einschalten sind
+  deshalb alle Regeln fällig, die älter als der Abstand sind.
+- **Aufgabe:** Mit der Anwendung Aufgaben entsteht je Server eine Aufgabe für alle fälligen Regeln
+  ([aufgaben.md](aufgaben.md), „Aufgaben aus Abläufen“).
+- Der Reiter „Zu bestätigen“ im Regel-Check zeigt alle fälligen Regeln, auch die der Client-Netze;
+  diese bekommen keine Aufgabe, weil sie keinem Team gehören.
+
 ## Einstellungen
 
-Verwaltung → Firewall-Management: Tickets, Ticket-Vorlage, Kachel auf der Startseite. Alle Einstellungen des Portals:
+Verwaltung → Firewall-Management: Abstand der Bestätigungen, Tickets, Ticket-Vorlage, Kachel auf der Startseite. Alle Einstellungen des Portals:
 [konfiguration.md](konfiguration.md).
 
 ## Rollen
@@ -250,7 +286,8 @@ Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltun
 „Firewall-Regeln speichern“, „Firewall-Regel löschen“, „Firewall-Regeln löschen“ (alle eines Servers,
 mit der Zahl), „Firewall-Ticket anlegen“ und „Firewall-Ticket erneut anlegen“ (mit
 der Ticketnummer; ein Fehlschlag steht mit dem Grund und dem Ergebnis „fehlgeschlagen“ dabei),
-„Firewall-Ticket verwerfen“, „Firewall-Port prüfen“ (nur „Jetzt prüfen“; die nächtlichen Läufe
+„Firewall-Ticket verwerfen“, „Firewall-Regeln bestätigen“ (Server und Zahl), „Firewall-Befund
+akzeptieren“, „Firewall-Befund wieder öffnen“, „Firewall-Port prüfen“ (nur „Jetzt prüfen“; die nächtlichen Läufe
 stehen unter Letzte Läufe) und „Client-Netze: Sammeländerung“ bzw. „Regeln: Sammeländerung“ (Feld,
 Wert, Zahl und Namen, übersprungene; gekürzt auf 200 Zeichen). Ohne Server / Systeme kommen „Server
 anlegen“, „Server ändern“, „Server löschen“ und „Server: Sammeländerung“ dazu. Abgewiesene und gescheiterte Anfragen

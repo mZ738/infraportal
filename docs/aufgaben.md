@@ -434,6 +434,7 @@ was gerade im Vorlauf liegt.
 | Zertifikat | Erneuerung „manuell“ im Vorlauf; ACME und ADCS erst, wenn die Erneuerung ausgeblieben ist (14 Tage vor Ablauf noch im Inventar, wie der Alarm in [zertifikate.md](zertifikate.md)); ohne Angabe zur Erneuerung nie. Nur nicht archivierte Zertifikate, deren Status Benachrichtigungen nicht ausschließt | Ablauftag | verantwortliche Person eines Servers aus „Server / System“ (in der Reihenfolge des Felds); ist keine wählbar, die Vertretung eines dieser Server (dieselbe Reihenfolge) |
 | Lizenz | Lizenzen mit Ablauf | Ablauftag; mit Kündigungsfrist der Kündigungstermin | wer unter „Zuständig“ steht |
 | Zugang | Zugänge mit Ablauf, nicht deaktiviert und nicht „nicht mehr gefunden“ | Ablauftag | wer unter „Besitzer“ steht |
+| Firewall-Regeln | alle Regeln eines Servers, die länger als der eingestellte Abstand niemand bestätigt hat ([firewall.md](firewall.md), „Regeln bestätigen“); eine Aufgabe je Server | 30 Tage nach dem Anlegen | verantwortliche Person des Servers, sonst seine Vertretung |
 
 - **Vorlauf und Schalter:** je Art unter Verwaltung → Aufgaben, Gruppe „Aufgaben aus
   Abläufen“ (siehe „Einstellungen“). Die Aufgabe entsteht, sobald die Fälligkeit höchstens
@@ -443,6 +444,9 @@ was gerade im Vorlauf liegt.
   Ablaufdatum (Tabelle `task_expiry`), auch über Neustarts. Erledigt oder löscht ein Mensch die
   Aufgabe, entsteht für dasselbe Ablaufdatum keine neue. Ein neues Ablaufdatum (nach einer
   Verlängerung) darf später wieder eine auslösen.
+- **Firewall-Regeln:** Der Schalter ist der Abstand unter Verwaltung → Firewall-Management. Solange
+  zu einem Server eine solche Aufgabe offen ist, entsteht keine zweite. Sie erledigt sich, sobald
+  alle fälligen Regeln bestätigt oder gelöscht sind oder der Abstand auf 0 steht.
 - **Kündigungstermin:** Die Kündigungsfrist ist ein freier Text. Das Portal rechnet nur, wenn
   er genau eine Dauer nennt (Zahl und Tag, Woche, Monat oder Jahr, etwa „3 Monate zum
   Laufzeitende“): Kündigungstermin = Ablauftag minus diese Dauer. Sonst, oder wenn der Termin

@@ -216,3 +216,12 @@ svg.netgraph .edge.partial { stroke: var(--warn-fg); }
 svg.netgraph a:hover .edge, svg.netgraph a:focus .edge { opacity: 1; }
 svg.netgraph .node circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 svg.netgraph .node text { fill: var(--text); font-size: 12px; }
+
+/* --- Regel-Check --- */
+.check-filter { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 14px; }
+
+.check-filter [aria-current] { font-weight: 700; text-decoration: none; }
+
+.check-accept summary { cursor: pointer; white-space: nowrap; }
+
+.check-accept form { min-width: 220px; margin-top: 8px; }
