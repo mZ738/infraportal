@@ -59,6 +59,7 @@ _FLASH = {
         "success",
         "Die Wiederholung ist beendet. Beim Erledigen entsteht keine Folgeaufgabe mehr.",
     ),
+    "bulk_saved": ("success", "Sammeländerung gespeichert."),
     "assigned": ("success", "Die verantwortliche Person wurde geändert."),
     "progress": ("success", "Der Fortschritt wurde gespeichert."),
     "progress_locked": (

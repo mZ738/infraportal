@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from ... import teamscope
 from ...audit import AuditLog
 from ...audit import note as audit_note
+from ...bulkedit import MODES
 from ...config import TASKS_APP, Settings
 from ...db import Database, utc_now
 from ...expirytasks import KIND_TITLES
@@ -47,7 +48,16 @@ from ..presets import PresetRepository
 from ..recurrence import RECURRENCE_TITLES
 from ..repository import TaskRepository
 from ..ticketsync import TicketSync
-from . import actions, lists, own_tickets, pages, planning, preset_task, presets
+from . import (
+    actions,
+    lists,
+    own_tickets,
+    pages,
+    planning,
+    preset_task,
+    presets,
+    teamlist,
+)
 from .common import _MAX_BODY_BYTES, _PACKAGE_DIR, PREFIX, flash_messages, initials, logger
 from .context import TasksContext
 
@@ -120,6 +130,7 @@ def create_app(
         max_blocked_reason=MAX_BLOCKED_REASON,
         max_blockers=MAX_BLOCKERS,
         priority_titles=PRIORITY_TITLES,
+        bulk_modes=MODES,
         # Aufgaben aus Abläufen: Name der Art für „Herkunft“.
         auto_titles=KIND_TITLES,
         recurrence_titles=RECURRENCE_TITLES,
@@ -263,6 +274,15 @@ def create_app(
                 messages.append((user_id, notifier.contributor_message(task, user_id, actor)))
         return BackgroundTask(notifier.deliver_all, messages) if messages else None
 
+    def announce_many(
+        task_ids: Sequence[int], assignee: int, session: Session
+    ) -> BackgroundTask | None:
+        tasks = [task for task in map(repository.get, task_ids) if task is not None]
+        if notifier is None or not tasks or assignee == session.user.id:
+            return None
+        message = notifier.assignments_message(tasks, assignee, session.user.label)
+        return BackgroundTask(notifier.deliver_all, [(assignee, message)])
+
     def announce_mentions(
         task: Task, session: Session, mentioned: Sequence[int]
     ) -> tuple[BackgroundTask | None, bool]:
@@ -288,6 +308,7 @@ def create_app(
         people=people,
         visible_teams=visible_teams,
         announce=announce,
+        announce_many=announce_many,
         announce_mentions=announce_mentions,
         database=database,
         allowed=allowed,
@@ -303,6 +324,7 @@ def create_app(
     )
     # Feste Pfade vor den Pfaden mit Nummer.
     app.include_router(lists.create_router(ctx))
+    app.include_router(teamlist.create_router(ctx))
     app.include_router(own_tickets.create_router(ctx))
     app.include_router(planning.create_router(ctx))
     app.include_router(presets.create_router(ctx))

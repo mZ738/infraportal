@@ -192,6 +192,7 @@
 <span class="view-switch" role="group" aria-label="Darstellung">
   <a class="button" href="{{ prefix }}/board?team={{ team|urlencode }}"{% if current == "zeilen" %} aria-current="page"{% endif %}>Zeilen je Person</a>
   <a class="button" href="{{ prefix }}/board?team={{ team|urlencode }}&amp;view=kanban"{% if current == "kanban" %} aria-current="page"{% endif %}>Kanban</a>
+  <a class="button" href="{{ prefix }}/list?team={{ team|urlencode }}"{% if current == "liste" %} aria-current="page"{% endif %}>Liste</a>
   <a class="button" href="{{ prefix }}/timeline?team={{ team|urlencode }}"{% if current == "zeitstrahl" %} aria-current="page"{% endif %}>Zeitstrahl</a>
   <a class="button" href="{{ prefix }}/calendar?team={{ team|urlencode }}"{% if current == "kalender" %} aria-current="page"{% endif %}>Kalender</a>
   {% if may_load %}<a class="button" href="{{ prefix }}/load?team={{ team|urlencode }}"{% if current == "auslastung" %} aria-current="page"{% endif %}>Auslastung</a>{% endif %}

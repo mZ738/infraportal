@@ -487,6 +487,33 @@ class TaskNotifier:
             links=self._links(),
         )
 
+    def assignments_message(
+        self, tasks: Sequence[Task], user_id: int, actor: str, now: datetime | None = None
+    ) -> Message:
+        """Eine Nachricht für alle Aufgaben, die eine Sammeländerung derselben Person zuweist;
+        bei einer einzigen dieselbe wie bei der Zuweisung."""
+        if len(tasks) == 1:
+            return self.assignment_message(tasks[0], actor, now)
+        people = {p.id: p.username for p in self.repository.people(TASKS_APP)}
+        lines = [
+            Line(
+                f"{t.title} ({TERM.one} {t.team}), "
+                + (f"fällig am {t.due_on:%d.%m.%Y}" if t.due_on else "ohne Fälligkeit")
+                + self._extra(t),
+                self._link(f"/{t.id}"),
+            )
+            for t in tasks
+        ]
+        return Message(
+            kind=KIND_ASSIGNED,
+            key=self._local(now or utc_now()).date().isoformat(),
+            owner=people.get(user_id, ""),
+            title=f"{len(tasks)} Aufgaben zugewiesen",
+            intro=f"{actor} hat dir {len(tasks)} Aufgaben zugewiesen.",
+            sections=(_cap("Aufgaben", lines),),
+            links=self._links(),
+        )
+
     def contributor_message(
         self, task: Task, user_id: int, actor: str, now: datetime | None = None
     ) -> Message:

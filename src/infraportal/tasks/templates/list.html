@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tx with context %}
+{% from "_notice.html" import notify_notice with context %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_bulk.html" import bulk_bar, bulk_scripts, select_cell, select_head with context %}
+{% block title %}{{ TERM.one }}{% if team %} {{ team }}{% endif %}: Liste{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block head_extra %}{% if can_write and tasks %}{{ bulk_scripts() }}{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ TERM.one }}{% if team %} {{ team }}{% endif %}</h1>
+{{ notify_notice(own=false) }}
+{% if teams %}
+<form class="toolbar list-filter" method="get" action="{{ prefix }}/list" role="search">
+  <label for="list-team">{{ TERM.one }}
+    <select id="list-team" name="team">
+      {% for name in teams %}<option value="{{ name }}"{% if name == team %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+  <label for="list-status">Status
+    <select id="list-status" name="status">
+      <option value="">alle</option>
+      {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if wanted.status == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select></label>
+  <label for="list-person">Verantwortlich
+    <select id="list-person" name="person">
+      <option value="">alle</option>
+      {% if has_nobody %}<option value="{{ nobody_key }}"{% if wanted.person == nobody_key %} selected{% endif %}>ohne Verantwortlichen</option>{% endif %}
+      {% for person in persons %}<option value="{{ person.id }}"{% if wanted.person == person.id|string %} selected{% endif %}>{{ person.label }}</option>{% endfor %}
+    </select></label>
+  <label for="list-priority">Priorität
+    <select id="list-priority" name="priority">
+      <option value="">alle</option>
+      {% for key, title in priority_titles.items() %}<option value="{{ key }}"{% if wanted.priority == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select></label>
+  <label for="list-q">Text
+    <input type="search" id="list-q" name="q" value="{{ wanted.q }}" maxlength="200" placeholder="Titel, Beschreibung, Mandant, #Nummer"></label>
+  <label class="checkbox"><input type="checkbox" name="overdue" value="1"{% if wanted.overdue %} checked{% endif %}> nur überfällige</label>
+  <span class="list-buttons"><button type="submit" class="button primary">Anzeigen</button>
+  {% if narrowed %}<a class="button" href="{{ prefix }}/list?team={{ team|urlencode }}">Filter zurücksetzen</a>{% endif %}</span>
+</form>
+<div class="toolbar">{{ tx.views(team, view) }}</div>
+<p role="status" aria-live="polite">{{ range_text(page, "Aufgabe" if page.total == 1 else "Aufgaben") }}</p>
+{% if tasks %}
+{% if can_write %}{{ bulk_bar(prefix ~ "/list/bulk", bulk_fields, bulk_modes, filters, page.total) }}{% endif %}
+<div class="table-wrap">
+<table class="data">
+  <caption class="visually-hidden">Aufgaben nach Fälligkeit</caption>
+  <thead><tr>{% if can_write %}{{ select_head() }}{% endif %}<th>Aufgabe</th><th>Status</th><th>Verantwortlich</th><th>Fällig</th><th>Priorität</th><th>Mandant</th></tr></thead>
+  <tbody>
+  {% for task in tasks %}
+    <tr>
+      {% if can_write %}{{ select_cell(task.id, "#" ~ task.id ~ " " ~ task.title) }}{% endif %}
+      <td data-label="Aufgabe"><div><a href="{{ prefix }}/{{ task.id }}">{{ ref_plain(task.title) }}</a> {{ tx.number(task.id) }}{{ tx.auto_mark(task) }} {{ tx.recurs(task) }}{{ tx.blocked_line(task, "div") }}</div></td>
+      <td data-label="Status">{{ status_titles[task.status] }}</td>
+      <td data-label="Verantwortlich"><div>{{ tx.lead(task) }}</div></td>
+      <td data-label="Fällig">{{ tx.due(task) or "—" }}</td>
+      <td data-label="Priorität">{% if task.high %}<span class="pill prio">hoch</span>{% else %}{{ priority_titles[task.priority] }}{% endif %}</td>
+      <td data-label="Mandant">{{ task.tenants or "—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ pager(page, page_url, "Seiten der Liste", prefix ~ "/list") }}
+{% else %}
+<section class="card"><p>{% if narrowed %}Keine Aufgabe passt zu den Filtern.{% else %}Noch keine Aufgabe.{% endif %}</p></section>
+{% endif %}
+<p class="muted small">Erledigte Aufgaben stehen hier {{ archive_days }} Tage, danach im <a href="{{ prefix }}/archive">Archiv</a>.</p>
+{% else %}
+<section class="card"><p>Noch kein {{ TERM.one }} mit Aufgaben.{% if can_write %} <a href="{{ prefix }}/new">Aufgabe anlegen</a>{% endif %}</p></section>
+{% endif %}
+{% endblock %}

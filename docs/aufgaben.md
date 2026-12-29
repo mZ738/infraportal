@@ -16,6 +16,7 @@ unter Verwaltung → Anwendungen; ausgeschaltet bleiben ihre Daten erhalten.
 |---|---|---|
 | Meine Aufgaben | `/tasks/` | nicht erledigte Aufgaben, für die man verantwortlich ist, aus allen sichtbaren Teams, gruppiert nach Überfällig, Heute, Diese Woche (bis Sonntag), Später und Ohne Datum; Status direkt in der Zeile, Fortschritt als Balken mit Zahl. Auch als Kanban (`?view=kanban`): die vier Statusspalten nur mit den eigenen Aufgaben, Karten mit Team statt Person, Ziehen ändert den Status, Zuweisen geht dort nicht; erledigte stehen 14 Tage in der letzten Spalte. Darunter in beiden Ansichten der Abschnitt „Ich wirke mit“ als Liste (nicht bei der Wahl „Tickets“). Mit angebundenem Azure DevOps wählt man oben „Aufgaben | Tickets | Beides“: die eigenen Tickets aus Azure DevOps allein oder zusammen mit den Aufgaben, in beiden Ansichten (siehe „Meine Tickets in Azure DevOps“) |
 | Team | `/tasks/board` | Board eines Teams: Zeilen je Person (Vorgabe) oder Kanban (`?view=kanban`); mit dem Filter „nur blockierte“ (`?blocked=1`) |
+| Liste | `/tasks/list` | dieselben Aufgaben eines Teams wie im Board als Tabelle, mit Filtern und Sammeländerung; siehe „Liste und Sammeländerung“ |
 | Aufgabe | `/tasks/<Nummer>` | Kopf mit Titel, Marken, Status, Zuweisung und Fortschritt; darunter die Reiter „Aufgabe“ (Beschreibung, Checkliste, Kommentare), „Angaben“ (Beginn, Wiederholung mit Vorgängerin und Folgeaufgabe, Mitwirkende, Blockiert), „Verweise“ (Tickets, Dokumente) und „Verlauf“ |
 | Zeitstrahl | `/tasks/timeline` | nicht erledigte Aufgaben eines Teams je Person über zwölf Monate; siehe „Zeitstrahl, Kalender und Auslastung“ |
 | Kalender | `/tasks/calendar` | zwölf Monatsblätter mit der Zahl der fälligen Aufgaben je Tag (`?day=JJJJ-MM-TT` oder `?month=JJJJ-MM` listet die Aufgaben) |
@@ -772,6 +773,32 @@ prüft der Server.
   Ziehen neu (ihr Kürzel entfällt).
 - Auf Touch-Geräten gibt es kein Ziehen; dort bleibt „Ändern“.
 
+## Liste und Sammeländerung
+
+„Liste“ im Umschalter des Boards zeigt die Aufgaben des Teams als Tabelle, nach Fälligkeit, 100 je
+Seite; erledigte stehen wie im Board 14 Tage. **Filter:** Status, verantwortliche Person (auch
+„ohne Verantwortlichen“), Priorität, „nur überfällige“ und Text (Titel, Beschreibung, Mandant,
+`#Nummer`). Sie stehen in der Adresse und lassen sich als Lesezeichen speichern.
+
+**Sammeländerung:** Aufgaben ankreuzen (oder „alle Treffer des Filters“), Feld und neuen Wert
+wählen, „Vorschau …“, dann „Bestätigen“. Erst das schreibt. Die Vorschau nennt je Aufgabe den alten
+und neuen Wert und warum eine übersprungen wird.
+
+| Feld | Wert | Übersprungen wird |
+|---|---|---|
+| Verantwortlich | Name aus der Vorschlagsliste; bei gleichen Anzeigenamen der Benutzername | wessen Team die Person nicht als wählbar kennt |
+| Fällig am | `TT.MM.JJJJ`, leer = ohne Fälligkeit | wiederkehrende Aufgaben ohne Datum; Aufgaben, deren Beginn danach läge |
+| Priorität | normal, hoch | – |
+| Status | Offen, In Arbeit, Wartet, Erledigt | – |
+
+Es gelten dieselben Regeln wie an der einzelnen Aufgabe: Verlauf je Aufgabe, beim Erledigen
+Folgeaufgabe und Aufheben von Blockaden, die bisher verantwortliche Person wirkt danach mit. Alles
+wird zusammen gespeichert oder gar nicht. „Wartet“ setzt keinen Text für „Wartet auf“.
+
+Ändern dürfen die Rolle „Benutzer“ und die Leitung des Teams; die übrigen sehen nur die Liste. Wer
+durch eine Sammeländerung verantwortlich wird, bekommt **eine** Nachricht mit allen Aufgaben (höchstens
+50 Zeilen, der Rest als Zahl), nicht eine je Aufgabe.
+
 ## Zeitstrahl, Kalender und Auslastung
 
 Drei Darstellungen eines Teams über **zwölf Monate ab dem Ersten des laufenden Monats**.
@@ -894,7 +921,8 @@ auf „Meine Aufgaben“ und vorgegeben aus.
 Anlegen, beim Bearbeiten, über „Zuweisen“ an der Karte oder durch Ziehen in ihre Zeile),
 bekommt sie eine kurze Nachricht mit Titel, Team, Fälligkeit, wer zugewiesen hat, und
 Links zur Aufgabe und zu „Meine Aufgaben“. Nicht, wenn man sich selbst zuweist, und nicht, wenn
-die Person gleich bleibt, und nicht für die Folgeaufgabe einer wiederkehrenden Aufgabe. Die
+die Person gleich bleibt, und nicht für die Folgeaufgabe einer wiederkehrenden Aufgabe.
+Weist eine Sammeländerung der Liste mehrere Aufgaben zu, ist es eine Nachricht mit allen. Die
 Nachricht geht nach der Antwort raus; scheitert sie, bleibt die
 Änderung gespeichert, und das Protokoll des Servers nennt nur die Art des Fehlers.
 
@@ -1019,6 +1047,7 @@ Die Wahl „Aufgaben | Tickets | Beides“ auf „Meine Aufgaben“ setzt jede R
 | Aufgabe anlegen, bearbeiten, löschen | Nummer und Team, beim Anlegen aus einer Vorlage mit deren Namen. Legt das Portal die Aufgabe an, steht dahinter `automatisch:` mit dem Anlass: ein Ablauf (Akteur „Portal (Ablauf)“), die fällige Prüfung oder die fehlende Datei eines Dokuments (Akteur „Dokumentation“), ein gelöschter Eintrag (Akteur ist, wer gelöscht hat) |
 | Aufgabe: Status ändern | Nummer, alter und neuer Status |
 | Aufgabe: verantwortliche Person ändern | Nummer und neue Person |
+| Aufgaben: Sammeländerung | Feld, neuer Wert, Zahl und Nummern der geänderten Aufgaben, Zahl der übersprungenen (gekürzt auf 200 Zeichen) |
 | Aufgabe: Mitwirkende hinzufügen, Mitwirkende entfernen | Nummer und Person |
 | Aufgabe: Fortschritt ändern | Nummer, alter und neuer Wert (nur von Hand gesetzt; gerechnete Änderungen stehen im Verlauf der Aufgabe) |
 | Aufgabe: Folgeaufgabe anlegen | Nummer der erledigten Aufgabe und der Folgeaufgabe |
@@ -1090,6 +1119,8 @@ Konfiguration des Servers ab.
   (keine Gewichtung). Im Archiv steht kein Balken: Dort ist alles erledigt.
 - Mitwirkende bekommen keine Nachricht über neue Kommentare (nur, wenn sie erwähnt sind) und
   keine, wenn sie entfernt werden.
+- Die Sammeländerung ändert ein Feld auf einmal und nur Aufgaben eines Teams; Mitwirkende, Mandant
+  und Wiederholung bleiben der einzelnen Aufgabe.
 - Erwähnen geht nur in Kommentaren, nicht in Titel, Beschreibung oder Checkliste.
 - Aufgaben nach dem Löschen: höchstens 50 Punkte je Aufgabe, der Rest steht als Zahl in der
   Beschreibung. Notizen zählen nur in den Feldern der Tabelle „Verweise in Notizen anderer

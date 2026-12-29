@@ -34,8 +34,9 @@ ROUTES = (
     "/licenses/credentials/bulk",
     "/software/bulk",
     "/systems/bulk",
+    "/tasks/list/bulk",
 )
-BULK_FILES = ("bulkedit.py", "bulk.py")
+BULK_FILES = ("bulkedit.py", "bulk.py", "teamlist.py")
 
 
 @contextmanager

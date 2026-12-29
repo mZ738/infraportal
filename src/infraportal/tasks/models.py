@@ -337,6 +337,23 @@ class TaskInput:
     contributor_ids: tuple[int, ...] | None = None
     """Mitwirkende; None lässt sie beim Speichern, wie sie sind."""
 
+    @classmethod
+    def of(cls, task: Task) -> TaskInput:
+        """Der heutige Stand einer Aufgabe, um einzelne Felder zu ersetzen (Sammeländerung)."""
+        return cls(
+            title=task.title,
+            team=task.team,
+            description=task.description,
+            assignee_id=task.assignee_id,
+            status=task.status,
+            waiting_for=task.waiting_for,
+            due_on=task.due_on,
+            priority=task.priority,
+            tenants=task.tenants,
+            recurrence=task.recurrence,
+            start_on=task.start_on,
+        )
+
 
 @dataclass(frozen=True)
 class Contribution:

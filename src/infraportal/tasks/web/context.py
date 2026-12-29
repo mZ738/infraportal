@@ -41,6 +41,9 @@ class TasksContext:
     """(Aufgabe, verantwortliche Person vorher, Sitzung, neu eingetragene Mitwirkende) →
     Sofortnachricht an die neue verantwortliche Person und an neue Mitwirkende, falls jemand
     anderes sie gesetzt hat; als Hintergrundaufgabe der Antwort."""
+    announce_many: Callable[[Sequence[int], int, Session], BackgroundTask | None]
+    """(Aufgaben, neue verantwortliche Person, Sitzung) → eine gebündelte Sofortnachricht nach
+    einer Sammeländerung; keine an einen selbst."""
     announce_mentions: Callable[[Task, Session, Sequence[int]], tuple[BackgroundTask | None, bool]]
     """(Aufgabe, Sitzung, Erwähnte) → Sofortnachrichten als Hintergrundaufgabe der Antwort, je
     Person eine und nie an einen selbst; dazu, ob jemand davon keine bekommt."""

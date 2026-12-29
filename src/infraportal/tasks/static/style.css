@@ -41,6 +41,7 @@ fieldset.people + fieldset.people { margin-top: 0; }
 /* Takte mit eigener Regel: Ohne :has() sind die Angaben immer sichtbar, sonst nur die passenden. */
 .recur-rule { margin: 0; align-self: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
 .recur-rule legend { padding: 0 4px; }
+.recur-rule legend .hint { display: inline; }
 .recur-rule select, .recur-rule input { width: auto; max-width: 100%; }
 .recur-field:not(:has(option[value="wochentag"]:checked)) ~ .recur-nth,
 .recur-field:not(:has(option[value="patchday"]:checked)) ~ .recur-patchday { display: none; }
@@ -65,6 +66,14 @@ table.mine .mini-form .button { flex: none; white-space: nowrap; }
 /* Board */
 .view-switch { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .view-switch .button[aria-current="page"], .view-switch .button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* Teamliste: Beschriftung über dem Feld, damit die Filter in eine Zeile passen. */
+.list-filter { align-items: flex-end; }
+.list-filter label:not(.checkbox) { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.list-filter label[for="list-q"] { flex: 1 1 260px; }
+.list-filter label[for="list-q"] input { flex: none; }
+.list-filter select, .list-filter input { font-weight: 400; }
+.list-filter .checkbox { min-height: 40px; }
+.list-buttons { display: inline-flex; flex-wrap: wrap; gap: 10px; }
 .toolbar label[for="board-team"] { align-self: center; font-weight: 600; }
 
 .person-row { border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); background: var(--surface); padding: 10px 12px; margin-bottom: 14px; }

@@ -113,6 +113,8 @@ class Item:
     new: str | None = None
     """Neuer Wert, wenn ihn die Anwendung selbst ausrechnet (Netz und VLAN je Adresse); sonst
     :meth:`Change.apply` auf ``old``."""
+    audit: str = ""
+    """Name im Änderungsprotokoll, wenn ``name`` dort nicht stehen soll (Titel einer Aufgabe)."""
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,7 @@ class Row:
     old: str
     new: str
     skip: str = ""
+    audit: str = ""
 
     @property
     def changes(self) -> bool:
@@ -250,6 +253,7 @@ def preview(change: Change, items: Iterable[Item]) -> Preview:
             item.old,
             item.old if item.skip else item.new if item.new is not None else change.apply(item.old),
             item.skip,
+            item.audit,
         )
         for item in items
     )
@@ -258,7 +262,7 @@ def preview(change: Change, items: Iterable[Item]) -> Preview:
 
 def audit_target(result: Preview) -> str:
     """Ein Eintrag im Änderungsprotokoll je Sammeländerung: Änderung, Zahl, Namen."""
-    names = ", ".join(row.name for row in result.changed)
+    names = ", ".join(row.audit or row.name for row in result.changed)
     text = f"{result.change.label} ({len(result.changed)}): {names}"
     if result.skipped:
         text += f"; {len(result.skipped)} übersprungen"
@@ -282,6 +286,9 @@ class BulkList:
     item: Callable[[Change, object], Item]
     write: Callable[[Change, list[Row]], None]
     check: Callable[[Change], None] = lambda change: None
+    may_write: Callable[[], bool] | None = None
+    """Eigene Prüfung des Schreibrechts statt ``require_write``, wo nicht nur die Rolle zählt
+    (Leitung in den Aufgaben). Welche Einträge gehen, entscheidet dann ``item``."""
 
 
 async def run(
@@ -289,13 +296,17 @@ async def run(
 ) -> Response:
     """Ablauf einer Sammeländerung: lesen, prüfen, Vorschau zeigen oder nach Bestätigen schreiben.
 
-    Schreibrecht prüft der Aufrufer nicht: das geschieht hier (``require_write``).
+    Schreibrecht prüft der Aufrufer nicht: das geschieht hier (``require_write`` oder
+    ``target.may_write``).
 
     Nur das Formular wird in der Event-Loop gelesen. Alles danach (Treffer lesen, Vorschau,
     Seite rendern, schreiben, protokollieren) läuft im Threadpool, damit eine große Liste die
     anderen Anfragen nicht aufhält. Was ``target`` an Funktionen mitbringt, läuft also in einem
     Arbeits-Thread."""
-    require_write(request)
+    if target.may_write is None:
+        require_write(request)
+    elif not target.may_write():
+        raise StarletteHTTPException(status_code=403)
     values, selection = await read(request, session, target.filters)
 
     def handle() -> Response:
