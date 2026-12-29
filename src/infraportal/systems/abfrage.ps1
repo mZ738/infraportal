@@ -1,14 +1,8 @@
-# Abfrage eines Windows-Servers: Betriebssystem, letztes Update, installierte Software, Adressen.
-# Läuft auf dem abgefragten Server und ändert nichts. Gibt genau ein Objekt zurück.
-#
-# Eine Quelle für zwei Wege (seit 1.36.0): Das Portal führt diesen Block über WinRM aus
-# (systems/inventory.py), und deploy/skripte/system-abfrage.ps1 trägt ihn wörtlich als $collect.
-# Ein Test (tests/systems/test_inventarisierung.py) hält beide gleich.
-    # Was ohne WMI-Rechte nicht lesbar ist, bleibt leer und steht in "missing" (seit 1.36.0):
+    # Was ohne WMI-Rechte nicht lesbar ist, bleibt leer und steht in "missing":
     # Ein Konto, das nur zu den Remoteverwaltungsbenutzern gehört, darf kein WMI/CIM lesen,
     # wohl aber die Registry und die Netzwerkkarten über .NET.
     $missing = @()
-    # Kurzer Lauf (seit 3.2.0): Ist das erste Argument "state", liest der Block nur, was sich
+    # Kurzer Lauf: Ist das erste Argument "state", liest der Block nur, was sich
     # schnell ändert und Alarme auslöst: Neustart, Laufwerke, Dienste, geplante Aufgaben und
     # unerwartete Neustarts. Letztes Update, Software, Ordner, Zertifikate, IIS und Defender
     # bleiben aus; das Portal übernimmt aus einem kurzen Lauf nur die gelesenen Teile.
@@ -69,7 +63,7 @@
         "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
         "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
     )
-    # MSI-Produkte: UpgradeCode je ProductCode (seit 1.39.0). Die Registry speichert beide
+    # MSI-Produkte: UpgradeCode je ProductCode. Die Registry speichert beide
     # "gepackt" (Gruppen umgedreht); die Umrechnung ist ihr eigenes Gegenstueck. Lesbar fuer die
     # Gruppe "Benutzer", also auch fuer ein Konto ohne Adminrechte.
     function Convert-PackedGuid([string] $Value) {
@@ -102,7 +96,7 @@
     }
     $seen = @{}
     if ($stateOnly) { $keys = @() }
-    # Seit 3.72.0: wohin Installer etwas gelegt haben, für die Herkunft einer Laufzeit.
+    # Wohin Installer etwas gelegt haben, für die Herkunft einer Laufzeit.
     $installDirs = @()
     $software = foreach ($entry in $(if ($keys.Count -gt 0) { Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue })) {
         $names = $entry.PSObject.Properties.Name
@@ -209,7 +203,7 @@
     } catch {
         $domain = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().DomainName
     }
-    # Hardware, Datenträger, Patchstand und Dienste (seit 1.37.0), alles ohne Administratorrechte
+    # Hardware, Datenträger, Patchstand und Dienste, alles ohne Administratorrechte
     # lesbar bis auf die Kerne (WMI) und den Laufstatus der Dienste (Dienststeuerung).
     $cpuKey = Get-ItemProperty -Path "HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0" -ErrorAction SilentlyContinue
     $cores = ""
@@ -237,10 +231,10 @@
             free       = [string]$drive.TotalFreeSpace
         }
     }
-    # Größe ausgewählter Ordner (seit 2.11.0). Die Pfade kommen als Argumente des Blocks; ohne
+    # Größe ausgewählter Ordner. Die Pfade kommen als Argumente des Blocks; ohne
     # Argumente wird nichts gemessen. Gezählt werden die Dateien des Ordners und aller
     # Unterordner; Verknüpfungen (Junctions, symbolische Links) folgt die Messung nicht.
-    # Seit 2.12.0: Ist das erste Argument eine Zahl, ist es die Zeit in Sekunden für alle Ordner
+    # Ist das erste Argument eine Zahl, ist es die Zeit in Sekunden für alle Ordner
     # zusammen (sonst 20). Zwei Durchgänge: Im ersten bekommt jeder Ordner seinen Anteil an der
     # Zeit, die noch übrig ist; im zweiten zählen die Ordner weiter, die damit nicht fertig
     # wurden, mit der Zeit, die die anderen nicht gebraucht haben. reason nennt, warum eine
@@ -323,7 +317,7 @@
         if ($props -notcontains "ImagePath") { continue }
         $display = if ($props -contains "DisplayName" -and "$($svc.DisplayName)" -notlike "@*") { [string]$svc.DisplayName } else { $key.PSChildName }
         $start = switch ([int]$svc.Start) { 2 { "Automatic" } 3 { "Manual" } 4 { "Disabled" } default { "System" } }
-        # Seit 2.15.0: Start über einen Auslöser (Unterschlüssel TriggerInfo). Solche Dienste
+        # Start über einen Auslöser (Unterschlüssel TriggerInfo). Solche Dienste
         # stehen meist, bis der Auslöser kommt; das Portal hebt sie nicht als gestoppt hervor.
         $trigger = $false
         try { $trigger = @($key.GetSubKeyNames()) -contains "TriggerInfo" } catch { $trigger = $false }
@@ -338,7 +332,7 @@
         }
     }
 
-    # Zertifikate im Computer-Speicher (seit 1.38.0), auch ohne Administratorrechte lesbar.
+    # Zertifikate im Computer-Speicher, auch ohne Administratorrechte lesbar.
     # SHA-256 über die DER-Bytes, wie das Zertifikatsinventar es führt.
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $certificates = foreach ($store in $(if ($stateOnly) { @() } else { "My", "WebHosting" })) {
@@ -363,7 +357,7 @@
         }
     }
 
-    # Seit 2.15.0: geplante Aufgaben, unerwartete Neustarts, IIS und Defender. Gemessen an
+    # Geplante Aufgaben, unerwartete Neustarts, IIS und Defender. Gemessen an
     # Windows Server 2025: Ohne Administratorrechte sind Aufgaben anderer Konten
     # unsichtbar, das Systemprotokoll ist gesperrt, und IIS liefert keine Sites statt eines
     # Fehlers. Solche Teile stehen dann in "missing" statt leer in der Meldung; sonst sähe ein
@@ -420,7 +414,7 @@
         $missing += "geplante Aufgaben"
     }
 
-    # Verlauf der Aufgaben aus dem Protokoll der Aufgabenplanung (seit 3.1.0): je Aufgabe die
+    # Verlauf der Aufgaben aus dem Protokoll der Aufgabenplanung: je Aufgabe die
     # letzten 20 Läufe der vergangenen 14 Tage mit Ergebnis. Ereignis 201 = Aktion beendet, 101
     # und 203 = Start gescheitert. Ist das Protokoll aus oder nicht lesbar, fehlt "runs".
     # "runs" ist ein Text "Zeit=Ergebnis;Zeit=Ergebnis", jüngster Lauf zuerst: Verschachtelte
@@ -548,7 +542,7 @@
         }
     }
 
-    # Bewertung des letzten Scans des Clients (seit 3.59.0), für die Patch-Suche: jedes Update,
+    # Bewertung des letzten Scans des Clients, für die Patch-Suche: jedes Update,
     # das der Client für diesen Server bewertet hat, mit "Installed" oder "Missing", auch ohne
     # Bereitstellung. Ohne Client fehlt "patches"; nicht lesbar steht "SCCM-Bewertung" in "missing".
     $patches = $null
@@ -625,7 +619,7 @@
         $defender = [pscustomobject]@{ state = "absent" }
     }
 
-    # Laufzeiten (seit 3.72.0): PHP, Java, .NET und .NET Framework, nur im langen Lauf. Gelesen
+    # Laufzeiten: PHP, Java, .NET und .NET Framework, nur im langen Lauf. Gelesen
     # werden Registry, IIS-Konfiguration, die Versionsangabe der Dateien, die Datei "release"
     # einer Java-Installation und Ordnernamen. Keine der Laufzeiten wird gestartet, auch nicht
     # für ihre Versionsangabe: Ein fremdes Programm auszuführen ist nicht Sache der Abfrage.
@@ -885,7 +879,7 @@
         $runtimes = @($found | Select-Object -First 500)
     }
 
-    # Auslastung (seit 3.60.0), auch im kurzen Lauf: Zähler der Leerlaufzeit aller Prozessoren
+    # Auslastung, auch im kurzen Lauf: Zähler der Leerlaufzeit aller Prozessoren
     # seit dem Start und der Zeitstempel dazu, beide in 100 ns. Das Portal rechnet aus zwei
     # Läufen den Mittelwert dazwischen (1 - Leerlauf/Zeit); eine Stichprobe läse vor allem die
     # Last dieser Abfrage. Erst der Leistungsindikator, sonst dieselben Zahlen über WMI; ist

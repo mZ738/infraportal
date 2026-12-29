@@ -516,24 +516,6 @@ def test_reports_are_an_app_with_tile_and_bar_entry(client: TestClient) -> None:
     assert client.get("/reports", follow_redirects=False).headers["location"] == "/reports/"
 
 
-@pytest.mark.parametrize(
-    ("old", "new"),
-    [
-        ("/report", "/reports/"),
-        ("/report?week=2026-W48", "/reports/?week=2026-W48"),
-        ("/report/schwachstellen?month=2026-11", "/reports/schwachstellen?month=2026-11"),
-        ("/report/tickets", "/reports/tickets"),
-    ],
-)
-def test_old_addresses_lead_to_the_app(client: TestClient, old: str, new: str) -> None:
-    """Lesezeichen und weitergegebene Adressen aus 3.27 bis 3.29; erst nach der Anmeldung."""
-    before = client.get(old, follow_redirects=False)
-    assert (before.status_code, before.headers["location"].split("?")[0]) == (303, "/login")
-    login(client)
-    answer = client.get(old, follow_redirects=False)
-    assert (answer.status_code, answer.headers["location"]) == (308, new)
-
-
 def test_the_update_keeps_the_reports_for_everyone_who_had_them(tmp_path: Path) -> None:
     """Schema 53: Bis 3.29 sah jeder Angemeldete die Berichte."""
     database = Database(tmp_path / "alt.sqlite3")

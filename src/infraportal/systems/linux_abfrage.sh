@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sammelteil von linux-abfrage.py (seit Portal 2.16.0): läuft auf dem abgefragten Linux-Server,
+# Sammelteil von linux-abfrage.py: läuft auf dem abgefragten Linux-Server,
 # liest nur und ändert nichts. Braucht nur POSIX-sh und die Werkzeuge der Grundinstallation;
 # Python ist auf dem Server nicht nötig.
 #
@@ -94,7 +94,7 @@ if [ -r /proc/meminfo ]; then
     emit hw memory_kb "$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 fi
 
-# --- Auslastung (seit Portal 3.60.0) -------------------------------------------------------
+# --- Auslastung -------------------------------------------------------
 # Zähler seit dem Start: Leerlauf (idle + iowait) und die Summe aller Zeiten, beide über alle
 # Prozessoren. Das Portal rechnet aus zwei Läufen den Mittelwert dazwischen. printf statt print,
 # damit awk große Zahlen nicht in Exponentialschreibweise ausgibt.
@@ -190,7 +190,7 @@ else
     emit missing "Dienste"
 fi
 
-# --- Laufzeiten (seit Portal 3.72.0) -------------------------------------------------------
+# --- Laufzeiten -------------------------------------------------------
 # PHP, Java und .NET. Gelesen werden nur Dateien und Verzeichnisse; keine der Laufzeiten wird
 # gestartet, auch nicht für ihre Versionsangabe. PHP selbst ergibt sich aus den Paketen oben;
 # hier steht nur, wodurch es genutzt wird. Die Zeile "rt done" am Ende sagt dem Portal, dass
