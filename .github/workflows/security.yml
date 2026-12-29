@@ -43,21 +43,11 @@ jobs:
       - name: Semgrep installieren
         run: python -m pip install --disable-pip-version-check semgrep==1.190.0
 
-      # Blockiert nur bei Schwere ERROR. Ausgeschlossen:
+      # Ein Durchgang mit allen Regeln. Ausgeschlossen:
       #   use-defused-xml: die drei Parser lehnen DTD und Entitäten selbst ab (docs/sicherheit.md);
-      #   nan-injection:   Django-Regel, trifft hier nur bool() auf Abfrageparametern.
-      - name: Semgrep (blockierend ab ERROR)
-        run: |
-          semgrep scan --metrics off --error --severity ERROR \
-            --config p/python --config p/security-audit --config p/secrets \
-            --exclude-rule python.lang.security.use-defused-xml.use-defused-xml \
-            --exclude-rule python.django.security.nan-injection.nan-injection \
-            src deploy
-
-      # Der volle Bericht samt Warnungen; die beiden Vorlagen-Regeln melden jeden Makro-Aufruf
-      # in einem Tag und sind deshalb aus.
-      - name: Semgrep (Bericht)
-        if: always()
+      #   nan-injection:   Django-Regel, trifft hier nur bool() auf Abfrageparametern;
+      #   var-in-href, unquoted-attribute-var: melden jeden Makro-Aufruf in einem Tag.
+      - name: Semgrep
         run: |
           semgrep scan --metrics off --sarif --output semgrep.sarif \
             --config p/python --config p/security-audit --config p/secrets \
@@ -66,6 +56,17 @@ jobs:
             --exclude-rule generic.html-templates.security.var-in-href.var-in-href \
             --exclude-rule generic.html-templates.security.unquoted-attribute-var.unquoted-attribute-var \
             src deploy
+
+      # Funde der Schwere ERROR blockieren; mit nosem begründete stehen als unterdrückt im Bericht.
+      - name: Funde der Schwere ERROR
+        run: |
+          jq -r '.runs[] | (.tool.driver.rules | map({(.id): .defaultConfiguration.level}) | add) as $level
+            | .results[] | select((.suppressions // []) == [])
+            | select((.level // $level[.ruleId]) == "error")
+            | "\(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)") \(.ruleId)"' \
+            semgrep.sarif > funde.txt
+          cat funde.txt
+          test ! -s funde.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -1,3 +1,5 @@
+# Überall LF, auch beim Auschecken unter Windows: Prüfsummen und Tests rechnen mit den Bytes.
+* text=auto eol=lf
 # Windows PowerShell 5.1 liest Skripte ohne BOM als ANSI: Dateien sind UTF-8 mit BOM.
 deploy/windows-iis/*.ps1 text eol=crlf
 deploy/windows-iis/*.psd1 text eol=crlf

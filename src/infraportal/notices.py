@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from html import escape
-from importlib.metadata import PackageNotFoundError, distribution
+from importlib.metadata import distributions
 from pathlib import Path
 from typing import Any
 
@@ -37,11 +37,13 @@ class Notices:
 
 
 def own_license() -> str:
-    try:
-        text = distribution("infraportal").read_text("licenses/LICENSE")
-    except PackageNotFoundError:
-        return ""
-    return (text or "").strip()
+    # In einer Entwicklungsumgebung steht neben der Installation oft noch src/infraportal.egg-info,
+    # und die enthält den Text nicht: Es zählt die erste Angabe, die ihn hat.
+    for found in distributions(name="infraportal"):
+        text = found.read_text("licenses/LICENSE")
+        if text:
+            return text.strip()
+    return ""
 
 
 def render(text: str, *, fold_texts: bool = False) -> Markup:

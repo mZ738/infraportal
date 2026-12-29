@@ -137,7 +137,8 @@ def source(tmp_path: Path) -> Iterator[tuple[Path, str]]:
 @needs_powershell
 @pytest.mark.parametrize(
     ("content", "reason"),
-    [(b"verfaelscht", "Pr.fsumme von"), (None, "Signatur von")],
+    [(b"verfaelscht", r"Pr\S{1,2}fsumme von"), (None, "Signatur von")],
+    # Je nach Zeichensatz der Konsole kommt das „ü“ als ein oder zwei Zeichen an.
     ids=["pruefsumme", "signatur"],
 )
 def test_loader_deletes_what_does_not_match(
