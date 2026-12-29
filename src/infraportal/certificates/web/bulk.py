@@ -42,6 +42,7 @@ FILTERS = (
     "system",
     "applications",
     "renewal",
+    "security",
     "sort",
     "dir",
 )
@@ -100,6 +101,7 @@ def create_router(ctx: WebContext) -> APIRouter:
                     "system",
                     "applications",
                     "renewal",
+                    "security",
                 )
             },
             sort=sort if sort in SORT_KEYS else DEFAULT_SORT,

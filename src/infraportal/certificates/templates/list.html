@@ -4,10 +4,11 @@
 {% from "_pager.html" import pager, range_text %}
 {% from "_table.html" import sortable with context %}
 {% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% from "_security.html" import security_tags %}
 {% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="visually-hidden">Zertifikate</h1>
-<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q kind team tenants applications status renewal system archived">
+<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q kind team tenants applications status renewal security system archived">
   <input type="search" name="q" value="{{ query }}" placeholder="Suche: Name, Produkt, {{ TERM.one }}, SAN, Notizen …" maxlength="200" aria-label="Suche">
   {% for column, title in (("kind", "Art"), ("team", TERM.one), ("tenants", "Mandant"), ("applications", "Anwendung"), ("status", "Status"), ("renewal", "Erneuerung")) %}
   {% if filter_options[column] %}
@@ -19,6 +20,12 @@
   </select>
   {% endif %}
   {% endfor %}
+  <select name="security" aria-label="Sicherheit">
+    <option value="">Sicherheit: alle</option>
+    {% for value, title in security_filters %}
+    <option value="{{ value }}"{% if filters.security == value %} selected{% endif %}>{{ title }}</option>
+    {% endfor %}
+  </select>
   <label class="checkbox">
     <input type="checkbox" name="archived" value="1" {% if include_archived %}checked{% endif %}>
     Archivierte anzeigen
@@ -81,6 +88,7 @@
         <a href="{{ prefix }}/certificates/{{ cert.id }}">{{ cert.display_name }}</a>
         {% if cert.subject_alt_names|length > 1 %}<span class="muted">+{{ cert.subject_alt_names|length - 1 }} SAN</span>{% endif %}
         {% if cert.is_ca %}<span class="tag">CA</span>{% endif %}
+        {{ security_tags(cert) }}
         {% set mark = monitor_marks.get(cert.id) if monitor_marks is defined else none %}
         {% if mark and mark[1] %}<a class="tag warn" href="{{ prefix }}/certificates/{{ cert.id }}" title="Überwachung: {{ mark[1] }} Adresse(n) liefern ein anderes Zertifikat aus oder sind nicht erreichbar"><span aria-hidden="true">⚠ </span>{{ mark[1] }}<span class="visually-hidden"> Abweichung(en) in der Überwachung</span></a>{% elif mark and mark[0] %}<span class="tag" title="Überwachung: an {{ mark[0] }} Adresse(n) ausgeliefert">live {{ mark[0] }}</span>{% endif %}
         {% if cert.metadata.kind %}<span class="tag">{{ cert.metadata.kind }}</span>{% endif %}

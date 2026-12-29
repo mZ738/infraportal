@@ -111,5 +111,6 @@ def test_certificate_list_export_uses_the_filters(client: TestClient) -> None:
             "Erneuerung",
             "Archiviert",
             "SHA-256",
+            "Sicherheit",
         ]
     ]

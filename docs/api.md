@@ -196,8 +196,9 @@ Restlaufzeit zuerst: Name, Ablauf, `days_remaining`, `state` (`expired`, `critic
 Oberfläche; `state_title` heißt entsprechend „Ablauf in N Tagen“), Status, Art, Team (`team`),
 Mandant, Produkte, Systeme, Anwendungen, Verantwortlich (`owner`), Aussteller (`issuer`),
 `external_dependency`, `archived`, Ticket-Nummer und Links, `not_after_month` (z. B. `2026-12`),
-`state_title` (Zustand in Worten) und `renewal` (ACME, ADCS, manuell oder leer). PEM, Notizen und
-Workflow fehlen bewusst. Ohne `include_inactive=true` fehlen archivierte Zertifikate und solche mit
+`state_title` (Zustand in Worten), `renewal` (ACME, ADCS, manuell oder leer), `weaknesses`
+(Schwächen als Text, z. B. „RSA 1024 Bit, SHA-1-Signatur“, sonst leer) und `self_signed`
+(selbstsigniert, ohne Root-CAs). PEM, Notizen und Workflow fehlen bewusst. Ohne `include_inactive=true` fehlen archivierte Zertifikate und solche mit
 einem Status aus `CERT_TICKETS_SKIP_STATUSES`.
 
 In Grafana passt das Plugin
