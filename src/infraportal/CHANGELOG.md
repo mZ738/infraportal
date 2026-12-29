@@ -6,6 +6,87 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.4.0] - 2026-12-29
+
+Fast jede Anwendung bekommt eine Auswertung oder einen kürzeren Weg dazu: von der Alarmstatistik
+über Ticketvorlagen bis zur Rückmeldung, ob ein AD-Auftrag umgesetzt ist.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank steigt auf 149. Bestehende Daten bleiben unverändert. Zurück auf
+  6.3.0 geht es nur mit der Sicherung vor dem Update.
+- Alarmstatistik, Bestandszahlen und Tageswerte der Automic-Jobs sammeln erst ab dem Update.
+- **SAP-Datenbanken, Softwarestand:** Dafür braucht es das neue `hana-abfrage.py` und für das
+  Lesekonto das Leserecht auf die Tabelle `CVERS`.
+- **Software:** Die Wartung während einer Installation ist ausgeschaltet
+  (`SOFTWARE_AUTO_MAINTENANCE`).
+- **Berichte:** Anmerkungen schreibt nur, wer unter Berichte die Rolle „Benutzer“ hat.
+
+### Neu
+
+- **Firewall, Regeln überall bearbeiten:** „Bearbeiten“ und „Löschen“ stehen an jeder angezeigten
+  Regel, auch an Regeln anderer Server, in Suche, Matrix, Portprüfung, Regel-Check und auf der Seite
+  des Servers unter Server / Systeme. Danach geht es zurück zur Ausgangsseite.
+- **Monitoring, Alarmstatistik:** Welche Alarmarten und Server melden am meisten, wie lange, über 7,
+  30 oder 90 Tage; mit CSV-Export.
+- **Monitoring, eigene Läufe des Portals:** Eine Meldung kommt, wenn die Sicherung des Portals
+  scheitert oder ausbleibt oder ein Hintergrundlauf mehrmals nacheinander scheitert.
+- **Software, Wartung während der Installation:** Auf Wunsch sind die Alarme eines Servers stumm,
+  solange die Installation läuft, höchstens zwei Stunden. Die Wartung endet von selbst.
+- **Software, nach Umgebung und Produkt installieren:** Die Server lassen sich nach beidem wählen. Nach
+  einer gelungenen Installation führt „Weiter mit den übrigen Umgebungen“ zu den nächsten Servern
+  derselben Produkte.
+- **Automic, Verlauf je Job:** Eine Seite je Job mit Laufzeitkurve, üblicher Dauer, Erfolgsquote und
+  letzten Fehlern, dazu „Ranglisten“ über alle Jobs.
+- **SAP-Datenbanken, Softwarestand:** Komponenten, Support Packages und HANA-Version je System, mit
+  Abweichungen zwischen den Systemen und CSV-Export.
+- **SAP Packages:** Punkte lassen sich mit Vorschau auf andere Systeme kopieren.
+- **Berichte, Stichtagszahlen:** Bestandszahlen und Reifegrad je Team werden täglich festgehalten; die
+  Berichte zeigen sie zum Stichtag.
+- **Berichte, Abonnement und Anmerkung:** Übersicht, Schwachstellen- und Ticketbericht lassen sich
+  abonnieren. Je Bericht, Zeitraum und Team ist eine Anmerkung möglich, auch im Druck.
+- **AD-Berechtigungen:** Die Auftragsliste zeigt, ob ein Auftrag im AD umgesetzt ist, noch offen ist
+  oder nach einer einstellbaren Zeit (`AD_ORDER_LATE_HOURS`) nicht umgesetzt wurde.
+- **AD-Vergleich:** Der Abgleich nennt auch Gruppen, die nicht in der Vorlage stehen, und nimmt mehrere
+  Vorlagen zusammen. „Viele Personen“ prüft bis zu 50 Personen aus einer Liste oder Gruppe, mit
+  CSV-Export.
+- **AD-Gruppen-Wächter:** Mitglieder sind als deaktiviert oder lange nicht angemeldet
+  (`ADWATCH_IDLE_DAYS`) gekennzeichnet und danach filterbar.
+- **Lizenzen und Zugänge:** Ein Zugang zeigt, welche Windows-Dienste und geplanten Aufgaben unter seinem
+  Konto laufen. „Konten ohne Zugang“ nennt die übrigen.
+- **Dokumentation, Doku-Lücken:** Die Pflegeliste nennt Server und Produkte ohne Dokument und legt es
+  mit Verweis an.
+- **Aufgaben, weitere Takte:** Wiederholungen gehen auch vierteljährlich, halbjährlich, an einem
+  Wochentag im Monat (etwa „letzter Freitag“) und einige Tage nach dem Patchday, auch in Vorlagen.
+- **Aufgaben, erwähnen:** „@“ im Kommentar nennt jemanden aus dem Team; die Person bekommt sofort eine
+  Nachricht.
+- **Aufgaben, Liste:** Eine Seite mit Filtern für alle Aufgaben eines Teams. Verantwortliche Person,
+  Fälligkeit, Priorität oder Status lassen sich für mehrere auf einmal ändern.
+- **Tickets, Formularvorlagen:** Eigene Vorlagen füllen „Ticket anlegen“ mit Titel, Beschreibung,
+  Mandant und Fälligkeit, je Team oder für alle. Schon Eingetragenes bleibt stehen.
+- **Tickets, „Angelegt“:** Die Liste zeigt den aktuellen Status und wem ein Ticket zugewiesen ist.
+- **Ticket-Übersicht, Durchlaufzeit:** Je Projekt und Monat die Zahl der abgeschlossenen Tickets, Median
+  und 85-%-Wert der Tage von der Anlage bis zum Abschluss, dazu das Alter der offenen Tickets. Ohne
+  Personen, mit CSV-Export.
+
+### Geändert
+
+- **Firewall, Stammdaten:** Fehlen einem Server beim Anlegen von Regeln Stammdaten oder die IP-Adresse,
+  öffnet sich sein Formular gleich im Firewall-Management; danach geht es mit den Regeln weiter.
+  Gespeichert wird nur der Datensatz aus Server / Systeme, nötig ist weiter das Schreibrecht dort.
+- **Firewall, Übersicht:** Sie zeigt alle Client-Netze, aber nur Server mit Regeln. Server ohne Regeln
+  stehen in Server / Systeme und in der Auswahl von „Regeln anlegen“; der Filter „Regeln“ entfällt.
+
+### Behoben
+
+- **Schwachstellen:** Im Security Center akzeptierte Risiken zählten in Listen, Fristen und Alarmen
+  weiter mit. Die Übersicht nennt ihre Zahl jetzt getrennt.
+- **Berichte:** „Laufen in den 30 Tagen danach ab“ zählte nur 29 Tage.
+- **Team umbenennen:** Abonnements, Aufgabenvorlagen, Git-Repositories und Zertifikatsanfragen folgten dem
+  neuen Namen nicht.
+- **Portal:** Ein nicht lesbarer Ordner für Sicherungen gilt als gescheiterter Lauf.
+- **AD-Vergleich:** Eine ungültige Vorlagennummer in der Adresse führte zu einem Serverfehler.
+
 ## [6.3.0] - 2026-12-29
 
 Das Portal zeigt, was aufzuräumen ist: überflüssige und riskante Firewall-Regeln, schwache
