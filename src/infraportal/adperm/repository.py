@@ -61,6 +61,13 @@ class Order:
     username: str
     display_name: str
     csv_file: str
+    domain: str = ""
+    """Domäne des Auftrags; leer, wenn sie nicht gespeichert und nicht eindeutig ist."""
+    checked_at: datetime | None = None
+    """Letzte gelungene Prüfung gegen das AD (adperm/verify.py)."""
+    done_at: datetime | None = None
+    """Wann das Portal den Auftrag zum ersten Mal umgesetzt vorfand."""
+    problem: str = ""
 
 
 @dataclass(frozen=True)
@@ -273,11 +280,22 @@ class AdRepository:
     def record_orders(self, orders: list[dict[str, str]]) -> None:
         now = to_db_timestamp(utc_now())
         with self._db.transaction() as conn:
-            conn.executemany(
-                "INSERT INTO ad_orders (created_at, actor, start_user, tenant, tenant_number,"
-                " ad_group, action, username, display_name, csv_file)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
+            for o in orders:
+                domain = o.get("domain", "")
+                # Ein Auftrag entsteht nur, wenn er etwas ändert: Wird jemand entfernt, war er
+                # Mitglied, ein offenes Hinzufügen davor ist also umgesetzt (und umgekehrt). Später
+                # ließe sich das nicht mehr feststellen.
+                conn.execute(
+                    "UPDATE ad_order_checks SET done_at = ?, checked_at = ?, problem = ''"
+                    " WHERE done_at IS NULL AND domain <> '' AND domain = ? COLLATE NOCASE"
+                    " AND order_id IN (SELECT id FROM ad_orders WHERE ad_group = ? COLLATE NOCASE"
+                    " AND username = ? COLLATE NOCASE AND action <> ?)",
+                    (now, now, domain, o["ad_group"], o["username"], o["action"]),
+                )
+                order_id = conn.execute(
+                    "INSERT INTO ad_orders (created_at, actor, start_user, tenant, tenant_number,"
+                    " ad_group, action, username, display_name, csv_file)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         now,
                         o["actor"],
@@ -289,15 +307,34 @@ class AdRepository:
                         o["username"],
                         o["display_name"],
                         o["csv_file"],
-                    )
-                    for o in orders
-                ],
-            )
+                    ),
+                ).lastrowid
+                conn.execute(
+                    "INSERT INTO ad_order_checks (order_id, domain) VALUES (?, ?)",
+                    (order_id, domain),
+                )
 
     def orders(self, limit: int = 200) -> list[Order]:
+        return self._orders("ORDER BY o.id DESC LIMIT ?", (limit,))
+
+    def open_orders(self, since: datetime, limit: int = 5000) -> list[Order]:
+        """Aufträge ab ``since``, die das Portal noch nicht umgesetzt vorfand; älteste zuerst."""
+        return self._orders(
+            "WHERE o.created_at >= ? AND c.done_at IS NULL ORDER BY o.id LIMIT ?",
+            (to_db_timestamp(since), limit),
+        )
+
+    def _orders(self, tail: str, params: tuple[object, ...]) -> list[Order]:
+        # Ohne gespeicherte Domäne zählt die des Mandanten, wenn Name und Nummer noch passen
+        # (der Name ist eindeutig); sonst bleibt sie leer und der Auftrag „nicht prüfbar“.
         with self._db.connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM ad_orders ORDER BY id DESC LIMIT ?", (limit,)
+                "SELECT o.*, COALESCE(NULLIF(c.domain, ''), t.domain, '') AS domain,"  # noqa: S608 - tail: feste Texte oben
+                " c.checked_at, c.done_at, COALESCE(c.problem, '') AS problem FROM ad_orders o"
+                " LEFT JOIN ad_order_checks c ON c.order_id = o.id"
+                " LEFT JOIN ad_tenants t ON t.name = o.tenant AND t.number = o.tenant_number "
+                + tail,
+                params,
             ).fetchall()
         return [
             Order(
@@ -312,6 +349,26 @@ class AdRepository:
                 username=row["username"],
                 display_name=row["display_name"],
                 csv_file=row["csv_file"],
+                domain=row["domain"],
+                checked_at=from_db_timestamp(row["checked_at"]) if row["checked_at"] else None,
+                done_at=from_db_timestamp(row["done_at"]) if row["done_at"] else None,
+                problem=row["problem"],
             )
             for row in rows
         ]
+
+    def mark_checked(self, order_ids: list[int], at: datetime, *, problem: str = "") -> None:
+        with self._db.transaction() as conn:
+            conn.executemany(
+                "INSERT INTO ad_order_checks (order_id, checked_at, problem) VALUES (?, ?, ?)"
+                " ON CONFLICT(order_id) DO UPDATE SET checked_at = excluded.checked_at,"
+                " problem = excluded.problem",
+                [(order_id, to_db_timestamp(at), problem) for order_id in order_ids],
+            )
+
+    def mark_done(self, order_ids: list[int], at: datetime) -> None:
+        with self._db.transaction() as conn:
+            conn.executemany(
+                "UPDATE ad_order_checks SET done_at = ? WHERE order_id = ? AND done_at IS NULL",
+                [(to_db_timestamp(at), order_id) for order_id in order_ids],
+            )

@@ -19,7 +19,7 @@ from infraportal.audit import AuditLog
 from infraportal.db import Database
 from infraportal.env import ConfigError
 from infraportal.host import PortalHost
-from infraportal.integrations.ldap.directory import AdUser, DirectoryError, Resolution
+from infraportal.integrations.ldap.directory import AdGroup, AdUser, DirectoryError, Resolution
 from infraportal.repository import ROLE_USER, ROLE_VIEWER, Repository
 from infraportal.runtime_settings import SettingsStore, ignored_env_keys, resolve_settings
 from infraportal.web import create_app
@@ -55,6 +55,11 @@ class FakeDirectory:
                 term, "ambiguous", candidates=(self.users["mmuster"], self.users["mxmuster"])
             )
         return Resolution(term, "not_found")
+
+    def find_group(self, name: str, domain: str) -> AdGroup | None:
+        if self.fail:
+            raise DirectoryError("AD nicht erreichbar.")
+        return AdGroup(name, domain) if name in self.members_of else None
 
     def members(self, group: str, domain: str) -> list[AdUser]:
         if self.fail:

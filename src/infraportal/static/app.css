@@ -113,6 +113,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   white-space: nowrap;
 }
 
+.pill.late { border-color: var(--exp-fg); background: var(--exp-bg); color: var(--exp-fg); font-weight: 600; }
+
 /* --- Verlinkte Gegenstücke, Abschnittsköpfe -------------------------------------------------- */
 .section-head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
 

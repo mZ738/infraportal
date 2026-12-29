@@ -7,7 +7,9 @@ from datetime import datetime
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
+from ..db import utc_now
 from .repository import AdRepository
+from .verify import order_state
 
 
 class OrderItem(BaseModel):
@@ -22,9 +24,18 @@ class OrderItem(BaseModel):
     actor: str = Field(description="Portal-Benutzer, der den Auftrag gesendet hat")
     start_user: str = Field(description="AD-Kontoname des Auslösers (StartUser der CSV)")
     csv_file: str = Field(description="Datei, in die der Auftrag geschrieben wurde")
+    domain: str = Field(description="Domäne der AD-Gruppe; leer, wenn sie nicht eindeutig ist")
+    state: str = Field(
+        description="open (offen), done (umgesetzt), late (nach der Schwelle nicht umgesetzt),"
+        " unknown (nicht prüfbar); leer, wenn die Prüfung ausgeschaltet ist"
+    )
+    done_at: datetime | None = Field(
+        description="Wann das Portal den Auftrag umgesetzt vorfand (UTC)"
+    )
+    checked_at: datetime | None = Field(description="Letzte Prüfung gegen das AD (UTC)")
 
 
-def create_read_router(repository: AdRepository) -> APIRouter:
+def create_read_router(repository: AdRepository, late_hours: int) -> APIRouter:
     router = APIRouter()
 
     @router.get(
@@ -33,7 +44,8 @@ def create_read_router(repository: AdRepository) -> APIRouter:
         summary="Aufträge der AD-Berechtigungen lesen",
         description=(
             "Die neuesten zuerst. Zeigt, was beantragt wurde; umgesetzt wird es von der "
-            "Anwendung, die die CSV-Dateien abholt. Braucht ein Token mit Leserecht."
+            "Anwendung, die die CSV-Dateien abholt. Ob das AD die Änderung schon zeigt, prüft "
+            "das Portal im Hintergrund (state). Braucht ein Token mit Leserecht."
         ),
         responses={
             401: {"description": "Token fehlt oder ist falsch"},
@@ -44,6 +56,7 @@ def create_read_router(repository: AdRepository) -> APIRouter:
     def list_orders(
         limit: int = Query(200, ge=1, le=5000, description="Höchstens so viele Aufträge"),
     ) -> list[OrderItem]:
+        now = utc_now()
         return [
             OrderItem(
                 id=o.id,
@@ -57,6 +70,10 @@ def create_read_router(repository: AdRepository) -> APIRouter:
                 actor=o.actor,
                 start_user=o.start_user,
                 csv_file=o.csv_file,
+                domain=o.domain,
+                state=order_state(o, late_hours, now).state if late_hours else "",
+                done_at=o.done_at,
+                checked_at=o.checked_at,
             )
             for o in repository.orders(limit)
         ]

@@ -77,6 +77,36 @@ Einstellungen: [konfiguration.md](konfiguration.md), Rollen: [betrieb.md](betrie
 5. Jeder Auftrag steht unter **Aufträge**, per API unter `GET /api/v1/adperm/orders` und mit
    Benutzer und Adresse im Änderungsprotokoll.
 
+## Ist der Auftrag umgesetzt?
+
+Die Spalte **Stand im AD** der Liste „Aufträge“ zeigt, ob das AD schon hergibt, was beantragt
+wurde. Ein Hintergrundlauf fragt dafür alle 30 Minuten die Mitglieder der Gruppen ab, zu denen es
+offene Aufträge gibt:
+
+| Anzeige | Bedeutung |
+|---|---|
+| offen | noch nicht im AD zu sehen |
+| umgesetzt am … | hinzugefügt: das Konto ist direktes Mitglied; entfernt: es ist keins mehr. Der Zeitpunkt ist der der Feststellung, nicht der der Änderung |
+| nach … Stunden nicht umgesetzt | eine Prüfung nach Ablauf der Frist fand die Änderung nicht vor |
+| nicht prüfbar | mit Grund: Domäne nicht eindeutig, Gruppe im AD nicht gefunden oder nicht rechtzeitig geprüft |
+
+- Die Frist steht unter Verwaltung → AD-Berechtigungen („Auftrag gilt als nicht umgesetzt nach“,
+  `AD_ORDER_LATE_HOURS`, Vorgabe 24, höchstens 240 Stunden). 0 schaltet die Prüfung aus.
+- Es ist nur eine Anzeige. Eine Nachricht verschickt das Portal nicht, und an das AD schreibt es
+  auch hier nichts.
+- Geprüft wird ein Auftrag bis 14 Tage nach dem Senden und nur, bis er umgesetzt ist, nach Ablauf
+  der Frist noch alle zwölf Stunden. Ein Lauf liest höchstens 40 Gruppen; weitere sind im nächsten
+  Lauf zuerst dran.
+- Ein späterer Auftrag für dasselbe Konto und dieselbe Gruppe mit der anderen Aktion löst den
+  früheren ab: Dieser wird nicht weiter geprüft.
+- Antwortet das AD nicht, bleibt der alte Stand mit dem Zeitpunkt der letzten Prüfung stehen, und
+  „nicht umgesetzt“ wird daraus nicht. Verwaltung → System zeigt den Lauf als „Prüfung der
+  AD-Aufträge“.
+- Ein Auftrag merkt sich die Domäne, an die er ging. Fehlt sie, nimmt das Portal die des Mandanten
+  mit demselben Namen und derselben Mandant-Nr, sonst heißt der Auftrag „nicht prüfbar“.
+
+## Mandant-Nr und Verweise
+
 Die Mandant-Nr trägt ein Admin beim Anlegen des Mandanten ein; sie ist Pflicht. Sie lässt sich
 berichtigen: Verwaltung → AD-Berechtigungen, Mandant aufklappen, **Mandant-Nr** ändern,
 **Speichern**. Die neue Nummer gilt ab dem nächsten Auftrag; geschriebene CSV-Dateien und die Liste
@@ -109,7 +139,7 @@ Methode und Pfad darin.
 
 | Endpunkt | Wirkung |
 |---|---|
-| `GET /api/v1/adperm/orders` | Aufträge lesen |
+| `GET /api/v1/adperm/orders` | Aufträge lesen, je Auftrag mit `state` (`open`, `done`, `late`, `unknown`), `done_at`, `checked_at` und `domain` |
 
 Anmeldung, Tokens und Antworten: [api.md](api.md).
 
@@ -131,6 +161,9 @@ Konfiguration des Verzeichnisses und des Dateiservers hängen diese Punkte ab:
   über den Kontonamen, nicht über die SID. Gibt es denselben Kontonamen in zwei Domänen des
   Forests, kann die Vorschau „schon Mitglied“ für das falsche Konto zeigen; der Auftrag entsteht
   dann nicht.
+- **Stand im AD:** Auch ob ein Auftrag umgesetzt ist, vergleicht das Portal über den Kontonamen.
+  Mitglieder aus einer anderen Domäne, die sich nicht nachschlagen lassen, sieht es nicht: Ein
+  Hinzufügen bleibt dann „nicht umgesetzt“, ein Entfernen gälte als umgesetzt.
 - **Samba als Domänencontroller:** Negotiate scheitert dort mit `invalidCredentials, data 57`.
   `pyspnego` sendet bei NTLM ohne Signatur einen Sitzungsschlüssel von 1 Byte, den Windows
   annimmt und Samba ablehnt. Für den Dienstbenutzer hilft `AD_BIND_METHOD=simple`; die

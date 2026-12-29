@@ -25,6 +25,7 @@ JOB_STATE = "inventory_state"
 JOB_VULNERABILITIES = "vulnerabilities"
 JOB_TICKETBOARD = "ticketboard"
 JOB_ADWATCH = "adwatch"
+JOB_AD_ORDERS = "ad_orders"
 JOB_AUTOMIC = "automic"
 JOB_LICENSES = "licenses"
 JOB_WEEKLY = "notifications_weekly"
@@ -52,6 +53,7 @@ JOB_TITLES = {
     JOB_VULNERABILITIES: "Abruf der Schwachstellen",
     JOB_TICKETBOARD: "Abruf der Ticket-Übersicht",
     JOB_ADWATCH: "Prüfung der AD-Gruppen",
+    JOB_AD_ORDERS: "Prüfung der AD-Aufträge",
     JOB_AUTOMIC: "Abruf aus Automic",
     JOB_LICENSES: "Abruf für Lizenzen und Zugänge",
     JOB_WEEKLY: "Wochenübersicht der Benachrichtigungen",

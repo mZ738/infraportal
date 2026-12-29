@@ -23,6 +23,7 @@ from ...ui.kit import install_error_page, install_security, make_templates, page
 from ..admin import AdAdmin
 from ..orders import OrderService
 from ..repository import AdRepository
+from ..verify import OrderCheck
 from . import order, order_list
 from .common import _FLASH, _MAX_BODY_BYTES, _PACKAGE_DIR, PREFIX
 from .context import AdpermContext
@@ -49,6 +50,12 @@ def create_app(
     app = FastAPI(title="AD-Berechtigungen", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.repository = repository
     app.state.service = service
+    # Hintergrundlauf für die Rückmeldung zu Aufträgen (web/lifespan.py); None = ausgeschaltet.
+    app.state.order_check = (
+        OrderCheck(service.directory, repository, database, ad.order_late_hours)
+        if ad.configured and ad.order_late_hours
+        else None
+    )
     # Verwaltung (Mandanten, Gruppen, Import) liegt seit 1.12.0 unter /admin/adperm im Portal.
     app.state.admin = AdAdmin(repository, service, suggestion_store)
 
@@ -94,6 +101,7 @@ def create_app(
 
     ctx = AdpermContext(
         ad=ad,
+        database=database,
         repository=repository,
         service=service,
         render=render,

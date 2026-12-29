@@ -2475,6 +2475,17 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "Pfad oder UNC-Pfad der CSV-Datei.",
         app=AD_APP,
     ),
+    SettingDefinition(
+        "AD_ORDER_LATE_HOURS",
+        "Auftrag gilt als nicht umgesetzt nach (Stunden)",
+        _AD,
+        "24",
+        "Das Portal liest im Hintergrund die Mitglieder der Gruppen mit offenen Aufträgen und"
+        " zeigt das Ergebnis unter „Aufträge“. 0 schaltet die Prüfung aus; höchstens 240.",
+        kind="int",
+        app=AD_APP,
+        gui_only=True,
+    ),
     # Seit 3.13.0 im Reiter Portal: Den Mailserver nutzt das Monitoring für alle Ziele mit
     # E-Mail, nicht nur das Zertifikatsinventar. Bis 3.12.0 stand er dort und verschwand aus
     # der Verwaltung, wenn das Zertifikatsinventar abgeschaltet war.

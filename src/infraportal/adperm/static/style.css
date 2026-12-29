@@ -68,3 +68,6 @@ textarea.users.invalid { background: var(--exp-bg); }
 .member-list li.nested, .check-list li.nested, li.nested { color: var(--crit-fg); }
 .member-list li.nested { cursor: help; }
 .nested-key { color: var(--crit-fg); }
+
+/* Rückmeldung zum Auftrag; das Wort steht dabei, die Farbe kommt nur dazu. */
+.pill.done { border-color: var(--ok-fg); background: var(--ok-bg); color: var(--ok-fg); font-weight: 600; }
