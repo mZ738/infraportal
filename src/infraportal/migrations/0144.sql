@@ -1,10 +1,13 @@
--- 144: Monitoring, Verlauf der Alarme und Zustand der Hintergrundlaeufe.
+-- 144: Monitoring, Verlauf der Alarme, Zustand der Hintergrundlaeufe, Wartung bei Installationen.
 -- alert_history (monitoring/alerthistory.py): eine Zeile je Alarm. Solange er aktiv ist, fehlt
 -- ended_at. Festgehalten sind nur Alarmart, Stufe, Ziel und Team, keine Person. reported = 0
 -- heisst, der Alarm war bisher nur in einer Wartung oder unterdrueckt, endet er so, verschwindet
 -- die Zeile. team schraenkt sie ein (teamscope.py).
 -- job_health (jobs.py): je Hintergrundlauf die Fehlschlaege in Folge, das letzte Ende, der letzte
 -- gelungene Lauf und since, ab wann das Portal ihn beobachtet.
+-- install_maintenance (web/install_maintenance.py): laufende Stummschaltungen zu Auftraegen der
+-- Software. Eine Zeile verschwindet mit dem Ende der Wartung. job_id ohne Fremdschluessel, weil
+-- sie auch ohne den Auftrag zu Ende gebracht wird.
 -- Alle Tabellen beginnen leer, bestehende Daten aendern sich nicht. Mit IF NOT EXISTS, weil Tests
 -- aelterer Migrationen sie auf einer fertigen Datenbank erneut abspielen.
 CREATE TABLE IF NOT EXISTS alert_history (
@@ -30,4 +33,15 @@ CREATE TABLE IF NOT EXISTS job_health (
     last_at    TEXT,
     last_ok_at TEXT,
     since      TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS install_maintenance (
+    job_id     INTEGER PRIMARY KEY,
+    server     TEXT    NOT NULL,
+    silence    TEXT    NOT NULL,
+    started_at TEXT    NOT NULL,
+    ends_at    TEXT    NOT NULL,
+    restart_at TEXT,
+    seen_down  INTEGER NOT NULL DEFAULT 0,
+    back_at    TEXT
 );

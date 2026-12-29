@@ -81,6 +81,7 @@ from .devops_reminder import reminder_sender
 from .doc_bridge import DocTaskBridge, doc_sender
 from .followups import DeletionFollowups
 from .git_bridge import account_check, git_sender
+from .install_maintenance import install_maintenance
 from .own_tickets import own_reader
 from .server_bridge import ServerBulk, server_form, server_of, server_parts
 from .task_notifications import task_sender
@@ -262,7 +263,12 @@ def create_apps(
     software_app: FastAPI | None = None
     if settings.is_enabled(SOFTWARE_APP):
         software_app = create_software_app(
-            settings, database, audit=audit, task_backlinks=task_backlinks, followups=followups
+            settings,
+            database,
+            audit=audit,
+            task_backlinks=task_backlinks,
+            followups=followups,
+            maintenance=install_maintenance(settings, database, audit),
         )
 
     systems_app: FastAPI | None = None

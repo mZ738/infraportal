@@ -74,6 +74,7 @@
     {{ field_error(error, "password") }}
     <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
     <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen Auftrag und speichert das Passwort nicht. Es meldet sich per WinRM am Server an und beauftragt dessen Client des Configuration Manager, das Update zu installieren, wie „Installieren“ im Softwarecenter; es kopiert keine Datei. Mehrere Server kommen nacheinander an die Reihe; schlägt einer fehl, geht es mit dem nächsten weiter. Weist ein Server die Anmeldung ab, starten die übrigen nicht. Das Portal beobachtet die Installation höchstens {{ timeout_minutes }} Minuten je Server; danach arbeitet der Client weiter, und der Auftrag steht als „angestoßen“ da.</p>
+    {% if auto_maintenance %}<p class="muted small">Während der Installation sind die Alarme des jeweiligen Servers im Monitoring stumm. Das endet von selbst, spätestens nach zwei Stunden.</p>{% endif %}
     <div class="actions">
       <button type="submit" class="button danger solid">Auf den gewählten Servern installieren</button>
       {% if systems_link %}<a class="button" href="{{ systems_prefix }}/patch-search?q={{ kb|urlencode }}">Abbrechen</a>{% endif %}

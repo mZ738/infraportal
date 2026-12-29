@@ -485,6 +485,9 @@ Ohne JavaScript stehen beide Bereiche untereinander.
 - **Rechte:** wie die Wartung: Ansehen mit Zugang zum Monitoring, Anlegen und Ändern mit der
   Rolle „Benutzer“, nur für Server der eigenen Teams.
 
+Die Anwendung Software kann einen Server während einer Installation von selbst stummschalten:
+[Wartung während einer Installation](software.md#wartung-während-einer-installation).
+
 ## Nach der Wartung
 
 Endet eine Wartung, einmalig oder als Termin eines Wartungsfensters, planmäßig oder weil jemand sie

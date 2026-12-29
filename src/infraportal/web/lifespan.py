@@ -51,6 +51,7 @@ from .apps import Apps
 from .auto_update import background_service
 from .common import _bootstrap_admin, _prepare_setup, logger
 from .expiry_tasks import expiry_job
+from .install_maintenance import install_maintenance, run_install_maintenance
 from .settings_notes import ad_tls_warning
 
 
@@ -153,6 +154,10 @@ def make_lifespan(
                     )
                 )
             )
+            maintenance = install_maintenance(settings, database, None)
+            if maintenance is not None:
+                # Wartung während einer Installation wieder aufheben, auch die von vor dem Neustart.
+                tasks.append(asyncio.create_task(run_install_maintenance(maintenance, database)))
         if (
             apps.ticketboard is not None
             and apps.ticketboard.state.sync is not None

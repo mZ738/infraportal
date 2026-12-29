@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from ..env import ConfigError, env_int, env_str
+from ..env import ConfigError, env_bool, env_int, env_str
 from .windows import InstallWindow, WindowError, parse_windows
 
 NEWLINE = chr(10)
@@ -48,6 +48,8 @@ class SoftwareSettings:
     sccm_rescan_minutes: int = 10
     """So lange nach dem Anstoßen des SCCM-Clients fragt das Portal den Server neu ab (seit
     3.62.0, ``clientscan``)."""
+    auto_maintenance: bool = False
+    """Alarme eines Servers während einer Installation stummschalten (nur mit Monitoring)."""
     windows: dict[str, InstallWindow] = field(default_factory=dict)
     """Installationsfenster je Umgebung, Schlüssel klein geschrieben (seit 3.45.0)."""
 
@@ -78,5 +80,6 @@ def load_software_settings(source: Mapping[str, str]) -> SoftwareSettings:
         max_file_mb=env_int(env, "SOFTWARE_MAX_FILE_MB", 2048, 1, 16384),
         install_timeout_minutes=env_int(env, "SOFTWARE_INSTALL_TIMEOUT_MINUTES", 30, 1, 240),
         sccm_rescan_minutes=env_int(env, "SOFTWARE_SCCM_RESCAN_MINUTES", 10, 1, 240),
+        auto_maintenance=env_bool(env, "SOFTWARE_AUTO_MAINTENANCE", False),
         windows=windows,
     )

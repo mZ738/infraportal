@@ -32,6 +32,7 @@ from ..people import names
 from ..systems.config import InventorySettings
 from .config import SoftwareSettings, is_unc
 from .installer import KIND_INNO, KIND_MSI, KIND_NSIS
+from .maintenance import Maintenance
 from .repository import InstallerFile, Product, SoftwareRepository
 from .scanner import LocalSource, SmbSource, SourceError
 from .windows import MAX_WAIT
@@ -45,7 +46,9 @@ DEFAULT_ARGS = {
 }
 """Parameter für die stille Installation je Art; andere Arten brauchen eigene Parameter."""
 MAX_ARGS = 500
-MSI_REBOOT_CODES = frozenset({1641, 3010})
+MSI_REBOOT_STARTED = 1641
+"""Das Paket hat den Neustart selbst ausgelöst."""
+MSI_REBOOT_CODES = frozenset({MSI_REBOOT_STARTED, 3010})
 _CHUNK = 1024 * 1024
 
 STATE_QUEUED = "queued"
@@ -532,6 +535,7 @@ class Installer:
         *,
         audit: AuditLog | None = None,
         requery: Callable[[int], object] | None = None,
+        maintenance: Maintenance | None = None,
     ) -> None:
         self._repository = SoftwareRepository(database)
         self._name = names(database).text
@@ -541,6 +545,8 @@ class Installer:
         self.jobs = JobStore(database)
         self.requery = requery
         """Fragt den Server nach der Installation neu ab (Inventarisierung), falls gesetzt."""
+        self.maintenance = maintenance
+        """Schaltet während einer Installation die Alarme des Servers stumm, falls gesetzt."""
         self.target_factory: TargetFactory = self._windows_target
         self._threads: dict[int, threading.Thread] = {}
         self.clock: Callable[[], datetime] = utc_now
@@ -621,6 +627,7 @@ class Installer:
             schedule=schedule,
             not_before=not_before,
             recheck=recheck,
+            quiet=True,
         )
 
     def start_jobs(
@@ -637,10 +644,12 @@ class Installer:
         schedule: str = SCHEDULE_NOW,
         not_before: list[datetime | None] | None = None,
         recheck: Callable[[int, datetime], datetime | None] | None = None,
+        quiet: bool = False,
     ) -> tuple[list[int], list[str]]:
         """Aufträge anlegen und im Hintergrund nacheinander ausführen: Warten auf Fenster,
         Abbrechen und die Sperre „ein Auftrag je Server“ gelten für jede Art (seit 3.59.0
-        auch für Updates über den SCCM-Client, ``patchdeploy``)."""
+        auch für Updates über den SCCM-Client, ``patchdeploy``). Mit ``quiet`` sind die Alarme
+        des Servers währenddessen stumm, wenn die Einstellung es will."""
         starts = list(not_before) if not_before is not None else [None] * len(systems)
         if len(starts) != len(systems):
             raise ValueError("not_before braucht einen Eintrag je Server")
@@ -655,6 +664,16 @@ class Installer:
         job_ids, busy = self.jobs.enqueue_fields(fields, planned, actor, account, schedule)
         if busy:
             return [], busy
+        maintenance = self.maintenance if quiet else None
+        if maintenance is not None:
+            start_one, what = run_one, f"{fields.product} {fields.version}".strip()
+
+            def run_quiet(job_id: int, system_id: int, system: str, secret: str) -> bool:
+                maintenance.begin(job_id, system, what, actor)
+                return start_one(job_id, system_id, system, secret)
+
+            run_one = run_quiet
+
         wake = threading.Event()
         deadline = self.clock() + MAX_WAIT
         thread = threading.Thread(
@@ -860,6 +879,8 @@ class Installer:
                         "Neuabfrage nach Installation %d: %s", job_id, type(exc).__name__
                     )
             after = self.installed_version(product, system_id)
+        if exit_code == MSI_REBOOT_STARTED and self.maintenance is not None:
+            self.maintenance.restarting(job_id)
         self.jobs.finish(job_id, state, message, exit_code, after)
         outcome = "ok" if state != STATE_FAILED else "fehlgeschlagen"
         summary = f"{product.name} {file.version} auf {system}: {STATE_TITLES[state]}, {message}"

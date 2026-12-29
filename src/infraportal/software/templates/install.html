@@ -51,6 +51,7 @@
     {{ field_error(error, "password") }}
     <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
     <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen Auftrag und speichert das Passwort nicht. Es kopiert die Datei nach <span class="mono">C:\Windows\Temp</span> des Servers, startet sie dort, löscht sie wieder und fragt den Server danach neu ab. Mehrere Server kommen nacheinander an die Reihe; schlägt einer fehl, geht es mit dem nächsten weiter. Weist ein Server die Anmeldung ab, starten die übrigen nicht. Die Installation beginnt zum gewählten Zeitpunkt; ein Dienst der Anwendung kann dabei kurz unterbrochen sein. Einen Neustart löst das Portal nie aus. Nach {{ timeout_minutes }} Minuten ohne Ende bricht es ab.</p>
+    {% if auto_maintenance %}<p class="muted small">Während der Installation sind die Alarme des jeweiligen Servers im Monitoring stumm. Das endet von selbst, spätestens nach zwei Stunden.</p>{% endif %}
     <div class="actions">
       <button type="submit" class="button danger solid">Auf den gewählten Servern installieren</button>
       <a class="button" href="{{ prefix }}/products/{{ product.id }}">Abbrechen</a>

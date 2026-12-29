@@ -42,6 +42,7 @@ JOB_DOCS_REVIEW = "docs_review"
 JOB_BUNDLE_WATCHDOG = "monitoring_watchdog"
 JOB_AUTO_UPDATE = "auto_update"
 JOB_MAINTENANCE_END = "maintenance_end"
+JOB_INSTALL_MAINTENANCE = "install_maintenance"
 JOB_TITLES = {
     JOB_BACKUP: "Backup",
     JOB_CERTIFICATE_TICKETS: "Tickets für Zertifikate",
@@ -68,6 +69,7 @@ JOB_TITLES = {
     JOB_DOCS_REVIEW: "Abgleich und Prüffristen der Dokumentation",
     JOB_BUNDLE_WATCHDOG: "Wächter der Monitoring-Dienste (nur Windows)",
     JOB_MAINTENANCE_END: "Meldung nach einer Wartung",
+    JOB_INSTALL_MAINTENANCE: "Wartung während Installationen",
     JOB_AUTO_UPDATE: "Automatisches Update planen (nur Windows)",
 }
 SUMMARY_LIMIT = 200

@@ -1602,6 +1602,18 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         gui_only=True,
     ),
     SettingDefinition(
+        "SOFTWARE_AUTO_MAINTENANCE",
+        "Alarme während einer Installation stummschalten",
+        _SOFTWARE,
+        "false",
+        "Beginnt ein Auftrag, trägt das Portal für seinen Server eine Wartung im Monitoring ein"
+        " und hebt sie danach auf, nach einem Neustart erst, wenn der Server wieder da ist."
+        " Spätestens nach zwei Stunden endet sie von selbst. Braucht die Anwendung Monitoring.",
+        kind="bool",
+        app=SOFTWARE_APP,
+        gui_only=True,
+    ),
+    SettingDefinition(
         "SOFTWARE_SCCM_RESCAN_MINUTES",
         "Neuabfrage nach „SCCM neu abfragen“ (Minuten)",
         _SOFTWARE,
