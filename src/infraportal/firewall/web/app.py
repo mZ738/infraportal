@@ -50,6 +50,7 @@ from .common import (
     _form_str,
 )
 from .context import WebContext
+from .returnto import here
 
 logger = logging.getLogger(__name__)
 PREFIX = f"/{FIREWALL_APP}"
@@ -201,6 +202,7 @@ def create_app(
             name,
             {
                 **base,
+                "here": here(request),
                 # Querverweise nur, wenn der Benutzer die andere Anwendung sieht (seit 1.42.0).
                 "sees_certificates": sees(request, CERTIFICATES_APP),
                 "sees_systems": sees(request, SYSTEMS_APP),

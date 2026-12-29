@@ -368,7 +368,8 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
                 # Seit 3.31.0: schon vor dem Zeitraum gesehen und am Ende noch offen (heute offen
                 # oder erst danach behoben), wie im Schwachstellenbericht.
                 kept = one(
-                    "SELECT COUNT(*) FROM vuln_findings WHERE severity >= 3 AND first_seen < ?"
+                    "SELECT COUNT(*) FROM vuln_findings WHERE severity >= 3 AND accepted = 0"
+                    " AND first_seen < ?"
                     " AND (state = 'open' OR (state = 'fixed' AND fixed_at >= ?))",
                     a,
                     (period.last + timedelta(days=1)).isoformat(),

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {# Kommunikationsmatrix und Netzgraph (seit 3.68.0). #}
 {% from "_macros.html" import port_check with context %}
+{% from "_rule_actions.html" import rule_actions %}
 {% block title %}Kommunikationsmatrix{% endblock %}
 {% set marks = {"confirmed": "✓", "closed": "!", "partial": "◐"} %}
 {% set mark_titles = {"confirmed": "alle Regeln bestätigt offen", "closed": "mindestens eine Regel nicht offen", "partial": "teilweise bestätigt"} %}
@@ -73,17 +74,18 @@
   <h2>{{ selected_labels[0] }} → {{ selected_labels[1] }} <span class="muted">({{ selected.count }})</span></h2>
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Regeln dieser Zelle</caption>
-    <thead><tr><th>Regel bei</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th>{% if checks is not none %}<th>Portprüfung</th>{% endif %}</tr></thead>
+    <thead><tr><th>Regel bei</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th>{% if checks is not none %}<th>Portprüfung</th>{% endif %}{% if can_write %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for match in selected.matches %}
       {% set rule = match.rule %}
-      <tr>
+      <tr id="rule-{{ rule.id }}">
         <td data-label="Regel bei"><a href="{{ prefix }}/servers/{{ match.server.id }}#rule-{{ rule.id }}">{{ match.server.name }}</a></td>
         <td data-label="Quelle" class="mono">{{ rule.source(match.server.own_label) }}</td>
         <td data-label="Ziel" class="mono">{{ rule.destination(match.server.own_label) }}</td>
         <td data-label="Ports" class="mono">{{ rule.protocol.title }} {{ rule.ports }}</td>
         <td data-label="Zweck">{{ rule.description or '—' }}</td>
         {% if checks is not none %}<td data-label="Portprüfung" class="port-cell">{{ port_check(checks[rule.id], match.server.id, rule.id, locked=net_locked(match.server)) }}</td>{% endif %}
+        {% if can_write %}<td class="row-actions">{% if not net_locked(match.server) %}{{ rule_actions(prefix, match.server.id, match.server.name, rule, here) }}{% endif %}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>

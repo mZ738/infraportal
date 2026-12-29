@@ -20,6 +20,7 @@
     </tbody>
   </table>
   </div>
+  {% if accepted %}<p class="muted small">Nicht mitgezählt: {{ accepted }} Fund{{ "e" if accepted != 1 }}, deren Risiko im Security Center akzeptiert ist.</p>{% endif %}
   <p class="muted small">„Automatisch“ sind Funde, die der regelmäßige Patchlauf behebt (Regelliste in der Verwaltung); alle anderen brauchen einen Eingriff. Die Frist richtet sich nach Schweregrad, bekanntem Exploit und dem Kennzeichen „extern erreichbar“ des Servers.</p>
 </section>
 <section class="card">

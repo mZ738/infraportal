@@ -33,6 +33,8 @@ Servers; „Zertifikat prüfen“ abzuschalten ist der Notbehelf.
   betroffenen Datei). Lange Ausgaben werden gekürzt gespeichert, Vorgabe 20.000 Zeichen.
 - **Ein Abruf ersetzt den Stand.** Was das Security Center nicht mehr als offen und nicht als
   behoben meldet, fällt weg. Scheitert ein Abruf, bleibt der letzte Stand unverändert.
+- **Akzeptiertes Risiko:** Funde, deren Risiko im Security Center akzeptiert ist, fehlen in Listen,
+  Zählungen, Fristen, Berichten und im Alarm bei neuen kritischen Funden. Die Übersicht nennt ihre Zahl.
 - **Behobene** bleiben 90 Tage nach dem Beheben (einstellbar).
 - Das Portal liest nur. Es ändert im Security Center nichts und startet keine Scans.
 

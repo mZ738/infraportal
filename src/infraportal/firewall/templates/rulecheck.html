@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {# Regel-Check: überflüssige und riskante Regeln, akzeptierte Befunde, fällige Bestätigungen. #}
 {% from "_form.html" import field_error, invalid %}
+{% from "_rule_actions.html" import rule_actions %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% block title %}Regel-Check{% endblock %}
 {% macro rule_cells(match) -%}
@@ -59,6 +60,7 @@
         <td data-label="Befund">{{ findings(item) }}</td>
         {% if can_write %}<td class="check-accept">
           {% if not net_locked(item.match.server) %}
+          <p class="row-actions">{{ rule_actions(prefix, item.match.server.id, item.match.server.name, rule, here) }}</p>
           <details{% if mine %} open{% endif %}>
             <summary>Akzeptieren<span class="visually-hidden">: Regel {{ rule.id }}, {{ item.match.server.name }}</span></summary>
             <form method="post" action="{{ prefix }}/servers/{{ item.match.server.id }}/rules/{{ rule.id }}/accept" class="stack">
@@ -92,11 +94,11 @@
     <thead><tr><th>Server</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th><th>Befund</th><th>Begründung</th>{% if can_write %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for item, found in taken %}
-      <tr>
+      <tr id="rule-{{ item.match.rule.id }}">
         {{ rule_cells(item.match) }}
         <td data-label="Befund">{{ findings(item) }}</td>
         <td data-label="Begründung">{{ found.reason }}<span class="hint">{{ found.by|person }}, {{ found.at|localdt }}</span></td>
-        {% if can_write %}<td>{% if not net_locked(item.match.server) %}<form method="post" action="{{ prefix }}/servers/{{ item.match.server.id }}/rules/{{ item.match.rule.id }}/accept/withdraw" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small">Wieder öffnen<span class="visually-hidden">: Regel {{ item.match.rule.id }}, {{ item.match.server.name }}</span></button></form>{% endif %}</td>{% endif %}
+        {% if can_write %}<td>{% if not net_locked(item.match.server) %}<p class="row-actions">{{ rule_actions(prefix, item.match.server.id, item.match.server.name, item.match.rule, here) }}</p><form method="post" action="{{ prefix }}/servers/{{ item.match.server.id }}/rules/{{ item.match.rule.id }}/accept/withdraw" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button small">Wieder öffnen<span class="visually-hidden">: Regel {{ item.match.rule.id }}, {{ item.match.server.name }}</span></button></form>{% endif %}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>

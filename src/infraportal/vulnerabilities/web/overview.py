@@ -48,6 +48,7 @@ def create_router(ctx: VulnerabilitiesContext) -> APIRouter:
             counts=counts,
             total=len(open_findings),
             fixed=repository.count(STATE_FIXED),
+            accepted=repository.accepted_count(),
             first=ordered[0] if ordered else None,
             last=ordered[-1] if ordered else None,
             days=ordered,

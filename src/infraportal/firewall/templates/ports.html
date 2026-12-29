@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {# Portprüfung (seit 3.68.0): alle Regeln nach Stand der Prüfung. #}
 {% from "_macros.html" import port_check with context %}
+{% from "_rule_actions.html" import rule_actions %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% block title %}Portprüfung{% endblock %}
 {% block content %}
@@ -43,7 +44,7 @@
   {% if items %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Regeln: {{ titles[status] }}</caption>
-    <thead><tr><th>Server</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th><th>Portprüfung</th></tr></thead>
+    <thead><tr><th>Server</th><th>Quelle</th><th>Ziel</th><th>Ports</th><th>Zweck</th><th>Portprüfung</th>{% if can_write %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for match, check in items %}
       {% set rule = match.rule %}
@@ -54,6 +55,7 @@
         <td data-label="Ports" class="mono">{{ rule.protocol.title }} {{ rule.ports }}</td>
         <td data-label="Zweck">{{ rule.description or '—' }}</td>
         <td data-label="Portprüfung" class="port-cell">{{ port_check(check, match.server.id, rule.id, "ports", net_locked(match.server)) }}</td>
+        {% if can_write %}<td class="row-actions">{% if not net_locked(match.server) %}{{ rule_actions(prefix, match.server.id, match.server.name, rule, here) }}{% endif %}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
