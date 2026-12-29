@@ -77,6 +77,24 @@ zeigt je System die Zahl seiner Punkte in jeder Checkliste.
 Die Beispielpunkte haben noch kein System. Solange es welche gibt, bietet die Auswahl **ohne
 System** an; über „Bearbeiten“ bekommt ein Punkt sein System.
 
+## Punkte kopieren
+
+„Punkte kopieren“ über der Liste überträgt Punkte des gewählten Systems auf ein oder mehrere andere
+Systeme derselben Checkliste. Man wählt die Zielsysteme und die Punkte (alle sind angekreuzt); eine
+Vorschau zeigt je Zielsystem, was neu entsteht und was übersprungen wird. Erst der Knopf dort legt
+die Punkte an.
+
+- **Kommt mit:** Punkt, Beschreibung, Verantwortliche und die Reihenfolge. Verantwortliche gehören
+  wie bei „Alle auf Offen setzen“ zum Punkt und nicht zur Runde; wer nicht mehr wählbar ist, wird
+  nicht eingetragen.
+- **Beginnt neu:** Status „Offen“, ohne finales Datum, Ticket und Aufgabe.
+- **Mandanten** bleiben am Ziel leer, weil sie zum System gehören. „Mandanten übernehmen“ kopiert
+  sie mit, wenn die Zielsysteme dieselben haben.
+- **Übersprungen** wird ein Punkt, dessen Namen das Zielsystem in dieser Checkliste schon hat (Groß-
+  und Kleinschreibung zählt nicht). Die Vorschau nennt ihn; der vorhandene Punkt ändert sich nicht.
+- Zur Wahl stehen die Systeme, die in dieser Checkliste neue Punkte annehmen ([Systeme](#systeme)).
+  Auch Punkte „ohne System“ lassen sich so auf Systeme verteilen.
+
 ## Alle auf Offen setzen
 
 Der Knopf wirkt nur auf die gewählte Checkliste und das gewählte System und fragt vorher nach. An jedem Punkt:
@@ -97,7 +115,7 @@ Verwaltung → Anwendungen.
 ## Rollen
 
 - **Nur-Lesen** sieht alle Checklisten, auch die Seiten „Listen“ und „Systeme“.
-- **Benutzer** legt Punkte an, bearbeitet und löscht sie, setzt den Status und setzt eine
+- **Benutzer** legt Punkte an, bearbeitet, kopiert und löscht sie, setzt den Status und setzt eine
   Checkliste zurück; er pflegt auch die Listen.
 
 Den Titel einer verknüpften Aufgabe sieht nur, wer die Aufgabe selbst sehen darf; sonst steht dort
@@ -106,12 +124,15 @@ nur ihre Nummer.
 Ein Punkt hat kein eigenes Team. Wer auf Teams eingeschränkt ist, sieht alle
 Punkte außer denen, die an einer Aufgabe eines fremden Teams hängen; so auch in der
 Suche und in Verweisen ([suche.md](suche.md)). „Alle auf Offen setzen“ setzt für ihn die
-Punkte zurück, die er sieht; ein verborgener Punkt bleibt, wie er ist.
+Punkte zurück, die er sieht; ein verborgener Punkt bleibt, wie er ist. Auch „Punkte kopieren“
+kennt nur, was er sieht: Gibt es am Ziel einen verborgenen Punkt gleichen Namens, entsteht ein
+zweiter.
 
 ## Änderungsprotokoll
 
 „SAP-Package-Punkt anlegen“, „SAP-Package-Punkt ändern“, „SAP-Package-Punkt löschen“,
-„SAP-Package-Status ändern“ und „SAP Packages: alle auf Offen setzen“, jeweils mit der Checkliste,
+„SAP-Package-Status ändern“, „SAP-Package-Punkte kopieren“ (mit Zahl und übersprungenen Punkten je
+Zielsystem) und „SAP Packages: alle auf Offen setzen“, jeweils mit der Checkliste,
 dem System und dem Punkt bzw. den gewählten Mandanten. Dazu „SAP-Package-Systeme
 zuordnen“ mit jedem geänderten System und seiner neuen Checkliste und „SAP-Package-Listen ändern“
 mit jeder Umbenennung, neuen und gelöschten Liste und gegebenenfalls der neuen Reihenfolge.
@@ -125,8 +146,7 @@ Keine.
 - Ein System gehört zu höchstens einer Checkliste, nicht zu einer Auswahl von mehreren.
 - Punkte lassen sich nicht in eine andere Checkliste kopieren; verschieben geht über
   „Bearbeiten“, einzeln.
-- Jedes System hat seine eigenen Punkte; Punkte lassen sich nicht von einem System auf ein anderes
-  kopieren.
+- Kopierte Punkte sind eigenständig: Wer einen Punkt an der Quelle ändert, ändert die Kopien nicht.
 - Keine Benachrichtigung an Verantwortliche und keine Erinnerung an das Datum.
 - Der Stand einer abgeschlossenen Runde wird beim Zurücksetzen nicht aufgehoben. Dass und wann
   zurückgesetzt wurde, steht im Änderungsprotokoll.

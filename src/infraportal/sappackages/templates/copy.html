@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Punkte kopieren{% endblock %}
+{% block content %}
+{% if plans is none %}
+<section class="card">
+  <h1>{{ lists[checklist] }}, {{ system_title(system) }}: Punkte kopieren</h1>
+  <p>Punkt, Beschreibung, Verantwortliche und Reihenfolge kommen mit. Am Ziel stehen die Punkte auf „Offen“, ohne Datum, Ticket und Aufgabe. Ein Punkt, dessen Namen das Zielsystem schon hat, wird übersprungen. Zuerst kommt eine Vorschau.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if not items %}<p>Hier gibt es keine Punkte zum Kopieren.</p>
+  {% elif not targets %}<p>Diese Checkliste hat kein weiteres System. Unter <a href="{{ prefix }}/systems">Systeme</a> legst du fest, welches System zu welcher Checkliste gehört.</p>
+  {% else %}
+  <form method="post" action="{{ prefix }}/copy" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="list" value="{{ checklist }}">
+    <input type="hidden" name="system" value="{{ system }}">
+    <input type="hidden" name="step" value="preview">
+    <fieldset class="tenant-choices">
+      <legend>Zielsysteme</legend>
+      <ul class="side-by-side">
+        {% for name in targets %}<li><label class="checkbox"><input type="checkbox" name="target" value="{{ name }}"{% if name in choice.targets %} checked{% endif %}> {{ name }}</label></li>{% endfor %}
+      </ul>
+    </fieldset>
+    <fieldset class="tenant-choices">
+      <legend>Punkte</legend>
+      <ul>
+        {% for item in items %}<li><label class="checkbox"><input type="checkbox" name="item" value="{{ item.id }}"{% if choice.items is none or item.id|string in choice.items %} checked{% endif %}> <span>{{ item.title }}{% if item.tenants %} <span class="muted small">({{ item.tenants }})</span>{% endif %}</span></label></li>{% endfor %}
+      </ul>
+    </fieldset>
+    <div class="field">
+      <label class="checkbox"><input type="checkbox" name="tenants" value="1"{% if choice.tenants %} checked{% endif %} aria-describedby="tenants-hint"> Mandanten übernehmen</label>
+      <p class="hint" id="tenants-hint">Nur sinnvoll, wenn die Zielsysteme dieselben Mandanten haben. Sonst bleiben sie leer.</p>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary">Vorschau</button>
+      <a class="button" href="{{ list_url(checklist, system) }}">Abbrechen</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% else %}
+{% set total = plans|map(attribute="new")|map("length")|sum %}
+<section class="card">
+  <h1>{{ lists[checklist] }}, {{ system_title(system) }}: Vorschau</h1>
+  <p>{% if total %}{{ total }} {{ "Punkt wird" if total == 1 else "Punkte werden" }} angelegt. An den Punkten von {{ system_title(system) }} ändert sich nichts.{% else %}Es gibt nichts zu kopieren: Alle gewählten Punkte sind am Ziel schon vorhanden.{% endif %}</p>
+  <form method="post" action="{{ prefix }}/copy">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="list" value="{{ checklist }}">
+    <input type="hidden" name="system" value="{{ system }}">
+    {% if choice.tenants %}<input type="hidden" name="tenants" value="1">{% endif %}
+    {% for name in choice.targets|sort %}<input type="hidden" name="target" value="{{ name }}">{% endfor %}
+    {% for id in choice.items|sort %}<input type="hidden" name="item" value="{{ id }}">{% endfor %}
+    <div class="actions">
+      {% if total %}<button type="submit" name="step" value="copy" class="button primary">{{ total }} {{ "Punkt" if total == 1 else "Punkte" }} kopieren</button>{% endif %}
+      <button type="submit" name="step" value="choose" class="button">Auswahl ändern</button>
+      <a class="button" href="{{ list_url(checklist, system) }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% for plan in plans %}
+<section class="card copy-plan">
+  <h2>{{ plan.system }} <span class="muted">({{ plan.new|length }} neu{% if plan.skipped %}, {{ plan.skipped|length }} übersprungen{% endif %})</span></h2>
+  {% if plan.skipped %}<p><strong>Übersprungen, schon vorhanden:</strong> {{ plan.skipped|join(", ") }}</p>{% endif %}
+  {% if plan.new %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Neue Punkte für {{ plan.system }}</caption>
+    <thead><tr><th scope="col">Punkt</th><th scope="col">Mandant</th><th scope="col">Verantwortlich</th></tr></thead>
+    <tbody>
+    {% for item in plan.new %}
+      <tr><td data-label="Punkt"><strong>{{ item.title }}</strong></td><td data-label="Mandant">{{ item.tenants or "—" }}</td><td data-label="Verantwortlich">{{ people.get(item.assignee_id, "—") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

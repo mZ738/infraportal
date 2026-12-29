@@ -38,3 +38,6 @@
   .mini-form { flex-wrap: wrap; }
   .due .small { display: block; }
 }
+.tenant-choices ul.side-by-side { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.copy-plan { margin-top: 16px; }
+.tenant-choices .checkbox { white-space: normal; }
