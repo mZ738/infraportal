@@ -68,3 +68,7 @@ fieldset.check-http label:has(input[type="checkbox"]) { display: inline-flex; ga
 /* Einzelheiten einer von Hand eingetragenen Änderung im Verlauf. */
 .journal-details { white-space: pre-wrap; overflow-wrap: anywhere; }
 form.stack + details.confirm-delete { margin-top: 14px; }
+/* Vergleich zweier Server: Auswahl, darunter Schalter und Knöpfe. */
+.compare-options { margin-top: 14px; }
+.compare-servers label { display: block; margin-bottom: 4px; }
+.compare-servers select { width: 100%; }

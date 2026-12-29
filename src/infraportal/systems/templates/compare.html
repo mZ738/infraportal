@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Server vergleichen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_tabs.html" import tab_nav, tab_panel %}
+{% macro server_select(name, label, current) -%}
+<div>
+  <label for="cmp-{{ name }}">{{ label }}</label>
+  <select id="cmp-{{ name }}" name="{{ name }}" required>
+    <option value="">Bitte wählen</option>
+    {% for id, title, fqdn in options %}<option value="{{ id }}"{% if current and current.id == id %} selected{% endif %}>{{ title }}</option>
+    {% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+{% macro server_row(side, system) -%}
+<tr>
+  <td data-label="Seite">{{ side }}</td>
+  <td data-label="Server"><a href="{{ prefix }}/systems/{{ system.id }}">{{ system.name }}</a></td>
+  <td data-label="Umgebung">{{ environments.get(system.id) or '—' }}</td>
+  <td data-label="Letzte Meldung">{% if system.has_report %}{% set age = days_since(system.last_report_at) %}{{ system.last_report_at|localdt }}{% if age >= stale_days %} <span class="pill">vor {{ age }} Tagen</span>{% endif %}{% else %}<strong>noch keine</strong>{% endif %}</td>
+  <td data-label="Letzter kurzer Lauf">{% if system.state_checked_at %}{{ system.state_checked_at|localdt }}{% else %}—{% endif %}</td>
+  <td data-label="Nicht lesbar">{{ system.missing|join(', ') or '—' }}</td>
+</tr>
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <h1>Server vergleichen</h1>
+  <p class="muted">Zwei Server nebeneinander, z. B. Test und Produktion: Eckdaten, Anwendungen, Dienste, Patches und Laufzeiten. Grundlage ist, was die Server zuletzt gemeldet haben; der Vergleich fragt sie nicht ab. Die Adresse der Seite lässt sich als Link weitergeben.</p>
+  {% if identical %}<p class="flash error" role="alert" id="cmp-error">Links und rechts steht derselbe Server. Bitte zwei verschiedene wählen.</p>{% endif %}
+  <form method="get" action="{{ prefix }}/vergleich">
+    <div class="form-grid compare-servers">
+      {{ server_select("links", "Linker Server", left) }}
+      {{ server_select("rechts", "Rechter Server", right) }}
+    </div>
+    <div class="toolbar compare-options">
+      <label class="check"><input type="checkbox" name="gleiche" value="1"{% if same %} checked{% endif %}> Gleiches zeigen</label>
+      <label class="check"><input type="checkbox" name="dienste" value="alle"{% if all_services %} checked{% endif %}> Windows-eigene Dienste zeigen</label>
+      <button type="submit" class="button primary">Vergleichen</button>
+      {% if areas %}<a class="button" href="{{ prefix }}/{{ swap_url }}">Seiten tauschen</a>
+      <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>{% endif %}
+    </div>
+  </form>
+  {% if areas %}
+  {% if mixed %}<p class="flash warning">Die Server haben verschiedene Betriebssysteme (Windows und Linux). Anwendungen und Dienste heißen dort anders; fast alles steht deshalb nur auf einer Seite.</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Die beiden Server und ihre letzte Meldung</caption>
+    <thead><tr><th>Seite</th><th>Server</th><th>Umgebung</th><th>Letzte Meldung</th><th>Letzter kurzer Lauf</th><th>Nicht lesbar</th></tr></thead>
+    <tbody>
+    {{ server_row("links", left) }}
+    {{ server_row("rechts", right) }}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Dienste stammen aus der letzten Meldung oder einem späteren kurzen Lauf. „Nicht lesbar“ nennt, was die Abfrage auf dem Server nicht lesen konnte.</p>
+  {% endif %}
+</section>
+{% if areas %}
+{% set tabs, counts = [], {} %}
+{% for area, rows, shown, url in areas %}{% set _ = tabs.append((area.key, area.title)) %}{% if not area.problem %}{% set _ = counts.update({area.key: area.differences}) %}{% endif %}{% endfor %}
+{{ tab_nav(tabs, "Bereiche des Vergleichs", active=active, counts=counts) }}
+{% for area, rows, shown, url in areas %}
+{% call tab_panel(area.key) %}
+<section class="card">
+  <h2>{{ area.title }}{% if not area.problem %} <span class="muted">({{ area.differences }} {{ 'Unterschied' if area.differences == 1 else 'Unterschiede' }})</span>{% endif %}</h2>
+  {% if area.problem %}
+  <p><strong>{{ area.problem }}</strong></p>
+  <dl class="details">
+    <dt>{{ left.name }}</dt><dd>{{ area.left_state }}</dd>
+    <dt>{{ right.name }}</dt><dd>{{ area.right_state }}</dd>
+  </dl>
+  {% else %}
+  <p class="muted small">{% for kind in ("different", "left", "right", "unknown", "same") %}{{ kind_titles[kind] }}: {{ area.count(kind) }}{% if not loop.last %} · {% endif %}{% endfor %}{% if not same and area.count("same") %} (ausgeblendet){% endif %}</p>
+  {% if area.hidden %}<p class="muted small">Dazu {{ area.hidden }} {{ 'Unterschied' if area.hidden == 1 else 'Unterschiede' }} bei Windows-eigenen Diensten, ausgeblendet.</p>{% endif %}
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Vergleich: {{ area.title }}</caption>
+    <thead><tr><th>Eintrag</th><th>{{ left.name }}</th><th>{{ right.name }}</th><th>Unterschied</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Eintrag">{{ row.name }}{% if row.detail %}<br><span class="muted small">{{ row.detail }}</span>{% endif %}</td>
+        <td data-label="{{ left.name }}">{{ row.left }}</td>
+        <td data-label="{{ right.name }}">{{ row.right }}</td>
+        <td data-label="Unterschied">{% if row.kind in ("same", "unknown") %}<span class="muted">{{ kind_titles[row.kind] }}</span>{% else %}<span class="pill">{{ kind_titles[row.kind] }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if shown.pages > 1 %}<p class="muted small">{{ range_text(shown, "Einträge") }}</p>{% endif %}
+  {{ pager(shown, url, "Seiten: " ~ area.title, prefix ~ "/vergleich") }}
+  {% else %}
+  <p class="empty">Kein Unterschied.</p>
+  {% endif %}
+  {% endif %}
+  {% if area.note %}<p class="muted small">{{ area.note }}</p>{% endif %}
+  {% if area.key == "anwendungen" %}<p class="muted small">Steht die Version im Namen einer Anwendung, zählt sie nicht zum Namen: „7-Zip 24.08 (x64)“ und „7-Zip 26.06 (x64)“ sind eine Anwendung in zwei Versionen.</p>
+  {% elif area.key == "dienste" %}<p class="muted small">Verglichen werden Starttyp und Konto, nicht der Laufstatus. Windows-eigen ist ein Dienst, dessen Programm im Windows-Ordner liegt, dazu Defender, Media Player und Edge.</p>
+  {% elif area.key == "patches" and not area.problem %}<p class="muted small">„Nicht gefunden“ ist nicht „fehlt“: Ein kumulatives Update ersetzt seine Vorgänger. Der Build unter „Eckdaten“ hilft beim Einordnen.</p>{% endif %}
+</section>
+{% endcall %}
+{% endfor %}
+<script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endif %}
+{% endblock %}
