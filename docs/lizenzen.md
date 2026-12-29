@@ -14,6 +14,7 @@ Wert eines Tokens oder Passworts**.
 | Lizenzen (`/licenses/licenses`) | Liste nach Ablauf, Filter nach Stufe und Text, CSV-Export, anlegen und bearbeiten |
 | Pools (`/licenses/pools`) | Lizenzpools: gekauft, genutzt, Stufe, Lizenzen; CSV-Export, anlegen und bearbeiten; Seite des Pools mit Aufschlüsselung und Verlauf |
 | Zugänge (`/licenses/credentials`) | Liste nach Ablauf, Filter nach Stufe, Herkunft und Text, „Deaktivierte ausblenden“, CSV-Export, anlegen und bearbeiten |
+| Konten ohne Zugang (`/licenses/konten`) | Konten in Windows-Diensten und geplanten Aufgaben, die in keinem Zugang stehen; Filter, CSV-Export |
 | Abrufe (`/licenses/fetches`) | Stand der Quellen, letzte Abrufe, „Jetzt abrufen“ |
 
 Auf der Seite eines Servers in „Server / Systeme“ stehen seine Lizenzen und Zugänge, wenn man
@@ -124,6 +125,35 @@ ankreuzt, nimmt sie aus dem alten heraus. Gemeldete Lizenzen können Mitglied se
 - Die Bestätigung beim Löschen einer Lizenz, eines Pools und eines Zugangs nennt die Dokumente und
   Notizen, die darauf verweisen; danach bekommen die Zuständigen eine Aufgabe
   ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
+
+### Wo läuft dieses Konto?
+
+Die Seite eines Zugangs der Art „Dienstkonto“ oder „Passwort mit Ablauf“ zeigt die Windows-Dienste und
+geplanten Aufgaben, die laut Inventar ([systeme.md](systeme.md)) unter diesem Konto laufen: Server, Name,
+Stand und Zeitpunkt der Meldung. So ist vor einem neuen Kennwort zu sehen, wo es einzutragen ist.
+Voraussetzung ist, dass der **Name des Zugangs der Kontoname** ist, am besten mit Domäne; bei
+Konten aus dem AD zählt das Konto dort. Einzutragen ist nichts weiter.
+
+- **Schreibweisen:** `BEISPIEL\svc`, `svc@beispiel.example.org` und Groß- oder Kleinschreibung
+  sind dasselbe Konto. Kurzer und voller Name einer Domäne passen zusammen, wenn der kurze der
+  erste Teil des vollen ist. Passt nur der Name, etwa weil eine Seite keine Domäne nennt, steht
+  „Domäne unsicher“ dabei.
+- **Lokale Konten** (`.\svc`, `SERVER\svc`) gelten je Server. Trägt der Zugang Server, zählen nur
+  Dienste dort.
+- **Eingebaute Konten** (LocalSystem, NT AUTHORITY, NT SERVICE, IIS APPPOOL und die deutschen Namen)
+  zählen nicht.
+
+„Konten ohne Zugang“ nennt die übrigen Konten mit ihren Diensten und Aufgaben; „Zugang anlegen“
+öffnet das Formular mit Name, Art und bei lokalen Konten dem Server. Passt ein Zugang nur
+unsicher, steht er unter „Vielleicht“.
+
+Beides sieht nur, wer auch „Server / Systeme“ öffnen darf, und nur für Server der eigenen Teams.
+Zugänge anderer Teams zählen beim Abgleich mit, werden aber nicht genannt: Ein Konto, das nur
+dort steht, erscheint nicht in „Konten ohne Zugang“.
+
+**Was nicht zu sehen ist:** Geplante Aufgaben liest die Abfrage nur mit Administratorrechten; die
+Seite nennt die Server, auf denen sie fehlen. Kennwörter in Skripten und Konfigurationsdateien
+sieht das Portal nicht. Eine leere Liste beweist also nicht, dass ein Konto ungenutzt ist.
 
 ### Auswahl bearbeiten
 
@@ -288,6 +318,7 @@ AD-Zugang und Azure-DevOps-Anbindung selbst stehen unter Verwaltung → Anbindun
 | Lizenzpool anlegen, ändern, löschen | Name und Nummer |
 | Lizenzen / Lizenzpools / Zugänge: Sammeländerung | Feld, Wert, Zahl und Namen der geänderten, Zahl der übersprungenen (gekürzt auf 200 Zeichen) |
 | Lizenzen exportieren, Lizenzpools exportieren, Zugänge exportieren | Zahl der Zeilen |
+| Konten ohne Zugang exportieren | Zahl der Konten |
 | Lizenzen und Zugänge abrufen | AD und Azure DevOps (gestartet, läuft schon) |
 | Lizenzen melden (Akteur „API-Token“) | Herkunft, Zahl neu angelegter und aktualisierter Lizenzen |
 
@@ -357,6 +388,10 @@ Konfiguration der Gegenstelle hängen diese Punkte ab:
   je Abruf.
 - Ob die PAT-Lifecycle-API von Azure DevOps Services ein PAT annimmt, widerspricht sich in der
   Doku; für Azure DevOps Server gibt es sie nicht (dort gilt nur das Datum von Hand).
+- **Wo läuft dieses Konto?** Die Konten von IIS-Anwendungspools meldet das Inventar nicht, ebenso
+  Aufgaben unter `\Microsoft\`. Steht statt des Namens eine SID in der Aufgabe, wird sie nicht
+  aufgelöst. Ein kurzer Domänenname, der anders lautet als der Anfang des vollen, passt nur
+  unsicher.
 - Das Feld Server/Systeme nimmt höchstens rund 2.000 Zeichen (etwa 100 Server).
 - Kein Import; die Listen gibt es nur als CSV-Export. Der Verlauf der Nutzung steht nicht im
   Export, nur auf der Seite der Lizenz.

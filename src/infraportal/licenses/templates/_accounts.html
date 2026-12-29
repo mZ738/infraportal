@@ -1,0 +1,8 @@
+{#- Was die Zuordnung von Konten zu Diensten und Aufgaben nicht sieht; auf beiden Seiten gleich. -#}
+{% macro limits(inventory, restricted) %}
+  <ul class="muted small">
+    <li>Geplante Aufgaben sieht die Abfrage nur mit Administratorrechten auf dem Server.{% if inventory.without_tasks %} Auf {{ inventory.without_tasks|length }} von {{ inventory.servers }} Windows-Servern fehlen sie: {{ inventory.without_tasks[:10]|join(", ") }}{% if inventory.without_tasks|length > 10 %} und {{ inventory.without_tasks|length - 10 }} weitere{% endif %}.{% endif %}</li>
+    <li>Kennwörter in Skripten und Konfigurationsdateien sieht das Portal nicht, ebenso die Konten von IIS-Anwendungspools. Dass hier nichts steht, heißt nicht, dass ein Konto ungenutzt ist.</li>
+    {% if restricted %}<li>Gezeigt werden nur Server deiner {{ TERM.many }}.</li>{% endif %}
+  </ul>
+{% endmacro %}
