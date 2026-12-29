@@ -12,6 +12,7 @@ from __future__ import annotations
 from ..config import SYSTEMS_APP, Settings
 from ..db import Database, from_db_timestamp
 from ..licenses.accounts import SERVICE, TASK, AccountUse, Inventory, InventorySource
+from ..systems.queries import windows_reports
 
 _SERVICES = (
     "SELECT system_id, name, display_name AS title, status AS state, start_type, account"
@@ -37,14 +38,8 @@ def account_inventory(settings: Settings, database: Database) -> InventorySource
         return None
 
     def read() -> Inventory:
+        systems = windows_reports(database)
         with database.connect() as conn:
-            systems = {
-                row["id"]: row
-                for row in conn.execute(
-                    "SELECT id, name, fqdn, last_report_at, tasks_reported FROM systems"
-                    " WHERE os_family = 'windows' AND report_count > 0"
-                )
-            }
             found = [(SERVICE, row) for row in conn.execute(_SERVICES)]
             found += [(TASK, row) for row in conn.execute(_TASKS)]
         uses = []
@@ -57,26 +52,27 @@ def account_inventory(settings: Settings, database: Database) -> InventorySource
                 state = "deaktiviert"
             if kind == TASK and not row["enabled"]:
                 state = "ausgeschaltet"
-            names = {
-                name.casefold().split(".", 1)[0] for name in (system["name"], system["fqdn"])
-            } | {system["name"].casefold(), system["fqdn"].casefold()}
+            names = {name.casefold().split(".", 1)[0] for name in (system.name, system.fqdn)} | {
+                system.name.casefold(),
+                system.fqdn.casefold(),
+            }
             uses.append(
                 AccountUse(
-                    server_id=system["id"],
-                    server=system["name"],
+                    server_id=system.id,
+                    server=system.name,
                     server_names=frozenset(names - {""}),
                     kind=kind,
                     name=row["name"],
                     title=row["title"] or row["name"],
                     state=state,
                     account=row["account"],
-                    reported_at=from_db_timestamp(system["last_report_at"]),
+                    reported_at=from_db_timestamp(system.last_report_at),
                 )
             )
         return Inventory(
             tuple(uses),
             len(systems),
-            tuple(sorted(row["name"] for row in systems.values() if not row["tasks_reported"])),
+            tuple(sorted(system.name for system in systems.values() if not system.tasks_reported)),
         )
 
     return read

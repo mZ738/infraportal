@@ -100,8 +100,8 @@ offene Aufträge gibt:
 - Ein späterer Auftrag für dasselbe Konto und dieselbe Gruppe mit der anderen Aktion löst den
   früheren ab: Dieser wird nicht weiter geprüft.
 - Antwortet das AD nicht, bleibt der alte Stand mit dem Zeitpunkt der letzten Prüfung stehen, und
-  „nicht umgesetzt“ wird daraus nicht. Verwaltung → System zeigt den Lauf als „Prüfung der
-  AD-Aufträge“.
+  „nicht umgesetzt“ wird daraus nicht. Der Lauf „Prüfung der AD-Aufträge“ steht unter
+  Info → Letzte Läufe.
 - Ein Auftrag merkt sich die Domäne, an die er ging. Fehlt sie, nimmt das Portal die des Mandanten
   mit demselben Namen und derselben Mandant-Nr, sonst heißt der Auftrag „nicht prüfbar“.
 

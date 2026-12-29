@@ -270,7 +270,7 @@ def test_scope_in_the_database(seeded) -> None:
         assert {row["name"] for row in conn.execute("SELECT name FROM servers")} == {NET}
         assert conn.execute("SELECT COUNT(*) FROM firewall_rules").fetchone()[0] == 0
     with database.connect() as conn:
-        assert conn.execute("SELECT COUNT(*) FROM firewall_rules").fetchone()[0] == 5
+        assert conn.execute("SELECT COUNT(*) FROM firewall_rules").fetchone()[0] == 6
     # Ein beim Update auf 3.37.0 umgestelltes Netz kann noch ein Sachgebiet tragen: Es zählt
     # nicht, die Regeln des Netzes zu fremden Servern bleiben verborgen.
     with database.transaction() as conn:

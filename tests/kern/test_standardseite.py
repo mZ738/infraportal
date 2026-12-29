@@ -172,12 +172,14 @@ def test_list_contains_only_what_the_user_may_open(
     assert paths_of(reader, settings) == [
         "/tickets/",
         "/tickets/orders",
+        "/tickets/templates",
         "/reports/",
         "/reports/zusammenfassung",
     ]
     assert paths_of(writer, settings) == [
         "/tickets/",
         "/tickets/orders",
+        "/tickets/templates",
         SPECIAL,
         "/ticketboard/",
         "/reports/",
@@ -298,7 +300,12 @@ def test_two_fields_with_labels_and_script(client: TestClient, repository: Repos
     assert "<optgroup" not in first
     second = form.split('name="start_sub"')[1].split("</select>")[0]
     assert '<option value="">Übersicht der Anwendung</option>' in second
-    assert re.findall(r'<option value="([^"]*)"', second) == ["", "/tickets/orders", SPECIAL]
+    assert re.findall(r'<option value="([^"]*)"', second) == [
+        "",
+        "/tickets/orders",
+        "/tickets/templates",
+        SPECIAL,
+    ]
     # Eine Anwendung ohne Unterseiten bekommt keine leere Gruppe.
     assert re.findall(r"<optgroup ([^>]*)>", second) == ['label="Tickets" data-app="/tickets/"']
     # Kein Inline-Script und kein Inline-Style (CSP); das Skript kommt aus /-/static/.

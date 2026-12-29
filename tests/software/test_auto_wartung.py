@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from infraportal.db import Database
+from infraportal.db import Database, to_db_timestamp
 from infraportal.monitoring.alertmanager import Alert, AlertmanagerClient, BundleError
 from infraportal.software.deploy import STATE_OK, JobFields, JobStore
 from infraportal.web.install_maintenance import (
@@ -103,6 +103,13 @@ class Scene:
 
     def finish(self) -> None:
         self.jobs.finish(self.job, STATE_OK, "", 0, "")
+        # Das Ende auf der gestellten Uhr: START entsteht beim Laden des Moduls, in einem langen
+        # Testlauf läge die echte Zeit sonst weit dahinter.
+        with self.database.transaction() as conn:
+            conn.execute(
+                "UPDATE software_jobs SET finished_at = ? WHERE id = ?",
+                (to_db_timestamp(self.now), self.job),
+            )
 
     def tick(self, minutes: float) -> int:
         self.now = START + timedelta(minutes=minutes)
