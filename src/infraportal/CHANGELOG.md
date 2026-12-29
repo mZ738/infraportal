@@ -6,6 +6,56 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.5.0] - 2026-12-30
+
+Man sieht, welcher Server womit verbunden ist, wie gut jeder Server dasteht und welche
+Benachrichtigungen man bekommt.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank steigt auf 151 (nur neue Tabellen). Zurück auf 6.4.0 geht es nur mit der
+  Sicherung vor dem Update.
+- **Benachrichtigungen:** Offene Alarme kommen nach dem Update einmal erneut an Ziele mit
+  Abonnements und an Verantwortliche.
+- **Reifegrad:** Die Werte ändern sich durch die neuen Prüfungen, der Verlauf macht am Tag des
+  Updates einen Sprung. Frühere Werte werden nicht umgerechnet.
+
+### Neu
+
+- **Server / Systeme, Verbindungen:** Eine neue Seite und ein Reiter am Server zeigen, womit ein Server
+  verbunden ist: aus Firewall-Regeln, Abhängigkeiten der Dienste, „Hängt ab von“ und SAP-Datenbanken.
+  Der Netzgraph lässt sich nach Produkt, Umgebung, Team und Server filtern; Liste und CSV-Export
+  gehören dazu.
+- **Verbindungen pflegen:** Was das Portal nicht kennt, lässt sich eintragen, auch zu Client-Netzen und
+  Fremdsystemen, mit Zweck, Protokoll und Ports.
+- **Abgleich mit der Firewall:** Steht zu einer Abhängigkeit oder einem Eintrag zwischen zwei Netzen
+  keine Regel im Portal, nennt die Verbindung das und führt zum Anlegen.
+- **Reifegrad an den Servern:** Ein Balken in Ampelfarben in der Serverliste, sortierbar, nach Stufe
+  filterbar und im CSV-Export. Die Seite des Servers zeigt oben, was fehlt, mit Grund und Link.
+- **Reifegrad, neue Prüfungen:** „Laufzeiten im Support“ und „Dokumentation vorhanden“. Schwache
+  Zertifikate zählen in der Zertifikatsprüfung mit.
+- **Benachrichtigungen, „Was bekomme ich?“:** Der neue Reiter zeigt je Anwendung, was ankommt, warum,
+  wohin und wie oft, und was nicht.
+- **Hinweis ohne Abonnement:** Wer zu einer Anwendung nichts abonniert hat, sieht das auf deren
+  Startseite und kann dort mit wenigen Angaben abonnieren oder den Hinweis ausblenden.
+- **Monitoring:** Die Kennzahl `portal_system_maturity_level` nennt die Stufe je Server; das Dashboard
+  „Reifegrad“ zeigt sie.
+
+### Geändert
+
+- **Reifegrad, Stufe:** Bei offener kritischer oder hoher Schwachstelle, abgelaufenem Support des
+  Betriebssystems oder fehlendem Patchday ist sie höchstens „mittel“. Der Prozentwert bleibt.
+- **Serverliste:** Die Knöpfe über der Liste behalten die übrigen Filter, ihre Zahlen gelten für die
+  gefilterten Server.
+
+### Behoben
+
+- **Benachrichtigungen:** Ein Alarm kommt je Ziel nur noch einmal, auch wenn man für den Server
+  verantwortlich ist und ihn abonniert hat.
+- **Reifegrad:** Server ohne jede Meldung bestanden Prüfungen; Windows-Server ohne gemeldeten Defender
+  bestanden die Prüfung des Virenschutzes; gescannte Server ohne Funde zählten nicht als geprüft.
+- **Reifegrad:** Bei auf Teams eingeschränkten Benutzern hing der Patch-Stand von der Person ab.
+
 ## [6.4.0] - 2026-12-29
 
 Fast jede Anwendung bekommt eine Auswertung oder einen kürzeren Weg dazu: von der Alarmstatistik
