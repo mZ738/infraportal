@@ -1,4 +1,4 @@
--- 144 (6.4.0): Automic, Tageswerte je Objekt (automic/history.py). Die Laeufe selbst fallen nach
+-- 145 (6.4.0): Automic, Tageswerte je Objekt (automic/history.py). Die Laeufe selbst fallen nach
 -- der Aufbewahrung weg, fuer Trends bleiben je Tag die Zahl der beendeten Laeufe, die gelungenen,
 -- die gescheiterten und der Median der Laufzeit der gelungenen. Jeder Abruf rechnet die Tage, die
 -- er beruehrt, aus den gespeicherten Laeufen neu, deshalb zaehlt kein Lauf doppelt. day ist der Tag
