@@ -248,6 +248,8 @@ _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "notif_test_disabled": ("warning", "Das Ziel ist aus; erst einschalten, dann testen."),
     "notif_bundle_off": ("warning", "Prometheus und Alertmanager sind nicht eingerichtet."),
     "notif_sub_added": ("success", "Das Abonnement ist angelegt."),
+    "notif_quick_area": ("warning", "Bitte mindestens einen Bereich ankreuzen."),
+    "notif_hint_shown": ("success", "Der Hinweis erscheint wieder in der Anwendung."),
     "notif_weekly_sent": (
         "success",
         "Die Wochenübersicht ist verschickt; das Ergebnis je Ziel steht in der Tabelle.",

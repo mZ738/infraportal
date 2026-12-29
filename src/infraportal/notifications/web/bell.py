@@ -61,7 +61,7 @@ def bell_toggle(
             return redirect(back)
         default = user_receivers.default_for(user_id)
         if default is None:
-            return redirect(f"{home}?msg=notif_need_receiver")
+            return redirect(f"{home}?msg=notif_need_receiver#ziel-neu")
         try:
             subscriptions.add(
                 SubscriptionInput(area=area.key, objects=((kind, key),)),

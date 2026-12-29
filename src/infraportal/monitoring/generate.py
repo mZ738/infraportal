@@ -32,6 +32,7 @@ from ..integrations.http import open_without_redirect
 from ..notifications.routing import (
     Personal,
     admin_receiver_routes,
+    once,
     owner_routes,
     subscription_routes,
     test_receiver_id,
@@ -78,6 +79,8 @@ BCRYPT_MAX_BYTES = 72
 """bcrypt prüft höchstens so viele Bytes; ein längeres Passwort wäre nur zum Teil geprüft."""
 SMTP_PASSWORD_FILE = "secrets/smtp-password"  # noqa: S105 - Pfad, kein Wert
 NULL_RECEIVER = "keiner"
+GROUP_BY = ("server", "alertname")
+"""So bündelt der Alertmanager Alarme zu einer Nachricht."""
 WATCHDOG_RECEIVER = "watchdog"
 _HEADER = (
     "# Erzeugt vom Infrastruktur-Portal {version}. Nicht von Hand ändern: Änderungen gehen\n"
@@ -455,14 +458,14 @@ def alertmanager_config(inputs: GenerateInputs, rendered: Rendered) -> dict[str,
                 "repeat_interval": "24h",
             }
         )
-    routes.extend(
-        owner_routes(
-            personal, user_names, repeat_critical=repeat_critical, repeat_warning=repeat_warning
-        )
+    # Je Ziel ein Block, in dem die erste passende Route gewinnt (routing.once): Wer für einen
+    # Server verantwortlich ist und ihn abonniert hat, bekommt den Alarm so nur einmal.
+    mine = owner_routes(
+        personal, user_names, repeat_critical=repeat_critical, repeat_warning=repeat_warning
     )
     for subscription in personal.active():
         if subscription.user_receiver_id in user_names:
-            routes.extend(
+            mine.extend(
                 subscription_routes(
                     subscription,
                     user_names[subscription.user_receiver_id],
@@ -470,6 +473,9 @@ def alertmanager_config(inputs: GenerateInputs, rendered: Rendered) -> dict[str,
                     repeat_warning=repeat_warning,
                 )
             )
+    for name in user_names.values():
+        block = [route for route in mine if route["receiver"] == name]
+        routes.extend(once(block, nowhere=NULL_RECEIVER, group_by=GROUP_BY))
 
     if watchdog_configs:
         receivers.append({"name": WATCHDOG_RECEIVER, **watchdog_configs})
@@ -489,12 +495,16 @@ def alertmanager_config(inputs: GenerateInputs, rendered: Rendered) -> dict[str,
         if receiver.id in personal.monitor_receivers_with_subscriptions():
             # Seit 3.44.0: Ein Ziel mit Abonnements bekommt nur noch, was diese treffen.
             routes.extend(
-                admin_receiver_routes(
-                    personal,
-                    receiver,
-                    name,
-                    repeat_critical=repeat_critical,
-                    repeat_warning=repeat_warning,
+                once(
+                    admin_receiver_routes(
+                        personal,
+                        receiver,
+                        name,
+                        repeat_critical=repeat_critical,
+                        repeat_warning=repeat_warning,
+                    ),
+                    nowhere=NULL_RECEIVER,
+                    group_by=GROUP_BY,
                 )
             )
             continue
@@ -521,7 +531,7 @@ def alertmanager_config(inputs: GenerateInputs, rendered: Rendered) -> dict[str,
         "templates": [_path(settings, TEMPLATE_FILE)],
         "route": {
             "receiver": NULL_RECEIVER,
-            "group_by": ["server", "alertname"],
+            "group_by": list(GROUP_BY),
             "group_wait": f"{settings.group_wait_seconds}s",
             "group_interval": f"{settings.group_interval_minutes}m",
             "repeat_interval": repeat_warning,

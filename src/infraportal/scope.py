@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .config import CERTIFICATES_APP, LICENSES_APP, MONITORING_APP, TASKS_APP
@@ -70,6 +71,10 @@ class PortalNav:
     """Mein Konto → Benachrichtigungen (seit 3.44.0); None ohne die Anwendung Monitoring."""
     subscription_count: int = 0
     """Eigene eingeschaltete Abonnements, für die Glocke in der Kopfzeile."""
+    notification_hint: Callable[[str], object] | None = None
+    """Hinweis der Anwendung auf fehlende Abonnements (web/notification_nav.py) oder None.
+    Eine Funktion, weil nur die Startseite einer Anwendung fragt; sie bekommt den Wert von
+    ``?abo=`` der Adresse."""
     bells: frozenset[str] = frozenset()
     """Mit der Glocke abonnierte Einträge als ``Bereich:Art:Kennung`` (Abonnement mit genau
     diesem einen Eintrag; die Glocke meldet es wieder ab)."""
