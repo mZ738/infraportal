@@ -6,6 +6,41 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.3.0] - 2026-12-29
+
+Das Portal zeigt, was aufzuräumen ist: überflüssige und riskante Firewall-Regeln, schwache
+Zertifikate und Unterschiede zwischen zwei Servern.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank steigt auf 143 (zwei neue, leere Tabellen). Zurück auf 6.2.0 geht es nur
+  mit der Sicherung vor dem Update.
+- „Regeln bestätigen“ verschickt und verlangt nach dem Update nichts. Erst mit einem Abstand unter
+  Verwaltung → Firewall-Management entstehen Aufgaben; beim ersten Einschalten sind alle Regeln
+  fällig, die älter als dieser Abstand sind.
+
+### Neu
+
+- **Firewall, Regel-Check:** Die neue Seite nennt Regeln mit sehr großen Netzen, Verwaltungsports für
+  ein ganzes Netz, unverschlüsselten Fernzugängen oder sehr vielen Ports und Regeln, die eine andere
+  schon abdeckt. Ein Befund lässt sich mit Begründung akzeptieren; ändert sich die Regel, steht er
+  wieder da. Mit CSV-Export.
+- **Firewall, Regeln bestätigen:** Auf der Seite des Servers wird angekreuzt, welche Regeln noch
+  gebraucht werden. Mit einem Abstand in Monaten bekommt die verantwortliche Person des Servers eine
+  Aufgabe für alle fälligen Regeln; sie erledigt sich nach dem Bestätigen von selbst.
+- **Zertifikate, schwache Zertifikate:** Übersicht und Detailseite kennzeichnen kurze Schlüssel
+  (RSA und DSA unter 2048 Bit, ECDSA unter 256 Bit) und Signaturen mit SHA-1 oder MD5, getrennt davon
+  selbstsignierte Zertifikate. Dazu kommen der Filter „Sicherheit“, eine Spalte im CSV-Export, die
+  Felder `weaknesses` und `self_signed` in der API und ein Hinweis beim Hochladen. Es entsteht kein
+  Alarm.
+- **Zertifikate, Laufzeiten:** Die neue Seite rechnet vor, wie viele Erneuerungen im Jahr die kürzeren
+  Höchstlaufzeiten öffentlicher Zertifikate (200, 100 und 47 Tage) bringen, die Arbeit von Hand
+  zuerst, und nennt die betroffenen Zertifikate.
+- **Server vergleichen:** Server / Systeme stellt zwei Server nebeneinander, etwa Test und Produktion:
+  Eckdaten, Anwendungen, Dienste, installierte Patches und Laufzeiten. Gezeigt werden die
+  Unterschiede, Gleiches lässt sich einblenden; was ein Server nicht gemeldet hat, steht als „nicht
+  gemeldet“ da. Mit CSV-Export.
+
 ## [6.2.0] - 2026-12-29
 
 Ist ein Job in Automic abgeschaltet, lässt er sich im Portal löschen; seine Alarme verschwinden
