@@ -764,7 +764,8 @@ def test_the_status_page_shows_what_the_watchdog_did(
         # Derselbe Zustand, den die Anwendung hält (überlebt ihren Neuaufbau).
         state = keep(tmp_path / "portal.sqlite3", "monitoring.watchdog", WatchdogState)
         tool = Tool()
-        clock = [float(GRACE_SECONDS) + state.since]
+        # Eine Sekunde Abstand: (300 + since) - since ergibt gerundet manchmal knapp unter 300.
+        clock = [GRACE_SECONDS + 1.0 + state.since]
         down = {"http://127.0.0.1:9"}
         runner = Watchdog(
             bundle(prometheus_url="http://127.0.0.1:9", alertmanager_url="http://127.0.0.1:9"),
