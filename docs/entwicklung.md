@@ -70,6 +70,7 @@ unter `deploy/pruefung/`: `seiten_fuzz.py` sendet Störwerte an alle Seiten und 
 | Image | Trivy | `security.yml`, wöchentlich und von Hand | hoch und kritisch mit Korrektur |
 | Scan von außen | OWASP ZAP Baseline, unangemeldet | `security.yml`, wöchentlich und von Hand | Regeln mit `FAIL` in `.zap/rules.tsv` |
 | Bewertung | OpenSSF Scorecard | `scorecard.yml`, **nur öffentlich** | nichts |
+| Verbindungen des Release-Jobs | StepSecurity Harden-Runner, Modus `audit` | `release.yml`, Job „Veröffentlichen“ | nichts, zeichnet nur auf |
 
 Die drei Einträge „nur öffentlich" hängen an `github.event.repository.visibility == 'public'`: In
 einem nicht öffentlichen Repository werden sie übersprungen, weil Code scanning dort eine Lizenz
@@ -84,6 +85,13 @@ nur die Actions selbst nach, diese drei werden von Hand angehoben.
 Ein neuer Treffer ist entweder ein Fehler (beheben) oder geprüft harmlos. Dann bekommt er
 eine Ausnahme **mit Grund und Datum** an der passenden Stelle: `--exclude-rule` in
 `security.yml`, eine Zeile in `.gitleaksignore`, eine Zeile in `.zap/rules.tsv`.
+
+Der Harden-Runner schickt die aufgezeichneten Verbindungen an StepSecurity; der Lauf verlinkt den
+Bericht. Er steht nur im Release-Job, weil dort die Schreibrechte liegen.
+
+Die Antworten für das [OpenSSF Best Practices Badge](https://www.bestpractices.dev/) stehen in
+`.bestpractices.json`; die Seite liest sie beim ersten Bearbeiten des Projekts als Vorschlag ein.
+Ändert sich etwas daran (Lizenz, Meldeweg, Prüfungen), wird die Datei mitgezogen.
 
 ### Offene Funde
 
@@ -100,6 +108,13 @@ Diese Schalter gehören zum Repository, nicht zum Code:
 - Code scanning nicht auf „Default setup" stellen: `codeql.yml` ist die erweiterte Einrichtung,
   beides zusammen lehnt GitHub ab.
 - CodeQL, Semgrep, gitleaks und zizmor als Pflicht-Checks im Branch-Schutz von `main`.
+
+## Testabdeckung
+
+Die CI misst unter Linux, welche Zeilen und Verzweigungen die Tests durchlaufen. Die Zahl steht in
+der Zusammenfassung des Laufs (Job „Testabdeckung“), der Bericht je Zeile 14 Tage als Artefakt
+`testabdeckung`. Eine Untergrenze gibt es nicht, der Job ist kein Pflicht-Check. Lokal:
+`pytest --cov --cov-report=html <Tests>`, dann `htmlcov/index.html` öffnen.
 
 ## Leistung messen (seit 2.5.1)
 
