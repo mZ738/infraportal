@@ -23,10 +23,9 @@ Installation ohne Browser: `infraportal create-user <name> --password-env NAME` 
 |---|---|
 | Admin (`admin`) | alles, dazu **Verwaltung**: Benutzer und Änderungsprotokoll |
 | Benutzer (`user`) | mit den Anwendungen und Vorschlagslisten arbeiten |
-| Nur-Lesen (`viewer`) | alles sehen, nur das eigene Passwort ändern. Ausnahmen: an eigenen Aufgaben arbeiten ([aufgaben.md](aufgaben.md), „Rollen“); seit 3.51.0 an Windows-Servern einen Dienst starten und den Server neu starten, jeweils mit einem Administratorkonto des Servers ([systeme.md](systeme.md)); seit 3.68.0 das eigene Kalender-Abo der Zertifikate erzeugen und beenden ([zertifikate.md](zertifikate.md)), ebenso das Abo des Kalenders des Portals ([kalender.md](kalender.md)); unter Mein Konto Design und Benachrichtigungen einstellen (Speichern geht seit 3.64.0), seit 4.10.0 die Bausteine der eigenen Startseite ([startseite.md](startseite.md)) |
+| Nur-Lesen (`viewer`) | alles sehen, nur das eigene Passwort ändern. Ausnahmen: an eigenen Aufgaben arbeiten ([aufgaben.md](aufgaben.md), „Rollen“); an Windows-Servern einen Dienst starten und den Server neu starten, jeweils mit einem Administratorkonto des Servers ([systeme.md](systeme.md)); das eigene Kalender-Abo der Zertifikate erzeugen und beenden ([zertifikate.md](zertifikate.md)), ebenso das Abo des Kalenders des Portals ([kalender.md](kalender.md)); unter Mein Konto Design und Benachrichtigungen einstellen, ebenso die Bausteine der eigenen Startseite ([startseite.md](startseite.md)) |
 
-Der erste Benutzer wird Admin, jeder weitere ohne Angabe Benutzer. Beim Update auf 1.6.0 wird der
-älteste vorhandene Benutzer Admin, alle anderen werden Benutzer. Der letzte Admin kann seine Rolle
+Der erste Benutzer wird Admin, jeder weitere ohne Angabe Benutzer. Der letzte Admin kann seine Rolle
 nicht abgeben. Ein neues Passwort oder eine neue Rolle beendet die Sitzungen des Kontos. Notfall
 über die Kommandozeile: `infraportal set-role <name> admin`.
 
@@ -34,42 +33,38 @@ nicht abgeben. Ein neues Passwort oder eine neue Rolle beendet die Sitzungen des
 
 Admins sehen und dürfen in allen Anwendungen alles. Für alle anderen gilt **je Anwendung** eine
 eigene Rolle: Benutzer, Nur-Lesen oder **kein Zugriff**. „Benutzer“ darf in der Anwendung
-schreiben, „Nur-Lesen“ nicht; das gilt seit 1.41.0 auch in Server / Systeme und Software, wo bis
-1.40 nur Admins schreiben durften. Einstellen lässt sie sich unter
-Verwaltung → Benutzer (Benutzer aufklappen, Abschnitt „Anwendungen“) oder mit `set-app-role`.
+schreiben, „Nur-Lesen“ nicht. Einstellen lässt sie sich unter Verwaltung → Benutzer (Benutzer
+aufklappen, Abschnitt „Anwendungen“) oder mit `set-app-role`.
 
 „Benutzer anlegen“ steht als Knopf über der Liste und klappt das Formular dort auf.
 Die Benutzerliste zeigt 20 Benutzer je Seite. Die Suche findet Benutzername, Name aus dem AD,
 AD-Konto und Konto in Azure DevOps; mehrere Wörter müssen alle vorkommen. Ein einzelner Treffer
 ist gleich aufgeklappt.
 
-Die Zeile **„Azure DevOps“** im Abschnitt „Anwendungen“ (seit 3.58.0) zeigt das Konto des
+Die Zeile **„Azure DevOps“** im Abschnitt „Anwendungen“ zeigt das Konto des
 Benutzers in Azure DevOps (`DOMÄNE\konto` oder E-Mail-Adresse). Wer eines hat, ist in der
-Anwendung Tickets unter „Zugewiesen an“ wählbar ([tickets.md](tickets.md)). Eintragen lässt es
-sich hier nicht mehr: Das Portal liest es mit dem Zugriffstoken, das der Benutzer unter „Konto“
-hinterlegt ([azure-devops.md](azure-devops.md)). „Konto leeren“ nimmt ihn aus der Auswahl. Es
-gilt auch für AD-Benutzer und kommt nicht aus der Anmeldung.
+Anwendung Tickets unter „Zugewiesen an“ wählbar ([tickets.md](tickets.md)). Eintragen lässt es sich
+hier nicht: Das Portal liest es mit dem Zugriffstoken, das der Benutzer unter „Konto“ hinterlegt
+([azure-devops.md](azure-devops.md)). „Konto leeren“ nimmt ihn aus der Auswahl. Es gilt auch für
+AD-Benutzer und kommt nicht aus der Anmeldung.
 
 - **Kein Zugriff:** Die Anwendung fehlt im Menü und auf der Startseite (sie zeigt nur die
   Anwendungen, die der Benutzer nutzen darf), ihre Adressen antworten
   `403` mit der Seite „Kein Zugriff auf <Anwendung>“: wer freischaltet und welche Anwendungen der
   Benutzer nutzen darf. Der Versuch steht im Änderungsprotokoll. Ohne jede Anwendung erklärt die
   Startseite das Gleiche. Führt der Rücksprung nach der Anmeldung in eine Anwendung ohne Recht,
-  landet der Benutzer auf der Startseite (ab 1.18.1).
+  landet der Benutzer auf der Startseite.
 - **Neue Benutzer** bekommen ihre Rolle in allen Anwendungen; danach lässt sie sich je Anwendung
   einschränken. Die Rolle (Benutzer ↔ Nur-Lesen) zu ändern, ändert sie in allen Anwendungen, auf die
   das Konto Zugriff hat. Wird ein Admin herabgestuft, bekommt er die neue Rolle in allen Anwendungen.
 - Eine Änderung je Anwendung gilt sofort, ohne neue Anmeldung.
-- Beim Update auf 1.10.0 behalten bestehende Benutzer ihre Rolle in beiden bisherigen Anwendungen.
 - API-Übersicht, Info und Konto richten sich weiter nach der allgemeinen Rolle.
-- **Vorschlagslisten** richten sich seit 2.7.0 nach der Rolle in den Anwendungen, die die Liste
-  verwenden: lesen, wer eine davon nutzen darf; ändern mit der Rolle „Benutzer“ in einer davon;
-  „auch in den Einträgen umbenennen“ nur mit dieser Rolle in jeder betroffenen Anwendung.
-  Die API selbst arbeitet mit Tokens und kennt keine Benutzer.
-- Die **AD-Berechtigungen** kamen mit 1.11.0 dazu. Bestehende Benutzer haben dort zunächst keinen
-  Zugriff, Admins sehen sie sofort.
+- **Vorschlagslisten** richten sich nach der Rolle in den Anwendungen, die die Liste verwenden:
+  lesen, wer eine davon nutzen darf; ändern mit der Rolle „Benutzer“ in einer davon; „auch in den
+  Einträgen umbenennen“ nur mit dieser Rolle in jeder betroffenen Anwendung. Die API selbst arbeitet
+  mit Tokens und kennt keine Benutzer.
 
-### Benutzer filtern (seit 4.6.0)
+### Benutzer filtern
 
 Die Seiten **Benutzer** und **Berechtigungen** haben neben der Suche zwei Auswahlfelder; alle
 drei gelten zusammen und bleiben beim Blättern und nach dem Speichern erhalten:
@@ -99,8 +94,7 @@ letzte Anmeldung jedes Benutzers.
 
 Mit **Konten ohne Anmeldung sperren nach (Tagen)** (`USER_INACTIVE_DAYS`, Verwaltung > Portal > Anmeldung und Sicherheit,
 Standard 0 = aus) sperrt die nächste Anmeldung ein Konto, das sich so lange nicht angemeldet hat.
-Gezählt wird ab der letzten Anmeldung, sonst ab Anlage oder Freigabe; für Konten aus der Zeit vor
-1.18.0 ab dem Update. Admins sind ausgenommen, damit
+Gezählt wird ab der letzten Anmeldung, sonst ab Anlage oder Freigabe. Admins sind ausgenommen, damit
 sich niemand aussperrt. Dass ein Konto gesperrt ist, erfährt nur, wer das richtige Passwort eingibt.
 
 ### Sitzungen
@@ -121,27 +115,26 @@ Portal-Benutzer. Er steht als `StartUser` in der CSV, also als Auslöser für di
 Auftrag umsetzt. Ein Admin trägt ihn unter Verwaltung → Benutzer ein (Feld „AD-Konto“) oder mit
 `set-ad-account`. Ohne ihn lehnt die Anwendung das Senden ab. Der Benutzer selbst kann ihn nicht
 ändern. Bei einem Benutzer, der sich mit dem AD anmeldet, kommt das Konto aus der Anmeldung und lässt
-sich nicht ändern (seit 1.25.1). Ebenso gibt es für ihn weder „Passwort setzen“ noch
+sich nicht ändern. Ebenso gibt es für ihn weder „Passwort setzen“ noch
 „Passwortänderung verlangen“: Er meldet sich nie mit einem Portal-Passwort an.
 
 Das **Änderungsprotokoll** hält fest, wer wann von welcher Adresse was getan hat: An- und Abmeldung,
-Passwörter, Verwaltung und jede schreibende Aktion, auch per API und abgewiesene. Seit 1.41.0
-steht eine gelungene Aktion in allen Anwendungen mit ihrem Namen und Ziel darin, etwa „Zertifikat
-löschen: web01.firma.example“ oder „Server anlegen: db01.firma.example“. Mit Methode und Pfad
-(„POST /firewall/servers/new“) erscheinen nur noch abgewiesene und gescheiterte Anfragen, die API
-und Aktionen ohne eigenen Namen (zum Beispiel die Vorschau eines Uploads). Formularinhalte stehen
-nicht darin.
+Passwörter, Verwaltung und jede schreibende Aktion, auch per API und abgewiesene. Eine gelungene
+Aktion steht in allen Anwendungen mit ihrem Namen und Ziel darin, etwa „Zertifikat löschen:
+web01.firma.example“ oder „Server anlegen: db01.firma.example“. Mit Methode und Pfad („POST
+/firewall/servers/new“) erscheinen nur abgewiesene und gescheiterte Anfragen, die API und Aktionen
+ohne eigenen Namen (zum Beispiel die Vorschau eines Uploads). Formularinhalte stehen nicht darin.
 
-### Teams eines Benutzers (seit 3.48.0)
+### Teams eines Benutzers
 
 Ob das Portal „Team“, „Sachgebiet“, „Referat“ oder „Dezernat“ schreibt, ist einstellbar
-([konfiguration.md](konfiguration.md#bezeichnung-für-ein-team-seit-500)).
+([konfiguration.md](konfiguration.md#bezeichnung-für-ein-team)).
 
 Unter Verwaltung → Benutzer hat jeder Benutzer, auch ein Admin, den Abschnitt **Teams**:
 die Teams aus der Vorschlagsliste, mehrere möglich. Das ist die Zugehörigkeit. Ob sie
-einschränkt, legt der Schalter des Teams fest (siehe „Auf Teams einschränken“); am
-Benutzer selbst gibt es dafür keine Angabe mehr. Die Änderung steht im Änderungsprotokoll
-(„Teams des Benutzers setzen“, etwa „mmuster: Basis, Netz“).
+einschränkt, legt der Schalter des Teams fest (siehe „Auf Teams einschränken“); am Benutzer selbst
+gibt es dafür keine Angabe. Die Änderung steht im Änderungsprotokoll („Teams des Benutzers setzen“,
+etwa „mmuster: Basis, Netz“).
 
 Die Zugehörigkeit nutzen:
 
@@ -149,17 +142,17 @@ Die Zugehörigkeit nutzen:
   angeboten und steht nur dort im Board ([aufgaben.md](aufgaben.md)). Eine Aufgabe nach dem
   Löschen eines Eintrags bekommt notfalls das erste Team der Person, die gelöscht hat.
 - **Tickets:** Die Auswahl der Epics beginnt mit denen der eigenen Teams
-  ([tickets.md](tickets.md), „Epics und Teams“, seit 4.4.0).
-- **Standard-Berechtigungen:** Ein neu zugeordnetes Team trägt seine Rollen ein (seit
-  4.6.0, nächster Abschnitt).
-- **Leitung:** Der Haken „Leitung“ setzt die Zugehörigkeit voraus (seit 3.51.0, siehe unten).
+  ([tickets.md](tickets.md), „Epics und Teams“).
+- **Standard-Berechtigungen:** Ein neu zugeordnetes Team trägt seine Rollen ein (nächster
+  Abschnitt).
+- **Leitung:** Der Haken „Leitung“ setzt die Zugehörigkeit voraus (siehe unten).
 
 ### Team anfragen
 
 Wer keinem Team angehört und kein Admin ist, fragt selbst eines an: im Einrichtungs-Dialog
 (Schritt „Team“) oder unter Konto → **Team**. Zur Wahl stehen die bekannten
 Teams, dieselbe Liste wie unter Verwaltung → Standard-Berechtigungen; Freitext gibt es
-nicht. Niemand muss anfragen: Ohne Team läuft alles wie bisher.
+nicht. Niemand muss anfragen: Ohne Team gelten die eigenen Rollen ohne Einschränkung.
 
 | Wer | Darf |
 |---|---|
@@ -195,7 +188,7 @@ nicht. Niemand muss anfragen: Ohne Team läuft alles wie bisher.
 
 Wird das Konto gelöscht, verschwinden seine Anfragen mit ihm.
 
-### Standard-Berechtigungen je Team (seit 4.6.0)
+### Standard-Berechtigungen je Team
 
 Verwaltung → **Standard-Berechtigungen** legt je Team fest, welche Rolle seine Mitglieder
 in welcher Anwendung bekommen: keine Vorgabe, Nur-Lesen oder Benutzer. Das ist eine Vorlage,
@@ -218,7 +211,7 @@ keine Vererbung.
 
 Code: `src/infraportal/teamdefaults.py`, Tabelle `team_default_roles`.
 
-### Leitung eines Teams (seit 3.51.0)
+### Leitung eines Teams
 
 Neben jedem Team steht der Haken **„Leitung“**. Er setzt die Zugehörigkeit voraus: Leitung
 ohne Haken am Team lehnt das Portal ab. Wer ein Team leitet, sieht in der Anwendung
@@ -228,31 +221,22 @@ Haken nichts. Admins gelten in jedem Team als Leitung, auch ohne Haken. Im
 Änderungsprotokoll steht die Leitung mit im Eintrag „Teams des Benutzers setzen“ (etwa
 „mmuster: Basis, Netz; Leitung: Basis“).
 
-### Auf Teams einschränken (seit 3.45.0)
+### Auf Teams einschränken
 
-Die Einschränkung ist ein Schalter am **Team**, nicht am Benutzer (seit Migration 134).
-Verwaltung → **Teams** (`/admin/teams`, nur Admins) zeigt je Team den Haken
-„eingeschränkt“, die Zahl der Mitglieder und die Wirkung. Neue Teams sind offen.
+Die Einschränkung ist ein Schalter am **Team**, nicht am Benutzer. Verwaltung → **Teams**
+(`/admin/teams`, nur Admins) zeigt je Team den Haken „eingeschränkt“, die Zahl der Mitglieder und
+die Wirkung. Neue Teams sind offen.
 
 | Benutzer | Sieht |
 |---|---|
 | Admin | immer alles |
-| ohne Team | alles, was seine Rollen erlauben (wie bisher) |
+| ohne Team | alles, was seine Rollen erlauben |
 | alle seine Teams sind eingeschränkt | nur die Einträge genau dieser Teams |
 | mindestens eines seiner Teams ist offen | alles: Das offene Team gewinnt |
 
-**Beim Update sind alle Teams offen.** Bis Migration 133 stand der Schalter am einzelnen
-Benutzer („Was der Benutzer sieht“ unter Verwaltung → Benutzer). Diese Angabe wird nicht
-übertragen: Bisher eingeschränkte Benutzer sehen nach dem Update alles, was ihre Rollen
-erlauben, bis ihr Team unter Verwaltung → Teams eingeschränkt wird. Wer die
-Einschränkung braucht, setzt die Haken deshalb gleich nach dem Update. Die alte Spalte
-`users.teams_restricted` bleibt in der Datenbank stehen, wird aber weder gelesen noch
-geschrieben.
-
-Unter Verwaltung → Benutzer gibt es die Auswahl nicht mehr. Dort steht beim Benutzer, was aus
-seinen Teams folgt, und die Liste nennt es im Wortlaut: „Mitglied: Basis“ und „sieht
-alle Teams“ gegen „eingeschränkt auf Basis“. Bekommt jemand beim Zuordnen
-Standard-Berechtigungen und ist nicht eingeschränkt, sagt die Meldung das dazu.
+Unter Verwaltung → Benutzer steht beim Benutzer, was aus seinen Teams folgt, und die Liste nennt es
+im Wortlaut: „Mitglied: Basis“ und „sieht alle Teams“ gegen „eingeschränkt auf Basis“. Bekommt
+jemand beim Zuordnen Standard-Berechtigungen und ist nicht eingeschränkt, sagt die Meldung das dazu.
 
 Eine Änderung des Schalters gilt mit der nächsten Anfrage der Mitglieder und steht im
 Änderungsprotokoll („Einschränkung des Teams ändern“, etwa „Basis: eingeschränkt“ oder
@@ -266,17 +250,16 @@ Abgeleitet wird sie an einer Stelle, `src/infraportal/teamrestrictions.py` (Tabe
   Server; Einträge ohne Team sieht ein Eingeschränkter nie (siehe „Team fehlt“).
   Zwei Ausnahmen, beide nur zum Lesen: Standard-Software ([software.md](software.md)) und
   Client-Netze.
-- **Client-Netze** des Firewall-Managements (seit 4.7.0; bis 4.6.0 blieben sie Eingeschränkten
-  entgegen dieser Beschreibung verborgen): Ein Eingeschränkter sieht jedes Client-Netz mit
-  seinem Bereich. Von den Regeln des Netzes sieht er die, deren Gegenstück genau eine Adresse
-  eines Servers seiner Teams ist; Regeln zu fremden Servern bleiben verborgen. Anlegen,
-  Ändern und Löschen von Client-Netzen und ihren Regeln lehnt das Portal für ihn ab (403), die
-  Knöpfe dazu fehlen ([firewall.md](firewall.md)).
-- **Automic, „Starten“** (seit 4.7.0): Er sieht und startet nur Objekte der Freigabeliste, deren
+- **Client-Netze** des Firewall-Managements: Ein Eingeschränkter sieht jedes Client-Netz mit seinem
+  Bereich. Von den Regeln des Netzes sieht er die, deren Gegenstück genau eine Adresse eines Servers
+  seiner Teams ist; Regeln zu fremden Servern bleiben verborgen. Anlegen, Ändern und Löschen von
+  Client-Netzen und ihren Regeln lehnt das Portal für ihn ab (403), die Knöpfe dazu fehlen
+  ([firewall.md](firewall.md)).
+- **Automic, „Starten“**: Er sieht und startet nur Objekte der Freigabeliste, deren
   Name nach `AUTOMIC_TEAM_RULES` zu einem seiner Teams gehört. Ein anderes Objekt, auch
   eines ohne passende Regel, gilt für ihn als nicht freigegeben; der Versuch steht so im
   Änderungsprotokoll ([automic.md](automic.md)).
-- **Verläufe über alle Teams** (seit 4.7.0): Die Tagesstände der Schwachstellen
+- **Verläufe über alle Teams**: Die Tagesstände der Schwachstellen
   (`vuln_daily`, `vuln_changes`) und des Reifegrads (`maturity_daily`) hält das Portal für alle
   zusammen fest. Ein Eingeschränkter bekommt sie nicht; an ihrer Stelle steht ein Hinweis: im
   Monats- und Wochenbericht, im Schwachstellenbericht, in der Management-Summary (Seite, PDF,
@@ -287,11 +270,10 @@ Abgeleitet wird sie an einer Stelle, `src/infraportal/teamrestrictions.py` (Tabe
   (sie nennt dieselben Zahlen), in SAP → Berichte die Spalten „Datenbanken“, „Nicht
   erreichbar“ und „Gescheiterte Abfragen“; darüber steht ein Hinweis. „Verbindung prüfen“
   meldet ihm „Verbindung in Ordnung.“ ohne die Zahl der offenen Funde. Zeitpunkt, Ergebnis
-  und die Meldung eines gescheiterten Abrufs bleiben. Bis 4.11.0 standen die Zahlen dort.
+  und die Meldung eines gescheiterten Abrufs bleiben.
 - **SAP Package Bereitstellung:** Ein Punkt hat kein eigenes Team. Einem Eingeschränkten
   fehlen nur die Punkte mit einer Aufgabe eines fremden Teams; „Alle auf Offen setzen“
-  lässt sie für ihn unberührt (bis 4.11.0 brach es an ihnen ab,
-  [sap-packages.md](sap-packages.md)).
+  lässt sie für ihn unberührt ([sap-packages.md](sap-packages.md)).
 - **Anlegen und Ändern:** Im Feld „Team“ stehen nur die eigenen; ein anderes lehnt das
   Formular ab („Nur eigene Teams möglich“). Einen fremden Eintrag zu ändern oder zu löschen
   ergibt 404.
@@ -306,18 +288,16 @@ Abgeleitet wird sie an einer Stelle, `src/infraportal/teamrestrictions.py` (Tabe
   Anwendungen bleiben unverändert. Kosten: etwa 3,5 ms je lesender und 12 ms je schreibender
   Verbindung, nur für Eingeschränkte. Code: `src/infraportal/teamscope.py`.
 
-### Team fehlt (seit 3.45.0)
+### Team fehlt
 
 Verwaltung → **Team fehlt** listet je eingeschalteter Anwendung die Einträge ohne
 Team, mit Link auf den Eintrag; die Zahl steht in der Seitenleiste, solange etwas fehlt.
 Ein Benutzer, der auf Teams eingeschränkt ist, sieht solche Einträge nie.
-Software fehlt
-hier seit 3.46.0: Ein Produkt ohne Team ist Standard-Software, die alle sehen
-([software.md](software.md)). Auch Client-Netze des Firewall-Managements fehlen hier: Sie haben
-kein Team und sind für alle sichtbar, für Eingeschränkte seit 4.7.0 und nur zum Lesen
-([firewall.md](firewall.md)).
+Software fehlt hier: Ein Produkt ohne Team ist Standard-Software, die alle sehen
+([software.md](software.md)). Auch Client-Netze des Firewall-Managements fehlen hier: Sie haben kein
+Team und sind für alle sichtbar, für Eingeschränkte nur zum Lesen ([firewall.md](firewall.md)).
 
-- **Zuordnen:** Server, Zertifikate (ohne archivierte), Lizenzen, Pools, Zugänge (seit 3.46.0),
+- **Zuordnen:** Server, Zertifikate (ohne archivierte), Lizenzen, Pools, Zugänge,
   überwachte AD-Gruppen, Applikationen der AD-Berechtigungen, SAP-Systeme und
   gemeldete Prüfungen lassen sich hier ankreuzen und auf einmal einem Team zuordnen (höchstens
   500). Der Haken im Tabellenkopf wählt alle angezeigten an oder ab. Stehen mehr Einträge da, als
@@ -334,12 +314,13 @@ kein Team und sind für alle sichtbar, für Eingeschränkte seit 4.7.0 und nur z
   ohne Server oder mit einem Server ohne Team. Abhilfe ist dort die Regel, das Team am
   Zertifikat bzw. am Server.
 - Je Abschnitt stehen höchstens 500 Einträge; die Überschrift nennt alle.
-- Änderungsprotokoll: „Team zuordnen“ (Team, Zahl und Namen, seit 3.46.0 auch die
-  Zahl der ausgelassenen), „Team-Regeln anwenden“ (Zahl je Anwendung).
+- Änderungsprotokoll: „Team zuordnen“ (Team, Zahl und Namen, auch die Zahl der ausgelassenen),
+  „Team-Regeln anwenden“ (Zahl je Anwendung).
 
 ## Anmeldung mit dem AD-Konto
 
-Ab 1.18.0, eingestellt nur unter **Verwaltung > Portal > Anmeldung und Sicherheit**, Abschnitt „Anmeldung mit dem AD-Konto“.
+Eingestellt wird sie nur unter **Verwaltung > Portal > Anmeldung und Sicherheit**, Abschnitt
+„Anmeldung mit dem AD-Konto“.
 
 | Einstellung | Bedeutung |
 |---|---|
@@ -347,7 +328,7 @@ Ab 1.18.0, eingestellt nur unter **Verwaltung > Portal > Anmeldung und Sicherhei
 | Erlaubte Domänen | DNS-Namen, einer pro Zeile, z. B. `firma.example` |
 | Zugang nur für Mitglieder von | `dns-domäne\Gruppe`, eine pro Zeile; verschachtelte Gruppen zählen |
 
-Listenfelder (seit 1.20.0) nehmen einen Eintrag pro Zeile, ein Komma trennt ebenfalls. Leere und
+Listenfelder nehmen einen Eintrag pro Zeile, ein Komma trennt ebenfalls. Leere und
 doppelte Einträge fallen beim Speichern weg. Eine Liste darf bis zu 4000 Zeichen lang sein, ein
 einzelner Wert 500. Gespeichert wird weiter mit Komma, in `portal.env` gilt also dieselbe Form.
 | Anmeldung mit Portal-Passwort | `nur Admins` (Standard) oder `alle`, gilt nur bei eingeschalteter AD-Anmeldung |
@@ -363,26 +344,26 @@ Voraussetzung ist der AD-Zugang der [AD-Berechtigungen](ad-berechtigungen.md) (`
   als UPN `anna@domäne` und heißt ein anderes mit Kontonamen `anna`, kann die Anmeldung dem
   falschen Konto gelten. Ein Windows-AD verhindert solche Paare nicht von selbst; die
   Verwaltungswerkzeuge warnen davor.
-- **Ohne Domäne** (ab 1.18.1, nur bei genau einer erlaubten Domäne): Ein Name ohne `@` und `\` meldet
-  lokal an, wenn es ein nicht verknüpftes lokales Konto dieses Namens gibt, das sich lokal anmelden
-  darf (typisch der Notfall-Admin). Jeder andere Name geht als `name@domäne` ans AD. Bei mehreren
-  Domänen ist ein Name ohne Domäne immer ein lokales Konto.
+- **Ohne Domäne** (nur bei genau einer erlaubten Domäne): Ein Name ohne `@` und `\` meldet lokal an,
+  wenn es ein nicht verknüpftes lokales Konto dieses Namens gibt, das sich lokal anmelden darf
+  (typisch der Notfall-Admin). Jeder andere Name geht als `name@domäne` ans AD. Bei mehreren Domänen
+  ist ein Name ohne Domäne immer ein lokales Konto.
 - **Erste Anmeldung:** Ist **genau eine** Domäne erlaubt und hat ein noch nicht verknüpfter, nicht
   gesperrter Benutzer diesen AD-Kontonamen, wird er verknüpft und behält seine Rollen. Bei mehreren
   Domänen ist der Kontoname nicht eindeutig (er trägt keine Domäne), dann wird nie über ihn verknüpft.
   Sonst legt das Portal einen Benutzer **ohne Anwendungen und Rechte** an, und ein Admin vergibt sie
   unter Verwaltung → Benutzer. Beides steht im Änderungsprotokoll (`System`). Den AD-Kontonamen eines
-  verknüpften Benutzers kann ein Admin nicht ändern (bis 1.25.0 löste das die Verknüpfung).
+  verknüpften Benutzers kann ein Admin nicht ändern.
 - **Zugangsgruppe:** Verwaltung → Benutzer nennt bei AD-Benutzern, über welche der Gruppen aus
-  `AUTH_AD_REQUIRE_GROUP` sie Zugang haben (seit 1.26.0). Der Stand kommt aus der letzten
+  `AUTH_AD_REQUIRE_GROUP` sie Zugang haben. Der Stand kommt aus der letzten
   Anmeldung oder Nachprüfung der Sitzung; vorher steht „noch nicht erfasst“.
 - **Zugang** hat nur, wer im AD aktiv und in einer der Gruppen ist. Laufende Sitzungen prüft das Portal
   im eingestellten Abstand nach. Ist das AD nicht erreichbar oder liefert es die Gruppe leer, läuft
   eine Sitzung weiter, eine neue AD-Anmeldung geht nicht. Lokale Admins bleiben der Notzugang, auch
   wenn ihr verknüpftes AD-Konto deaktiviert ist: Das Portal-Passwort prüft das AD nicht.
-- **„AD nicht erreichbar“** nennt seit 1.27.1 im Änderungsprotokoll (Spalte Ziel) und im Protokoll
-  den Schritt (NetBIOS-Name auflösen, Anmeldung, Konto suchen, Zugangsgruppe lesen) und die Ursache,
-  das Protokoll dazu die Adressen, die der DNS-Name der Domäne liefert. Scheitert nur ein Teil der
+- **„AD nicht erreichbar“** nennt im Änderungsprotokoll (Spalte Ziel) und im Protokoll den Schritt
+  (NetBIOS-Name auflösen, Anmeldung, Konto suchen, Zugangsgruppe lesen) und die Ursache, das
+  Protokoll dazu die Adressen, die der DNS-Name der Domäne liefert. Scheitert nur ein Teil der
   Anmeldungen, ist oft einer dieser Domänencontroller vom Server aus nicht erreichbar. Auswerten
   unter Windows: `ad-log-pruefen.ps1` aus dem Paket (`-Days`, `-Lines`, `-LogFile`).
 - **Fehlversuche** mit einem AD-Namen bremst das Portal schon nach 3 in 15 Minuten je Adresse und
@@ -393,7 +374,7 @@ Voraussetzung ist der AD-Zugang der [AD-Berechtigungen](ad-berechtigungen.md) (`
   jeder AD-Anmeldung. Er steht in der Benutzerliste, auf der Konto-Seite und oben rechts statt des
   Benutzernamens (der steht dort im Tooltip). Ein bestehendes Konto zeigt ihn ab seiner nächsten
   AD-Anmeldung.
-- **Name statt Anmeldename (seit 5.0.0):** Überall, wo eine Person steht („angelegt von“,
+- **Name statt Anmeldename:** Überall, wo eine Person steht („angelegt von“,
   „geändert von“, Verlauf, Kommentare, übernommene Alarme), zeigt das Portal den Anzeigenamen; der
   Anmeldename steht im Tooltip. Das Änderungsprotokoll, die Benutzerverwaltung und die Sitzungen
   zeigen beides. Tragen zwei Konten denselben Namen, steht der Anmeldename in Klammern dahinter.
@@ -402,20 +383,20 @@ Voraussetzung ist der AD-Zugang der [AD-Berechtigungen](ad-berechtigungen.md) (`
 
 ## Info und Konto
 
-Die Seite **Hinweise** (`/about`, seit 3.1.0) ist ohne Anmeldung lesbar und zeigt Umgebung,
+Die Seite **Hinweise** (`/about`) ist ohne Anmeldung lesbar und zeigt Umgebung,
 Kontakt bei Problemen mit der Anmeldung und Nutzungshinweis, soweit unter Verwaltung → Allgemein hinterlegt. Die Fußzeile verlinkt sie, sobald dort etwas steht.
 
 Nach der Anmeldung steht die Version in der Fußzeile. Die Seite **Info** zeigt in vier Reitern
 (Version, Laufzeit und Datenbank, Anbindungen, Letzte Läufe) Version, Commit,
 Build-Datum, Python, SQLite, Schema, Größe der Datenbank, welche Anbindungen eingerichtet sind und
 den letzten Lauf der regelmäßigen Aufgaben, nie einen Wert aus der Konfiguration. Von dort
-öffnet sich auch das Betriebshandbuch der installierten Version als PDF (seit 3.58.0). Die
+öffnet sich auch das Betriebshandbuch der installierten Version als PDF. Die
 Fußzeile führt außerdem zu **Lizenzen**: Lizenz des Portals, Liste der mitgelieferten Software
 und Lizenztexte der fremden Bestandteile. Unter **Konto**
 ändert jeder Benutzer sein Passwort. Danach sind seine anderen Sitzungen beendet. Dort sieht er auch,
 wo er angemeldet ist, und kann andere Sitzungen beenden.
 
-### Einrichtungs-Dialog nach der Anmeldung (seit 4.10.0)
+### Einrichtungs-Dialog nach der Anmeldung
 
 Nach der Anmeldung führt das Portal ein Konto einmalig durch bis zu fünf Schritte. Die Seite hat
 keine Portalleiste, zeigt oben „Schritt n von m“ und ist ohne JavaScript bedienbar.
@@ -432,9 +413,8 @@ keine Portalleiste, zeigt oben „Schritt n von m“ und ist ohne JavaScript bed
   öffnet sich erst mit einem Standardziel, ein Ticket legt nur an, wer ein eigenes Token hat.
 - **Einmalig:** Ein gezeigter Schritt kommt nicht von selbst wieder. Bekommt ein Konto später ein
   Recht, bietet die nächste Anmeldung nur den dann fehlenden Schritt an.
-- **Bestehende Konten** sehen nach dem Update auf 4.10.0 weder Willkommen noch Design, nur
-  fehlende Ziele und Token. Wer alles hat, sieht nichts. Mit dem Schritt „Team“ sehen
-  bestehende Konten ohne Team einmalig diesen Schritt.
+- **Bestehende Konten** sehen nur die Schritte, die ihnen fehlen: Ziele, Token und einmalig „Team“,
+  wenn sie keinem angehören. Wer alles hat, sieht nichts.
 - **Passwortänderung zuerst:** Verlangt das Konto ein neues Passwort, beginnt der Dialog danach.
 - **Kein Zwang:** Wer die Seite verlässt, wird nicht zurückgeleitet. Nach dem letzten Schritt
   öffnet sich das Ziel der Anmeldung, sonst die eigene Standardseite.
@@ -476,15 +456,14 @@ oder `--password-env NAME` entgegen; `create-user --if-no-users` legt nur an, we
 existiert, `create-user --role` setzt die Rolle. `--must-change-password` verlangt bei beiden die
 Änderung bei der nächsten Anmeldung.
 
-Seit 3.70.2 stehen die Konto-Befehle (`create-user`, `set-password`, `set-role`, `set-app-role`,
-`set-ad-account`, `require-password-change`, `delete-user`) im Änderungsprotokoll, Akteur
-„Kommandozeile (<Konto des Betriebssystems>)“. Der Eintrag entsteht in derselben Transaktion wie die
-Änderung.
+Die Konto-Befehle (`create-user`, `set-password`, `set-role`, `set-app-role`, `set-ad-account`,
+`require-password-change`, `delete-user`) stehen im Änderungsprotokoll, Akteur „Kommandozeile
+(<Konto des Betriebssystems>)“. Der Eintrag entsteht in derselben Transaktion wie die Änderung.
 
 ### Produkte und Umgebung aus einer CSV ergänzen
 
-Seit 3.35.0, für einen einmaligen Abgleich mit einer vorhandenen Liste. Der Befehl ergänzt an den
-Servern die Felder **Produkte** und **Umgebung** aus einer CSV und ändert sonst nichts.
+Für einen einmaligen Abgleich mit einer vorhandenen Liste. Der Befehl ergänzt an den Servern die
+Felder **Produkte** und **Umgebung** aus einer CSV und ändert sonst nichts.
 
 ```bash
 infraportal --env-file portal.env import-server-fields --csv export.csv --report bericht.csv
@@ -493,15 +472,13 @@ infraportal --env-file portal.env import-server-fields --csv export.csv --apply
 
 - **Ohne `--apply` nur Vorschau:** Zahlen je Feld, die Werte, die ergänzt würden, und mit
   `--report` jede Entscheidung als CSV für Excel (wie jeder Export mit Schutz vor Formeln: Ein
-  Wert, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein Apostroph voran; bis 4.11.0 nicht).
-  Geschrieben wird erst mit `--apply`; der Lauf steht dann im Änderungsprotokoll („Server aus
-  CSV ergänzen“).
+  Wert, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein Apostroph voran). Geschrieben wird erst
+  mit `--apply`; der Lauf steht dann im Änderungsprotokoll („Server aus CSV ergänzen“).
 - **Nichts wird überschrieben:** Steht in einem Feld schon etwas, bleibt es. Ein zweiter Lauf
   ändert nichts mehr.
 - **Spalten:** `Server`, `Produkte`, `Umgebung`, `Domäne`, so wie die Felder im Portal heißen;
   andere Namen mit `--server-column`, `--products-column`, `--environment-column`,
-  `--domain-column`. Bis 4.14.1 hießen die Vorgaben für Produkte, Umgebung und Domäne anders:
-  Wer den Import ohne diese Schalter aufgerufen hat, gibt die Spaltennamen seiner CSV jetzt an. Komma oder Semikolon als Trenner, UTF-8 oder Windows-1252.
+  `--domain-column`. Komma oder Semikolon als Trenner, UTF-8 oder Windows-1252.
 - **Kurznamen:** Passt der Name der CSV auf den ersten Teil genau eines Servernamens, gilt der.
   Bei mehreren entscheidet die Domäne aus der CSV (Kurzname + „.“ + Domäne), sonst steht der
   Server als „mehrdeutig“ im Bericht. Ein vollständiger Name in der CSV passt nur auf sich.
@@ -517,11 +494,10 @@ infraportal --env-file portal.env import-server-fields --csv export.csv --apply
 `GET /healthz` antwortet ohne Anmeldung mit `200` und `ok`, sobald das Programm läuft und seine
 Datenbank lesbar ist. Docker-Healthcheck und Windows-Installer nutzen ihn.
 
-Seit 3.0.0 liefert das Portal Prometheus und Alertmanager mit; Alarme, Ziele und Wartung stehen in
-der Anwendung Monitoring: [monitoring.md](monitoring.md). Die Prometheus-Daten liegen im Volume
-`prometheus-data` bzw. unter `…\infraportal\monitoring-daten`; sie gehören nicht ins Backup
-(Verlauf von 40 Tagen, wird neu gefüllt). Stummschaltungen liegen im Alertmanager
-(`alertmanager-data`).
+Das Portal liefert Prometheus und Alertmanager mit; Alarme, Ziele und Wartung stehen in der
+Anwendung Monitoring: [monitoring.md](monitoring.md). Die Prometheus-Daten liegen im Volume
+`prometheus-data` bzw. unter `…\infraportal\monitoring-daten`; sie gehören nicht ins Backup (Verlauf
+von 40 Tagen, wird neu gefüllt). Stummschaltungen liegen im Alertmanager (`alertmanager-data`).
 
 ## Backup
 
@@ -529,10 +505,10 @@ Mit `BACKUP_DIR` sichert das Portal selbst, standardmäßig alle 24 Stunden, und
 auf. Jede Kopie entsteht über die SQLite-Backup-API und bekommt ihren Namen erst nach bestandener
 Integritätsprüfung. Von Hand: `infraportal backup`.
 
-Seit 3.53.0 schreibt jeder Lauf dazu `portal-<Zeit>-git.zip` mit den Repositories der Anwendung
-[Git](git.md), wenn es welche gibt. Es trägt den Zeitstempel seines Backups und wird mit ihm
-weggeräumt. Vor einem Update (`backup --before-update`) wird nur die Datenbank gesichert: Ein
-Update ändert die Repositories nicht.
+Jeder Lauf schreibt dazu `portal-<Zeit>-git.zip` mit den Repositories der Anwendung [Git](git.md),
+wenn es welche gibt. Es trägt den Zeitstempel seines Backups und wird mit ihm weggeräumt. Vor einem
+Update (`backup --before-update`) wird nur die Datenbank gesichert: Ein Update ändert die
+Repositories nicht.
 
 **Wiederherstellen:** Portal stoppen, `portal.sqlite3-wal` und `portal.sqlite3-shm` löschen, das
 Backup als `portal.sqlite3` zurückkopieren, Portal starten. Ein Backup einer älteren Version wird
@@ -561,7 +537,7 @@ Passwort-Hashes und Zertifikate.
 
 ### Backups auf eine Freigabe kopieren
 
-Seit 3.45.0 kann der Dienst unter einem gMSA laufen (`install.ps1 -ServiceAccount`,
+Der Dienst kann unter einem gMSA laufen (`install.ps1 -ServiceAccount`,
 [ANLEITUNG.md](../deploy/windows-iis/ANLEITUNG.md#5-installieren)); dann kann `BACKUP_DIR` eine
 Freigabe sein, auf der das gMSA schreiben darf (nicht geprüft). Das Folgende gilt für die Vorgabe
 „LOKALER DIENST“.
@@ -572,14 +548,13 @@ Computerkonto ([LocalService Account](https://learn.microsoft.com/en-us/windows/
 Eine Freigabe, die das zuließe, müsste anonymes Schreiben erlauben; für Dateien mit
 Passwort-Hashes und Zertifikaten ist das keine Lösung.
 
-Der Weg (seit 3.36.1 beschrieben): Das Portal sichert weiter in seinen lokalen Ordner, und ein
-eigener Job kopiert die fertigen Backups auf die Freigabe. Er läuft unter einem Konto, das dort
-schreiben darf, etwa als geplante Aufgabe oder als Job eines Schedulers (Automic) auf dem
-Portal-Server. Er braucht Leserecht auf den Backup-Ordner, standardmäßig
-`C:\ProgramData\infraportal\data\backup`. `install.ps1` gibt den Datenordner nur SYSTEM,
-Administratoren und dem Dienst selbst; ein anderes Konto braucht ein eigenes Leserecht auf den
-Backup-Ordner (`icacls … /grant <Konto>:(OI)(CI)RX`). Ob dieses Recht ein Update übersteht, ist
-nicht geprüft: nach dem nächsten Update den Job einmal ansehen.
+Der Weg: Das Portal sichert weiter in seinen lokalen Ordner, und ein eigener Job kopiert die
+fertigen Backups auf die Freigabe. Er läuft unter einem Konto, das dort schreiben darf, etwa als
+geplante Aufgabe oder als Job eines Schedulers (Automic) auf dem Portal-Server. Er braucht Leserecht
+auf den Backup-Ordner, standardmäßig `C:\ProgramData\infraportal\data\backup`. `install.ps1` gibt
+den Datenordner nur SYSTEM, Administratoren und dem Dienst selbst; ein anderes Konto braucht ein
+eigenes Leserecht auf den Backup-Ordner (`icacls … /grant <Konto>:(OI)(CI)RX`). Ob dieses Recht ein
+Update übersteht, ist nicht geprüft: nach dem nächsten Update den Job einmal ansehen.
 
 ```bat
 robocopy "C:\ProgramData\infraportal\data\backup" "\\server\freigabe\infraportal" "portal-*.sqlite3" "portal-*-git.zip" /XO /R:2 /W:30 /NP /NDL
@@ -588,7 +563,7 @@ robocopy "C:\ProgramData\infraportal\data\backup" "\\server\freigabe\infraportal
 - **Nur fertige Backups:** Das Portal schreibt jede Kopie zuerst unter dem Namen
   `.portal-….sqlite3.tmp` und benennt sie erst nach bestandener Integritätsprüfung um. Das Muster
   `portal-*.sqlite3` erfasst also nur geprüfte Dateien, die regelmäßigen wie die vor einem Update.
-  Für `portal-*-git.zip` (seit 3.53.0, Repositories der Anwendung Git) gilt dasselbe.
+  Für `portal-*-git.zip` (Repositories der Anwendung Git) gilt dasselbe.
 - **`/XO`** kopiert nur, was auf der Freigabe fehlt oder älter ist; ein zweiter Lauf am selben Tag
   kopiert nichts.
 - **Kein `/MIR`:** Spiegeln löscht auf der Freigabe, was lokal fehlt. Ist der lokale Ordner einmal
@@ -628,17 +603,17 @@ sonst in `backup` neben der Datenbank. Von diesen Sicherungen bleiben die letzte
 regelmäßigen Backups zählen sie nicht mit. Ohne Datenbank (neue Installation) tut der Befehl
 nichts. Das Änderungsprotokoll zeigt „Backup vor Update“ mit dem Benutzer `System`.
 
-- **Windows:** `install.ps1` ruft das ab 1.17.0 selbst auf, nachdem es das Portal gestoppt hat
-  und bevor es die Programmdateien ersetzt, und legt dazu eine Kopie von `portal.env` ab.
-  Scheitert die Sicherung, läuft die bisherige Version weiter (`-SkipBackup` überspringt sie).
-- **Docker:** seit 3.70.2 sichert der Start selbst, bevor er die erste ausstehende Migration
-  ausführt (siehe unten). Der Handschritt mit dem **neuen** Image nach `docker compose pull` und
-  `docker compose stop portal`, vor `docker compose up -d`, bleibt möglich und nennt die
-  bisherige Version im Dateinamen:
-  `docker compose run --rm portal backup --before-update <bisherige Version>`. Ein Image vor
-  1.17.0 kennt die Option nicht (deploy/docker/README.md, „Update“).
+- **Windows:** `install.ps1` ruft das selbst auf, nachdem es das Portal gestoppt hat und bevor es
+  die Programmdateien ersetzt, und legt dazu eine Kopie von `portal.env` ab. Scheitert die
+  Sicherung, läuft die bisherige Version weiter (`-SkipBackup` überspringt sie).
+- **Docker:** Der Start sichert selbst, bevor er die erste ausstehende Migration ausführt (siehe
+  unten). Der Handschritt mit dem **neuen** Image nach `docker compose pull` und
+  `docker compose stop portal`, vor `docker compose up -d`, bleibt möglich und nennt die bisherige
+  Version im Dateinamen:
+  `docker compose run --rm portal backup --before-update <bisherige Version>`. Siehe
+  deploy/docker/README.md, „Update“.
 
-**Sicherung beim Start (seit 3.70.2).** Steht beim Start eine Migration aus, sichert das Portal
+**Sicherung beim Start.** Steht beim Start eine Migration aus, sichert das Portal
 die Datenbank vorher wie oben, im Schema der bisherigen Version. Der Name trägt die zuletzt
 gelaufene Version (sonst `schema<Nummer>`); das Änderungsprotokoll zeigt „Backup vor Migration“.
 Liegt schon eine Sicherung vor dem Update desselben Schemas vor, die jünger als eine Stunde ist
@@ -648,9 +623,7 @@ und migriert nichts; die bisherige Version läuft mit derselben Datenbank weiter
 ### Versionswechsel im Änderungsprotokoll
 
 Startet eine andere Version als zuletzt, trägt das Portal „Update 1.16.0 → 1.17.0“ ein, bei einer
-neuen Datenbank „Installation“, bei einer älteren Version „Wechsel auf ältere Version“. Beim
-ersten Start von 1.17.0 kennt es die vorherige Nummer nur, wenn vorher die Sicherung vor dem
-Update lief; sonst steht dort „Update auf 1.17.0“.
+neuen Datenbank „Installation“, bei einer älteren Version „Wechsel auf ältere Version“.
 
 ## SQLite
 
@@ -659,7 +632,7 @@ python.org 3.50. Beide enthalten den in der [SQLite-Doku](https://www.sqlite.org
 WAL-Reset-Fehler. Die Seite **Info** zeigt die geladene Version und warnt bei einer zu alten. Aktualisieren:
 [entwicklung.md](entwicklung.md#sqlite-aktualisieren).
 
-**Belegte Datenbank** (seit 3.45.0): Wartet ein Schreibzugriff länger als 10 Sekunden
+**Belegte Datenbank**: Wartet ein Schreibzugriff länger als 10 Sekunden
 (`busy_timeout`) auf einen anderen, antwortet das Portal mit HTTP 503 und `Retry-After: 5`, Seiten
-mit der Fehlerseite „Gerade viel los …“. Bis 3.44 war das HTTP 500. Ein Skript an der API sollte
-die Anfrage nach der genannten Zeit wiederholen. Andere Datenbankfehler bleiben HTTP 500.
+mit der Fehlerseite „Gerade viel los …“. Ein Skript an der API sollte die Anfrage nach der genannten
+Zeit wiederholen. Andere Datenbankfehler bleiben HTTP 500.

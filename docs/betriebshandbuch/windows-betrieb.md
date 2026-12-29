@@ -20,15 +20,14 @@ $cfg = "C:\ProgramData\infraportal\config\portal.env"
 
 Die Aufgaben starten beim Systemstart und laufen unter „LOKALER DIENST“ oder dem gMSA aus
 `-ServiceAccount`. Endet eines der vier Monitoring-Programme, startet das Portal seine Aufgabe
-seit 4.13.0 selbst neu ([monitoring.md](../monitoring.md), „Wächter der Dienste unter Windows“);
-das Portal selbst startet niemand neu. Davor steht die IIS-Website `infraportal`, die HTTPS annimmt und an das Portal
-weiterreicht.
+selbst neu ([monitoring.md](../monitoring.md), „Wächter der Dienste unter Windows“); das Portal
+selbst startet niemand neu. Davor steht die IIS-Website `infraportal`, die HTTPS annimmt und an das
+Portal weiterreicht.
 
 Im Task-Manager gehört zu jeder der vier Monitoring-Aufgaben ein `python.exe` aus
 `C:\Program Files\infraportal\python` (der Starter) und darunter das Programm selbst. Unter
-`grafana.exe` laufen rund 15 Plugin-Prozesse `gpx_*`. Seit 4.14.1 enden sie mit `grafana.exe`
-und mit der Aufgabe; bis 4.14.0 blieben sie nach jedem Ende von `grafana.exe` liegen
-([monitoring.md](../monitoring.md), „Wächter der Dienste unter Windows“, Punkt „Grafana“).
+`grafana.exe` laufen rund 15 Plugin-Prozesse `gpx_*`. Sie enden mit `grafana.exe` und mit der
+Aufgabe ([monitoring.md](../monitoring.md), „Wächter der Dienste unter Windows“, Punkt „Grafana“).
 
 | Ordner | Inhalt | Sichern |
 |---|---|---|
@@ -145,9 +144,7 @@ dieses Handbuch nicht durchgespielt worden: Der Wiederherstellungstest des Betre
 ```
 
 Entfernt werden die Aufgaben, die IIS-Website mit ihrem Anwendungspool und die Programmdateien.
-Seit 4.14.1 wartet das Skript vor dem Löschen der Programmdateien, bis kein Programm aus dem
-Ordner mehr läuft, und beendet, was nach 15 Sekunden noch läuft (etwa Plugin-Prozesse von
-Grafana aus einer Version bis 4.14.0); es entfernt jetzt auch die Website und die Firewall-Regel
-von Grafana auf eigenem Port (`-GrafanaPort <Port>`).
-IIS selbst, URL Rewrite und ARR bleiben installiert. Vor dem endgültigen Entfernen: Kapitel
-„Außerbetriebnahme“.
+Das Skript wartet vor dem Löschen der Programmdateien, bis kein Programm aus dem Ordner mehr läuft,
+und beendet, was nach 15 Sekunden noch läuft; es entfernt auch die Website und die Firewall-Regel
+von Grafana auf eigenem Port (`-GrafanaPort <Port>`). IIS selbst, URL Rewrite und ARR bleiben
+installiert. Vor dem endgültigen Entfernen: Kapitel „Außerbetriebnahme“.

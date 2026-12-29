@@ -10,8 +10,7 @@ angemeldete Benutzer), die maschinenlesbare Beschreibung unter `/api/openapi.jso
   Ein richtiges, aber abgelaufenes oder gesperrtes Token zählt nicht als Fehlversuch.
 - Die Seite **API** im Portal zeigt die Endpunkte je Anwendung, in derselben Reihenfolge wie die
   Auswahl beim Token, und kennzeichnet jeden mit **liest** oder **schreibt**. Admins sehen dazu
-  den Reiter „Tokens“. Bis 3.x trennte die Seite „Funktionale API“ und „Monitoring-API“ nach der
-  Methode.
+  den Reiter „Tokens“.
 - Aufbau der Seite: drei Reiter. **Endpunkte** zeigt je Anwendung eine Zeile,
   ein Klick öffnet ihre Endpunkte, ein weiterer den einzelnen Endpunkt mit Parametern, Antworten
   und Beispiel; „Alle aufklappen“ öffnet alles (`/api?open=all`), `/api#api-<anwendung>` öffnet
@@ -20,7 +19,7 @@ angemeldete Benutzer), die maschinenlesbare Beschreibung unter `/api/openapi.jso
   „Token anlegen“; das Formular klappt dort auf und steht ohne Token und nach einem Fehler
   offen.
 
-## Tokens je Client (seit 4.0.0)
+## Tokens je Client
 
 Jedes Skript bekommt sein eigenes Token. Angelegt, angezeigt, gesperrt und gelöscht wird es von
 Admins im Portal unter **API → Tokens**; in `portal.env` und in den Einstellungen steht kein
@@ -49,27 +48,7 @@ Token mehr. Ohne ein einziges Token ist die API aus (`404`, `code` `api_disabled
 - **Prometheus:** Der Benutzer `token` am Prometheus des Portals nimmt als Passwort das älteste
   gültige Token der Art „nur lesen“ für die Anwendung Monitoring ([monitoring.md](monitoring.md)).
 
-### Umstieg von 3.x
-
-Bis 3.x gab es zwei Tokens für das ganze Portal: `API_TOKEN` und `API_READ_TOKEN`. Das Update
-auf 4.0.0 übernimmt beide, **kein Skript fällt am Tag des Updates aus**:
-
-| Bisher | Nach dem Update |
-|---|---|
-| `API_TOKEN` | Token des Clients „übernommen (API_TOKEN)“, lesen und schreiben, alle Anwendungen |
-| `API_READ_TOKEN` | Token des Clients „übernommen (API_READ_TOKEN)“, nur lesen, alle Anwendungen |
-
-Die übernommenen Tokens **laufen 90 Tage nach dem Update ab**; die Seite API weist Admins darauf
-hin. In dieser Zeit:
-
-1. Je Skript unter **API → Tokens** ein eigenes Token anlegen (Art und Anwendungen so eng wie
-   möglich, siehe die Liste unten).
-2. Den Wert in die Token-Datei des Skripts schreiben.
-3. Sind alle umgestellt („Zuletzt benutzt“ der übernommenen Tokens bleibt stehen), die
-   übernommenen Tokens sperren oder löschen.
-
-`API_TOKEN` und `API_READ_TOKEN` in `portal.env` wirken nicht mehr (schon seit 1.19.0 galten sie
-nur im Portal); die Seite Einstellungen meldet sie als ignoriert. Die Zeilen können entfallen.
+### Tokens der mitgelieferten Skripte
 
 Was die mitgelieferten Skripte brauchen:
 
@@ -84,7 +63,7 @@ Was die mitgelieferten Skripte brauchen:
 | Grafana oder eigene lesende Abfragen | nur lesen | die abgefragten Anwendungen |
 | Grafana am Prometheus des Portals (Benutzer `token`) | nur lesen | Monitoring |
 
-## Fehler (seit 4.0.0)
+## Fehler
 
 Jeder Fehler unter `/api/v1` hat dieselbe Form nach
 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) („Problem Details“),
@@ -104,15 +83,11 @@ Jeder Fehler unter `/api/v1` hat dieselbe Form nach
   HTTP-Status noch einmal.
 - Bei einer ungültigen Anfrage (`422`, `code` `validation_error`) nennt `errors` zusätzlich jedes
   Feld: `"errors": [{"field": "query.limit", "message": "…"}]`.
-- **Bruch gegenüber 3.x:** Dort war `detail` bei `422` aus der Prüfung der Parameter eine Liste,
-  die Antwort kam als `application/json` nur mit `detail`, und ein Fehler des Portals (`500`) als
-  Text. Ein Skript, das nur den HTTP-Status auswertet oder `detail` als Text ausgibt, läuft
-  unverändert. Die mitgelieferten Skripte nennen seit 4.0.0 hinter dem Status zusätzlich `code`,
-  etwa `HTTP 401 (token_expired)`; sonst nichts aus der Antwort.
-- Erfolgreiche Antworten sind unverändert (Listen bleiben Listen, es gibt keine Seiten).
+- Die mitgelieferten Skripte nennen hinter dem Status zusätzlich `code`, etwa
+  `HTTP 401 (token_expired)`; sonst nichts aus der Antwort.
+- Erfolgreiche Antworten haben dieses Format nicht: Listen sind Listen, es gibt keine Seiten.
 - Felder neben den fünf festen sind Erweiterungen nach RFC 9457: `errors` bei `422`, und bei den
-  Zertifikats-Tickets (`502`) das Ergebnis des Laufs (siehe unten). Bis 3.x kam dort nur das
-  Ergebnis, ohne `code` und `detail`.
+  Zertifikats-Tickets (`502`) das Ergebnis des Laufs (siehe unten).
 
 | `code` | Status | Bedeutung |
 |---|---|---|
@@ -134,39 +109,38 @@ Jeder Fehler unter `/api/v1` hat dieselbe Form nach
 | `upstream_failed` | 502 | Ein angebundenes System hat den Aufruf abgelehnt oder ist nicht erreichbar; bei den Zertifikats-Tickets steht das Ergebnis des Laufs daneben. |
 | `internal_error` | 500 | Fehler im Portal; Einzelheiten stehen nur in seinem Protokoll. |
 
-**Größe einer Meldung (seit 4.0.0):** Ein JSON-Body wird höchstens bis zur Grenze des Endpunkts
+**Größe einer Meldung:** Ein JSON-Body wird höchstens bis zur Grenze des Endpunkts
 gelesen: 1 MB für `systems/report`, `systems/state`, `systems/heartbeat`, `monitoring/checks` und
 `licenses/report`, 2 MB für `sap/report`. Nennt `Content-Length` mehr, antwortet das Portal `413`,
-ohne den Body zu lesen; ohne die Angabe bricht es beim Überschreiten ab. Die Grenzen selbst sind
-dieselben wie in 3.x.
+ohne den Body zu lesen; ohne die Angabe bricht es beim Überschreiten ab.
 
 ## Endpunkte
 
 | Endpunkt | Wirkung |
 |---|---|
-| `GET /api/v1/overview` | Kennzahlen des Portals in einem Objekt (seit 2.14.0), siehe „Grafana“ |
+| `GET /api/v1/overview` | Kennzahlen des Portals in einem Objekt, siehe „Grafana“ |
 | `GET /api/v1/certmanager/certificates` | Zertifikate lesen, siehe „Grafana“ |
 | `GET /api/v1/adperm/orders` | Aufträge der [AD-Berechtigungen](ad-berechtigungen.md), lesend, die neuesten zuerst; `limit` (Vorgabe 200, höchstens 5000) |
 | `GET /api/v1/systems` | Server aus [Server / Systeme](systeme.md) mit Betriebssystem, Adressen, Patchstand, Hardware |
-| `GET /api/v1/systems/health` | Zustand je Server: Patch-Stand, Neustart, vollstes Laufwerk, Prognose, Abfrage, Kennzeichen der Liste; `?attention=true` nur Server mit Hinweis (seit 2.14.0) |
-| `GET /api/v1/systems/disks` | Laufwerke aller Server mit Belegung und Prognose (seit 2.14.0) |
-| `GET /api/v1/systems/disks/history` | Verlauf der Belegung; `days` oder `from`/`to` in Millisekunden, `system` für einen Server (seit 2.14.0) |
-| `GET /api/v1/systems/folders` | Ordnergrößen aller Server (seit 2.14.0) |
+| `GET /api/v1/systems/health` | Zustand je Server: Patch-Stand, Neustart, vollstes Laufwerk, Prognose, Abfrage, Kennzeichen der Liste; `?attention=true` nur Server mit Hinweis |
+| `GET /api/v1/systems/disks` | Laufwerke aller Server mit Belegung und Prognose |
+| `GET /api/v1/systems/disks/history` | Verlauf der Belegung; `days` oder `from`/`to` in Millisekunden, `system` für einen Server |
+| `GET /api/v1/systems/folders` | Ordnergrößen aller Server |
 | `POST /api/v1/systems/report` | Meldung eines Servers entgegennehmen, Format in [systeme.md](systeme.md) |
-| `GET /api/v1/systems/checks?collector=<Name>` | Prüfaufträge eines Zulieferers für die Server auf „extern“ (seit 3.10.0): Heartbeat und eingetragene Prüfungen, nur Ziele; zählt als schreibend |
-| `POST /api/v1/systems/heartbeat` | Ergebnisse eines Heartbeat-Laufs (seit 3.10.0): `collector` und `results` mit `server`, `check`, `probe`, `success`, `duration_seconds`; zugleich das Lebenszeichen des Zulieferers |
-| `POST /api/v1/systems/state` | Kurzer Lauf eines bekannten Servers (seit 3.2.0), dasselbe Format; übernimmt nur Neustart, Laufwerke, Dienste und geplante Aufgaben |
-| `GET /api/v1/firewall/servers` | Server des [Firewall-Managements](firewall.md) mit Adressen und Zahl der Regeln (seit 1.44.0); seit 3.37.0 auch Client-Netze mit `kind` (`server` oder `client_net`), `net_type`, `owner`, `tenants` |
-| `GET /api/v1/software/products` | Produkte der Anwendung [Software](software.md) mit verfügbarer Version (seit 1.44.0) |
-| `GET /api/v1/software/updates` | Server mit älterer Version als im Ordner des Produkts (seit 1.44.0) |
-| `GET /api/v1/vulnerabilities/findings` | Funde der Anwendung [Schwachstellen](schwachstellen.md), jeder einzeln; `state`, `remediation`, `severity`, `q`, `limit` (seit 3.5.0) |
-| `GET /api/v1/vulnerabilities/hosts` | Rechner aus dem Security Center mit der Zahl offener Funde je Schweregrad (seit 3.5.0) |
-| `POST /api/v1/sap/report` | Bericht des Skripts `hana-abfrage.py` für die Anwendung [SAP](sap.md) (seit 3.13.0): Zustand von HANA-Datenbanken |
-| `GET /api/v1/sap/databases` | HANA-Datenbanken mit Zustand, Host, Version und Auffälligkeiten (seit 3.13.0) |
-| `GET /api/v1/monitoring/metrics` | Messwerte im Textformat von Prometheus für das [Monitoring](monitoring.md) (seit 3.0.0) |
-| `POST /api/v1/monitoring/checks` | Stand gemeldeter Prüfungen (seit 3.42.0): `collector` und `checks` mit `name`, `status`, wahlweise `message`, `interval_minutes`, `team`. Format in [monitoring.md](monitoring.md) |
-| `GET /api/v1/monitoring/checks` | Gemeldete Prüfungen mit ihrem Stand, eine Zeile je Prüfung (seit 3.42.0) |
-| `POST /api/v1/licenses/report` | Lizenzzahlen eines Skripts für [Lizenzen und Zugänge](lizenzen.md) (seit 3.42.0): `source` und `entries` |
+| `GET /api/v1/systems/checks?collector=<Name>` | Prüfaufträge eines Zulieferers für die Server auf „extern“: Heartbeat und eingetragene Prüfungen, nur Ziele; zählt als schreibend |
+| `POST /api/v1/systems/heartbeat` | Ergebnisse eines Heartbeat-Laufs: `collector` und `results` mit `server`, `check`, `probe`, `success`, `duration_seconds`; zugleich das Lebenszeichen des Zulieferers |
+| `POST /api/v1/systems/state` | Kurzer Lauf eines bekannten Servers, dasselbe Format; übernimmt nur Neustart, Laufwerke, Dienste und geplante Aufgaben |
+| `GET /api/v1/firewall/servers` | Server des [Firewall-Managements](firewall.md) mit Adressen und Zahl der Regeln; auch Client-Netze mit `kind` (`server` oder `client_net`), `net_type`, `owner`, `tenants` |
+| `GET /api/v1/software/products` | Produkte der Anwendung [Software](software.md) mit verfügbarer Version |
+| `GET /api/v1/software/updates` | Server mit älterer Version als im Ordner des Produkts |
+| `GET /api/v1/vulnerabilities/findings` | Funde der Anwendung [Schwachstellen](schwachstellen.md), jeder einzeln; `state`, `remediation`, `severity`, `q`, `limit` |
+| `GET /api/v1/vulnerabilities/hosts` | Rechner aus dem Security Center mit der Zahl offener Funde je Schweregrad |
+| `POST /api/v1/sap/report` | Bericht des Skripts `hana-abfrage.py` für die Anwendung [SAP](sap.md): Zustand von HANA-Datenbanken |
+| `GET /api/v1/sap/databases` | HANA-Datenbanken mit Zustand, Host, Version und Auffälligkeiten |
+| `GET /api/v1/monitoring/metrics` | Messwerte im Textformat von Prometheus für das [Monitoring](monitoring.md) |
+| `POST /api/v1/monitoring/checks` | Stand gemeldeter Prüfungen: `collector` und `checks` mit `name`, `status`, wahlweise `message`, `interval_minutes`, `team`. Format in [monitoring.md](monitoring.md) |
+| `GET /api/v1/monitoring/checks` | Gemeldete Prüfungen mit ihrem Stand, eine Zeile je Prüfung |
+| `POST /api/v1/licenses/report` | Lizenzzahlen eines Skripts für [Lizenzen und Zugänge](lizenzen.md): `source` und `entries` |
 | `GET /api/v1/certmanager/monitoring` | Ziele der [Überwachung](ueberwachung.md) mit ausgeliefertem Zertifikat; `404`, wenn sie aus ist |
 | `POST /api/v1/certmanager/tickets/run` | Tickets für fällige Zertifikate anlegen |
 | `POST /api/v1/certmanager/tickets/run?dry_run=true` | nur melden, was entstünde |
@@ -189,8 +163,8 @@ Antwort der Zertifikats-Tickets bei `200`:
 }
 ```
 
-Lehnt Azure DevOps ein Ticket ab, kommt `502` im [Fehlerformat](#fehler-seit-400) mit
-`code` `upstream_failed`; dieselben vier Felder stehen daneben (seit 4.0.0, vorher nur sie):
+Lehnt Azure DevOps ein Ticket ab, kommt `502` im [Fehlerformat](#fehler) mit
+`code` `upstream_failed`; daneben stehen die vier Felder der Antwort oben:
 
 ```json
 {
@@ -211,22 +185,20 @@ $result.created | ForEach-Object { "Ticket $($_.work_item_id): $($_.name)" }
 
 ## Grafana
 
-Dem Portal liegen fertige Dashboards bei (seit 2.14.0 Übersicht, Zertifikate, Server; seit 3.4.0
-dazu Alarme und Betrieb). **Seit 3.4.0 lesen sie das Prometheus des Portals**, nicht mehr diese
-API: [deploy/grafana/README.md](../deploy/grafana/README.md). Die lesenden Endpunkte bleiben für
-eigene Abfragen und Skripte; der Rest dieses Abschnitts beschreibt eine solche Abfrage aus
-Grafana über das Plugin Infinity.
+Dem Portal liegen fertige Dashboards bei. **Sie lesen das Prometheus des Portals**, nicht diese API:
+[deploy/grafana/README.md](../deploy/grafana/README.md). Die lesenden Endpunkte bleiben für eigene
+Abfragen und Skripte; der Rest dieses Abschnitts beschreibt eine solche Abfrage aus Grafana über das
+Plugin Infinity.
 
 `GET /api/v1/certmanager/certificates?expiring_within_days=45` liefert eine JSON-Liste, die kürzeste
 Restlaufzeit zuerst: Name, Ablauf, `days_remaining`, `state` (`expired`, `critical`, `warning`,
 `ok`; `warning` gilt bis zur größten Warnschwelle der Zertifikate, Vorgabe 30 Tage, wie in der
-Oberfläche; bis 4.11.0 fest 30 Tage, `state_title` heißt entsprechend „Ablauf in N Tagen“),
-Status, Art, Team (`team`), Mandant, Produkte, Systeme, Anwendungen (seit 1.29.0),
-Verantwortlich (`owner`), Aussteller (`issuer`), `external_dependency`, `archived`, Ticket-Nummer
-und Links, seit 2.14.0 auch `not_after_month` (z. B. `2026-12`) und `state_title` (Zustand in
-Worten), seit 3.68.0 `renewal` (ACME, ADCS, manuell oder leer). PEM, Notizen und Workflow fehlen bewusst.
-Ohne `include_inactive=true` fehlen archivierte Zertifikate und solche mit einem Status aus
-`CERT_TICKETS_SKIP_STATUSES`.
+Oberfläche; `state_title` heißt entsprechend „Ablauf in N Tagen“), Status, Art, Team (`team`),
+Mandant, Produkte, Systeme, Anwendungen, Verantwortlich (`owner`), Aussteller (`issuer`),
+`external_dependency`, `archived`, Ticket-Nummer und Links, `not_after_month` (z. B. `2026-12`),
+`state_title` (Zustand in Worten) und `renewal` (ACME, ADCS, manuell oder leer). PEM, Notizen und
+Workflow fehlen bewusst. Ohne `include_inactive=true` fehlen archivierte Zertifikate und solche mit
+einem Status aus `CERT_TICKETS_SKIP_STATUSES`.
 
 In Grafana passt das Plugin
 [Infinity](https://grafana.com/docs/plugins/yesoreyeram-infinity-datasource/latest/) (laut Hersteller
@@ -247,10 +219,10 @@ Geprüft mit Grafana 13.2.4 und Infinity 4.1.6, siehe die Anleitung der Dashboar
 ## Vorschlagslisten füllen
 
 `POST /api/v1/suggestions/<Liste>` nimmt eine Textdatei an, je Zeile ein Eintrag, und ergänzt damit
-eine Vorschlagsliste. Systeme (seit 1.30.0): `POST /api/v1/systems/report` nimmt die Meldung
+eine Vorschlagsliste. Systeme: `POST /api/v1/systems/report` nimmt die Meldung
 eines Systems an, `GET /api/v1/systems` liefert alle Systeme, siehe [systeme.md](systeme.md).
-Listen: `tenants`, `team`, `products`, `applications` (Anwendungen, seit 1.29.0), `system` (Server / System), `kind`,
-`status`, `owner`, `purpose`, `environment` (Umgebung), `net_type` (Art des Netzes, seit 3.37.0),
+Listen: `tenants`, `team`, `products`, `applications` (Anwendungen), `system` (Server / System), `kind`,
+`status`, `owner`, `purpose`, `environment` (Umgebung), `net_type` (Art des Netzes),
 soweit die zugehörige Anwendung aktiv ist.
 
 ```powershell
@@ -265,7 +237,7 @@ Antwort: `{"received": 120, "added": 3, "already_present": 117}`.
   am Rand und mehrfache Leerzeichen entfallen. Ein vorhandener Eintrag behält seine Schreibweise.
   Der Aufruf lässt sich also beliebig oft wiederholen.
 - **Nur hinzufügen:** Was in der Datei fehlt, bleibt in der Liste. Entfernt wird im Portal.
-- **Liste `system` (seit 2.13.0):** Server, die über diesen Aufruf kommen, fragt das Portal
+- **Liste `system`:** Server, die über diesen Aufruf kommen, fragt das Portal
   automatisch ab; von Hand angelegte nicht. Ein schon vorhandener, von Hand angelegter Server
   wechselt beim ersten Import auf „automatisch“ und zählt dabei unter `already_present`.
   Einzelheiten: [systeme.md](systeme.md), „Name, Herkunft und Inventarisierung“.
