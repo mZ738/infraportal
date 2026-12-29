@@ -12,7 +12,6 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import fielderrors
-from ...lists import split_list
 from ...repository import Session
 from ...systems.updates import RESTART_STATES
 from ...systems.updates import STATE_TITLES as CLIENT_STATES
@@ -29,6 +28,7 @@ from .install import (
     install_fields,
 )
 from .schedule import Scheduling
+from .selection import asked_filter, select, update_places
 
 
 def state_title(state: int | None) -> str:
@@ -72,36 +72,16 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
         restart: bool = False,
         error: fielderrors.FormError | str | None = None,
         status_code: int = 200,
-        product: str = "",
-        environment: str = "",
     ) -> Response:
         every, states = candidates(article)
-        # Seit 3.61.0: Die Liste lässt sich auf ein Produkt und eine Umgebung eingrenzen, wie sie
-        # am Server eingetragen sind. Zur Wahl steht nur, was unter den Servern vorkommt, denen
-        # das Update bereitgestellt ist. Schon gewählte Server bleiben immer sichtbar.
-        products = {
-            system_id: split_list(text) for system_id, text in ctx.systems.products().items()
-        }
-        environments = ctx.environments()
-        product_choices = sorted(
-            {name for system in every for name in products.get(system.id, ())}, key=str.casefold
+        pick = select(
+            ctx,
+            every,
+            set(chosen or ()),
+            *asked_filter(request),
+            placed=update_places(ctx, kb(article)),
         )
-        environment_choices = sorted(
-            {environments[system.id] for system in every if environments.get(system.id)},
-            key=str.casefold,
-        )
-        product = product if product in product_choices else ""
-        environment = environment if environment in environment_choices else ""
-        kept = set(chosen or ())
-        systems = [
-            system
-            for system in every
-            if str(system.id) in kept
-            or (
-                (not product or product in products.get(system.id, ()))
-                and (not environment or environments.get(system.id, "") == environment)
-            )
-        ]
+        systems = pick.systems
         if chosen is None:
             # Vorgabe: alle, auf denen noch zu installieren ist; wer nur auf den Neustart wartet,
             # bleibt frei.
@@ -116,14 +96,8 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             kb=kb(article),
             patch_title=ctx.systems.update_title(article),
             systems=systems,
-            total=len(every),
-            product=product,
-            environment=environment,
-            product_choices=product_choices,
-            environment_choices=environment_choices,
-            server_products={
-                system.id: ", ".join(products.get(system.id, ())) for system in systems
-            },
+            total=pick.total,
+            pick=pick,
             states={system.id: state_title(states[system.id]) for system in systems},
             restart_pending={
                 system.id for system in systems if states[system.id] in RESTART_STATES
@@ -156,8 +130,6 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             checked(article),
             chosen=wanted or None,
             account=session.user.username,
-            product=request.query_params.get("product", "").strip()[:200],
-            environment=request.query_params.get("environment", "").strip()[:200],
         )
 
     @router.post("/patches/{article}/install", response_class=HTMLResponse)
@@ -181,8 +153,6 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
                     restart=fields.restart,
                     error=error,
                     status_code=status,
-                    product=request.query_params.get("product", "").strip()[:200],
-                    environment=request.query_params.get("environment", "").strip()[:200],
                 )
 
             systems, _states = candidates(number)

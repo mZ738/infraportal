@@ -139,6 +139,14 @@ Anmeldung ab, starten die übrigen nicht und stehen als „nicht gestartet“ da
 würde dort ebenso scheitern und nur auf die Kontosperre zählen. Die Übersicht eines Starts
 (`/software/jobs?batch=<Nummer>`) zeigt alle seine Server und lädt neu, solange einer offen ist.
 
+**Eingrenzen nach Produkt und Umgebung:** Über der Liste stehen zwei Auswahlfelder mit den Produkten und
+Umgebungen, die an den Servern eingetragen sind („Server / Systeme“, Formular des Servers).
+„Eingrenzen“ zeigt nur die passenden Server und wählt die vor, auf denen eine ältere Version liegt;
+„Alle gezeigten ankreuzen“ (braucht JavaScript) nimmt auch die übrigen der Liste. Ein Server ohne
+Eintrag erscheint nur ohne Filter.
+
+**Von Umgebung zu Umgebung:** siehe [unten](#von-umgebung-zu-umgebung).
+
 1. Die Seite „installieren“ zeigt Datei, Version, den Aufruf auf dem Server und die bisher
    installierte Version und fragt nach **Konto und Passwort**. Das Konto ist mit dem angemeldeten
    Benutzer vorbelegt und änderbar (getrenntes Admin-Konto, lokales Konto). Es braucht lokale
@@ -245,6 +253,26 @@ Server. Annahmen: Der Client nimmt den Aufruf über WinRM an; ein früher gesche
 steht bis zum neuen Versuch noch auf „Fehler“, weshalb ein Fehler in den ersten 60 Sekunden
 nicht als Ergebnis zählt; ob der Client außerhalb seines eigenen Wartungsfensters sofort
 installiert oder wartet, hängt von der Bereitstellung ab.
+
+## Von Umgebung zu Umgebung
+
+Erst die Testumgebung, dann der Rest: Dabei hilft das Portal bei Produkten und bei Updates über den
+SCCM-Client. Grundlage sind Produkt und Umgebung, wie sie am Server stehen. Die Namen der Umgebungen
+sind frei; keiner hat eine besondere Bedeutung.
+
+- **Hinweis vor dem Start:** Über dem Knopf „installieren“ steht je Produkt der gewählten Server, ob
+  dieselbe Version schon in einer **anderen** Umgebung desselben Produkts installiert ist, auf welchen
+  Servern und wann zuletzt. „Schon installiert“ heißt: Ein Auftrag des Portals ist dort gelungen, oder
+  das Inventar meldet genau diese Version (dann ohne Zeitpunkt). Bei Updates zählen nur Aufträge des
+  Portals. Der Hinweis sperrt nichts. Er fehlt für Produkte, die nur in einer Umgebung vorkommen, und
+  für Server ohne Produkt oder Umgebung.
+- **„Weiter mit den übrigen Umgebungen“** steht auf der Seite des Auftrags und in der Übersicht des
+  Starts, wenn **alle** Server des Starts gelungen sind („installiert“ oder „Neustart ausstehend“).
+  Der Knopf öffnet die Seite „installieren“ mit den Servern derselben Produkte in allen Umgebungen, die
+  noch nicht dran waren, ohne die, auf denen die Version schon liegt (höchstens 100). Er startet
+  nichts: Auswahl prüfen, Zeitpunkt wählen, Konto und Passwort neu eingeben. Liegt inzwischen eine andere
+  Version im Ordner, fehlt der Knopf.
+- **Einschränkung auf Teams:** Verglichen und vorgeschlagen werden nur Server, die der Benutzer sieht.
 
 ## Wartung während einer Installation
 

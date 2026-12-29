@@ -39,7 +39,6 @@ from ..config import (
     VULNERABILITIES_APP,
     Settings,
 )
-from ..crosslinks import ServerRef
 from ..db import Database
 from ..devopsaccounts import DevopsAccounts, OwnTokenRequired
 from ..devopsreminder import DevopsReminder
@@ -74,6 +73,7 @@ from ..tickets.facts import TicketFactsCache
 from ..tickets.web import create_app as create_tickets_app
 from ..vulnerabilities.repository import VulnerabilityRepository
 from ..vulnerabilities.web import create_app as create_vulnerabilities_app
+from . import server_bridge
 from .akte_bridge import server_akte
 from .automic_bridge import automic_links
 from .connection_accounts import connection_accounts
@@ -83,7 +83,6 @@ from .followups import DeletionFollowups
 from .git_bridge import account_check, git_sender
 from .install_maintenance import install_maintenance
 from .own_tickets import own_reader
-from .server_bridge import ServerBulk, server_form, server_of, server_parts
 from .task_notifications import task_sender
 from .ticket_bridge import TaskTicketBridge
 from .vuln_bridge import critical_announcer, event_notifier
@@ -190,27 +189,18 @@ def create_apps(
     def has_pat(user_id: int) -> bool:
         return devops_accounts is not None and devops_accounts.has(user_id)
 
-    def system_addresses(name: str) -> list[tuple[str, str]]:
-        """(IP-Adresse, Netz) aus der letzten Meldung des Systems mit diesem Namen."""
-        found = system_repository.find_by_name(name)
-        return [(a.ip, a.network) for a in found.addresses] if found else []
-
     def system_fqdns() -> list[str]:
         return sorted({s.fqdn for s in system_repository.list_systems() if "." in s.fqdn})
 
-    def firewall_server_refs() -> list[ServerRef]:
-        return [
-            ServerRef(server.id, server.name, server.ip_addresses)
-            for server in firewall_repository.list_servers()
-        ]
-
+    system_addresses = partial(server_bridge.system_addresses, system_repository)
+    server_refs = partial(server_bridge.server_refs, firewall_repository)
     if settings.is_enabled(CERTIFICATES_APP):
         certificates_app = create_certificates_app(
             settings,
             database,
             suggestion_store,
             firewall_server=firewall_repository.server_summary if both else None,
-            firewall_servers=firewall_server_refs if both else None,
+            firewall_servers=server_refs if both else None,
             system_fqdns=system_fqdns if settings.is_enabled(SYSTEMS_APP) else None,
             server_form=(
                 f"/{SYSTEMS_APP}"
@@ -278,10 +268,12 @@ def create_apps(
             database,
             # Stammdaten der Server: Angaben, Sammelbearbeitung und Formular. Immer, auch
             # wenn das Firewall-Management ausgeschaltet ist (server_bridge.py).
-            server_of=partial(server_of, system_repository, firewall_repository),
-            server_bulk=ServerBulk(firewall_repository),
-            server_form=server_form(firewall_repository, system_repository),
-            server_parts=partial(server_parts, system_repository, firewall_repository),
+            server_of=partial(server_bridge.server_of, system_repository, firewall_repository),
+            server_bulk=server_bridge.ServerBulk(firewall_repository),
+            server_form=server_bridge.server_form(firewall_repository, system_repository),
+            server_parts=partial(
+                server_bridge.server_parts, system_repository, firewall_repository
+            ),
             firewall_server_id=(
                 firewall_repository.find_server_id_by_name if firewall_app is not None else None
             ),

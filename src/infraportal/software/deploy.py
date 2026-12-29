@@ -482,6 +482,21 @@ class JobStore:
             row = conn.execute("SELECT * FROM software_jobs WHERE id = ?", (job_id,)).fetchone()
         return self._job(row) if row else None
 
+    def succeeded(
+        self, *, product_id: int | None = None, version: str = "", update: str = ""
+    ) -> dict[int, datetime]:
+        """Server mit gelungener Installation einer Version eines Produkts oder eines Updates
+        (``KB…``) und deren jüngster Zeitpunkt."""
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT system_id, MAX(finished_at) AS at FROM software_jobs"
+                " WHERE system_id IS NOT NULL AND finished_at IS NOT NULL AND state IN (?, ?)"
+                " AND ((product_id = ? AND version = ?) OR (kind = 'sccm-update' AND"
+                " product_name = ? AND ? <> '')) GROUP BY system_id",
+                (STATE_OK, STATE_REBOOT, product_id, version, update, update),
+            ).fetchall()
+        return {r["system_id"]: from_db_timestamp(r["at"]) for r in rows}
+
     def recent(self, limit: int = 200) -> list[Job]:
         with self._db.connect() as conn:
             rows = conn.execute(

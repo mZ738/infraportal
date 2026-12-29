@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_form.html" import error_summary, field_error, invalid, moment_input %}
+{% from "_server_choice.html" import environment_hints, filter_query, server_filter %}
 {% block title %}{% if error %}Fehler: {% endif %}Installieren: {{ product.name }}{% endblock %}
 {% block content %}
 <p><a href="{{ prefix }}/products/{{ product.id }}">← Zum Produkt</a></p>
@@ -8,16 +9,17 @@
   {% if blocked %}
   <p class="flash error" role="alert">{{ blocked }}</p>
   <p><a class="button" href="{{ prefix }}/products/{{ product.id }}#installation">Zum Produkt</a></p>
-  {% elif not systems %}
+  {% elif not pick.total %}
   <p class="empty">Kein Windows-Server mit einer Meldung in „Server / Systeme“.</p>
   {% else %}
+  {{ server_filter(pick, prefix ~ "/products/" ~ product.id ~ "/install", "eine ältere Version installiert ist") }}
   {{ error_summary(error, titles=titles) }}
   <dl class="details">
     <dt>Datei</dt><dd class="mono break">{{ file.file_name }}</dd>
     <dt>Version</dt><dd>{{ file.version }} <span class="muted small">{{ kind_titles.get(file.kind, file.kind) }}</span></dd>
     <dt>Aufruf auf dem Server</dt><dd class="mono break small">{{ preview }}</dd>
   </dl>
-  <form method="post" action="{{ prefix }}/products/{{ product.id }}/install" class="stack" novalidate>
+  <form method="post" action="{{ prefix }}/products/{{ product.id }}/install{{ filter_query(pick) }}" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <fieldset id="field-system" class="choices"{{ invalid(error, "system") }}>
       <legend>Server <span class="muted">– einer oder mehrere, höchstens {{ max_servers }}</span></legend>
@@ -26,11 +28,13 @@
         <label for="system-search">Server suchen</label>
         <input type="search" id="system-search" autocomplete="off" spellcheck="false" aria-describedby="system-search-status">
         <p id="system-search-status" class="muted small" role="status" data-choice-status></p>
+        <button type="button" class="button small" data-choice-all>Alle gezeigten ankreuzen</button>
       </div>
+      {% if not systems %}<p class="empty">Kein Server mit diesem Produkt und dieser Umgebung.</p>{% endif %}
       {% for system in systems %}
       {% set state = installed.get(system.id) %}
       {% set sw = server_windows.get(system.id) %}
-      <label class="choice"><input type="checkbox" name="system" value="{{ system.id }}"{% if system.id|string in chosen %} checked{% endif %}> {{ system.name }} <span class="muted small">{% if state %}installiert: {{ state[0] or 'Version unbekannt' }}{% if state[1] %}, Update möglich{% endif %}{% else %}bisher nicht gefunden{% endif %}{% if windows_configured and sw %} · {{ sw.environment or 'ohne Umgebung' }}: {% if sw.window.always %}jederzeit{% elif sw.open_now %}Fenster offen{% else %}Fenster ab {{ sw.next_start|localdt }}{% endif %}{% endif %}</span></label>
+      <label class="choice"><input type="checkbox" name="system" value="{{ system.id }}"{% if system.id|string in chosen %} checked{% endif %}> {{ system.name }} <span class="muted small">{% if pick.server_products.get(system.id) %}{{ pick.server_products[system.id] }} · {% endif %}{% if pick.server_environments.get(system.id) and not (windows_configured and sw) %}{{ pick.server_environments[system.id] }} · {% endif %}{% if state %}installiert: {{ state[0] or 'Version unbekannt' }}{% if state[1] %}, Update möglich{% endif %}{% else %}bisher nicht gefunden{% endif %}{% if windows_configured and sw %} · {{ sw.environment or 'ohne Umgebung' }}: {% if sw.window.always %}jederzeit{% elif sw.open_now %}Fenster offen{% else %}Fenster ab {{ sw.next_start|localdt }}{% endif %}{% endif %}</span></label>
       {% endfor %}
     </fieldset>
     <fieldset id="field-when" class="choices"{{ invalid(error, "when") }}>
@@ -51,6 +55,7 @@
     {{ field_error(error, "password") }}
     <input type="password" id="field-password" name="password" maxlength="256" required autocomplete="new-password"{{ invalid(error, "password") }}>
     <p class="muted small">Das Portal nutzt Konto und Passwort nur für diesen Auftrag und speichert das Passwort nicht. Es kopiert die Datei nach <span class="mono">C:\Windows\Temp</span> des Servers, startet sie dort, löscht sie wieder und fragt den Server danach neu ab. Mehrere Server kommen nacheinander an die Reihe; schlägt einer fehl, geht es mit dem nächsten weiter. Weist ein Server die Anmeldung ab, starten die übrigen nicht. Die Installation beginnt zum gewählten Zeitpunkt; ein Dienst der Anwendung kann dabei kurz unterbrochen sein. Einen Neustart löst das Portal nie aus. Nach {{ timeout_minutes }} Minuten ohne Ende bricht es ab.</p>
+    {{ environment_hints(pick, product.name ~ " " ~ file.version) }}
     {% if auto_maintenance %}<p class="muted small">Während der Installation sind die Alarme des jeweiligen Servers im Monitoring stumm. Das endet von selbst, spätestens nach zwei Stunden.</p>{% endif %}
     <div class="actions">
       <button type="submit" class="button danger solid">Auf den gewählten Servern installieren</button>
