@@ -50,8 +50,12 @@ def make_pem(
     return x509.load_der_x509_certificate(der).public_bytes(serialization.Encoding.PEM)
 
 
-def rsa_key(bits: int = 2048) -> rsa.RSAPrivateKey:
-    return rsa.generate_private_key(65537, bits)
+def rsa_key() -> rsa.RSAPrivateKey:
+    return rsa.generate_private_key(65537, 2048)
+
+
+def short_key() -> ec.EllipticCurvePrivateKey:
+    return ec.generate_private_key(ec.SECP224R1())
 
 
 def parsed(**changes: object) -> ParsedCertificate:
@@ -124,9 +128,9 @@ def test_root_ca_and_self_signed_have_no_signature_finding(signature: bytes) -> 
 
 def test_root_ca_with_short_key_is_weak_and_intermediate_counts_signature() -> None:
     root = parse_certificate_file(
-        make_pem("Beispiel-CA", rsa_key(1024), issuer="Beispiel-CA", ca=True)
+        make_pem("Beispiel-CA", short_key(), issuer="Beispiel-CA", ca=True)
     ).certificate
-    assert find_weaknesses(root).labels == ("RSA 1024 Bit",)
+    assert find_weaknesses(root).labels == ("ECDSA secp224r1",)
     between = parse_certificate_file(
         make_pem("Zwischen-CA", rsa_key(), ca=True, signature=RSA_SHA1)
     ).certificate
@@ -138,7 +142,7 @@ def test_unknown_filter_value_matches_nothing() -> None:
 
 
 def seed(client: PrefixedClient) -> None:
-    weak = make_pem("schwach.example.org", rsa_key(1024), signature=RSA_SHA1)
+    weak = make_pem("schwach.example.org", short_key(), signature=RSA_SHA1)
     own = make_pem("selbst.example.org", rsa_key(), issuer="selbst.example.org")
     for pem in (weak, own, make_bundle("gut.example.org", serial=77).leaf_pem):
         assert upload(client, pem).status_code == 303
@@ -152,7 +156,7 @@ def test_marks_and_filter_in_list(logged_in: PrefixedClient) -> None:
     seed(logged_in)
     page = logged_in.get("/").text
     assert names(page) == {"schwach", "selbst", "gut"}
-    assert page.count("schwach: RSA 1024 Bit, SHA-1-Signatur") == 1
+    assert page.count("schwach: ECDSA secp224r1, SHA-1-Signatur") == 1
     assert page.count('<span class="tag">selbstsigniert</span>') == 1
     weak = logged_in.get("/?security=weak").text
     assert names(weak) == {"schwach"}
@@ -170,7 +174,7 @@ def test_csv_has_column_and_filter(logged_in: PrefixedClient) -> None:
     assert lines[0].endswith("SHA-256;Sicherheit")
     ends = {line.split(";", 1)[0]: line.rsplit(";", 1)[1] for line in lines[1:]}
     assert ends == {
-        "schwach.example.org": "RSA 1024 Bit, SHA-1-Signatur",
+        "schwach.example.org": "ECDSA secp224r1, SHA-1-Signatur",
         "selbst.example.org": "selbstsigniert",
         "gut.example.org": "",
     }
@@ -194,14 +198,14 @@ def test_bulk_edit_of_all_hits_respects_filter(
 
 
 def test_review_warns_but_saves_and_detail_names_reason(logged_in: PrefixedClient) -> None:
-    pem = make_pem("schwach.example.org", rsa_key(1024))
+    pem = make_pem("schwach.example.org", short_key())
     review = logged_in.get(preview(logged_in, pem).headers["location"]).text
     assert "Schwaches Zertifikat:" in review
     assert "Speichern ist trotzdem möglich." in review
     saved = upload(logged_in, pem)
     detail = logged_in.get(saved.headers["location"]).text
-    assert "schwach: RSA 1024 Bit" in detail
-    assert "Der Schlüssel (RSA 1024 Bit) ist kürzer als 2048 Bit." in detail
+    assert "schwach: ECDSA secp224r1" in detail
+    assert "Der Schlüssel (ECDSA secp224r1) ist kürzer als 256 Bit." in detail
     own = make_pem("selbst.example.org", rsa_key(), issuer="selbst.example.org")
     review = logged_in.get(preview(logged_in, own).headers["location"]).text
     assert "Das Zertifikat ist selbstsigniert" in review
@@ -216,7 +220,7 @@ def test_api_fields(logged_in: PrefixedClient, repository: Repository, settings:
     seed(logged_in)
     items = CertificateReader(repository, settings.certificates, None).list(None, False)
     assert {i.name: (i.weaknesses, i.self_signed) for i in items} == {
-        "schwach.example.org": ("RSA 1024 Bit, SHA-1-Signatur", False),
+        "schwach.example.org": ("ECDSA secp224r1, SHA-1-Signatur", False),
         "selbst.example.org": ("", True),
         "gut.example.org": ("", False),
     }

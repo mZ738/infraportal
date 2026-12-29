@@ -192,6 +192,6 @@ def test_restricted_viewer_sees_only_own_team(
     logged_in.post("http://testserver/logout", data={"csrf_token": token})
     assert login(logged_in, "leser").status_code == 303
     page = logged_in.get("/laufzeiten").text
-    assert "eigen.example.org" in page
-    assert "fremd.example.org" not in page
+    assert ">eigen.example.org</a>" in page
+    assert ">fremd.example.org</a>" not in page
     assert "1 Zertifikat(e)" in page
