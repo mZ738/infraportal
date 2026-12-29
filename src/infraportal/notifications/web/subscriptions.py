@@ -4,6 +4,7 @@
 - ``/admin/notifications/users/<id>``: dasselbe für einen Benutzer, durch einen Admin.
 - ``/admin/notifications/targets/<id>``: Abonnements eines Ziels der Verwaltung.
 - ``…/tasks`` (seit 3.47.0) und ``…/servers`` (seit 3.66.0): ``task_switches``, ``owner_levels``.
+- ``…/quick`` und ``…/hint``: kurze Auswahl und Hinweis der Anwendungen (``quick.py``).
 - ``…/reports/…``: Abos der Berichte (``report_abo.py``).
 
 Hier stehen die Abonnements und die Liste aller Routen; Gemeinsames in ``owner.py``, die eigenen
@@ -27,6 +28,7 @@ from .bell import bell_toggle
 from .common import SELF, TARGET, USER, Handler
 from .context import NotificationsContext
 from .owner import OwnerPages
+from .quick import QuickPages
 from .receivers import ReceiverPages
 
 
@@ -233,6 +235,7 @@ def create_router(
     pages = OwnerPages(ctx, monitoring_app, tasks_app)
     receivers = ReceiverPages(pages)
     subs = SubscriptionPages(pages)
+    quick = QuickPages(pages, subs.page)
     page, action = pages.page, pages.action
 
     for scope in (SELF, USER, TARGET):
@@ -253,6 +256,8 @@ def create_router(
                 ("POST", "/receivers/{rid}/delete", action(scope, receivers.delete)),
                 ("POST", "/receivers/{rid}/default", action(scope, receivers.default)),
                 ("POST", "/receivers/{rid}/test", action(scope, receivers.test)),
+                ("POST", "/quick", action(scope, quick.subscribe)),
+                ("POST", "/hint", action(scope, quick.hint)),
                 ("POST", "/tasks", action(scope, pages.section(pages.switches))),
                 ("POST", "/servers", action(scope, pages.section(pages.alerts))),
             ]

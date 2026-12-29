@@ -241,6 +241,10 @@ class MonitoringService:
             return []
         return [(r.server_id, r.user_id, r.level) for r in OwnerStore(self._db).routes()]
 
+    def servers_of(self, user_id: int) -> int:
+        """Zahl der Server, deren Alarme an diese Person gehen (Person oder Vertretung)."""
+        return sum(1 for _, owner, _ in self._owner_routes() if owner == user_id)
+
     def _sync_grafana(self, problems: list[str], errors: list[str], *, force_reload: bool) -> None:
         """Dateien für Grafana (seit 3.38.0). Dashboards liest Grafana jede Minute von selbst,
         Datenquellen nach dem Neuladen über seine API; grafana.ini nur beim Start."""

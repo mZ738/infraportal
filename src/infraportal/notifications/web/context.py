@@ -8,7 +8,7 @@ herein; die Oberfläche des Portals importiert dieses Paket also nicht.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from fastapi import Request
@@ -20,6 +20,7 @@ from ...db import Database
 from ...repository import Session
 from ...suggestions import SuggestionStore
 from ...ui.kit import Render
+from ..overview import PersonalSources
 
 
 class ReadForm(Protocol):
@@ -54,3 +55,5 @@ class NotificationsContext:
     """Formular lesen, nachdem das CSRF-Token geprüft ist."""
     redirect: Callable[[str], RedirectResponse]
     login_redirect: Callable[[str | None], RedirectResponse]
+    personal: PersonalSources = field(default_factory=PersonalSources)
+    """Beobachtetes und eigenes Zugriffstoken für den Reiter „Was bekomme ich?“."""

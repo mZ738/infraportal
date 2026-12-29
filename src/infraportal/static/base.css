@@ -661,6 +661,25 @@ form.inline { display: inline; margin: 0; }
 .flash.followups > :last-child { margin-bottom: 0; }
 .flash.followups ul { margin: 6px 0 10px; padding-left: 1.25rem; }
 
+/* Hinweis „Du bekommst zu … keine Benachrichtigungen“ (_notification_hint.html) und die kurze
+   Auswahl darin (_quick_subscribe.html), die auch in der Übersicht der Benachrichtigungen steht. */
+.abo-hint { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); }
+.abo-hint-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.abo-hint-line > .app-icon { flex: none; width: 1.4em; height: 1.4em; color: var(--accent); }
+.abo-hint-line > p { flex: 1 1 14rem; margin: 0; }
+.abo-hint-line > form { margin: 0; }
+.abo-hint details.create-fold { margin: 0; }
+.quick-subscribe fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.quick-subscribe legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.quick-subscribe p { margin: 0; }
+.quick-subscribe .field-error { flex: 1 1 100%; }
+.read-only main a.keep-writable[href] { display: revert; }
+.received td { vertical-align: top; }
+.received td ul { margin: 0 0 8px; padding-left: 1.1rem; }
+.received td li + li { margin-top: 6px; }
+.received td li > .small { display: block; }
+.received details.create-fold { margin: 0 0 8px; }
+
 .muted { color: var(--muted); }
 
 .small { font-size: 0.85rem; }

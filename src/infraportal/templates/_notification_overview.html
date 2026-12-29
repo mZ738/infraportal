@@ -1,0 +1,61 @@
+{#- Reiter „Was bekomme ich?“ (notifications/overview.py): eine Zeile je Anwendung. Ohne Anrede,
+    denn Admins sehen ihn auch bei einem Benutzer. -#}
+{%- from "_create.html" import create_fold -%}
+{%- from "_quick_subscribe.html" import quick_form -%}
+<section class="card">
+  <h2>Was bekomme ich?</h2>
+  <p>Je Anwendung: was als Nachricht kommt, warum, wohin und wie oft, und was nicht kommt. Es stehen nur Anwendungen da, die das Konto öffnen darf.</p>
+  {%- if received_problem %}
+  <p class="flash warning" role="status"><strong>{{ received_problem }}</strong> {% if receivers %}<a href="#ziele">Zu den Zielen</a>{% else %}<a href="#ziel-neu">Ziel anlegen</a>{% endif %}</p>
+  {%- endif %}
+  <div class="table-scroll" role="region" aria-label="Benachrichtigungen je Anwendung" tabindex="0">
+  <table class="api cards received"><caption class="visually-hidden">Benachrichtigungen je Anwendung</caption>
+    <thead><tr><th scope="col">Anwendung</th><th scope="col">Das kommt</th><th scope="col">Das kommt nicht</th></tr></thead>
+    <tbody>
+    {%- for row in received %}
+      <tr id="app-{{ row.key }}">
+        <td data-label="Anwendung">{% if row.href %}<a href="{{ row.href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td>
+        {%- if row.silent %}
+        <td colspan="2" class="muted" data-label="Das kommt">verschickt keine Benachrichtigungen</td>
+        {%- else %}
+        <td data-label="Das kommt">
+          {%- if row.messages %}
+          <ul>
+            {%- for item in row.messages %}
+            <li><strong>{{ item.what }}</strong>{% if item.link %} <a href="{{ item.link.href }}">{{ item.link.text }}</a>{% endif %}
+              <span class="muted small">Warum: {{ item.reason }}<br>Wohin: {{ item.target }}<br>Wie oft: {{ item.rhythm }}</span></li>
+            {%- endfor %}
+          </ul>
+          {%- else %}<span class="muted">nichts</span>{% endif %}
+        </td>
+        <td data-label="Das kommt nicht">
+          {%- if row.missing %}
+          <ul>
+            {%- for item in row.missing %}
+            <li>{{ item.text }}{% if item.link %} <a href="{{ item.link.href }}">{{ item.link.text }}</a>{% endif %}</li>
+            {%- endfor %}
+          </ul>
+          {%- elif not row.quick %}<span class="muted">–</span>{% endif %}
+          {%- if row.quick %}
+          {% call create_fold("Abonnieren", id="abo-" ~ row.key, primary=false) %}
+          {{ quick_form(row.quick, owner.base, csrf_token) }}
+          {% endcall %}
+          {%- endif %}
+          {%- if row.hidden %}
+          <form method="post" action="{{ owner.base }}/hint" class="keep-writable">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="app" value="{{ row.key }}">
+            <input type="hidden" name="show" value="1">
+            <span class="muted small">Der Hinweis in der Anwendung ist ausgeblendet.</span>
+            <button type="submit" class="button small">Wieder zeigen</button>
+          </form>
+          {%- endif %}
+        </td>
+        {%- endif %}
+      </tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Trifft ein Alarm auf mehrere Gründe zu, kommt er je Ziel nur einmal. Zu Alarmen gehören auch die Entwarnung und Hinweise, wenn jemand sie annimmt oder quittiert.</p>
+</section>

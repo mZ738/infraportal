@@ -425,7 +425,8 @@ def test_own_receiver_subscription_and_bell(portal) -> None:
         data={**bell, "back": "/licenses/licenses"},
         follow_redirects=False,
     )
-    assert answer.headers["location"].endswith("/account/notifications?msg=notif_need_receiver")
+    where = "/account/notifications?msg=notif_need_receiver#ziel-neu"
+    assert answer.headers["location"].endswith(where)
     answer = client.post(
         "/account/notifications/receivers/new",
         data={
@@ -573,7 +574,7 @@ def test_admin_manages_subscriptions_of_users_and_targets(portal) -> None:
         },
         follow_redirects=False,
     )
-    assert answer.headers["location"].endswith(f"{base}?msg=notif_receiver_added")
+    assert answer.headers["location"].endswith(f"{base}?msg=notif_receiver_added#ziele")
     [own] = stores.user_receivers.for_user(user_id)
     answer = client.post(
         f"{base}/subscriptions/new",

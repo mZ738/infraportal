@@ -117,7 +117,7 @@
   <h1>Benachrichtigungen zu deinen Aufgaben</h1>
   {% if default_receiver %}
   <p class="flash success" role="status">Dein Standardziel ist eingerichtet: <strong>{{ default_receiver.name }}</strong> ({{ default_receiver.kind_title }}{% if default_receiver.address %}, {{ default_receiver.address }}{% endif %}).</p>
-  <p>Dorthin gehen die Tagesübersicht und die Nachricht, wenn dir jemand eine Aufgabe zuweist. Ändern, testen und weitere Ziele: <a href="/account/notifications">Konto → Benachrichtigungen</a>.</p>
+  <p>Dorthin gehen die Tagesübersicht und die Nachricht, wenn dir jemand eine Aufgabe zuweist. Ändern, testen und weitere Ziele: <a href="/account/notifications#ziele">Konto → Benachrichtigungen</a>.</p>
   {{ actions() }}
   {% else %}
   <p class="page-lead">Die Anwendung Aufgaben schickt dir die Tagesübersicht und eine Nachricht, wenn dir jemand eine Aufgabe zuweist. Dafür braucht dein Konto ein Standardziel. Ohne Ziel bleibt die Anwendung Aufgaben gesperrt, bis du eins einrichtest.</p>

@@ -94,13 +94,15 @@ def test_redirects_name_the_tab(client: TestClient) -> None:
     assert servers.headers["location"].endswith("?msg=notif_servers_saved#meine-server")
 
 
-def test_notifications_start_with_the_targets(client: TestClient) -> None:
+def test_notifications_start_with_the_overview(client: TestClient) -> None:
     login(client)
     page = client.get("/account/notifications").text
-    assert _tabs(page) == ["ziele", "abonnements", "aufgaben", "meine-server", "berichte"]
+    tabs = ["uebersicht", "ziele", "abonnements", "aufgaben", "meine-server", "berichte"]
+    assert _tabs(page) == tabs
     labels = re.findall(r'<a id="tab-[^>]*>([^<]+)</a>', page)
-    assert labels == ["Ziele", "Abonnements", "Aufgaben", "Meine Server", "Berichte"]
-    assert 'href="#ziele" data-tab-selected' in page
+    assert labels[:2] == ["Was bekomme ich?", "Ziele"]
+    assert labels[2:] == ["Abonnements", "Aufgaben", "Meine Server", "Berichte"]
+    assert 'href="#uebersicht" data-tab-selected' in page
     _unique_ids(page)
     # Ohne Ziel ist „Ziel anlegen“ von Anfang an offen und steht vor der (leeren) Liste.
     assert '<details class="create-fold" id="ziel-neu" open>' in page
@@ -170,7 +172,7 @@ def test_admin_pages_use_the_same_building_blocks(client: TestClient, settings: 
     assert _tabs(overview) == ["benutzer", "monitoring-ziele", "eigene-ziele", "wochenuebersicht"]
     _unique_ids(overview)
     one = client.get("/admin/notifications/users/2").text
-    assert _tabs(one)[:2] == ["ziele", "abonnements"]
+    assert _tabs(one)[:3] == ["uebersicht", "ziele", "abonnements"]
     assert 'action="/admin/notifications/users/2/receivers/new"' in one
     users = client.get("/admin/users").text
     # „Benutzer anlegen“ steht über Suche und Liste und ist zu, solange nichts fehlschlägt.

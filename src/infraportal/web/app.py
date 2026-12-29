@@ -20,12 +20,11 @@ from ..apitokens import ApiTokenStore
 from ..audit import AuditLog
 from ..backgrounds import BACKGROUND_THEMES, USER_BUNDLED, USER_NONE, BackgroundStore
 from ..build_info import asset_version
-from ..config import MONITORING_APP, AppConfig, Settings, group_apps
+from ..config import AppConfig, Settings, group_apps
 from ..db import Database, utc_now
 from ..devopsaccounts import DevopsAccounts
 from ..integrations.azuredevops.client import AzureDevOpsClient, WorkItemClient
 from ..integrations.ldap.directory import SearchDirectory
-from ..notifications.store import SubscriptionStore
 from ..repository import Repository, Session, User
 from ..runtime_settings import SettingsStore, key_env, list_lines, secret_box
 from ..scope import NavApp, PortalNav
@@ -63,6 +62,7 @@ from . import (
     calendar_feed,
     home_page,
     news,
+    notification_nav,
     refs,
     search,
     setup_wizard,
@@ -251,33 +251,12 @@ def create_app(
     def visible_apps(session: Session) -> tuple[AppConfig, ...]:
         return tuple(a for a in settings.apps if session.user.can_use(a.id))
 
-    notifications_on = settings.is_enabled(MONITORING_APP)
-    subscription_store = SubscriptionStore(database)
-
-    def bell_state(session: Session) -> dict[str, object]:
-        """Glocken der Seite (seit 3.44.0): eine Abfrage je Anfrage."""
-        if not notifications_on:
-            return {}
-        items = [s for s in subscription_store.for_user(session.user.id) if s.enabled]
-        plain = [s for s in items if not s.tenants and not s.team]
-        single = {
-            f"{s.area}:{s.objects[0][0]}:{s.objects[0][1]}" for s in plain if len(s.objects) == 1
-        }
-        covered = {
-            f"{s.area}:{kind}:{key}" for s in plain if len(s.objects) > 1 for kind, key in s.objects
-        }
-        return {
-            "notifications": "/account/notifications",
-            "subscription_count": len(items),
-            "bells": frozenset(single),
-            "bell_covered": frozenset(covered - single),
-            "bell_areas": frozenset(s.area for s in plain if not s.objects),
-        }
+    notification_fields = notification_nav.create(settings, database, apps.monitoring)
 
     def nav_for(session: Session, app_id: str | None = None) -> PortalNav:
         user = session.user.within(app_id) if app_id else session.user
         return PortalNav(
-            **bell_state(session),  # type: ignore[arg-type]
+            **notification_fields(session, app_id),
             home="/",
             logout="/logout",
             suggestions="/suggestions",
