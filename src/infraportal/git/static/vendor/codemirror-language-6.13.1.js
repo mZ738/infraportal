@@ -1,6 +1,6 @@
 import { NodeProp, Tree, TreeFragment, Parser, IterMode, NodeType, NodeSet } from './lezer-common-1.5.7.js';
 import { StateEffect, StateField, Facet, EditorState, countColumn, combineConfig, RangeSetBuilder, RangeSet, Prec } from './codemirror-state-6.7.6.js';
-import { ViewPlugin, logException, EditorView, Decoration, WidgetType, gutter, GutterMarker, Direction } from './codemirror-view-6.44.4.js';
+import { ViewPlugin, logException, EditorView, Decoration, WidgetType, gutter, GutterMarker, Direction } from './codemirror-view-6.44.5.js';
 import { tags, highlightTree, tagHighlighter, styleTags } from './lezer-highlight-1.2.5.js';
 import { StyleModule } from './style-mod-4.1.5.js';
 import { StringStream } from './codemirror-streamparser-6.0.0.js';

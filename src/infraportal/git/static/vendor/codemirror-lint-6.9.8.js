@@ -1,4 +1,4 @@
-import { showPanel, EditorView, Decoration, ViewPlugin, gutter, showTooltip, hoverTooltip, logException, GutterMarker, WidgetType, getPanel, activateHover } from './codemirror-view-6.44.4.js';
+import { showPanel, EditorView, Decoration, ViewPlugin, gutter, showTooltip, hoverTooltip, logException, GutterMarker, WidgetType, getPanel, activateHover } from './codemirror-view-6.44.5.js';
 import { StateEffect, StateField, Facet, combineConfig, RangeSet, RangeSetBuilder } from './codemirror-state-6.7.6.js';
 import elt from './crelt-1.0.7.js';
 

@@ -1,5 +1,5 @@
 import { Annotation, Facet, combineConfig, StateField, Transaction, ChangeSet, ChangeDesc, EditorSelection, StateEffect, Text, findClusterBreak, countColumn, CharCategory } from './codemirror-state-6.7.6.js';
-import { EditorView, Direction } from './codemirror-view-6.44.4.js';
+import { EditorView, Direction } from './codemirror-view-6.44.5.js';
 import { IndentContext, getIndentation, indentString, syntaxTree, matchBrackets, getIndentUnit, indentUnit } from './codemirror-language-6.13.1.js';
 import { NodeProp } from './lezer-common-1.5.7.js';
 

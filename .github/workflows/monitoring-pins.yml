@@ -5,7 +5,8 @@ name: Prüfsummen nachziehen
 # (deploy/editor-vendor.json, deploy/codeeditor-vendor.json) und PowerShell (deploy/pwsh.json).
 # Prüfsummen (bei SQLite auch Kennung und Jahr, bei den Editoren die Dateien selbst) kann es nicht
 # erzeugen. Dieser Lauf holt sie aus den Quellen der Hersteller und schreibt sie in den Branch des
-# Pull Requests.
+# Pull Requests. Bei Python-Paketen (requirements.txt) zieht er die Softwareliste nach und prüft die
+# Prüfsummen, die Renovate dort selbst einträgt.
 on:
   pull_request:
     paths:
@@ -14,6 +15,9 @@ on:
       - deploy/editor-vendor.json
       - deploy/codeeditor-vendor.json
       - deploy/pwsh.json
+      - requirements.txt
+      - deploy/handbuch/requirements.txt
+      - deploy/texterkennung/requirements.txt
 
 permissions:
   contents: write
@@ -39,18 +43,23 @@ jobs:
       - name: PowerShell (hashes.sha256 des GitHub-Releases)
         run: python3 deploy/pwsh_pins.py --write
 
-      - name: Editor-Module (npm-Registry; Dateien, Importe, Softwareliste)
+      - name: Python-Pakete (Prüfsummen von PyPI)
+        run: python3 deploy/requirements_hashes.py
+
+      - name: Editor-Module (npm-Registry; Dateien, Importe)
         run: |
           python3 deploy/editor_vendor.py --pins --write
           python3 deploy/editor_vendor.py --holen
-          python3 deploy/software_liste.py
+
+      - name: Softwareliste
+        run: python3 deploy/software_liste.py
 
       - name: Änderung in den Branch schreiben
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          git add -A deploy src
+          git add -A deploy src requirements.txt
           if git diff --cached --quiet; then
             echo "Prüfsummen stimmen."
             exit 0

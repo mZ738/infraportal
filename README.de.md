@@ -1,10 +1,11 @@
 # Infrastruktur-Portal (`infraportal`)
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18979/badge)](https://www.bestpractices.dev/projects/18979)
+
 Ein Programm mit einer Anmeldung und einer Datenbank für die Infrastruktur-Verwaltung: 19
 Anwendungen für Inventar, Sicherheit und Betrieb, Aufträge, Berichte und Dokumentation, je einzeln
 ein- und ausschaltbar ([docs/konfiguration.md](docs/konfiguration.md)). Das Wort „Team“ ist
-[einstellbar](docs/konfiguration.md#bezeichnung-für-ein-team-seit-500); technische Namen heißen `sachgebiet`. English:
-[README.md](README.md).
+[einstellbar](docs/konfiguration.md#bezeichnung-für-ein-team-seit-500); technische Namen heißen `sachgebiet`. English: [README.md](README.md).
 
 | Anwendung | Adresse | Beschreibung |
 |---|---|---|
@@ -76,5 +77,4 @@ den ersten Admin an. Davor gehört ein Reverse Proxy mit HTTPS, denn die Cookies
 
 Fragen und Fehler als Issue in diesem Repository, Sicherheitslücken nach [SECURITY.md](SECURITY.md).
 Maintainer ist [mZ738](https://github.com/mZ738). Lizenz: [MIT](LICENSE). Die Symbole der
-Anwendungen stammen aus Phosphor Icons (MIT) und Lucide (ISC):
-[THIRD_PARTY_NOTICES.md](src/infraportal/lizenzen/THIRD_PARTY_NOTICES.md).
+Anwendungen stammen aus Phosphor Icons (MIT) und Lucide (ISC): [THIRD_PARTY_NOTICES.md](src/infraportal/lizenzen/THIRD_PARTY_NOTICES.md).

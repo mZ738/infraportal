@@ -1,5 +1,7 @@
 # infraportal
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18979/badge)](https://www.bestpractices.dev/projects/18979)
+
 A self-hosted web portal for IT infrastructure teams: one program with a single sign-in and a
 single database that bundles 19 applications for inventory, security and operations, requests,
 reports and documentation. Each application can be switched on or off individually
@@ -47,8 +49,7 @@ scheduler) are optional and described per application in [docs/](docs/).
 ## Architecture
 
 The browser reaches the portal over HTTPS through a reverse proxy or IIS. The portal is a single
-Python process (FastAPI) with one SQLite file; every application has its own path, and scripts
-use `/api/v1/` with a token. It ships as a Docker image and as a Windows package for IIS.
+Python process (FastAPI) with one SQLite file. Scripts use `/api/v1/` with a token.
 
 ## Quick start
 
@@ -62,8 +63,7 @@ docker compose exec portal infraportal setup-code
 ```
 
 Windows Server with IIS: [deploy/windows-iis/ANLEITUNG.md](deploy/windows-iis/ANLEITUNG.md).
-Then open the portal in a browser: the first-time setup asks for the setup code and creates the first
-admin. Put a reverse proxy with HTTPS in front of it; by default the cookies are only valid over HTTPS.
+Then open the portal: the first-time setup asks for the setup code and creates the first admin. Put a reverse proxy with HTTPS in front of it; by default the cookies are only valid over HTTPS.
 
 ## Security
 

@@ -12,7 +12,7 @@ import { Compartment, EditorState } from "./vendor/codemirror-state-6.7.6.js";
 import {
   EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter,
   highlightSpecialChars, keymap, lineNumbers,
-} from "./vendor/codemirror-view-6.44.4.js";
+} from "./vendor/codemirror-view-6.44.5.js";
 import {
   defaultKeymap, history, historyKeymap, indentWithTab,
 } from "./vendor/codemirror-commands-6.11.2.js";
