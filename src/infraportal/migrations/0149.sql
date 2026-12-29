@@ -1,4 +1,4 @@
--- 144 (6.4.0): Formularvorlagen der Anwendung Tickets (tickets/formtemplates.py) und Durchlaufzeit
+-- 149 (6.4.0): Formularvorlagen der Anwendung Tickets (tickets/formtemplates.py) und Durchlaufzeit
 -- der Ticket-Übersicht (ticketboard/leadtime.py).
 -- ticket_form_templates: Felder, mit denen eine Vorlage das Formular „Ticket anlegen“ fuellt,
 -- ohne Personen. team leer = fuer alle, sonst folgt die Vorlage ihrem Team (teamscope.TEAM_TABLES
