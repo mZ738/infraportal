@@ -18,7 +18,7 @@ MOMENT_ERROR = "Datum und Uhrzeit als TT.MM.JJJJ HH:MM"
 _GERMAN = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
 _ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CLOCK = re.compile(r"(\d{1,2}):(\d{2})(?::00)?")
-_MOMENT = re.compile(r"(\S+?)(?:T|,?\s+)(\S+)")
+_MOMENT = re.compile(r"([\d.-]{8,10})(?:T|,?\s{1,5})([\d:]{4,8})")
 
 
 def parse_day(raw: str) -> date:
