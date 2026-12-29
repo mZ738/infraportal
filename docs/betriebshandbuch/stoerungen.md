@@ -50,7 +50,7 @@ Die Befehle auf dem Server stehen im Kapitel „Betrieb“, Abschnitt „Befehle
 | Anzeichen | Wahrscheinliche Ursache | Was tun |
 |---|---|---|
 | Verwaltung meldet „Secrets nicht lesbar, bitte neu eingeben“ | Schlüsseldatei fehlt oder passt nicht zur Datenbank (nach Wiederherstellung auf einem anderen Server) | die richtige `portal.key` zurücklegen und neu starten, oder die genannten Passwörter und Tokens neu eingeben |
-| Verwaltung nennt Zeilen aus `portal.env`, die nicht mehr gelten | Einstellung steht seit 1.19.0 nur noch im Portal | Zeile aus `portal.env` entfernen, Wert im Portal prüfen |
+| Verwaltung nennt Zeilen aus `portal.env`, die nicht mehr gelten | Einstellung steht nur im Portal | Zeile aus `portal.env` entfernen, Wert im Portal prüfen |
 | Geänderter Start-Wert wirkt nicht | braucht Neustart oder „Neu einlesen“ | Kapitel „Konfiguration“ |
 | Tickets werden nicht angelegt | Zugriffstoken für Azure DevOps abgelaufen oder ohne Recht | **Verwaltung → Anbindungen**, Abschnitt „Azure DevOps“; `infraportal certificate-tickets --validate` |
 | Abruf einer Anwendung scheitert | Konto gesperrt, Passwort abgelaufen, Firewall, Zertifikat der Gegenstelle | Meldung auf der Seite der Anwendung lesen; sie nennt Typ und Gegenstelle, nie das Passwort |
@@ -63,7 +63,7 @@ Die Befehle auf dem Server stehen im Kapitel „Betrieb“, Abschnitt „Befehle
 | Keine Benachrichtigung kommt an, auch keine Testnachricht | Ziel nimmt nicht an (Mailserver, Webhook) | Protokoll des Alertmanagers: Zeilen `Notify for alerts failed` nennen Ziel und Antwort |
 | E-Mail-Ziel meldet fehlenden Mailserver | kein Mailserver eingetragen | **Verwaltung → Anbindungen**, Abschnitt „Mailserver“ |
 | Anwendung Monitoring sagt, das Monitoring sei aus | einer der vier Werte `MONITORING_*` fehlt, etwa nach einem Update nur des Images ohne die neue `docker-compose.yml` | `docker-compose.yml` bzw. `portal.env` der Version verwenden |
-| Tägliches Lebenszeichen bleibt aus (Windows) | Prometheus oder Alertmanager ist beendet; die Aufgabenplanung startet nicht neu. Seit 4.13.0 startet das Portal die Aufgabe selbst (Wächter), gibt aber nach drei Versuchen auf | Anwendung Monitoring, Seite „Zustand“, Abschnitt „Wächter der Dienste“ nennt den Grund; Protokoll des Dienstes lesen, Ursache beheben, Aufgabe von Hand starten |
+| Tägliches Lebenszeichen bleibt aus (Windows) | Prometheus oder Alertmanager ist beendet; die Aufgabenplanung startet nicht neu. Das Portal startet die Aufgabe selbst (Wächter), gibt aber nach drei Versuchen auf | Anwendung Monitoring, Seite „Zustand“, Abschnitt „Wächter der Dienste“ nennt den Grund; Protokoll des Dienstes lesen, Ursache beheben, Aufgabe von Hand starten |
 | Alarm „Prometheus erreicht das Portal nicht“ | Portal steht oder antwortet nicht | wie „Das Portal ist nicht erreichbar“ |
 | Alarm bleibt nach dem Entfernen einer Adresse stehen | letzter Stand bleibt bis zu 7 Tage | quittieren |
 | Von Hand geänderte Konfiguration von Prometheus ist wieder weg | Das Portal schreibt sie beim Abgleich neu | Änderungen im Portal vornehmen, nicht in den Dateien |
