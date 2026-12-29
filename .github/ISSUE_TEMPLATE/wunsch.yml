@@ -1,23 +1,23 @@
-name: Wunsch oder Idee
-description: Eine neue Funktion oder eine Änderung vorschlagen.
-labels: ["wunsch"]
+name: Wunsch oder Idee / Request a feature
+description: Eine neue Funktion oder eine Änderung vorschlagen. / Suggest a new feature or a change.
+labels: ["enhancement"]
 body:
   - type: textarea
     id: anlass
     attributes:
-      label: Anlass
-      description: Welche Aufgabe soll leichter werden? Ohne echte Daten aus einer Umgebung.
+      label: Anlass / Motivation
+      description: Welche Aufgabe soll leichter werden? Ohne echte Daten. / Which task should become easier? No real data, please.
     validations:
       required: true
   - type: textarea
     id: vorschlag
     attributes:
-      label: Vorschlag
-      description: Wie könnte es aussehen? Welche Anwendung ist betroffen?
+      label: Vorschlag / Proposal
+      description: Wie könnte es aussehen, welche Anwendung ist betroffen? / What could it look like, which application is affected?
     validations:
       required: true
   - type: textarea
     id: alternativen
     attributes:
-      label: Alternativen
-      description: Was wurde schon versucht, was ginge stattdessen?
+      label: Alternativen / Alternatives
+      description: Was wurde schon versucht, was ginge stattdessen? / What have you tried, what else would work?
