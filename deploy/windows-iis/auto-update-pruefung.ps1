@@ -65,9 +65,25 @@ function New-TestPackage([string] $Version, [switch] $Broken) {
     $hash
 }
 
-function Set-Plan([string] $Version, [string] $Hash, [bool] $Retry = $false) {
-    $plan = @{ format = 1; enabled = $true; due_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"); version = $Version; sha256 = $Hash; retry = $Retry }
-    [System.IO.File]::WriteAllText((Join-Path $root "plan\plan.json"), ($plan | ConvertTo-Json))
+# Dasselbe wie die Knöpfe in der Verwaltung: "Jetzt aktualisieren", vorher "Erneut versuchen".
+function Start-PlannedNow([string] $Hash, [string] $Retry = "") {
+    $script = Join-Path $env:SystemDrive "aupd\planen.py"
+    $code = @(
+        "import pathlib, sys"
+        "from infraportal.env import apply_env_file"
+        "apply_env_file(pathlib.Path(sys.argv[1]))"
+        "from infraportal.autoupdateplan import AutoUpdate"
+        "from infraportal.db import Database"
+        "from infraportal.runtime_settings import resolve_settings"
+        "settings = resolve_settings()[0]"
+        "update = AutoUpdate(settings, Database(settings.database_path), None)"
+        "if len(sys.argv) > 3: update.retry(sys.argv[2])"
+        "print(update.start_now(sys.argv[2]))"
+    )
+    Set-Content -Path $script -Value $code -Encoding ascii
+    $arguments = @($script, $envPath, $Hash) + @($Retry | Where-Object { $_ })
+    & (Join-Path $install "python\python.exe") @arguments
+    if ($LASTEXITCODE -ne 0) { throw "Automatisches Update: Planen fehlgeschlagen" }
 }
 
 function Assert-Running([string] $Version) {
@@ -95,9 +111,24 @@ $good = New-TestPackage "90.0.1"
 $status = Invoke-Task
 Assert ($status.package.state -eq "bereit" -and $status.package.sha256 -eq $good) "Paket nicht bereit: $($status.directory_problem) $($status.package.problem)"
 Assert ((Get-Version) -eq $before) "ohne Termin installiert"
+# Das laufende Portal liest den Stand und plant selbst, mit Vorlauf.
+$planFile = Join-Path $root "plan\plan.json"
+$plan = $null
+for ($i = 0; $i -lt 90; $i++) {
+    if (Test-Path $planFile) {
+        try { $plan = [System.IO.File]::ReadAllText($planFile) | ConvertFrom-Json } catch { $plan = $null }
+        if ($plan -and $plan.sha256 -eq $good) { break }
+    }
+    Start-Sleep -Seconds 1
+}
+Assert ($plan -and $plan.sha256 -eq $good -and $plan.version -eq "90.0.1") "das Portal hat das Paket nicht eingeplant"
+$due = ([datetimeoffset] $plan.due_at).UtcDateTime
+Assert ($due -gt (Get-Date).ToUniversalTime().AddHours(23)) "Termin ohne Vorlauf: $($plan.due_at)"
+Invoke-Task | Out-Null
+Assert ((Get-Version) -eq $before) "vor dem Termin installiert"
 
 # 2. In einem Ordner, in den andere schreiben dürfen, passiert auch zum Termin nichts.
-Set-Plan "90.0.1" $good
+Start-PlannedNow $good
 & icacls.exe $packages /grant "*S-1-5-32-545:(M)" | Out-Null
 $status = Invoke-Task
 Assert ([bool] $status.directory_problem -and $null -eq $status.package) "unsicherer Ordner nicht erkannt"
@@ -106,6 +137,11 @@ Assert ((Get-Version) -eq $before) "aus unsicherem Ordner installiert"
 
 # 3. Das Update zum Termin, mit den Einstellungen der letzten Installation (-SkipOcr).
 $status = Invoke-Task
+if ($null -eq $status.last) {
+    # Das Portal hat den Termin wegen des unsicheren Ordners inzwischen zurückgenommen.
+    Start-PlannedNow $good
+    $status = Invoke-Task
+}
 Assert ($status.last.result -eq "ok" -and $status.last.from -eq $before -and $status.last.to -eq "90.0.1") "Update: $($status.last.message)"
 Assert ($status.package.state -eq "aelter") "Paket nach dem Update: $($status.package.state)"
 Assert-Running "90.0.1"
@@ -113,7 +149,8 @@ Assert (-not (Test-Path (Join-Path $install "texterkennung"))) "Einstellung Skip
 
 # 4. Das Portal des nächsten Pakets startet nicht: zurück auf den vorigen Stand.
 $broken = New-TestPackage "90.0.2" -Broken
-Set-Plan "90.0.2" $broken
+Invoke-Task | Out-Null
+Start-PlannedNow $broken
 $status = Invoke-Task
 Assert ($status.last.result -eq "zurueckgerollt" -and $status.package.state -eq "fehlgeschlagen") "Zurückspielen: $($status.last.result) $($status.last.message)"
 Assert-Running "90.0.1"
@@ -121,7 +158,7 @@ $again = Invoke-Task
 Assert ($again.last.id -eq $status.last.id) "gescheitertes Paket von selbst noch einmal versucht"
 
 # 5. Die Aufgabe endet mitten im Update, wie bei einem Neustart: Der nächste Lauf räumt auf.
-Set-Plan "90.0.2" $broken $true
+Start-PlannedNow $broken "retry"
 Start-ScheduledTask -TaskName $taskName
 $journal = Join-Path $root "intern\laufend.json"
 $limit = (Get-Date).AddMinutes(8)
@@ -131,11 +168,14 @@ while (-not ((Test-Path $journal) -and (Get-Content $journal -Raw -ErrorAction S
 }
 Start-Sleep -Seconds 5
 Stop-ScheduledTask -TaskName $taskName
-Remove-Item (Join-Path $root "plan\plan.json")
 $status = Invoke-Task
 Assert ($status.last.result -eq "zurueckgerollt" -and $status.last.id -ne $again.last.id) "Abbruch: $($status.last.result) $($status.last.message)"
 Assert-Running "90.0.1"
+$after = Invoke-Task
+Assert ($after.last.id -eq $status.last.id) "derselbe Termin ein zweites Mal ausgeführt"
 
 Remove-Item (Join-Path $packages "*") -Force
 & robocopy.exe (New-Item -ItemType Directory -Path (Join-Path $env:TEMP "leer-aupd") -Force).FullName (Join-Path $env:SystemDrive "aupd") /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 Write-Host "Automatisches Update geprüft: Meldung, unsicherer Ordner, Update, Zurückspielen, Abbruch."
+# robocopy meldet Erfolg mit 1; die CI nähme das für einen Fehler.
+$global:LASTEXITCODE = 0

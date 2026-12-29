@@ -231,14 +231,18 @@ function Find-Package([string] $Directory, [string] $Installed, [string[]] $Extr
     $package
 }
 
-# Installiert wird zum Termin des Portals, ein schon gescheitertes Paket nur auf ausdrücklichen Wunsch.
-function Test-Due($Plan, $Package, [datetime] $Now) {
+function Get-PlanMark($Plan) { "$(Get-Field $Plan 'due_at')|$(Get-Field $Plan 'sha256')" }
+
+# Installiert wird zum Termin des Portals, ein schon gescheitertes Paket nur auf ausdrücklichen
+# Wunsch. Jeder Termin gilt einmal, auch wenn das Portal seinen Plan noch nicht nachgeführt hat.
+function Test-Due($Plan, $Package, [datetime] $Now, [string] $Handled) {
     if ($null -eq $Plan -or $null -eq $Package) { return $false }
     if ((Get-Field $Plan "enabled") -isnot [bool] -or -not $Plan.enabled) { return $false }
     if (-not $Package.sha256 -or [string](Get-Field $Plan "sha256") -ne $Package.sha256) { return $false }
     if ([string](Get-Field $Plan "version") -ne $Package.version) { return $false }
     $retry = (Get-Field $Plan "retry") -is [bool] -and $Plan.retry
     if ($Package.state -ne "bereit" -and -not ($Package.state -eq "fehlgeschlagen" -and $retry)) { return $false }
+    if ((Get-PlanMark $Plan) -eq $Handled) { return $false }
     $due = Get-UtcTime (Get-Field $Plan "due_at")
     if ($null -eq $due) { return $false }
     $Now -ge $due -and $Now -le $due + $startWindow
@@ -435,13 +439,13 @@ function Clear-Work {
 function Read-State {
     $saved = Read-Json $stateFile
     $failed = @(Get-Field $saved "failed" | Where-Object { $_ })
-    @{ hashMark = [string](Get-Field $saved "hashMark"); hash = [string](Get-Field $saved "hash"); failed = $failed; last = (Get-Field $saved "last") }
+    @{ hashMark = [string](Get-Field $saved "hashMark"); hash = [string](Get-Field $saved "hash"); failed = $failed; handled = [string](Get-Field $saved "handled"); last = (Get-Field $saved "last") }
 }
 
 function Save-Status($Settings, $State, $Package, [string] $FolderProblem, $Running) {
     $installed = ""
     try { $installed = Get-InstalledVersion $Settings.InstallDirectory } catch { $installed = "" }
-    Write-Json $stateFile ([ordered]@{ hashMark = $State.hashMark; hash = $State.hash; failed = @($State.failed); last = $State.last })
+    Write-Json $stateFile ([ordered]@{ hashMark = $State.hashMark; hash = $State.hash; failed = @($State.failed); handled = $State.handled; last = $State.last })
     Write-Json $statusFile ([ordered]@{
             format = 1; checked_at = (Get-UtcText); directory = $Settings.UpdateDirectory; directory_problem = $FolderProblem
             installed = $installed; package = $Package; running = $Running; last = $State.last
@@ -547,7 +551,9 @@ function Invoke-Main {
     $package = $null
     $problem = Get-FolderProblem $settings.UpdateDirectory $extra
     if (-not $problem) { $package = Find-Package $settings.UpdateDirectory $installed $extra $state }
-    if (Test-Due (Read-Json $planFile) $package ([datetime]::UtcNow)) {
+    $plan = Read-Json $planFile
+    if (Test-Due $plan $package ([datetime]::UtcNow) $state.handled) {
+        $state.handled = Get-PlanMark $plan
         Invoke-Update $settings $state $package
         if (Test-Path -LiteralPath $journalFile) {
             # Das Zurückspielen ist gescheitert; der nächste Lauf versucht es noch einmal.

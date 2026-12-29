@@ -268,7 +268,7 @@ def test_install_script_grants_rights_to_the_chosen_account() -> None:
     ).read_text(encoding="utf-8-sig")
     assert "[string] $ServiceAccount" in script
     assert "*${sidLocalService}:(" not in script
-    assert script.count("*${serviceSid}:(") == 7
+    assert script.count("*${serviceSid}:(") == 10
     assert "-LogonType $serviceLogonType" in script
     assert '"/remove:g", "*$staleSid"' in script
 

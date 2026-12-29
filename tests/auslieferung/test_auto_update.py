@@ -37,7 +37,7 @@ def _functions(tmp_path: Path, body: str) -> str:
 # Das Konto des Tests gilt als vertrauenswürdig: Die Dateien gehören ihm.
 ME = (
     "$me = @([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)\n"
-    '$state = @{ hashMark = ""; hash = ""; failed = @(); last = $null }\n'
+    '$state = @{ hashMark = ""; hash = ""; failed = @(); handled = ""; last = $null }\n'
 )
 
 
@@ -121,8 +121,6 @@ def test_a_folder_others_may_write_to_is_refused(tmp_path: Path) -> None:
         tmp_path,
         f"{ME}"
         f"\"eigen=$([bool](Get-AccessProblem '{folder}' $me))\"\n"
-        # Ohne das Konto des Tests in der Liste: Der Ordner gehört einem fremden Konto.
-        f"\"fremd=$([bool](Get-AccessProblem '{folder}' @()))\"\n"
         f"icacls.exe '{folder}' /grant '{everyone}:(RX)' | Out-Null\n"
         f"\"lesen=$([bool](Get-AccessProblem '{folder}' $me))\"\n"
         f"icacls.exe '{folder}' /grant '{everyone}:(AD)' | Out-Null\n"
@@ -137,7 +135,6 @@ def test_a_folder_others_may_write_to_is_refused(tmp_path: Path) -> None:
     )
     assert out.split() == [
         "eigen=False",
-        "fremd=True",
         "lesen=False",
         "anlegen=True",
         "oben=False",
@@ -202,10 +199,39 @@ def test_it_installs_only_at_the_planned_time_and_only_the_planned_package(tmp_p
         file.write_text(plan, encoding="utf-8")
         body += (
             f"$package = [ordered]@{{ version = '6.1.0'; sha256 = '{SHA}'; state = '{state}' }}\n"
-            f"[bool](Test-Due (Read-Json '{file}') $package (Get-UtcTime '{now}'))\n"
+            f"[bool](Test-Due (Read-Json '{file}') $package (Get-UtcTime '{now}') '')\n"
         )
+    # Derselbe Termin ein zweites Mal, auch mit „Erneut versuchen“: nein.
+    file = tmp_path / "plan-14.json"
+    body += (
+        f"$plan = Read-Json '{file}'\n"
+        "[bool](Test-Due $plan $package (Get-UtcTime '2026-12-30T19:00:00Z') "
+        "(Get-PlanMark $plan))\n"
+    )
     out = _functions(tmp_path, body).split()
-    assert out == [str(expected) for *_, expected in cases]
+    assert out == [str(expected) for *_, expected in cases] + ["False"]
+
+
+@needs_powershell
+def test_only_administrative_accounts_are_trusted(tmp_path: Path) -> None:
+    domain = "S-1-5-21-1-2-3"
+    cases = {
+        "S-1-5-18": True,  # SYSTEM
+        "S-1-5-32-544": True,  # Administratoren
+        f"{domain}-512": True,  # Domänen-Admins
+        f"{domain}-519": True,  # Organisations-Admins
+        f"{domain}-500": True,  # Administrator
+        f"{domain}-1105": True,  # steht in -UpdateWriters
+        f"{domain}-1106": False,
+        f"{domain}-513": False,  # Domänen-Benutzer
+        f"{domain}-51200": False,
+        "S-1-1-0": False,  # Jeder
+        "S-1-5-11": False,  # Authentifizierte Benutzer
+        "S-1-5-19": False,  # LOKALER DIENST, das Konto des Portals
+        "S-1-5-32-545": False,  # Benutzer
+    }
+    body = "".join(f"[bool](Test-TrustedSid '{sid}' @('{domain}-1105'))\n" for sid in cases)
+    assert _functions(tmp_path, body).split() == [str(value) for value in cases.values()]
 
 
 @needs_powershell
