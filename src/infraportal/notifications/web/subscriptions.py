@@ -4,7 +4,7 @@
 - ``/admin/notifications/users/<id>``: dasselbe für einen Benutzer, durch einen Admin.
 - ``/admin/notifications/targets/<id>``: Abonnements eines Ziels der Verwaltung.
 - ``…/tasks`` (seit 3.47.0) und ``…/servers`` (seit 3.66.0): ``task_switches``, ``owner_levels``.
-- ``…/reports/…`` (seit 3.68.0): Abos der Management-Summary (``report_abo.py``).
+- ``…/reports/…``: Abos der Berichte (``report_abo.py``).
 
 Hier stehen die Abonnements und die Liste aller Routen; Gemeinsames in ``owner.py``, die eigenen
 Ziele in ``receivers.py``. Jede Änderung steht im Änderungsprotokoll und gleicht danach den

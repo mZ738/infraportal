@@ -2,7 +2,8 @@
 
 Anwendung unter `/reports/`: die Kennzahlen aller Anwendungen für einen Monat oder eine
 Kalenderwoche, dazu ein Schwachstellenbericht und ein Ticketbericht. Jeder Bericht lässt sich als
-PDF speichern. Die Anwendung liest nur.
+PDF speichern. Die Anwendung liest die Zahlen der anderen Anwendungen; schreiben lässt sich nur
+die [Anmerkung](#anmerkung) zu einem Bericht.
 
 | Reiter | Adresse | Wer ihn sieht |
 |---|---|---|
@@ -14,12 +15,13 @@ PDF speichern. Die Anwendung liest nur.
 ## Wer was sieht
 
 - **Zugriff auf Berichte** vergibt ein Admin je Benutzer wie bei jeder Anwendung (Verwaltung →
-  Benutzer oder Berechtigungen). „Nur-Lesen“ und „Benutzer“ unterscheiden sich hier nicht.
+  Benutzer oder Berechtigungen). „Nur-Lesen“ sieht die Berichte mit ihren Anmerkungen und lädt
+  sie als PDF; „Benutzer“ schreibt, ändert und löscht dazu Anmerkungen.
 - **Was ein Bericht zeigt, folgt den Rechten an den Anwendungen:** Jeder sieht nur die
   Anwendungen, die eingeschaltet sind und die er öffnen darf. Wer nur Monitoring und die
   Ticket-Übersicht hat, sieht Verfügbarkeit und Tickets, sonst nichts. Admins sehen alles. Eine
   eigene Einstellung dafür gibt es nicht.
-- Personen kommen in keinem Bericht vor.
+- Personen kommen in keinem Bericht vor; nur unter einer Anmerkung steht, wer sie geschrieben hat.
 
 ## Zeitraum
 
@@ -31,6 +33,39 @@ PDF speichern. Die Anwendung liest nur.
 - Ein laufender Zeitraum endet heute und ist als „läuft noch“ gekennzeichnet.
 - Die Adresse enthält den Zeitraum (`?month=2026-11`, `?week=2026-W48`) und lässt sich
   weitergeben; die Reiter nehmen ihn mit.
+
+## Team und Abonnement
+
+- **Team:** Übersicht, Schwachstellenbericht und Management-Summary lassen sich auf ein Team
+  eingrenzen. Der Bericht zeigt dann, was jemand sähe, der nur dieses Team sehen darf: ohne
+  Verläufe, die das Portal nur für alle zusammen festhält, und ohne Tickets, denn die haben kein
+  Team. Der Ticketbericht hat deshalb keinen Filter. Die Adresse enthält das Team (`&team=…`).
+- **Abonnieren** führt zu Mein Konto → Benachrichtigungen, Abschnitt „Berichte“
+  ([benachrichtigungen.md](benachrichtigungen.md)): jeder Bericht wöchentlich oder monatlich als
+  Nachricht. Das geht nur mit eingeschaltetem Monitoring, weil die eigenen Ziele dort liegen.
+
+## Anmerkung
+
+Zu jedem Bericht gehört je Zeitraum und Teamfilter eine Anmerkung: ein von Hand geschriebener Text,
+etwa warum eine Zahl gestiegen ist. Sie steht oben im Bericht, mit Name und Zeitpunkt der letzten
+Änderung.
+
+- **Schreiben, ändern, löschen** darf, wer in der Anwendung Berichte „Benutzer“ ist. Alle mit
+  dieser Rolle bearbeiten dieselbe Anmerkung. Hat sie inzwischen jemand anderes geändert, weist das
+  Portal das Speichern ab und zeigt beide Fassungen.
+- **Reiner Text**, höchstens 1000 Zeichen; Zeilenumbrüche bleiben.
+- **Lesen** kann sie jeder, der den Bericht öffnen darf. In der Übersicht und der
+  Management-Summary sind das auch Personen ohne Zugriff auf alle Anwendungen: Der Text gehört zum
+  Bericht, nicht zu einer Anwendung.
+- **Eingeschränkte** sehen und schreiben nur Anmerkungen zu ihren eigenen Teams. Die Anmerkung zum
+  Bericht über alle Teams sehen sie nicht; der Ticketbericht kennt nur diese.
+- **PDF:** Die Anmerkung steht in der Druckansicht jedes Berichts und in der PDF-Datei der
+  Management-Summary, auch in der am Abo. Die Nachricht eines Abos enthält sie nicht.
+- Monat und Woche, die einzelnen Berichte und jeder Teamfilter haben je eine eigene Anmerkung.
+  Gelöscht wird sie nur von Hand; in der Oberfläche erreichbar sind die letzten zwölf Monate und
+  Wochen. Wird ein Team umbenannt, folgt sie dem neuen Namen, sofern der dort noch keine hat.
+- Das Änderungsprotokoll nennt „Anmerkung zum Bericht speichern“ und „Anmerkung zum Bericht
+  löschen“ mit Bericht, Zeitraum und Team, nicht den Text.
 
 ## Übersicht
 
@@ -70,8 +105,13 @@ So liest man die Kacheln (steht auch eingeklappt am Ende jeder Seite):
   Maus über der Linie, zeigt der Browser Tag und Wert.
 - **Der Bericht zeigt, was gespeichert ist.** Verläufe gibt es erst, seit die jeweilige
   Anwendung sie festhält.
-- **Bestandszahlen sind von heute**, nicht vom Ende des Zeitraums: Server, Zertifikate (Bestand,
-  abgelaufen, bald ablaufend), Firewall-Regeln, beobachtete Gruppen.
+- **Bestandszahlen zum Stichtag:** Server, Zertifikate (Bestand, abgelaufen, bald ablaufend),
+  Firewall-Regeln mit ihrer Portprüfung und beobachtete Gruppen hält das Portal stündlich fest,
+  der letzte Stand des Tages bleibt. Ein vergangener Zeitraum zeigt den letzten Stand darin und
+  nennt dessen Datum, der laufende zählt live. Gibt es im Zeitraum keinen Stand, sagt der Bericht
+  das und zeigt die heutigen Zahlen mit dem Zusatz „heute“. Die Stände bleiben 400 Tage.
+- **Je Team:** Den Bestand hält das Portal auch je Team fest, dazu den Reifegrad. Die Zahl über
+  alle zählt es eigens, nicht als Summe der Teams. Wird ein Team umbenannt, folgen seine Stände.
 
 ## Schwachstellenbericht
 
@@ -130,20 +170,18 @@ Regeln entstehen. Es schreibt kein Sprachmodell mit. Wie die
   (Reifegrad 90/70 wie Server / Systeme); alle sind Setzungen, keine Messungen.
 - **Trend:** Schwachstellen, Reifegrad und Tickets vergleichen den ersten mit dem letzten Tag des
   Zeitraums wie die Übersicht, die Verfügbarkeit den Zeitraum mit dem davor (Vorwoche,
-  Vormonat). Zertifikate und Firewall zeigen den heutigen Bestand.
-- **Team:** Der Filter zeigt Funde, Verfügbarkeit und Regeln der Server dieses
-  Teams und seine Zertifikate. Reifegrad und Tickets gibt es nur für alle zusammen, weil
-  ihre Tagesstände nicht je Team festgehalten werden; mit Filter entfallen sie mit einem
-  Hinweis. Eingeschränkte sehen ohnehin nur ihre Teams; für sie entfallen deshalb der Reifegrad und
-  der Trend der Schwachstellen, mit Hinweis, auch im PDF und im Abo. Ebenso zeigen ihnen der Monats-
-  und Wochenbericht und der Schwachstellenbericht keine Verläufe und keine Zahlen aus den
-  Tagesständen (Beginn, Ende, neu, geschlossen), denn die zählen über alle Teams. Die Zahlen aus
+  Vormonat). Zertifikate und Firewall zeigen den Bestand am Ende des Zeitraums, im laufenden den
+  von jetzt.
+- **Team:** Der Filter zeigt Funde, Verfügbarkeit, Reifegrad und Regeln der Server dieses
+  Teams und seine Zertifikate. Den Reifegrad je Team gibt es für Tage, an denen das Portal ihn
+  festgehalten hat. Tickets entfallen mit einem Hinweis: Azure DevOps führt sie je Projekt, ein
+  Team haben sie nicht. Eingeschränkte sehen ohnehin nur ihre Teams; für sie entfällt der
+  Trend der Schwachstellen, mit Hinweis, auch im PDF und im Abo. Ebenso zeigen ihnen der Monats-
+  und Wochenbericht und der Schwachstellenbericht keine Verläufe der Schwachstellen und keine
+  Zahlen aus deren Tagesständen (Beginn, Ende, neu, geschlossen), denn die zählen über alle Teams. Die Zahlen aus
   ihren eigenen Funden bleiben ([betrieb.md](betrieb.md#auf-teams-einschränken)).
 - **PDF-Datei:** „PDF-Datei“ lädt die Summary als PDF, die das Portal selbst erzeugt
   (`/reports/zusammenfassung.pdf`, Standardschrift Helvetica, A4). Dieselbe Datei hängt am Abo.
-- **Abonnieren** führt zu Mein Konto → Benachrichtigungen, Abschnitt „Management-Summary“
-  ([benachrichtigungen.md](benachrichtigungen.md)). Das geht nur mit eingeschaltetem
-  Monitoring, weil die eigenen Ziele dort liegen.
 
 ## Als PDF speichern
 

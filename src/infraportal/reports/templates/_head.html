@@ -36,9 +36,29 @@
       {{ step(pick.newer, "Später", "›") }}
     </div>
   </div>
-  <p class="report-meta">{{ period.first.strftime("%d.%m.%Y") }} bis {{ period.last.strftime("%d.%m.%Y") }}{% if period.running %} <span class="pill">läuft noch</span>{% endif %} <span class="muted">· Stand {{ created }}</span></p>
+  <p class="report-meta">{{ period.first.strftime("%d.%m.%Y") }} bis {{ period.last.strftime("%d.%m.%Y") }}{% if period.running %} <span class="pill">läuft noch</span>{% endif %} <span class="muted">· {% if team %}{{ TERM.one }} {{ team }} · {% endif %}Stand {{ created }}</span></p>
   <p class="muted small report-intro">{{ intro }}</p>
 </section>
+{% endmacro %}
+{#- Teamfilter eines Berichts, daneben seine Aktionen (caller). -#}
+{% macro team_filter() %}
+{% if teams or abo or caller %}
+<section class="card summary-tools">
+  {% if kind.by_team %}<form method="get" action="{{ report_path }}" class="summary-filter">
+    <input type="hidden" name="{{ "month" if period.kind == "monat" else "week" }}" value="{{ period.key }}">
+    <label for="summary-team">{{ TERM.one }}</label>
+    <select id="summary-team" name="team">
+      <option value="">alle</option>
+      {% for item in teams %}<option value="{{ item }}"{% if item == team %} selected{% endif %}>{{ item }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Anzeigen</button>
+  </form>{% endif %}
+  <p class="summary-actions">
+    {{ caller() if caller else "" }}
+    {% if abo %}<a class="button" href="/account/notifications#berichte">Abonnieren</a>{% endif %}
+  </p>
+</section>
+{% endif %}
 {% endmacro %}
 {#- Zahl wie im Deutschen: ohne unnötige Nullen, mit Komma. -#}
 {% macro num(value) -%}{{ "%g" | format(value) | replace(".", ",") }}{%- endmacro %}
@@ -70,7 +90,7 @@
   <ul>
     <li><strong>Besser, Schlechter, Unverändert</strong> vergleicht den ersten mit dem letzten Tag des Zeitraums, für den es einen Stand gibt.</li>
     <li><strong>Die Linien beginnen nicht bei null.</strong> Sie reichen vom niedrigsten bis zum höchsten Wert im Zeitraum; beide stehen darunter. Steht die Maus über der Linie, zeigt der Browser Tag und Wert.</li>
-    <li><strong>Der Bericht zeigt, was das Portal gespeichert hat.</strong> Verläufe gibt es erst, seit die jeweilige Anwendung sie festhält. Bestandszahlen (Server, Zertifikate, Firewall-Regeln, beobachtete Gruppen) sind von heute, nicht vom Ende des Zeitraums.</li>
+    <li><strong>Der Bericht zeigt, was das Portal gespeichert hat.</strong> Verläufe gibt es erst, seit die jeweilige Anwendung sie festhält. Bestandszahlen (Server, Zertifikate, Firewall-Regeln, beobachtete Gruppen) hält das Portal je Tag fest: Ein vergangener Zeitraum zeigt den letzten Stand darin mit seinem Datum, der laufende den von jetzt. Gibt es keinen, steht „heute“ dabei.</li>
     <li><strong>Als PDF speichern</strong> öffnet den Druckdialog; dort als Ziel „Als PDF speichern“ wählen. Ohne den Knopf geht es über Drucken im Browser (Strg+P).</li>
   </ul>
 </details>

@@ -580,7 +580,7 @@ def create_apps(
         tasks=tasks_app,
         automic=automic_app,
         licenses=licenses_app,
-        reports=create_reports_app(settings, database)
+        reports=create_reports_app(settings, database, audit=audit)
         if settings.is_enabled(REPORTS_APP)
         else None,
         adcompare=adcompare_app,

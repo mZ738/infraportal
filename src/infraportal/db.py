@@ -198,7 +198,7 @@ _STEPS: dict[int, Callable[[sqlite3.Connection], None]] = {
     111: _widen_recurrence,
 }
 # Migrationen, die Elterntabellen neu aufbauen: ohne Fremdschlüssel, danach foreign_key_check.
-_WITHOUT_FOREIGN_KEYS = frozenset({95, 111, 121, 128, 133, 143})
+_WITHOUT_FOREIGN_KEYS = frozenset({95, 111, 121, 128, 133, 143, 144})
 
 
 def inserted_id(cursor: sqlite3.Cursor) -> int:

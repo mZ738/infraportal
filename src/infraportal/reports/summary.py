@@ -30,6 +30,7 @@ from ..config import (
 )
 from ..db import Database
 from ..team_term import TERM
+from . import stock
 from .overview import ARROWS, BETTER, DOWN, SAME, UP, WORSE, Trend, de, make_series, percent
 from .period import MONTH, Period
 
@@ -38,13 +39,10 @@ LIGHT_TITLES = {OK: "In Ordnung", WATCH: "Beobachten", ACT: "Handeln", NONE: "Ke
 LIGHT_SYMBOLS = {OK: "✓", WATCH: "!", ACT: "✕", NONE: "?"}
 _RANK = {NONE: 0, OK: 1, WATCH: 2, ACT: 3}
 
-MATURITY_GOOD = 90
-MATURITY_FAIR = 70
-"""Wie ``systems.maturity.GOOD``/``FAIR`` (ein Test hält beide gleich); Berichte dürfen die
-Anwendung Server / Systeme nicht importieren (Importgrenzen)."""
+MATURITY_GOOD, MATURITY_FAIR = stock.MATURITY_GOOD, stock.MATURITY_FAIR
 AVAILABILITY_GOOD = 99.9
 AVAILABILITY_FAIR = 99.0
-CERTIFICATE_SOON_DAYS = 30
+CERTIFICATE_SOON_DAYS = stock.SOON_DAYS
 HIGH, CRITICAL = 3, 4
 """Schweregrade wie im Security Center."""
 
@@ -180,13 +178,9 @@ def build(
     # Seit 4.7.0: Verläufe über alle Sachgebiete bekommt ein Eingeschränkter nicht, so wie
     # der Filter „Sachgebiet“ sie schon immer weglässt.
     hidden = teamscope.overall_hidden()
+    held = stock.at(database, period, team)
 
     with database.connect() as conn:
-
-        def one(query: str, *params: object) -> int:
-            row = conn.execute(query, params).fetchone()
-            return int(row[0] or 0) if row else 0
-
         systems = " AND system_id IN (SELECT system_id FROM servers WHERE team = ?)" if team else ""
         team_args: tuple[str, ...] = (team,) if team else ()
 
@@ -242,17 +236,13 @@ def build(
             )
 
         def certificates(title: str, href: str) -> Area:
-            soon = (period.last + timedelta(days=1 + CERTIFICATE_SOON_DAYS)).isoformat()
-            live = "SELECT COUNT(*) FROM certificates WHERE archived = 0" + (  # noqa: S608
-                " AND team = ?" if team else ""
-            )
-            total = one(live, *team_args)
+            total = held[stock.CERTIFICATES]
             if not total:
                 return Area(
                     CERTIFICATES_APP, title, href, NONE, "", ("Kein Zertifikat im Inventar.",)
                 )
-            expired = one(live + " AND not_after < ?", *team_args, after)
-            coming = one(live + " AND not_after >= ? AND not_after < ?", *team_args, after, soon)
+            expired = held[stock.CERTIFICATES_EXPIRED]
+            coming = held[stock.CERTIFICATES_SOON]
             light = ACT if expired else WATCH if coming else OK
             sentences = [
                 f"{_plural(expired, 'Zertifikat ist', 'Zertifikate sind')} abgelaufen"
@@ -264,6 +254,8 @@ def build(
                 if coming
                 else f"Keines läuft in den {CERTIFICATE_SOON_DAYS} Tagen danach ab.",
             ]
+            if held.missing:
+                sentences.append("Gezählt am heutigen Bestand, nicht an dem des Zeitraums.")
             return Area(
                 CERTIFICATES_APP,
                 title,
@@ -338,31 +330,24 @@ def build(
                 unit="verfügbar",
             )
 
-        def maturity(title: str, href: str) -> Area | None:
-            if team or hidden:
-                without_team.append(title)
-                return None
-            series = make_series(
-                "Durchschnittlicher Reifegrad",
-                conn.execute(
-                    "SELECT day, average AS value FROM maturity_daily"
+        def maturity(title: str, href: str) -> Area:
+            # Je Team hält der Bestand des Tages den Reifegrad fest, über alle maturity_daily.
+            rows = (
+                stock.maturity_days(database, period, team)
+                if team or hidden
+                else conn.execute(
+                    "SELECT day, average AS value, weak FROM maturity_daily"
                     " WHERE day BETWEEN ? AND ? AND average IS NOT NULL ORDER BY day",
                     (a, b),
-                ).fetchall(),
-                " %",
-                UP,
+                ).fetchall()
             )
+            series = make_series("Durchschnittlicher Reifegrad", rows, " %", UP)
             if series is None:
                 return Area(SYSTEMS_APP, title, href, NONE, "", ("Kein Reifegrad festgehalten.",))
-            row = conn.execute(
-                "SELECT weak FROM maturity_daily WHERE day BETWEEN ? AND ?"
-                " ORDER BY day DESC LIMIT 1",
-                (a, b),
-            ).fetchone()
             value = series.last
             light = OK if value >= MATURITY_GOOD else WATCH if value >= MATURITY_FAIR else ACT
             sentences = [f"Durchschnitt {de(value)} % {period.end_noun}."]
-            weak = int(row["weak"]) if row is not None else 0
+            weak = int(rows[-1]["weak"])
             if weak:
                 sentences.append(
                     f"{_plural(weak, 'Server ist', 'Server sind')} schwach"
@@ -431,19 +416,11 @@ def build(
             )
 
         def firewall(title: str, href: str) -> Area:
-            rows = conn.execute(
-                "SELECT c.result, COUNT(*) AS n FROM firewall_rule_checks c"  # noqa: S608 - nur feste Bruchstücke, Werte als Parameter
-                " JOIN firewall_rules r ON r.id = c.rule_id JOIN servers s ON s.id = r.server_id"
-                + (" WHERE s.team = ?" if team else "")
-                + " GROUP BY c.result",
-                team_args,
-            ).fetchall()
-            by = {row["result"]: int(row["n"]) for row in rows}
-            if not by:
+            if not held[stock.CHECKS]:
                 return Area(
                     FIREWALL_APP, title, href, NONE, "", ("Noch keine Portprüfung gespeichert.",)
                 )
-            closed, failed = by.get("closed", 0), by.get("error", 0)
+            closed, failed = held[stock.CHECKS_CLOSED], held[stock.CHECKS_FAILED]
             light = WATCH if closed or failed else OK
             sentences = []
             if closed:
@@ -456,7 +433,13 @@ def build(
                 )
             if not sentences:
                 sentences.append("Alle geprüften Regeln sind offen.")
-            sentences.append("Stand der letzten Prüfung, nicht des Zeitraums.")
+            if held.day is not None:
+                sentences.append(f"Stand {held.label}.")
+            else:
+                sentences.append(
+                    "Stand der letzten Prüfung"
+                    + (", nicht des Zeitraums." if held.missing else ".")
+                )
             return Area(
                 FIREWALL_APP,
                 title,
@@ -483,8 +466,8 @@ def build(
                 areas.append(found)
     if without_team:
         notes.append(
-            f"Ohne {TERM.one} gibt es {' und '.join(without_team)}: Die Verläufe hält das Portal"
-            " für alle zusammen fest."
+            f"Ohne {TERM.one} gibt es {' und '.join(without_team)}: Azure DevOps kennt"
+            f" kein {TERM.one}, die Zahlen gelten für alle zusammen."
         )
     if hidden and VULNERABILITIES_APP in allowed:
         notes.append(f"Schwachstellen ohne Trend: {teamscope.overall_note()}")

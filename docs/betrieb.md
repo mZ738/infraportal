@@ -263,8 +263,10 @@ Abgeleitet wird sie an einer Stelle, `src/infraportal/teamrestrictions.py` (Tabe
   (`vuln_daily`, `vuln_changes`) und des Reifegrads (`maturity_daily`) hält das Portal für alle
   zusammen fest. Ein Eingeschränkter bekommt sie nicht; an ihrer Stelle steht ein Hinweis: im
   Monats- und Wochenbericht, im Schwachstellenbericht, in der Management-Summary (Seite, PDF,
-  Abo), in der Übersicht der Schwachstellen und beim Reifegrad. Was aus seinen Funden und
-  Servern gezählt wird, bleibt ([berichte.md](berichte.md)).
+  Abo), in der Übersicht der Schwachstellen und beim Reifegrad. Den Reifegrad in den Berichten
+  zeigt es ihm aus den Tagesständen seiner Teams (`report_daily`). Was aus seinen Funden und
+  Servern gezählt wird, bleibt ([berichte.md](berichte.md)). Anmerkungen zu einem Bericht sieht er
+  nur zu seinen Teams.
 - **Protokolle mit Zahlen über alle Teams:** In Schwachstellen → Abrufe fehlen einem
   Eingeschränkten die Spalten „Offen“ und „Behoben“ und die Meldung eines gelungenen Abrufs
   (sie nennt dieselben Zahlen), in SAP → Berichte die Spalten „Datenbanken“, „Nicht
