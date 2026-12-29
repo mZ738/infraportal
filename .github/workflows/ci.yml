@@ -68,12 +68,12 @@ jobs:
 
       - name: Abhängigkeiten installieren
         run: |
-          python -m pip install -r requirements.txt
+          python -m pip install --require-hashes -r requirements.txt
           python -m pip install -e ".[dev]"
 
       - name: Workflows prüfen (actionlint)
         run: |
-          python -m pip install --disable-pip-version-check actionlint-py==1.7.12.25
+          python -m pip install --disable-pip-version-check --require-hashes -r deploy/ci/requirements-actionlint.txt
           actionlint .github/workflows/*.yml
 
       - name: Ruff (Lint)
@@ -111,7 +111,7 @@ jobs:
 
       - name: Abhängigkeiten installieren
         run: |
-          python -m pip install -r requirements.txt
+          python -m pip install --require-hashes -r requirements.txt
           python -m pip install -e ".[dev]"
 
       - name: Tests
@@ -155,7 +155,7 @@ jobs:
 
       - name: Zusammenfassen
         run: |
-          python -m pip install --disable-pip-version-check coverage==7.18.1
+          python -m pip install --disable-pip-version-check --require-hashes -r deploy/ci/requirements-coverage.txt
           coverage combine
           coverage html --quiet
           total=$(coverage report --format=total)
@@ -319,7 +319,7 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: |
-          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt
           python -m pip install --disable-pip-version-check -e ".[dev]"
           python deploy/testteile.py ${{ matrix.teil }}/6 | Set-Content teil.txt -Encoding Ascii
           if ($LASTEXITCODE -ne 0) { exit 1 }

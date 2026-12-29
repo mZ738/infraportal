@@ -135,6 +135,8 @@ import urllib.request
 from pathlib import Path
 
 VERSION = "3"
+# Unverschlüsselt nur zum eigenen Rechner, etwa für einen Test.
+URL_ERLAUBT = re.compile(r"https://|http://(127\.0\.0\.1|localhost)(:\d+)?(/|$)")
 MARK = "~R|"
 MAX_FIELD = 2000
 MAX_ROWS = 500
@@ -701,6 +703,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.dry_run and args.output is None:
             if not portal["url"].startswith(("https://", "http://")):
                 raise ConfigError("[portal] url fehlt")
+            if not URL_ERLAUBT.match(portal["url"]):
+                raise ConfigError(
+                    "[portal] url muss mit https:// beginnen: Das Token geht in der Anfrage mit"
+                )
             if not portal["token_file"]:
                 raise ConfigError("[portal] token_file fehlt")
         report = build_report(portal, databases)

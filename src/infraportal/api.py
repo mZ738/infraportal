@@ -241,7 +241,7 @@ def create_api(
         if state in (STATE_REVOKED, STATE_EXPIRED):
             revoked = state == STATE_REVOKED
             logger.warning(
-                "API-Aufruf abgelehnt: Token von %r ist %s (%s von %s)",
+                "API-Aufruf abgelehnt: Token von %r ist %s (%r von %s)",
                 token.client,
                 "gesperrt" if revoked else "abgelaufen",
                 path,
@@ -255,14 +255,14 @@ def create_api(
             )
         if not token.covers(scope):
             logger.warning(
-                "API-Aufruf abgelehnt: Token von %r gilt nicht für %s (%s)", token.client, path, ip
+                "API-Aufruf abgelehnt: Token von %r gilt nicht für %r (%s)", token.client, path, ip
             )
             raise ApiError(
                 403, "Dieses Token gilt nicht für diese Anwendung", code=CODE_TOKEN_SCOPE
             )
         if not token.may(write=write):
             logger.warning(
-                "API-Aufruf abgelehnt: Token von %r (%s) für %s von %s",
+                "API-Aufruf abgelehnt: Token von %r (%s) für %r von %s",
                 token.client,
                 token.kind_title,
                 path,
