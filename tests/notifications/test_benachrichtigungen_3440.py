@@ -279,7 +279,7 @@ def test_matchers_escape_every_value() -> None:
     critical = subscription(min_severity=SEVERITY_CRITICAL)
     routes = subscription_routes(critical, "r", repeat_critical="60m", repeat_warning="4h")
     assert [r["matchers"][-1] for r in routes] == ['severity="critical"']
-    assert all(r["continue"] is True for r in routes)
+    assert not any("continue" in r for r in routes)
 
 
 def test_every_area_selection_has_a_label_the_alerts_carry() -> None:
@@ -366,18 +366,20 @@ def test_alertmanager_gets_user_receivers_and_subscription_routes(
     routes = data["route"]["routes"]
     test_route = next(r for r in routes if r["receiver"] == f"{mine}-test")
     assert f'receiver_id="u{own}"' in test_route["matchers"]
-    personal_routes = [r for r in routes if r["receiver"] == mine]
+    blocks = {r["routes"][0]["receiver"]: r for r in routes if "routes" in r}
+    personal_routes = blocks[mine]["routes"]
     # Nur das Abonnement „sofort“; das wöchentliche geht nicht über den Alertmanager.
     assert [r["matchers"] for r in personal_routes] == [
         ['source="portal"', 'bereich="lizenzen"', 'severity="critical"'],
         ['source="portal"', 'bereich="lizenzen"', 'severity="warning"'],
     ]
     # Ohne Leserecht auf Lizenzen keine Route, auch wenn das Abonnement noch besteht.
-    assert not [r for r in routes if r["receiver"] == f"benutzer-{blind}-ziel-{blind_receiver}"]
+    assert set(blocks) == {mine, f"ziel-{target}"}
+    assert f"benutzer-{blind}-ziel-{blind_receiver}" not in [r["receiver"] for r in routes]
     watchdog = next(i for i, r in enumerate(routes) if r["matchers"] == ['alertname="Watchdog"'])
-    assert max(i for i, r in enumerate(routes) if r["receiver"] == mine) < watchdog
+    assert routes.index(blocks[mine]) < watchdog
     # Ein Ziel der Verwaltung mit Abonnement bekommt nur noch, was das Abonnement trifft.
-    leitstand = [r["matchers"] for r in routes if r["receiver"] == f"ziel-{target}"]
+    leitstand = [r["matchers"] for r in blocks[f"ziel-{target}"]["routes"]]
     assert leitstand == [['source="portal"', 'bereich="server"', 'severity="critical"']]
     betrieb = [r["matchers"] for r in routes if r["receiver"] == "ziel-1"]
     assert betrieb == [
@@ -423,7 +425,8 @@ def test_own_receiver_subscription_and_bell(portal) -> None:
         data={**bell, "back": "/licenses/licenses"},
         follow_redirects=False,
     )
-    assert answer.headers["location"].endswith("/account/notifications?msg=notif_need_receiver")
+    where = "/account/notifications?msg=notif_need_receiver#ziel-neu"
+    assert answer.headers["location"].endswith(where)
     answer = client.post(
         "/account/notifications/receivers/new",
         data={
@@ -571,7 +574,7 @@ def test_admin_manages_subscriptions_of_users_and_targets(portal) -> None:
         },
         follow_redirects=False,
     )
-    assert answer.headers["location"].endswith(f"{base}?msg=notif_receiver_added")
+    assert answer.headers["location"].endswith(f"{base}?msg=notif_receiver_added#ziele")
     [own] = stores.user_receivers.for_user(user_id)
     answer = client.post(
         f"{base}/subscriptions/new",

@@ -1,0 +1,10 @@
+{#- Reifegrad als Balken: Länge = Prozent, Farbe = Stufe (maturity.Rating). Die Zahl steht immer da,
+    die Stufe als Wort für Screenreader und im Tooltip, mit ``word`` sichtbar; so trägt die Farbe
+    nie allein eine Aussage. Ohne anwendbare Prüfung ein Strich statt eines leeren Balkens. -#}
+{% macro maturity_bar(rating, word=false, large=false) -%}
+{%- if rating.score is none -%}
+<span class="muted" title="Reifegrad: keine Prüfung anwendbar"><span aria-hidden="true">—</span><span class="visually-hidden">keine Prüfung anwendbar</span></span>
+{%- else -%}
+<span class="mt-bar mt-bar-{{ rating.band }}{% if large %} mt-bar-large{% endif %}" title="Reifegrad {{ rating.score }} %, Stufe {{ rating.band }}: {{ rating.passed }} von {{ rating.applicable }} Prüfungen erfüllt{% if rating.cap_note %}; {{ rating.cap_note }}{% endif %}"><progress max="100" value="{{ rating.score }}" aria-hidden="true"></progress> <span class="mt-percent">{{ rating.score }} %</span>{% if word %} <span class="pill mt-{{ rating.band }}">{{ rating.band }}</span>{% else %}<span class="visually-hidden">, Stufe {{ rating.band }}{% if rating.cap_note %}, {{ rating.cap_note }}{% endif %}</span>{% endif %}</span>
+{%- endif -%}
+{%- endmacro %}

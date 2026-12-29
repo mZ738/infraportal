@@ -45,6 +45,7 @@
   <main id="inhalt" tabindex="-1"{% block main_class %}{% endblock %}>
     {% if flash %}<p class="flash {{ flash[0] }}" role="status">{{ flash[1] }}{% if request.query_params.get("msg") in ("pat_required", "rules_saved_pat_required") %} <a href="/account#devops">Token im Konto hinterlegen</a>{% endif %}</p>{% endif %}
     {%- block app_notice %}{% endblock %}
+    {%- if portal_nav and portal_nav.notification_hint and request.url.path.rstrip("/") == prefix %}{% include "_notification_hint.html" %}{% endif %}
     {% block content %}{% endblock %}
   </main>
   {% if portal_nav %}<footer class="portal-footer">Version {{ portal_nav.version }}{% if portal_nav.environment %} · Umgebung: {{ portal_nav.environment }}{% endif %} · <a href="{{ portal_nav.info }}">Info</a>{% if portal_nav.about %} · <a href="{{ portal_nav.about }}">Hinweise</a>{% endif %}</footer>{% endif %}

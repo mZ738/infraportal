@@ -325,6 +325,7 @@ source_modules = [
     "infraportal.people",
     "infraportal.personalnotice",
     "infraportal.portalsearch",
+    "infraportal.ports",
     "infraportal.repository",
     "infraportal.role_info",
     "infraportal.runlogged",

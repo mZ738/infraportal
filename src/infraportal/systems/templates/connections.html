@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Verbindungen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_connections.html" import connection_table, party_name, evidence_list, check_note %}
+{% macro choice(id, name, title, values, current) -%}
+<label for="{{ id }}">{{ title }}
+  <select id="{{ id }}" name="{{ name }}">
+    <option value="">alle</option>
+    {% if current and current|lower not in values|map("lower")|list %}<option value="{{ current }}" selected>{{ current }}</option>{% endif %}
+    {% for value in values %}<option value="{{ value }}"{% if value|lower == current|lower %} selected{% endif %}>{{ value }}</option>
+    {% endfor %}
+  </select>
+</label>
+{%- endmacro %}
+{% macro panel_side(title, items, incoming) -%}
+<h3>{{ title }} <span class="muted">({{ items|length }})</span></h3>
+{% if items %}
+<ul class="conn-links">
+  {% for item in items[:panel_limit] %}
+  <li><div>{{ party_name(item.source if incoming else item.target, cx) }}</div>{{ evidence_list(item, cx, can_write) }}{% if item.missing or item.check == "unknown" %}<div>{{ check_note(item, cx) }}</div>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% if items|length > panel_limit %}<p class="muted small">Die ersten {{ panel_limit }} von {{ items|length }}.</p>{% endif %}
+{% else %}<p class="muted">Keine bekannt.</p>{% endif %}
+{%- endmacro %}
+{% block content %}
+<section class="card">
+  <div class="page-head">
+    <h1>Verbindungen</h1>
+    {% if can_write %}<a class="button page-action" href="{{ prefix }}/connections/new">Verbindung eintragen</a>{% endif %}
+  </div>
+  <p class="muted">Welcher Server wohin verbunden ist, soweit das Portal es weiß: aus Abhängigkeiten, von Hand gepflegten Verbindungen{% if cx.rules_app %} und Firewall-Regeln. Eine Regel heißt „erlaubt“, nicht „in Benutzung“{% endif %}.</p>
+  <form method="get" action="{{ prefix }}/connections" class="conn-filter">
+    {{ choice("conn-product", "produkt", "Produkt", product_choices, wanted.product) }}
+    {{ choice("conn-environment", "umgebung", "Umgebung", environment_choices, wanted.environment) }}
+    {{ choice("conn-team", "team", TERM.one, team_choices_shown, wanted.team) }}
+    <div class="conn-server"><label for="conn-server">Server</label>
+      <div class="combo"><input type="text" id="conn-server" name="server" value="{{ wanted.server }}" maxlength="200" list="conn-server-list" autocomplete="off" placeholder="Name oder Teil davon"><datalist id="conn-server-list">{% for name in server_choices %}<option value="{{ name }}"></option>{% endfor %}</datalist></div>
+    </div>
+    {% if network.checked %}<label class="checkbox conn-only"><input type="checkbox" name="nur" value="{{ only_missing }}"{% if wanted.missing %} checked{% endif %}> nur ohne dokumentierte Regel</label>{% endif %}
+    {% if wanted.active and wanted.scope != "direkt" %}<input type="hidden" name="umfang" value="{{ wanted.scope }}">{% endif %}
+    <button type="submit" class="button primary">Anzeigen</button>
+    {% if wanted.active or wanted.missing %}<a class="button" href="{{ prefix }}/connections">Zurücksetzen</a>{% endif %}
+  </form>
+</section>
+
+{% if not wanted.active %}
+<section class="card">
+  <h2>Produkte</h2>
+  {% if products %}
+  <p class="muted">Ein Produkt oder einen anderen Filter wählen, um den Netzgraph zu sehen.</p>
+  <ul class="conn-products">
+    {% for name, servers, links in products %}
+    <li><a href="{{ link(produkt=name) }}#netzgraph"><strong>{{ name }}</strong><span class="muted">{{ servers }} Server · {{ links }} Verbindung{{ '' if links == 1 else 'en' }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">An keinem Server steht ein Produkt. Mit {{ TERM.one }}, Umgebung oder Server filtern, um den Netzgraph zu sehen.</p>
+  {% endif %}
+</section>
+{% else %}
+<section class="card" id="netzgraph">
+  <h2>Netzgraph</h2>
+  <nav class="conn-scope" aria-label="Umfang des Netzgraphen">
+    {% for key, title in wanted.scope_titles.items() %}<a class="button small{% if key == wanted.scope %} primary{% endif %}" href="{{ link(umfang=key if key != 'direkt' else '') }}#netzgraph"{% if key == wanted.scope %} aria-current="true"{% endif %}>{{ title }}</a>
+    {% endfor %}
+  </nav>
+  {% if not core %}
+  <p class="muted">Kein Server passt zum Filter.</p>
+  {% elif graph %}
+  <p class="muted">{{ core|length }} Server im Filter{% if outside %}, {{ outside }} Gegenstelle{{ '' if outside == 1 else 'n' }} außerhalb{% endif %}, {{ graph.edges|length }} Verbindung{{ '' if graph.edges|length == 1 else 'en' }}. Pfeile zeigen von der Quelle zum Ziel. Ein Klick auf ein Kästchen hebt seine Nachbarn hervor und nennt die Einzelheiten. <a href="#liste">Dasselbe als Liste</a></p>
+  <ul class="conn-legend">
+    <li><span class="conn-swatch core" aria-hidden="true"></span>Server im Filter</li>
+    {% if outside %}<li><span class="conn-swatch outer" aria-hidden="true"></span>außerhalb des Filters</li>
+    <li><span class="conn-swatch outer net" aria-hidden="true"></span>Netz</li>{% endif %}
+    {% if network.checked %}<li><span class="conn-line rule" aria-hidden="true"></span>nur Firewall-Regel (erlaubt)</li>{% endif %}
+    <li><span class="conn-line need" aria-hidden="true"></span>Abhängigkeit oder von Hand</li>
+    {% if network.checked %}<li><span class="conn-line missing" aria-hidden="true"></span>keine Regel dokumentiert</li>{% endif %}
+  </ul>
+  <div class="conn-stage">
+    {# Der Rahmen scrollt; tabindex, damit das auch mit der Tastatur geht. #}
+    <div class="conn-frame" tabindex="0" role="group" aria-label="Netzgraph, scrollbar">
+    <svg class="conn-graph{% if selected %} has-selection{% endif %}" width="{{ graph.width }}" height="{{ graph.height }}" viewBox="0 0 {{ graph.width }} {{ graph.height }}" role="group" aria-labelledby="conn-graph-title">
+      <title id="conn-graph-title">Netzgraph: {{ graph.nodes|length }} Knoten, {{ graph.edges|length }} Verbindungen</title>
+      <defs>
+        <marker id="conn-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+      </defs>
+      {% for edge in graph.edges %}
+      {%- set hit = selected and selected.key in (graph.nodes[edge.source].party.key, graph.nodes[edge.target].party.key) %}
+      <path class="conn-edge {{ edge.kind }}{% if not edge.core %} outer{% endif %}{% if hit %} hit{% endif %}" data-from="{{ edge.source }}" data-to="{{ edge.target }}" d="{{ edge.path }}" fill="none" marker-end="url(#conn-arrow)"><title>{{ edge.title }}</title></path>
+      {%- endfor %}
+      {% for node in graph.nodes %}
+      <a class="conn-node {{ node.party.kind }} {{ 'core' if node.core else 'outer' }}{% if selected and node.party.key in selected_keys %} near{% endif %}{% if selected and node.party.key == selected.key %} chosen{% endif %}" href="{{ link(knoten=node.party.key) }}#auswahl" data-node="{{ node.number }}" aria-label="{{ node.title }}"{% if selected and node.party.key == selected.key %} aria-current="true"{% endif %}><title>{{ node.title }}</title><rect x="{{ node.x }}" y="{{ node.y }}" width="190" height="20" rx="{{ 10 if node.party.is_net else 4 }}"/><text x="{{ node.x + 9 }}" y="{{ node.text_y }}">{{ node.label }}</text></a>
+      {%- endfor %}
+    </svg>
+    </div>
+    <div class="conn-panel" id="auswahl">
+    {% if selected %}
+      <h3 class="conn-panel-title">{{ party_name(selected, cx) }}</h3>
+      {% if selected.system_id and not selected.foreign and core|list != [selected.key] %}<p><a class="button small" href="{{ prefix }}/connections?server={{ selected.name|urlencode }}#netzgraph">Nur diesen Server zeigen</a></p>{% endif %}
+      {% if selected.is_net and (selected.kind != "net" or cx.rules_app) %}
+      <h3>Bekannte Server darin <span class="muted">({{ known_servers|length }})</span></h3>
+      {% if known_servers %}<ul class="conn-known">{% for party in known_servers[:panel_limit] %}<li>{{ party_name(party, cx) }}</li>{% endfor %}</ul>
+      {% if known_servers|length > panel_limit %}<p class="muted small">Die ersten {{ panel_limit }} von {{ known_servers|length }}.</p>{% endif %}
+      {% elif selected.value %}<p class="muted">Keine.</p>{% else %}<p class="muted">Der Bereich des Netzes ist nicht eingetragen.</p>{% endif %}
+      {% endif %}
+      {{ panel_side("Ausgehend", selected_out, false) }}
+      {{ panel_side("Eingehend", selected_in, true) }}
+    {% else %}
+      <p class="muted">Ein Kästchen wählen, um seine Verbindungen zu sehen.</p>
+    {% endif %}
+    </div>
+  </div>
+  <p class="visually-hidden" role="status" id="conn-status"></p>
+  <script src="{{ prefix }}/static/connections.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+  {% elif wanted.missing and not rows %}
+  <p class="muted">Zu jeder geprüften Verbindung ist eine Regel dokumentiert.</p>
+  {% else %}
+  <p class="flash info" role="status">{{ core|length + outside }} Knoten mit {{ page.total }} Verbindungen sind als Graph nicht lesbar (höchstens {{ max_nodes }} Knoten und {{ max_edges }} Verbindungen). Den Filter enger fassen{% if wanted.scope != "nur" %} oder den Umfang auf <a href="{{ link(umfang='nur') }}#netzgraph">{{ wanted.scope_titles["nur"] }}</a> stellen{% endif %}. Die Liste darunter zeigt alles.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card" id="liste">
+  <h2>Liste der Verbindungen</h2>
+  {% if rows %}
+  <p class="toolbar"><a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a></p>
+  <p class="muted small">{{ range_text(page, "Verbindungen") }}{% if missing_total %}, davon {{ missing_total }} ohne dokumentierte Regel{% endif %}</p>
+  {{ connection_table(rows, "Verbindungen zwischen Servern und ihren Gegenstellen", cx, can_write, checked=network.checked) }}
+  {{ pager(page, page_url, "Seiten der Verbindungen", prefix ~ "/connections") }}
+  {% elif wanted.active or wanted.missing %}
+  <p class="muted">Keine Verbindung passt zum Filter.</p>
+  {% else %}
+  <p class="muted">Noch ist keine Verbindung bekannt.{% if can_write %} „Verbindung eintragen“ legt eine an.{% endif %}</p>
+  {% endif %}
+  {% if network.checked %}<p class="muted small">Der Abgleich gilt für Dienst-Abhängigkeiten und von Hand gepflegte Verbindungen zwischen zwei Servern in verschiedenen Netzen. „Nicht prüfbar“ heißt: Einem der beiden fehlt die Adresse oder das Netz.</p>{% endif %}
+</section>
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

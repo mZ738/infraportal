@@ -3,11 +3,12 @@
 {% block main_class %} class="wide"{% endblock %}
 {% from "_pager.html" import pager, range_text %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
+{% from "_maturity_bar.html" import maturity_bar %}
 {#- Blättern bleibt im Reiter „Server“. -#}
 {% macro server_page(number) %}{{ page_url(number) }}#server{% endmacro %}
 {% block content %}
 <h1>Reifegrad</h1>
-<p class="muted">Je Server der Anteil erfüllter Prüfungen an denen, die sich auf ihn anwenden lassen. Die Prüfungen stammen aus dem, was das Portal ohnehin auswertet; alle zählen gleich. Eine Prüfung ohne Daten zählt nicht mit, weder dafür noch dagegen.</p>
+<p class="muted">Je Server der Anteil erfüllter Prüfungen an denen, die sich auf ihn anwenden lassen. Die Prüfungen stammen aus dem, was das Portal ohnehin auswertet; alle zählen gleich. Eine Prüfung ohne Daten zählt nicht mit, weder dafür noch dagegen. Die Stufe ist höchstens „mittel“, auch ab 90 %, wenn eines davon zutrifft: {{ cap_titles.values()|join("; ") }}.</p>
 
 <section class="card">
   <div class="mt-stats">
@@ -65,9 +66,9 @@
     {% for rating in rows %}
       <tr>
         <th scope="row"><a href="{{ prefix }}/systems/{{ rating.system.id }}">{{ rating.system.name }}</a></th>
-        <td data-label="Reifegrad">{% if rating.score is not none %}<progress max="100" value="{{ rating.score }}" aria-label="{{ rating.score }} Prozent"></progress> <span class="mt-percent">{{ rating.score }} %</span> <span class="pill mt-{{ rating.band }}">{{ rating.band }}</span>{% else %}<span class="muted">keine Prüfung anwendbar</span>{% endif %}</td>
+        <td data-label="Reifegrad"><div class="mt-cell">{{ maturity_bar(rating, word=true) }}{% if rating.cap_note %}<div class="muted small">{{ rating.cap_note }}</div>{% endif %}</div></td>
         <td data-label="Erfüllt" class="mt-num">{{ rating.passed }} von {{ rating.applicable }}</td>
-        <td data-label="Nicht erfüllt">{% for key in rating.failed %}<span class="pill mt-fail">{{ check_titles[key] }}{% if key == "verantwortung" and rating.missing_details %}: {{ rating.missing_details|join(", ") }} fehlt{% endif %}</span> {% else %}<span class="muted">–</span>{% endfor %}</td>
+        <td data-label="Nicht erfüllt"><div class="mt-cell">{% for key in rating.failed %}<span class="pill mt-fail">{{ check_titles[key] }}{% if key == "verantwortung" and rating.missing_details %}: {{ rating.missing_details|join(", ") }} fehlt{% endif %}</span> {% else %}<span class="muted">–</span>{% endfor %}</div></td>
       </tr>
     {% endfor %}
     </tbody>

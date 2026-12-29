@@ -24,8 +24,11 @@ from ...people import names
 from ...repository import Session
 from ...security import tokens_equal
 from ..areas import AREAS
+from ..overview import Overview, target_problem
 from ..owner_levels import LEVEL_TITLES, ServerAlerts
-from ..pages import Owner, path_id
+from ..pages import Owner, path_id, safe_back
+from ..quickchoice import HiddenHints
+from ..reception import Reception
 from ..store import MODE_TITLES, Subscription
 from ..task_switches import TaskSwitches
 from .common import (
@@ -128,6 +131,14 @@ class OwnerPages:
         """Zurück zur Übersicht (oder ``path`` darunter); ``tab`` öffnet dort den Reiter."""
         return self.ctx.redirect(f"{owner.base}{path}?msg={msg}" + (f"#{tab}" if tab else ""))
 
+    def reception(self, owner: Owner) -> Reception:
+        """Was bei einem Benutzer ankommt; nicht für ein Ziel der Verwaltung."""
+        if owner.user_id is None or owner.recipient is None:
+            raise StarletteHTTPException(status_code=404)
+        return Reception(
+            self.service, self.ctx.database, self.settings, owner.user_id, owner.recipient
+        )
+
     # -- Anzeige ----------------------------------------------------------------------------
 
     def object_labels(self, items: list[Subscription]) -> dict[str, dict[str, dict[str, str]]]:
@@ -155,6 +166,26 @@ class OwnerPages:
             "bundle_enabled": self.settings.monitoring.enabled,
         }
 
+    def received(self, owner: Owner, report_abos: Any) -> dict[str, Any]:
+        """Reiter „Was bekomme ich?“; ein Ziel der Verwaltung hat ihn nicht."""
+        if owner.is_target:
+            return {"received": None}
+        reception = self.reception(owner)
+        overview = Overview(
+            reception,
+            HiddenHints(self.ctx.database),
+            self.ctx.personal,
+            base=owner.base,
+            weekly=self.service.weekly.schedule_text(),
+            task_prefs=self.switches.current(owner),
+            task_tickets=self.switches.tickets,
+            report_abos=report_abos,
+        )
+        return {
+            "received": overview.rows(),
+            "received_problem": target_problem(reception),
+        }
+
     def overview(
         self,
         request: Request,
@@ -170,6 +201,8 @@ class OwnerPages:
         items = self.owner_subscriptions(owner)
         own = [] if owner.is_target else self.user_receivers.for_user(owner.user_id)
         default = next((r for r in own if r.is_default), None)
+        next_page = safe_back((values or request.query_params).get("next", ""), "")
+        reports = self.abo_pages.context(owner, report or {})
         return self.ctx.render(
             request,
             "notifications.html",
@@ -186,7 +219,9 @@ class OwnerPages:
             server_alerts=self.alerts.current(owner),
             tasks_daily_time=settings.tasks_daily_time,
             default_receiver=default,
-            **self.abo_pages.context(owner, report or {}),
+            next_page=next_page,
+            **self.received(owner, reports["report_abos"]),
+            **reports,
             **self.common(owner),
         )
 

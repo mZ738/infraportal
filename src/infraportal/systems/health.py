@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 
+from .. import teamscope
 from ..forecast import Forecast, Sample, forecast
 from .models import SystemRecord
-from .patchstate import PatchState, assess, top_revisions
+from .patchstate import PatchState, TopRevision, assess, top_revisions
 from .repositories import SystemRepository
 from .updates import UpdateCount
 
@@ -50,8 +51,13 @@ class HealthService:
         """Zeitzone des Portals: „Heute“ für den Patchday ist der Tag dort (bis 4.11.0 UTC)."""
 
     def assess(self, systems: list[SystemRecord], now: datetime) -> dict[int, Health]:
-        """Stand je Server; ``systems`` sind alle Server, weil der Vergleich über alle geht."""
-        tops = top_revisions(systems, self._repository.revision_first_seen(), now)
+        """Stand je Server; ``systems`` sind alle Server, weil der Vergleich über alle geht.
+        Für einen auf Teams Eingeschränkten sind es nur seine; verglichen wird trotzdem mit
+        allen, sonst hinge der Patch-Stand eines Servers davon ab, wer ihn ansieht."""
+        if teamscope.current() is None:
+            tops = top_revisions(systems, self._repository.revision_first_seen(), now)
+        else:
+            tops = self._all_tops(now)
         since = now - timedelta(days=self.settings.forecast_window_days)
         return self._assess(systems, tops, self._repository.disk_history(since), now)
 
@@ -59,12 +65,16 @@ class HealthService:
         """Stand eines Servers für seine Seite (seit 2.5.1): Der Vergleich der Revisionen
         braucht von den übrigen Servern nur Build und Revision, die Prognose nur die
         Messungen dieses Servers. Ergebnis wie ``assess(alle)[system.id]``."""
-        tops = top_revisions(
-            self._repository.revisions(), self._repository.revision_first_seen(), now
-        )
+        tops = self._all_tops(now)
         since = now - timedelta(days=self.settings.forecast_window_days)
         history = self._repository.disk_history(since, system.id)
         return self._assess([system], tops, history, now)[system.id]
+
+    def _all_tops(self, now: datetime) -> dict[str, TopRevision]:
+        with teamscope.unrestricted():
+            return top_revisions(
+                self._repository.revisions(), self._repository.revision_first_seen(), now
+            )
 
     def _assess(
         self,

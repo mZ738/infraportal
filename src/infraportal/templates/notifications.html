@@ -12,19 +12,22 @@
 <h2>{{ owner.title }}</h2>
 {% else %}<h1>{{ owner.title }}</h1>{% endif %}
 {% if not bundle_enabled %}<p class="flash warning" role="status">Prometheus und Alertmanager sind nicht eingerichtet. Abonnements „sofort“ werden gespeichert, aber erst verschickt, wenn das Monitoring läuft; die Wochenübersicht enthält bis dahin keine offenen Alarme.{% if "schwachstellen" in allowed_areas %} Die Sammelmeldung „neuer kritischer Fund“ des Bereichs Schwachstellen verschickt das Portal selbst; sie kommt auch ohne beides.{% endif %}</p>{% endif %}
-{#- Einheitlicher Seitenaufbau: Reiter (_tabs.html) in der Reihenfolge der Voraussetzung, das
-    Ziel zuerst, denn ohne Ziel lässt sich nichts abonnieren. Die Kennungen sind die bisherigen
+{#- Einheitlicher Seitenaufbau: Reiter (_tabs.html). Zuerst die Übersicht, danach in der
+    Reihenfolge der Voraussetzung: das Ziel vorn, denn ohne Ziel lässt sich nichts abonnieren. Die Kennungen sind die bisherigen
     Sprungmarken (#abonnements, #berichte, #ziele). Kommt ein Formular mit Fehler zurück, ist
     sein Reiter offen. -#}
 {% set tabs = [] %}
-{% if not owner.is_target %}{% set _ = tabs.append(("ziele", "Ziele")) %}{% endif %}
+{% if not owner.is_target %}{% set _ = tabs.append(("uebersicht", "Was bekomme ich?")) %}{% set _ = tabs.append(("ziele", "Ziele")) %}{% endif %}
 {% set _ = tabs.append(("abonnements", "Abonnements")) %}
 {% if task_prefs %}{% set _ = tabs.append(("aufgaben", "Aufgaben")) %}{% endif %}
 {% if server_alerts %}{% set _ = tabs.append(("meine-server", "Meine Server")) %}{% endif %}
 {% if report_abos is not none %}{% set _ = tabs.append(("berichte", "Berichte")) %}{% endif %}
 {% set tabbed = tabs|length > 1 %}
-{{ tab_nav(tabs, "Bereiche der Benachrichtigungen", active="berichte" if report_error else "") }}
+{{ tab_nav(tabs, "Bereiche der Benachrichtigungen", active="berichte" if report_error else ("ziele" if error else "")) }}
 {% if not owner.is_target %}
+{% call tab_panel("uebersicht", tabbed=tabbed) %}
+{% include "_notification_overview.html" %}
+{% endcall %}
 {% call tab_panel("ziele", tabbed=tabbed) %}
 <section class="card">
   <h2>Eigene Ziele</h2>
@@ -34,6 +37,8 @@
   {{ error_summary(error) }}
   <form method="post" action="{{ owner.base }}/receivers/new" class="stack form-narrow keep-writable" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if next_page %}<input type="hidden" name="next" value="{{ next_page }}">
+    {% endif %}
     {% set receiver = None %}
     {% include "_notification_receiver_fields.html" %}
     <button type="submit" class="button primary">Anlegen</button>

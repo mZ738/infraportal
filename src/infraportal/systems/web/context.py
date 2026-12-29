@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
@@ -17,8 +17,9 @@ from ...saphosts import SapHost
 from ...suggestions import SuggestionStore
 from ...ui.kit import Note, ReadForm, Render
 from ..autostart import AutoStarter
-from ..checks import CheckService
+from ..checks import CheckService, WeaknessSource
 from ..cleared import ClearedStore
+from ..connections import ConnectionSources
 from ..dependencies import DependencyReader
 from ..health import HealthService
 from ..inventory import InventoryService
@@ -94,6 +95,19 @@ class ServerForm(Protocol):
 
 
 @dataclass(frozen=True)
+class MaturitySources:
+    """Was der Reifegrad aus anderen Anwendungen braucht (``web/maturity_bridge.py``).
+
+    Beide Rückrufe antworten für jeden Benutzer gleich, auch für einen auf Teams Eingeschränkten:
+    Sie liefern Nummern und Mängel, nie den Namen eines Dokuments."""
+
+    documented: Callable[[], Collection[int]] | None = None
+    """Systeme, zu denen es ein Dokument gibt; None ohne die Anwendung Dokumentation."""
+    weaknesses: WeaknessSource | None = None
+    """Mängel schwacher Zertifikate nach Fingerabdruck."""
+
+
+@dataclass(frozen=True)
 class AkteSources:
     """Was die Reiter „Schwachstellen“ und „Firewall“ der Server-Akte lesen.
 
@@ -111,6 +125,10 @@ class AkteSources:
     """System → Regeln anderer Server, die diesen Server als Gegenstück nennen, je mit der
     Nummer des Systems jenes anderen Servers (None: kein System, oder der Benutzer sieht es
     nicht)."""
+    connections: ConnectionSources = field(default_factory=ConnectionSources)
+    """Server, Client-Netze und Regeln für die Verbindungen der Server; die Stammdaten auch,
+    wenn das Firewall-Management nicht läuft."""
+    maturity: MaturitySources = MaturitySources()
 
 
 @dataclass(frozen=True)

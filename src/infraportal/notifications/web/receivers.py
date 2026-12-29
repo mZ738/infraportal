@@ -14,7 +14,7 @@ from ...fielderrors import FormError
 from ...monitoring.alertmanager import AlertmanagerClient, BundleError
 from ...monitoring.receivers import ReceiverError
 from ...repository import Session
-from ..pages import Owner, path_id, receiver_input, safe_receiver_values
+from ..pages import Owner, path_id, receiver_input, safe_back, safe_receiver_values
 from ..routing import test_receiver_id
 from .owner import OwnerPages
 
@@ -54,7 +54,10 @@ class ReceiverPages:
                 error=FormError.one(exc.field, str(exc)),
                 status_code=400,
             )
-        return pages.go(owner, "notif_receiver_added")
+        # Aus dem Hinweis einer Anwendung: zurück dorthin, wo die Auswahl schon aufgeklappt wartet.
+        if next_page := safe_back(fields.get("next", ""), ""):
+            return pages.ctx.redirect(next_page)
+        return pages.go(owner, "notif_receiver_added", tab="ziele")
 
     def load(self, owner: Owner, request: Request):
         number = path_id(request.path_params.get("rid"))
@@ -106,7 +109,7 @@ class ReceiverPages:
             )
         pages.note(request, session, owner, "Ziel ändern", found.name)
         pages.after_change()
-        return pages.go(owner, "notif_receiver_saved")
+        return pages.go(owner, "notif_receiver_saved", tab="ziele")
 
     def delete(
         self, request: Request, session: Session, owner: Owner, fields: dict[str, str], _: list[str]
@@ -119,7 +122,7 @@ class ReceiverPages:
         with pages.recorded(request, session, owner, "Ziel löschen", found.name):
             pages.user_receivers.delete_for(owner.user_id, found.id)  # type: ignore[arg-type]
         pages.after_change()
-        return pages.go(owner, "notif_receiver_deleted")
+        return pages.go(owner, "notif_receiver_deleted", tab="ziele")
 
     def default(
         self, request: Request, session: Session, owner: Owner, fields: dict[str, str], _: list[str]
@@ -128,7 +131,7 @@ class ReceiverPages:
         found = self.load(owner, request)
         pages.user_receivers.set_default(owner.user_id, found.id)  # type: ignore[arg-type]
         pages.note(request, session, owner, "Standardziel wählen", found.name)
-        return pages.go(owner, "notif_default_set")
+        return pages.go(owner, "notif_default_set", tab="ziele")
 
     def test(
         self, request: Request, session: Session, owner: Owner, fields: dict[str, str], _: list[str]

@@ -175,13 +175,15 @@ def test_alertmanager_routes_to_the_default_receiver(tmp_path: Path, database: D
     )
     data = json.loads(rendered.files[ALERTMANAGER_FILE].split("\n", 2)[2])
     routes = data["route"]["routes"]
-    mine = [r for r in routes if r["receiver"] == f"benutzer-{anna}-ziel-{hook}"]
-    # Nur kritisch, je Server eine Route, mit continue für weitere Empfänger.
+    [block] = [r for r in routes if "routes" in r]
+    mine = block["routes"]
+    # Nur kritisch, je Server eine Route in einem Block, der weitere Empfänger zulässt.
+    assert {r["receiver"] for r in mine} == {f"benutzer-{anna}-ziel-{hook}"}
     assert [r["matchers"] for r in mine] == [
         ['source="portal"', f'server_id="{system}"', 'severity="critical"'],
         ['source="portal"', f'server_id="{other}"', 'severity="critical"'],
     ]
-    assert all(r["continue"] for r in mine)
+    assert block["continue"] is True
     # Ausgeschaltetes Ziel und Person ohne Ziel: keine Route.
     assert not [r for r in routes if r["receiver"] == f"benutzer-{ben}-ziel-{off}"]
     assert not [r for r in routes if str(r["receiver"]).startswith(f"benutzer-{nobody}-")]

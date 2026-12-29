@@ -314,10 +314,10 @@ def test_server_export_ends_with_forecast_and_patch_state(filled: TestClient) ->
     lines = filled.get("/systems/systems.csv").content.decode("utf-8-sig").splitlines()
     assert lines[0].endswith(
         ";Letzte Meldung;Voll in Tagen;Patch-Stand;Produkte;Umgebung;Hinweise;Mandanten"
-        ";Verantwortlich;Vertretung"
+        ";Verantwortlich;Vertretung;Reifegrad (%);Stufe"
     )
     row = next(line for line in lines if line.startswith("voll.firma.example;"))
-    assert row.endswith(";10;aktuell;;;;;;")
+    assert ";10;aktuell;;;;;;;" in row
 
 
 def test_new_settings_are_defined_for_the_systems_tab() -> None:

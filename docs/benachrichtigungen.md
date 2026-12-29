@@ -9,20 +9,61 @@ es diese Seiten nicht.
 
 | Seite | Wer | Inhalt |
 |---|---|---|
-| Glocke in der Kopfzeile → **Mein Konto → Benachrichtigungen** (`/account/notifications`) | jeder angemeldete Benutzer | eigene Ziele und Abonnements |
+| Glocke in der Kopfzeile → **Mein Konto → Benachrichtigungen** (`/account/notifications`) | jeder angemeldete Benutzer | was ankommt und was nicht, eigene Ziele und Abonnements |
+| **Hinweis auf der Startseite einer Anwendung** | wer zu ihr nichts abonniert hat | kurze Auswahl zum Abonnieren |
 | **Glocke am Eintrag** (Listen und Detailseiten) | jeder, der den Bereich sehen darf | einen Eintrag mit einem Klick abonnieren oder abmelden |
 | **Verwaltung → Benachrichtigungen** (`/admin/notifications`) | Admins | alle Benutzer, Ziele und Abonnements; von dort Ziele und Abonnements eines Benutzers bzw. eines Ziels der Verwaltung pflegen |
 | **Monitoring → Ziele** | die Rollen des Monitorings; den Link sehen nur Admins | Hinweis „nur Abonniertes“ an Zielen der Verwaltung mit Abonnements, Link zu deren Abonnements |
 
 Die Zahl an der Glocke oben zählt die eingeschalteten eigenen Abonnements.
 
-Die Seite hat Reiter in der Reihenfolge der Voraussetzung: **Ziele**, **Abonnements**,
-**Aufgaben**, **Meine Server** und **Berichte**; ein Reiter fehlt, wenn es seinen
-Abschnitt für das Konto nicht gibt. „Ziel anlegen“ steht im Reiter Ziele als Knopf über der
+Die Seite beginnt mit dem Reiter **Was bekomme ich?**. Danach folgen die übrigen in der
+Reihenfolge der Voraussetzung: **Ziele**, **Abonnements**, **Aufgaben**, **Meine Server** und
+**Berichte**; ein Reiter fehlt, wenn es seinen Abschnitt für das Konto nicht gibt. „Ziel anlegen“ steht im Reiter Ziele als Knopf über der
 Liste und ist offen, solange es kein Ziel gibt. Die Seite eines Benutzers in der Verwaltung hat
 dieselben Reiter; die Übersicht der Verwaltung hat die Reiter Benutzer, Ziele des Monitorings,
 Eigene Ziele und Wochenübersicht. Jeder Reiter hat eine Adresse, etwa
 `/account/notifications#abonnements`.
+
+## Was bekomme ich?
+
+Der erste Reiter hat eine Zeile je Anwendung, die das Konto öffnen darf:
+
+- **Das kommt:** jede Art Nachricht mit Grund (Abonnement, verantwortlich für einen Server,
+  beobachtet in Dokumentation und Git, automatisch bei Aufgaben, Abo eines Berichts, eigenes
+  Zugriffstoken für Azure DevOps), Ziel und Takt. Trifft ein Alarm auf mehrere Gründe zu, stehen alle da;
+  er kommt trotzdem [je Ziel nur einmal](#wie-es-im-alertmanager-aussieht).
+- **Das kommt nicht:** nicht abonnierte Bereiche mit „Abonnieren“, ausgeschaltete Schalter und
+  Abonnements, die nicht wirken, mit dem Grund (ausgeschaltet, Ziel ausgeschaltet, Berechtigung
+  fehlt, fremdes Team, Monitoring nicht eingerichtet).
+- Anwendungen ohne persönliche Nachrichten stehen am Ende mit „verschickt keine
+  Benachrichtigungen“.
+- Fehlt das Standardziel oder ist es ausgeschaltet, steht das als Warnung darüber, und was dorthin
+  ginge, steht unter „Das kommt nicht“.
+
+Admins sehen den Reiter auch auf der Seite eines Benutzers in der Verwaltung und können dort für ihn
+abonnieren.
+
+## Hinweis und kurze Auswahl
+
+Hat eine Person zu einer Anwendung kein wirksames Abonnement, steht auf deren Startseite „Du
+bekommst zu … keine Benachrichtigungen“. Wer für Server verantwortlich ist und deren Alarme
+bekommt, liest stattdessen, dass nur diese kommen.
+
+- **Wo:** Anwendungen mit abonnierbarem Bereich (Tabelle unten), sofern der Bereich in dieser
+  Installation etwas meldet. Ohne Prometheus und Alertmanager steht der Hinweis nur bei den
+  Schwachstellen, deren Meldung das Portal selbst verschickt.
+- **„Abonnieren“** klappt eine kurze Auswahl auf: eigene Teams oder alles, sofort oder wöchentlich,
+  „Warnung und kritisch“ oder „nur kritisch“; in Server / Systeme dazu die Bereiche Server und Sicherheit.
+  Vorbelegt sind eigene Teams, sofort, Warnung und kritisch. Mit mehreren Teams entsteht je Team ein
+  Abonnement. Bei den Schwachstellen gibt es Takt und Stufe nicht. Auf Teams eingeschränkte
+  Benutzer haben nur ihre Teams; ihr Abonnement folgt ihnen, wenn sie sich ändern. „Mehr Auswahl“
+  führt zum vollen Formular.
+- Das Abonnement geht an das Standardziel, sonst an das erste eingeschaltete. **Ohne Ziel** führt
+  die Auswahl zuerst zu „Ziel anlegen“ und danach zurück.
+- Der Hinweis verschwindet mit jedem wirksamen Abonnement der Anwendung, auch einem über die
+  Glocke, oder mit **„Nicht mehr zeigen“**: je Person und Anwendung, dauerhaft. „Wieder zeigen“
+  steht in der Zeile der Anwendung im Reiter „Was bekomme ich?“.
 
 ## Eigene Ziele
 
@@ -121,7 +162,8 @@ mit `day` statt `week` und dazu `links`.
 
 Wer an einem Server als verantwortliche Person oder Vertretung eingetragen ist
 ([systeme.md](systeme.md), „Verantwortliche“), bekommt dessen Alarme an das **Standardziel**,
-ohne Abonnement und zusätzlich zu allen Abonnements: kritisch und Warnung. Unter Mein Konto →
+ohne Abonnement und zusätzlich zu allen Abonnements: kritisch und Warnung. Trifft ein Abonnement
+an dasselbe Ziel denselben Alarm, kommt er trotzdem nur einmal. Unter Mein Konto →
 Benachrichtigungen stellt jede Person im Abschnitt **„Alarme meiner Server“** ein, ob kritisch
 und Warnung (Vorgabe), **nur kritisch** oder keine; Admins können das unter „Für andere“ für
 einen Benutzer einstellen. Der Abschnitt erscheint nur für Benutzer, die die Anwendung Server /
@@ -266,7 +308,7 @@ des Ziels statt der Schreibweise:
 | gefüllt, Knopf | über die Glocke abonniert (Abonnement mit genau diesem Eintrag, ohne Filter) | meldet ab |
 | gefüllt, ohne Knopf | abgedeckt durch ein Abonnement des ganzen Bereichs oder eines mit mehreren Einträgen | – (ändern unter Mein Konto → Benachrichtigungen) |
 
-Ohne eigenes Ziel führt der Klick zu Mein Konto → Benachrichtigungen. Der Zustand steht auch im
+Ohne eigenes Ziel führt der Klick zu Mein Konto → Benachrichtigungen, „Ziel anlegen“. Der Zustand steht auch im
 Tooltip und für Screenreader im Knopf (`aria-pressed`), nicht nur in der Form des Symbols.
 
 Die Glocke steht an Lizenzen, Pools und Zugängen (Liste und Seite), Zertifikaten und Servern
@@ -285,22 +327,29 @@ Die Glocke steht an Lizenzen, Pools und Zugängen (Liste und Seite), Zertifikate
 ## Wie es im Alertmanager aussieht
 
 Je eigenes Ziel ein Empfänger `benutzer-<Benutzer>-ziel-<Ziel>` (und `…-test` für die
-Testnachricht), je Abonnement „sofort“ eine Route je Schweregrad, vor den Routen der Ziele der
-Verwaltung und mit `continue: true`. Die Matcher nutzen die Labels der Alarme
+Testnachricht). Je Ziel mit Routen gibt es einen Block, vor den Routen der Ziele der Verwaltung:
+eine Route mit `source="portal"` und `continue: true` an den Empfänger `keiner` (stellt nichts
+zu), darunter die Routen des Ziels ohne `continue`. Im Block gewinnt die erste passende Route,
+**jeder Alarm kommt je Ziel einmal**; danach läuft er weiter zu den übrigen Zielen. Passt keine,
+endet er im Block ohne Nachricht. Ein Ziel der Verwaltung mit Abonnements hat denselben Aufbau.
+
+Im Block steht je Abonnement „sofort“ eine Route je Schweregrad. Die Matcher nutzen die Labels der Alarme
 ([monitoring.md](monitoring.md), „Alarme und Schwellen“): `bereich`, `sachgebiet`, `mandanten`
 und die Kennung des Eintrags (`objekt`, `pool`, `certificate_id`, `server_id`, `name`, `id`,
 `collector`, `domain` und `group`). Werte kommen nur aus den Tabellen des Portals, Zeichen mit
 Bedeutung im regulären Ausdruck sind maskiert.
 
 Dazu je verantwortlicher Person, Server und Schweregrad eine Route an das Standardziel mit den
-Matchern `source="portal"`, `server_id="<Nummer>"` und `severity`, ebenfalls mit `continue: true`
-und vor den Abonnements.
+Matchern `source="portal"`, `server_id="<Nummer>"` und `severity`, im selben Block vor den
+Abonnements. Alle Routen eines Blocks erinnern je Schweregrad im selben Abstand; welche zuerst
+passt, ändert an der Nachricht nichts.
 
 ## Änderungsprotokoll
 
 „Benachrichtigung: Ziel anlegen/ändern/löschen“, „Standardziel wählen“, „Testnachricht senden“,
 „abonnieren“, „Abonnement ändern“, „Abonnement einschalten/ausschalten“, „abmelden“,
-„Wochenübersicht jetzt senden“, „Alarme meiner Server einstellen“; bei Änderungen für andere mit
+„Wochenübersicht jetzt senden“, „Alarme meiner Server einstellen“, „Hinweis ausblenden“,
+„Hinweis wieder zeigen“; bei Änderungen für andere mit
 „(für &lt;Name&gt;)“. Adressen und Tokens stehen nie darin.
 
 ## Grenzen
@@ -317,8 +366,10 @@ und vor den Abonnements.
 - Alarme ohne `bereich` (Betrieb des Portals) laufen nie über Abonnements.
 - Der Bereich „Schwachstellen“ kennt nur das Ereignis „neuer kritischer Fund“. Der Alarm
   „SchwachstellenAbrufScheitert“ gehört zum Betrieb und bleibt bei den Zielen der Verwaltung.
-- Wer für einen Server verantwortlich ist **und** ihn über ein Abonnement an dasselbe Ziel
-  bekommt, erhält jeden Alarm zweimal: Der Alertmanager schickt je passender Route.
+- „Einmal je Ziel“ gilt für die Alarme „sofort“. Dieselbe Adresse in zwei Zielen sind zwei Ziele.
+  Ein Alarm, der sofort kam und noch offen ist, steht mit einem Abonnement „wöchentlich“ auch in der
+  Wochenübersicht. Ändert sich, welche Route zuerst passt (Abonnement gelöscht, Verantwortung
+  übergeben), meldet der Alertmanager offene Alarme noch einmal.
 - Die Wochenübersicht zeigt Fehler von Automic und gemeldeten Prüfungen der Woche nur, solange sie als
   Alarm offen sind; einen Verlauf behobener Alarme gibt es nicht. Ebenso Support-Ende und Patchday
   nur im Rahmen ihrer Alarme, nicht mit eigenem Vorlauf.

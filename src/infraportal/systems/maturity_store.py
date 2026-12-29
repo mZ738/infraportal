@@ -17,11 +17,11 @@ class MaturityStore:
     def __init__(self, database: Database) -> None:
         self._db = database
 
-    def details(self) -> dict[int, Details] | None:
+    def details(self, system_id: int | None = None) -> dict[int, Details] | None:
         """Angaben je System, wie am Server eingetragen (seit 3.63.0 neben dem Sachgebiet auch
         Adresse, Umgebung und Produkt, seit 3.66.0 die verantwortliche Person). Ein System ohne
         Server hat keine. ``None``, wenn sich die Angaben nicht lesen lassen: Die Prüfung zählt
-        dann weder dafür noch dagegen."""
+        dann weder dafür noch dagegen. ``system_id`` liest nur ein System."""
         try:
             with self._db.connect() as conn:
                 rows = conn.execute(
@@ -30,6 +30,8 @@ class MaturityStore:
                     " EXISTS (SELECT 1 FROM system_owners o WHERE o.system_id = s.system_id"
                     " AND o.owner_user_id IS NOT NULL) AS has_owner"
                     " FROM servers s WHERE s.system_id IS NOT NULL"
+                    " AND (?1 IS NULL OR s.system_id = ?1)",
+                    (system_id,),
                 ).fetchall()
         except sqlite3.Error:
             return None

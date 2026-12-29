@@ -1,8 +1,10 @@
 """Routen im Alertmanager für Abonnements „sofort“ (seit 3.44.0).
 
-Je Abonnement eine Route je gewählter Art (bzw. je AD-Gruppe) und Schweregrad, mit
-``continue: true``: Der Alarm geht danach weiter an die übrigen Ziele. Bündeln, Erinnern und
-Entwarnung gelten wie bei den Zielen der Verwaltung.
+Je Ziel ein Block (:func:`once`): eine Route, die jeden Alarm des Portals annimmt, darunter je
+Grund (verantwortlich für den Server, Abonnement) und Schweregrad eine Route. Innerhalb des
+Blocks gewinnt die erste passende, ein Ziel bekommt denselben Alarm also nur einmal. Der Block
+selbst trägt ``continue: true``: Der Alarm geht danach weiter an die übrigen Ziele. Bündeln,
+Erinnern und Entwarnung gelten wie bei den Zielen der Verwaltung.
 """
 
 from __future__ import annotations
@@ -152,13 +154,43 @@ def matches(subscription: Subscription, labels: Mapping[str, LabelValue]) -> boo
     return False
 
 
+Route = dict[str, object]
+
+
+def once(routes: Sequence[Route], *, nowhere: str, group_by: Sequence[str]) -> list[Route]:
+    """Die Routen **eines** Ziels als Block, aus dem ein Alarm höchstens eine Nachricht macht.
+
+    Der Alertmanager schickt je passender Route eine Nachricht. Ohne ``continue`` hört er unter
+    den Kindern einer Route bei der ersten passenden auf ("If continue is set to false, it stops
+    after the first matching child"). Was irgendeine der Routen träfe, trifft weiterhin genau
+    eine: Alle führen zum selben Ziel und haben je Schweregrad denselben Abstand der
+    Erinnerung, es geht also nichts verloren.
+
+    Trifft keines der Kinder, gilt die Route des Blocks selbst; ``nowhere`` ist deshalb der
+    Empfänger ohne Zustellung. ``source`` ist an jedem Alarm des Portals gleich: So hält der
+    Alertmanager dafür je Ziel nur eine Gruppe statt einer je Alarm. ``group_by`` ist die
+    Bündelung der Kinder, die sonst die des Blocks erbten."""
+    if not routes:
+        return []
+    children = [{**route, "group_by": list(group_by)} for route in routes]
+    return [
+        {
+            "receiver": nowhere,
+            "matchers": ['source="portal"'],
+            "group_by": ["source"],
+            "continue": True,
+            "routes": children,
+        }
+    ]
+
+
 def subscription_routes(
     subscription: Subscription,
     receiver: str,
     *,
     repeat_critical: str,
     repeat_warning: str,
-) -> list[dict[str, object]]:
+) -> list[Route]:
     severities = [("critical", repeat_critical)]
     if subscription.min_severity != SEVERITY_CRITICAL:
         severities.append(("warning", repeat_warning))
@@ -167,7 +199,6 @@ def subscription_routes(
             "receiver": receiver,
             "matchers": [*matchers, f'severity="{severity}"'],
             "repeat_interval": repeat,
-            "continue": True,
         }
         for matchers in subscription_matchers(subscription)
         for severity, repeat in severities
@@ -180,13 +211,13 @@ def owner_routes(
     *,
     repeat_critical: str,
     repeat_warning: str,
-) -> list[dict[str, object]]:
+) -> list[Route]:
     """Seit 3.66.0: Alarme eines Servers an das Standardziel seiner Person und Vertretung.
 
     ``names``: Kennung eines eigenen Ziels -> Name im Alertmanager (nur eingeschaltete mit
     Adresse). Wer kein solches Standardziel hat, bekommt nichts."""
     default = {r.user_id: names[r.id] for r in personal.receivers if r.is_default and r.id in names}
-    routes: list[dict[str, object]] = []
+    routes: list[Route] = []
     for server_id, user_id, level in personal.owners:
         receiver = default.get(user_id)
         if receiver is None:
@@ -199,7 +230,6 @@ def owner_routes(
                 "receiver": receiver,
                 "matchers": ['source="portal"', f'server_id="{server_id}"', f'severity="{sev}"'],
                 "repeat_interval": repeat,
-                "continue": True,
             }
             for sev, repeat in severities
         )
@@ -213,7 +243,7 @@ def admin_receiver_routes(
     *,
     repeat_critical: str,
     repeat_warning: str,
-) -> list[dict[str, object]]:
+) -> list[Route]:
     """Routen eines Ziels der Verwaltung, das Abonnements hat."""
     return [
         route

@@ -731,9 +731,15 @@ class VulnerabilityRepository:
         return found
 
     def counts_by_system(self) -> dict[int, dict[int, int]]:
-        """Offene Funde je System des Portals und Schweregrad (Verknüpfung, Messwerte)."""
-        found: dict[int, dict[int, int]] = {}
+        """Offene Funde je System des Portals und Schweregrad. Ein zugeordnetes System ohne
+        offene Funde steht mit leerem Eintrag da: geprüft und sauber, nicht unbekannt."""
         with self._db.connect() as conn:
+            found: dict[int, dict[int, int]] = {
+                row["system_id"]: {}
+                for row in conn.execute(
+                    "SELECT DISTINCT system_id FROM vuln_hosts WHERE system_id IS NOT NULL"
+                )
+            }
             for row in conn.execute(
                 "SELECT h.system_id, f.severity, COUNT(*) AS n FROM vuln_findings f"
                 " JOIN vuln_hosts h ON h.id = f.host_id"
@@ -741,5 +747,5 @@ class VulnerabilityRepository:
                 " GROUP BY h.system_id, f.severity",
                 (STATE_OPEN,),
             ):
-                found.setdefault(row["system_id"], {})[row["severity"]] = row["n"]
+                found[row["system_id"]][row["severity"]] = row["n"]
         return found

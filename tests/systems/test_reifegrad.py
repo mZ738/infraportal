@@ -2,6 +2,7 @@
 
 Eine Kennzahl je Server aus dem, was das Portal ohnehin prüft
 (Patch-Stand, Support, Speicher, Dienste, Zertifikate, Virenschutz, Schwachstellen, Team).
+Deckel der Stufe, neue Prüfungen, Serverliste und Seite des Servers: ``test_reifegrad_ampel.py``.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from infraportal.config import GROUP_SECURITY, KNOWN_APPS, Settings
 from infraportal.db import Database
-from infraportal.systems.checks import Findings
+from infraportal.systems.checks import SUPPORT_ENDED, Findings
 from infraportal.systems.maturity import (
     BAND_FAIR,
     BAND_GOOD,
@@ -25,9 +26,11 @@ from infraportal.systems.maturity import (
     CHECK_TITLES,
     DEFENDER,
     DISK,
+    DOCUMENTATION,
     INVENTORY,
     OWNER,
     PATCH,
+    RUNTIMES,
     SERVICES,
     SUPPORT,
     VULNERABILITIES,
@@ -39,8 +42,12 @@ from infraportal.systems.maturity import (
     weakest_first,
 )
 from infraportal.systems.maturity_store import MaturityStore
+from infraportal.systems.models import DEFENDER_ABSENT, DEFENDER_PRESENT, Defender
 from infraportal.systems.patchstate import STATE_CURRENT, STATE_MISSING, STATE_UNKNOWN
 from infraportal.systems.repositories import SystemRepository
+from infraportal.systems.runtime_checks import RuntimeEntry
+from infraportal.systems.runtime_support import Support
+from infraportal.systems.runtimes import PRODUCT_PHP, Runtime
 
 from ..conftest import login
 from .conftest import AUTH, REPORT, report
@@ -57,7 +64,9 @@ def system(number: int, name: str = "", **changes: object) -> SimpleNamespace:
         "name": name or f"srv{number:02d}",
         "inventory": "auto",
         "last_report_at": NOW,
+        "has_report": True,
         "os_family": "windows",
+        "defender": Defender(DEFENDER_PRESENT),
     }
     values.update(changes)
     return SimpleNamespace(**values)
@@ -65,6 +74,11 @@ def system(number: int, name: str = "", **changes: object) -> SimpleNamespace:
 
 def health(state: str) -> SimpleNamespace:
     return SimpleNamespace(patch=SimpleNamespace(state=state))
+
+
+def php(version: str, state: str, **changes: object) -> RuntimeEntry:
+    runtime = Runtime(PRODUCT_PHP, version, version.rpartition(".")[0])
+    return RuntimeEntry(runtime, Support(state), **changes)  # type: ignore[arg-type]
 
 
 def inputs(**changes: object) -> Inputs:
@@ -88,11 +102,13 @@ def test_a_healthy_server_passes_what_applies() -> None:
         INVENTORY: True,
         PATCH: True,
         SUPPORT: None,
+        RUNTIMES: None,
         DISK: True,
         SERVICES: True,
         CERTIFICATES: True,
         DEFENDER: True,
         VULNERABILITIES: None,
+        DOCUMENTATION: None,
         OWNER: None,
     }
     assert (rating.passed, rating.applicable, rating.score, rating.band) == (6, 6, 100, BAND_GOOD)
@@ -107,6 +123,7 @@ def test_every_check_can_fail_on_its_own() -> None:
         defender_problems=("Signaturen alt",),
         support=SimpleNamespace(),  # type: ignore[arg-type]
         support_state="ended",
+        runtimes=(php("8.1.30", SUPPORT_ENDED),),
     )
     rating = rate(
         system(1),  # type: ignore[arg-type]
@@ -117,6 +134,7 @@ def test_every_check_can_fail_on_its_own() -> None:
             full_ids={1},
             vulnerabilities={1: {4: 2, 1: 9}},
             details={1: Details(address=True, team="  ", environment="Produktion")},
+            documented=frozenset(),
         ),
     )
     assert rating.failed == list(CHECK_TITLES)
@@ -143,8 +161,11 @@ def test_missing_data_counts_neither_for_nor_against() -> None:
     nothing = rate(system(1, inventory="none"), inputs(health={}, findings={}))  # type: ignore[arg-type]
     assert (nothing.applicable, nothing.score, nothing.band) == (0, None, BAND_NONE)
     # Linux hat keinen Defender; ein Host, den das Security Center nicht kennt, keine Wertung.
-    linux = rate(system(1, os_family="linux"), inputs(vulnerabilities={2: {4: 1}}))  # type: ignore[arg-type]
+    linux = rate(system(1, os_family="linux", defender=None), inputs(vulnerabilities={2: {4: 1}}))  # type: ignore[arg-type]
     assert linux.results[DEFENDER] is None
+    # Windows ohne gemeldeten oder mit entferntem Defender: unbekannt, nicht erfüllt.
+    for missing in (None, Defender(DEFENDER_ABSENT)):
+        assert rate(system(1, defender=missing), inputs()).results[DEFENDER] is None  # type: ignore[arg-type]
     assert linux.results[VULNERABILITIES] is None
     # Die Prognose „läuft bald voll“ zählt wie „voll“.
     assert rate(system(1), inputs(filling_ids={1})).results[DISK] is False  # type: ignore[arg-type]
@@ -242,8 +263,9 @@ def test_the_page_and_the_export_name_missing_details(
     text = client.get("/systems/reifegrad").text
     assert "Angaben zum Server vollständig: Adresse, Umgebung, Verantwortlich fehlt</span>" in text
     csv = client.get("/systems/reifegrad.csv").content.decode("utf-8")[1:].strip().split("\r\n")
-    assert csv[0].endswith(";Angaben zum Server vollständig;Fehlende Angaben")
-    assert csv[1].endswith(";nein;Adresse, Umgebung, Verantwortlich")
+    ending = ";Angaben zum Server vollständig;Fehlende Angaben;Stufe;Deckel der Stufe"
+    assert csv[0].endswith(ending)
+    assert ";nein;Adresse, Umgebung, Verantwortlich;" in csv[1]
     with Database(settings.database_path).transaction() as conn:
         conn.execute(
             "INSERT INTO server_addresses (server_id, position, ip_address) VALUES (?, 0, ?)",
@@ -260,7 +282,7 @@ def test_the_page_and_the_export_name_missing_details(
     text = client.get("/systems/reifegrad").text
     assert '<span class="pill mt-fail">Angaben zum Server vollständig' not in text
     csv = client.get("/systems/reifegrad.csv").content.decode("utf-8")[1:].strip().split("\r\n")
-    assert csv[1].endswith(";ja;")
+    assert ";ja;;" in csv[1]
 
 
 def test_the_page_lists_servers_weakest_first(client: TestClient, settings: Settings) -> None:

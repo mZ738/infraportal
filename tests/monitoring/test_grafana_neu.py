@@ -67,6 +67,10 @@ def test_maturity_series() -> None:
                 bands={"gut": 5, "mittel": 2, "schwach": 1, "ohne": 0},
                 checks=[("patch", "Patch-Stand aktuell", 6, 2)],
                 servers=[("web01.firma.example", 3, 100), ("alt01.firma.example", 7, 62)],
+                levels=[
+                    ("web01.firma.example", 3, "mittel"),
+                    ("alt01.firma.example", 7, "schwach"),
+                ],
             )
         )
     )
@@ -77,6 +81,9 @@ def test_maturity_series() -> None:
         in out
     )
     assert 'portal_system_maturity_percent{server="alt01.firma.example",server_id="7"} 62' in out
+    # Die Stufe ist ein eigener Wert: 100 % und trotzdem nur „mittel“.
+    assert 'portal_system_maturity_level{server="web01.firma.example",server_id="3"} 2' in out
+    assert 'portal_system_maturity_level{server="alt01.firma.example",server_id="7"} 1' in out
     nothing = text(maturity_families(MaturityRows()))
     assert not samples(nothing, "portal_maturity_average_percent")
 

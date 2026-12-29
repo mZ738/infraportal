@@ -22,7 +22,7 @@ PACKAGE = Path(infraportal.tasks.__file__).parent
 GATE = 'id="ziel-fehlt"'
 SCRIPT = "/-/static/gate.js"
 SHARED = Path(infraportal.__file__).parent
-SETUP = '<a class="button primary" href="/account/notifications" data-target-gate-first>'
+SETUP = '<a class="button primary" href="/account/notifications#ziele" data-target-gate-first>'
 HOME = '<a class="button" href="/">Zur Startseite</a>'
 SILENCED = "weil du Tagesübersicht und Sofortnachricht unter Mein Konto abgeschaltet hast"
 OFF = "Benachrichtigungen aus: Anwendung Monitoring ist abgeschaltet"

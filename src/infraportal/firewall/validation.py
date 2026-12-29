@@ -7,8 +7,7 @@ Benutzer verständlichen Meldung gemeldet.
 from __future__ import annotations
 
 import ipaddress
-import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from urllib.parse import urlsplit
@@ -16,6 +15,8 @@ from urllib.parse import urlsplit
 from .. import teamscope
 from ..fielderrors import Collector
 from ..lists import normalize_list
+from ..ports import format_port_list, parse_ports
+from ..ports import format_ports as format_ports
 from ..team_term import TERM
 
 # Beschriftung des Servernamens, einheitlich mit certinv (Feld "system").
@@ -37,9 +38,6 @@ MAX_URL_LENGTH = 2_000
 _MAX_ADDRESS_INPUT = 64
 MAX_PEER_TEXT = 100
 """Länge eines Gegenstücks als Freitext (seit 3.33.0), wenn IP oder Netz unbekannt sind."""
-# [0-9] statt \d: \d akzeptiert auch andere Ziffernsysteme (z. B. arabisch-indische Ziffern).
-_PORTS = re.compile(r"^([0-9]{1,5})(?:\s*-\s*([0-9]{1,5}))?$")
-MAX_PORT_ITEMS = 50
 # VLAN-IDs nach IEEE 802.1Q (0 und 4095 sind reserviert).
 MIN_VLAN_ID = 1
 MAX_VLAN_ID = 4094
@@ -208,48 +206,6 @@ def ip_version(address_or_network: str) -> int:
     return ipaddress.ip_address(address_or_network).version
 
 
-def _parse_port_item(item: str) -> tuple[int, int]:
-    match = _PORTS.match(item)
-    if match is None:
-        raise ValueError(
-            "Port: bitte Zahlen (z. B. 443), Bereiche (z. B. 8000-8100) oder eine Liste "
-            "mit Komma (z. B. 22, 443, 8000-8100)"
-        )
-    first = int(match.group(1))
-    last = int(match.group(2)) if match.group(2) is not None else first
-    for port in (first, last):
-        if not 1 <= port <= 65535:
-            raise ValueError("Port muss zwischen 1 und 65535 liegen")
-    if last < first:
-        raise ValueError("Port-Bereich: der erste Port muss kleiner als der zweite sein")
-    return first, last
-
-
-def parse_ports(value: str) -> tuple[tuple[int, int], ...]:
-    """Ports, Bereiche oder eine Liste davon ("22, 443, 8000-8100"); liefert sortierte (von, bis).
-
-    Überlappende und direkt benachbarte Angaben werden zusammengefasst, damit dieselben Ports immer
-    gleich gespeichert werden.
-    """
-    items = [item.strip() for item in value.replace(";", ",").split(",")]
-    items = [item for item in items if item]
-    if not items:
-        raise ValueError("Port ist erforderlich")
-    if len(items) > MAX_PORT_ITEMS:
-        raise ValueError(f"Port: höchstens {MAX_PORT_ITEMS} Angaben je Regel")
-    merged: list[tuple[int, int]] = []
-    for first, last in sorted(_parse_port_item(item) for item in items):
-        if merged and first <= merged[-1][1] + 1:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], last))
-        else:
-            merged.append((first, last))
-    return tuple(merged)
-
-
-def format_port_list(ranges: Iterable[tuple[int, int]]) -> str:
-    return ", ".join(format_ports(first, last) for first, last in ranges)
-
-
 def parse_vlan(value: str) -> int | None:
     """Optionale VLAN-ID (1-4094); leer bedeutet kein VLAN."""
     cleaned = value.strip()
@@ -261,10 +217,6 @@ def parse_vlan(value: str) -> int | None:
     if not MIN_VLAN_ID <= vlan <= MAX_VLAN_ID:
         raise ValueError(f"VLAN muss zwischen {MIN_VLAN_ID} und {MAX_VLAN_ID} liegen")
     return vlan
-
-
-def format_ports(port_from: int, port_to: int) -> str:
-    return str(port_from) if port_from == port_to else f"{port_from}-{port_to}"
 
 
 @dataclass(frozen=True)

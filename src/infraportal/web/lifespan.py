@@ -80,6 +80,7 @@ async def _record_stock(settings: Settings, database: Database, apps: Apps) -> N
             database,
             utc_now().astimezone(settings.display_timezone).date(),
             [(rating.system.id, rating.score) for rating in ratings],
+            {rating.system.id for rating in ratings if rating.capped},
         )
 
     await run_periodic(

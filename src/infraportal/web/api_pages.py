@@ -240,6 +240,11 @@ def _extra_families(
                         for rating in ratings
                         if rating.score is not None
                     ],
+                    levels=[
+                        (rating.system.name, rating.system.id, rating.band)
+                        for rating in ratings
+                        if rating.score is not None
+                    ],
                 )
             )
 

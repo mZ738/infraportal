@@ -12,13 +12,18 @@ Server / Systeme schon; sie brauchen keinen eigenen Rückruf.
 
 from __future__ import annotations
 
+from functools import partial
+
 from ..config import FIREWALL_APP, VULNERABILITIES_APP, Settings
 from ..db import Database
+from ..firewall import connections as firewall_connections
 from ..firewall.models import RuleMatch, RuleRecord
 from ..firewall.repository import Repository as FirewallRepository
+from ..systems.connections import ConnectionSources
 from ..systems.repositories import SystemRepository
 from ..systems.web.context import AkteSources
 from ..vulnerabilities.repository import STATE_OPEN, Finding, HostRow, VulnerabilityRepository
+from .maturity_bridge import maturity_sources
 
 
 def server_akte(
@@ -71,4 +76,10 @@ def server_akte(
         vulnerabilities=findings if settings.is_enabled(VULNERABILITIES_APP) else None,
         firewall=rules if firewall_on else None,
         firewall_referencing=referencing if firewall_on else None,
+        connections=ConnectionSources(
+            read=partial(firewall_connections.read, database, firewall),
+            has_rules=firewall_on,
+            visible_rules=partial(firewall_connections.visible_rules, database),
+        ),
+        maturity=maturity_sources(settings, database),
     )

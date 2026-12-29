@@ -1,0 +1,30 @@
+{#- Hinweis auf der Startseite einer Anwendung, zu der nichts abonniert ist
+    (notifications/quickchoice.py, Funktion hint). _app_base.html bindet ihn dort ein. -#}
+{%- from "_icons.html" import ui_icon -%}
+{%- from "_create.html" import create_fold -%}
+{%- from "_quick_subscribe.html" import quick_form -%}
+{%- set hint = portal_nav.notification_hint(request.query_params.get("abo", "")) -%}
+{%- set base = portal_nav.notifications -%}
+{%- if hint and hint.done %}
+<p class="flash success" role="status">{{ hint.text }} <a href="{{ base }}#abonnements">Ändern</a></p>
+{%- elif hint %}
+<section class="abo-hint" aria-label="Benachrichtigungen">
+  <div class="abo-hint-line">
+    {{ ui_icon("bell") }}
+    <p>{{ hint.text }} <a href="{{ base }}#app-{{ hint.app }}">Was bekomme ich?</a></p>
+    <form method="post" action="{{ base }}/hint" class="keep-writable">
+      <input type="hidden" name="csrf_token" value="{{ portal_nav.csrf_token }}">
+      <input type="hidden" name="app" value="{{ hint.app }}">
+      <input type="hidden" name="back" value="{{ request.url.path }}">
+      <button type="submit" class="button small">Nicht mehr zeigen</button>
+    </form>
+  </div>
+  {%- if hint.quick %}
+  {% call create_fold("Abonnieren", open=hint.state, id="abonnieren", primary=false) %}
+  {{ quick_form(hint.quick, base, portal_nav.csrf_token, back=request.url.path, state=hint.state) }}
+  {% endcall %}
+  {%- else %}
+  <a class="button" href="{{ base }}#abonnements">Abonnement ansehen</a>
+  {%- endif %}
+</section>
+{%- endif %}

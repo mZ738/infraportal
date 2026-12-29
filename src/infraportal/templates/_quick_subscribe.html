@@ -1,0 +1,66 @@
+{#- Kurze Auswahl zum Abonnieren (notifications/quickchoice.py): im Hinweis auf der Startseite
+    einer Anwendung (_notification_hint.html) und im Reiter „Was bekomme ich?“
+    (_notification_overview.html). Ohne Skript bedienbar.
+
+     quick   QuickChoice
+     base    Adresse der Benachrichtigungen des Besitzers
+     back    Pfad, zu dem es danach zurückgeht; leer = in die Übersicht
+     state   „bereich“, wenn kein Bereich angekreuzt war
+     Ohne eigenes Ziel steht hier der Weg dorthin; next führt danach zurück. -#}
+{% macro quick_form(quick, base, csrf_token, back="", state="") -%}
+{%- if not quick.receiver -%}
+{%- if quick.has_receiver %}
+<p>Zum Abonnieren braucht es ein eingeschaltetes Ziel. <a class="button" href="{{ base }}#ziele">Ziel einschalten</a></p>
+{%- else %}
+<p>Zum Abonnieren braucht es zuerst ein Ziel, etwa eine E-Mail-Adresse. Danach geht es hier weiter.</p>
+<p><a class="button primary" href="{{ base }}?{{ {"next": (back ~ "?abo=1") if back else (base ~ "#app-" ~ quick.app)} | urlencode }}#ziel-neu">Ziel anlegen</a></p>
+{%- endif %}
+{%- else %}
+<form method="post" action="{{ base }}/quick" class="stack quick-subscribe keep-writable">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="app" value="{{ quick.app }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {%- if quick.areas | length > 1 %}
+  <fieldset>
+    <legend>Bereich</legend>
+    {%- if state == "bereich" %}
+    <p class="field-error" role="alert">Bitte mindestens einen Bereich ankreuzen.</p>
+    {%- endif %}
+    {%- for area in quick.areas %}
+    <label class="checkbox"><input type="checkbox" name="area_{{ area.key }}" value="1" checked> {{ area.title }}</label>
+    {%- endfor %}
+  </fieldset>
+  {%- else %}
+  <input type="hidden" name="area_{{ quick.areas[0].key }}" value="1">
+  {%- endif %}
+  <fieldset>
+    <legend>Welche Einträge</legend>
+    {%- if quick.restricted %}
+    <p>{{ quick.team_label if quick.teams else "Eigene " ~ TERM.many }}</p>
+    {%- elif quick.teams %}
+    <label class="checkbox"><input type="radio" name="scope" value="team" checked> {{ quick.team_label }}</label>
+    <label class="checkbox"><input type="radio" name="scope" value="all"> Alle, auch Einträge ohne {{ TERM.one }}</label>
+    {%- else %}
+    <p>Alle</p>
+    {%- endif %}
+  </fieldset>
+  {%- if not quick.event %}
+  <fieldset>
+    <legend>Wann</legend>
+    <label class="checkbox"><input type="radio" name="mode" value="sofort" checked> Sofort</label>
+    <label class="checkbox"><input type="radio" name="mode" value="woechentlich"> Wöchentlich gesammelt</label>
+  </fieldset>
+  <fieldset>
+    <legend>Stufe</legend>
+    <label class="checkbox"><input type="radio" name="min_severity" value="warning" checked> Warnung und kritisch</label>
+    <label class="checkbox"><input type="radio" name="min_severity" value="critical"> Nur kritisch</label>
+  </fieldset>
+  {%- endif %}
+  <p class="muted small">Geht an „{{ quick.receiver.name }}“ ({{ quick.receiver.kind_title }}).</p>
+  <div class="actions">
+    <button type="submit" class="button primary">Abonnieren</button>
+    <a class="keep-writable" href="{{ base }}/subscriptions/new{% if quick.areas | length == 1 %}?area={{ quick.areas[0].key }}{% endif %}">Mehr Auswahl</a>
+  </div>
+</form>
+{%- endif %}
+{%- endmacro %}

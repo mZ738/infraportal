@@ -196,6 +196,16 @@ def test_maturity_of_a_team_in_the_summary(database: Database) -> None:
     assert area.sentences[-1] == "Das sind 32 Punkte höher als zu Monatsbeginn."
 
 
+def test_a_capped_server_counts_as_fair(database: Database) -> None:
+    systems = fill(database)
+    scores = [(systems["app"], 95), (systems["db"], 95)]
+    stock.record(database, NOVEMBER.last, scores, {systems["app"]})
+    values = stock.at(database, NOVEMBER)
+    assert (values[stock.GOOD], values[stock.FAIR], values[stock.WEAK]) == (1, 1, 0)
+    # Der Durchschnitt bleibt beim Prozentwert.
+    assert values[stock.SCORES] == 190
+
+
 def test_the_second_run_replaces_the_day_and_old_days_go(database: Database) -> None:
     fill(database)
     stock.record(database, TODAY - timedelta(days=stock.KEEP_DAYS + 1))

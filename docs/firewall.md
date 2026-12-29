@@ -200,6 +200,9 @@ Schaltfläche **Matrix**: wer mit wem spricht, als Tabelle und als Netzgraph.
   Regeln, desto dicker, Farbe wie in der Matrix; ein Klick auf einen Pfeil zeigt die Regeln.
   Bis 40 Gruppen; darüber gröber gruppieren oder filtern.
 - Höchstens 60 Zeilen bzw. Spalten; darüber steht ein Hinweis.
+- Jeden Server einzeln, zusammen mit Abhängigkeiten und von Hand gepflegten Verbindungen, zeigt
+  Server / Systeme → **Verbindungen**; dort steht auch, wozu eine Regel fehlt
+  ([systeme.md](systeme.md#verbindungen-zwischen-servern)).
 
 ### Portprüfung
 
