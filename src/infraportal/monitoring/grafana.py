@@ -47,10 +47,9 @@ ADMIN_PASSWORD_FILE = "secrets/grafana-admin-password"  # noqa: S105 - Pfad, kei
 SECRET_KEY_FILE = "secrets/grafana-secret-key"  # noqa: S105 - Pfad, kein Wert
 CLIENT_SECRET_FILE = "secrets/grafana-oauth-secret"  # noqa: S105 - Pfad, kein Wert
 ADMIN_USER = "infraportal-admin"
-"""Eingebautes Admin-Konto von Grafana, nur für die API. Bis 3.38.0 hieß es ``admin`` und
-kollidierte mit dem Konto ``admin`` des Portals: Grafana legt einen OAuth-Benutzer nicht an, wenn
+"""Eingebautes Admin-Konto von Grafana, nur für die API. Nicht ``admin``, das mit dem Konto
+``admin`` des Portals kollidierte: Grafana legt einen OAuth-Benutzer nicht an, wenn
 Login oder E-Mail schon vergeben sind (``LoginConflict``), und meldet dann „User sync failed“."""
-LEGACY_ADMIN_USER = "admin"
 CLIENT_ID = "infrastruktur-portal"
 LOGIN_PATH = "/login/generic_oauth"
 """Rücksprung nach der Anmeldung; Grafana bildet ihn aus root_url (connectors/common.go)."""
@@ -387,38 +386,15 @@ def _api(
         return status, None
 
 
-def ensure_admin_login(settings: MonitoringSettings) -> str:
-    """Seit 3.38.1: Das Admin-Konto heißt ``infraportal-admin``. Eine Installation aus 3.38.0 hat
-    es noch als ``admin`` angelegt (Grafana legt es nur beim ersten Start an); das Portal kennt das
-    Kennwort und benennt es über die API um. Liefert "" oder einen Hinweis ohne Werte."""
+def check_admin_login(settings: MonitoringSettings) -> str:
+    """Meldet sich das Admin-Konto an? Liefert "" oder einen Hinweis ohne Werte; ein nicht
+    erreichbares Grafana ist hier kein Fehler."""
     status, _ = _api(settings, "GET", "/api/user")
     if status in (0, 200):
         return ""
-    if status != 401:
-        return f"Grafana: Admin-Konto prüfen scheitert (HTTP {status})."
-    status, found = _api(
-        settings,
-        "GET",
-        f"/api/users/lookup?loginOrEmail={LEGACY_ADMIN_USER}",
-        login=LEGACY_ADMIN_USER,
-    )
-    if status != 200 or not isinstance(found, dict) or not found.get("id"):
-        return f"Grafana: Das Admin-Konto {ADMIN_USER} meldet sich nicht an (HTTP {status})."
-    status, _ = _api(
-        settings,
-        "PUT",
-        f"/api/users/{int(found['id'])}",
-        login=LEGACY_ADMIN_USER,
-        body={
-            "login": ADMIN_USER,
-            "email": found.get("email") or "admin@localhost",
-            "name": found.get("name") or "",
-        },
-    )
-    if status != 200:
-        return f"Grafana: Admin-Konto umbenennen scheitert (HTTP {status})."
-    logger.info("Grafana: Admin-Konto %s in %s umbenannt", LEGACY_ADMIN_USER, ADMIN_USER)
-    return ""
+    if status == 401:
+        return f"Grafana: Das Admin-Konto {ADMIN_USER} meldet sich nicht an (HTTP 401)."
+    return f"Grafana: Admin-Konto prüfen scheitert (HTTP {status})."
 
 
 def reload_datasources(settings: MonitoringSettings, timeout: float = 10.0) -> str:

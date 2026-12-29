@@ -74,11 +74,11 @@ def sap_families(systems: Sequence[SapSystem], rules: SapSettings, now: datetime
     )
     disk_used = Family(
         "portal_sap_disk_used_ratio",
-        "Belegung des Dateisystems für Data und Log (0 bis 1), usage = DATA oder LOG (seit 3.67.0)",
+        "Belegung des Dateisystems für Data und Log (0 bis 1), usage = DATA oder LOG",
     )
     disk_days = Family(
         "portal_sap_disk_forecast_days",
-        "Tage, bis Data oder Log bei gleichem Wachstum voll sind; nur mit Prognose (seit 3.67.0)",
+        "Tage, bis Data oder Log bei gleichem Wachstum voll sind; nur mit Prognose",
     )
     for system in systems:
         for database in system.databases:

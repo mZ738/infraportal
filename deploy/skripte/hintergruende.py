@@ -1,4 +1,4 @@
-"""Erzeugt die drei mitgelieferten Hintergrundbilder des Portals (seit 3.53.0).
+"""Erzeugt die drei mitgelieferten Hintergrundbilder des Portals.
 
 Aufruf aus dem Wurzelordner des Repositorys::
 

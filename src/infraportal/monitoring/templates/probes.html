@@ -5,7 +5,7 @@
 {% block content %}
 <h1>Erreichbarkeit <span class="muted">({{ rows|length }} Prüfung{{ "en" if rows|length != 1 else "" }}{% if down %}, {{ down }} ohne Erfolg{% endif %}{% if unknown %}, {{ unknown }} ohne Ergebnis{% endif %})</span></h1>
 {% if not probes_enabled %}
-<p class="flash info" role="status">Für Server auf „automatisch“ laufen hier keine aktiven Prüfungen: Der Blackbox Exporter ist nicht eingerichtet (<code>MONITORING_BLACKBOX_URL</code>). Die Installation aus Docker Compose bzw. <code>install.ps1</code> ab 3.9.0 setzt ihn. Server auf „extern“ prüft ihr Zulieferer.</p>
+<p class="flash info" role="status">Für Server auf „automatisch“ laufen hier keine aktiven Prüfungen: Der Blackbox Exporter ist nicht eingerichtet (<code>MONITORING_BLACKBOX_URL</code>). Die Installation aus Docker Compose bzw. <code>install.ps1</code> richtet ihn ein. Server auf „extern“ prüft ihr Zulieferer.</p>
 {% endif %}
 <p class="muted">Jede Minute geprüft: Server mit Inventarisierung „automatisch“ vom Blackbox Exporter des Bündels, Server auf „extern“ vom Sammelskript ihres Zulieferers (Schalter <code>-Heartbeat</code>). Der Heartbeat (Port der Abfrage) läuft immer, dazu die auf der Serverseite eingetragenen Ports, Adressen und Ping. Die Seite lädt jede Minute neu.</p>
 {% if true %}

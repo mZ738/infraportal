@@ -63,7 +63,6 @@ from . import (
     home_page,
     news,
     refs,
-    report_redirect,
     search,
     setup_wizard,
     suggestions,
@@ -552,7 +551,6 @@ def create_app(
     app.include_router(admin_search.create_router(ctx))
     app.include_router(search.create_router(ctx))
     app.include_router(refs.create_router(ctx))
-    app.include_router(report_redirect.create_router(ctx))
     app.include_router(adperm_router)
     app.include_router(suggestions.create_router(ctx))
     news_unread = news.install(app, ctx)

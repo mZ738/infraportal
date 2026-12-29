@@ -8,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from infraportal.config import CERTIFICATES_APP, FIREWALL_APP, Settings, load_settings
-from infraportal.env import ConfigError
 
 from ..certificates.conftest import make_bundle
 from ..conftest import base_env, csrf_from, login, make_client, register_servers
@@ -82,17 +81,6 @@ def test_all_apps_enabled_by_default(tmp_path) -> None:
         "git",
         "sappackages",
     )
-
-
-def test_enabled_apps_are_parsed(tmp_path) -> None:
-    env = {**base_env(tmp_path), "ENABLED_APPS": " firewall , "}
-    assert load_settings(env).enabled_apps == (FIREWALL_APP,)
-
-
-@pytest.mark.parametrize(("raw", "message"), [("dns", "unbekannt dns"), (",", "mindestens eine")])
-def test_invalid_enabled_apps(tmp_path, raw: str, message: str) -> None:
-    with pytest.raises(ConfigError, match=message):
-        load_settings({**base_env(tmp_path), "ENABLED_APPS": raw})
 
 
 def test_deselected_app_is_not_reachable_or_visible(settings: Settings) -> None:

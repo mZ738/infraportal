@@ -48,7 +48,7 @@
     {% if can_write %}<a class="button danger push-right" href="{{ prefix }}/systems/{{ system.id }}/delete">Löschen</a>{% endif %}
   </div>
   {% endif %}
-  {% if not system.name_complete %}<p class="muted">Der Name ist kein vollständiger Name (FQDN). Er stammt aus der Zeit vor Version 1.33.0.{% if can_write %} <a href="{{ prefix }}/names">Namen bereinigen</a>{% endif %}</p>{% endif %}
+  {% if not system.name_complete %}<p class="muted">Der Name ist kein vollständiger Name (FQDN).{% if can_write %} <a href="{{ prefix }}/names">Namen bereinigen</a>{% endif %}</p>{% endif %}
   {% set age = days_since(system.last_report_at) %}
   <dl class="details">
     <dt>Inventarisierung</dt>

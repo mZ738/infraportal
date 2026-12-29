@@ -224,7 +224,6 @@ jobs:
             --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
             -v portal-data:/data -p 127.0.0.1:8080:8080 \
             -e COOKIE_SECURE=false \
-            -e ENABLED_APPS=certmanager,firewall \
             -e BOOTSTRAP_ADMIN_USERNAME=admin \
             -e BOOTSTRAP_ADMIN_PASSWORD=ci-only-password-123 \
             infraportal:ci

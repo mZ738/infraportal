@@ -20,7 +20,7 @@ from infraportal.runtime_settings import resolve_settings
 NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 
 
-def _old_database(path: Path, version: int = 96, running: str | None = None) -> Path:
+def _old_database(path: Path, version: int = 136, running: str | None = None) -> Path:
     with closing(sqlite3.connect(path)) as conn, conn:
         for script in _MIGRATIONS[:version]:
             for statement in _split_statements(script):
@@ -51,7 +51,7 @@ def test_start_sichert_vor_der_migration(tmp_path: Path) -> None:
     resolve_settings(env)
     [saved] = _update_backups(tmp_path / "backup")
     assert saved.name.startswith("portal-vor-update-3.65.0-")
-    assert _version(saved) == 96
+    assert _version(saved) == 136
     assert _version(path) == latest_schema_version()
     database = Database(path)
     with database.connect() as conn:
@@ -64,7 +64,7 @@ def test_ohne_bekannte_version_traegt_die_sicherung_das_schema(tmp_path: Path) -
     result = backup_before_migration(path, latest_schema_version(), env={}, now=NOW)
     assert result is not None
     assert result.path.parent == tmp_path / "backup"
-    assert result.path.name.startswith("portal-vor-update-schema96-")
+    assert result.path.name.startswith("portal-vor-update-schema136-")
 
 
 def test_neue_datenbank_und_aktuelles_schema_ohne_sicherung(tmp_path: Path) -> None:
@@ -90,7 +90,7 @@ def test_alte_oder_fremde_sicherung_reicht_nicht(tmp_path: Path) -> None:
     path = _old_database(tmp_path / "portal.sqlite3")
     directory = tmp_path / "backup"
     create_update_backup(path, directory, "3.64.1", now=NOW - timedelta(hours=2))
-    other = _old_database(tmp_path / "anderes.sqlite3", version=95)
+    other = _old_database(tmp_path / "anderes.sqlite3", version=135)
     create_update_backup(other, directory, "3.60.0", now=NOW - timedelta(minutes=5))
     result = backup_before_migration(path, latest_schema_version(), env={}, now=NOW)
     assert result is not None
@@ -119,7 +119,7 @@ def test_scheitert_die_sicherung_wird_nicht_migriert(tmp_path: Path) -> None:
     env = {"DATABASE_PATH": str(path), "BACKUP_DIR": str(blocked)}
     with pytest.raises(FileExistsError):
         resolve_settings(env)
-    assert _version(path) == 96
+    assert _version(path) == 136
 
 
 def test_versionsschluessel_wie_im_aenderungsprotokoll() -> None:

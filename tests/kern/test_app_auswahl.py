@@ -1,8 +1,7 @@
 """Anwendungen ein- und ausschalten, Reihenfolge (seit 1.40.0).
 
 Alle Anwendungen sind immer installiert, in der Verwaltung ein- und ausschaltbar, und ihre
-Reihenfolge im Portal ist änderbar. ENABLED_APPS aus portal.env übernimmt das Portal
-einmalig, danach zählt nur noch die Auswahl in der Verwaltung.
+Reihenfolge im Portal ist änderbar.
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from infraportal.env import ConfigError
 from infraportal.host import PortalHost
 from infraportal.repository import ROLE_USER, Repository
 from infraportal.runtime_settings import (
-    APPS_IMPORTED_KEY,
     SettingsStore,
     resolve_settings,
 )
@@ -101,29 +99,10 @@ def test_at_least_one_app_stays_enabled(tmp_path: Path) -> None:
         load_settings({**base_env(tmp_path), "APPS_DISABLED": ",".join(ALL)})
 
 
-# --- Einmalige Übernahme aus portal.env ------------------------------------------------
-
-
-def test_enabled_apps_is_imported_once(env: dict[str, str]) -> None:
-    settings, problem = resolve_settings({**env, "ENABLED_APPS": "firewall,certmanager"})
-    assert problem is None
-    assert settings.enabled_apps == ("certmanager", "firewall")
-    stored = store(env).values()
-    assert stored["APPS_DISABLED"] == (
-        "adperm,systems,software,monitoring,vulnerabilities,sap,tickets,adcompare,ticketboard,"
-        "adwatch,reports,automic,licenses,tasks,docs,git,sappackages"
-    )
-    assert store(env).meta(APPS_IMPORTED_KEY)
-    # Danach zählt nur noch das Portal; ein geänderter Wert in portal.env bleibt ohne Wirkung.
-    again, _ = resolve_settings({**env, "ENABLED_APPS": "systems"})
-    assert again.enabled_apps == ("certmanager", "firewall")
-
-
-def test_without_enabled_apps_everything_stays_on(env: dict[str, str]) -> None:
+def test_without_a_choice_everything_stays_on(env: dict[str, str]) -> None:
     settings, _ = resolve_settings(env)
     assert settings.enabled_apps == ALL
     assert "APPS_DISABLED" not in store(env).values()
-    assert store(env).meta(APPS_IMPORTED_KEY)
 
 
 # --- Verwaltung → Anwendungen ----------------------------------------------------------

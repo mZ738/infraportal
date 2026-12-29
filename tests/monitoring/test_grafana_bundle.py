@@ -521,7 +521,7 @@ def test_without_grafana_there_is_no_button_and_no_endpoint(tmp_path: Path) -> N
 
 
 class _FakeGrafana:
-    """Grafana-API für das Admin-Konto: kennt genau ein Konto, anfangs unter ``login``."""
+    """Grafana-API für das Admin-Konto: kennt genau ein Konto unter ``login``."""
 
     def __init__(self, login: str, password: str) -> None:
         import http.server
@@ -551,17 +551,7 @@ class _FakeGrafana:
                     return self._send(401, {"message": "invalid username or password"})
                 if self.path == "/api/user":
                     return self._send(200, {"login": fake.login})
-                if self.path.startswith("/api/users/lookup"):
-                    return self._send(200, {"id": 1, "email": "admin@localhost", "name": ""})
                 return self._send(404)
-
-            def do_PUT(self) -> None:
-                fake.calls.append(("PUT", self.path))
-                if not self._who():
-                    return self._send(401)
-                length = int(self.headers.get("Content-Length", "0"))
-                fake.login = json.loads(self.rfile.read(length))["login"]
-                return self._send(200, {"message": "User updated"})
 
             def log_message(self, *args: object) -> None:
                 pass
@@ -581,17 +571,14 @@ def test_the_admin_account_no_longer_collides_with_the_portal_admin(tmp_path: Pa
     assert ini["metrics"]["basic_auth_username"] == "infraportal-admin"
 
 
-def test_an_old_admin_account_is_renamed_once(tmp_path: Path) -> None:
+def test_the_admin_account_that_signs_in_gives_no_note(tmp_path: Path) -> None:
     settings = bundle(tmp_path)
     grafana.ensure_secrets(settings)
-    fake = _FakeGrafana("admin", grafana.read_secret(settings, grafana.ADMIN_PASSWORD_FILE))
+    fake = _FakeGrafana(
+        "infraportal-admin", grafana.read_secret(settings, grafana.ADMIN_PASSWORD_FILE)
+    )
     try:
-        settings = replace(settings, grafana_url=fake.url)
-        assert grafana.ensure_admin_login(settings) == ""
-        assert fake.login == "infraportal-admin"
-        assert ("PUT", "/api/users/1") in fake.calls
-        fake.calls.clear()
-        assert grafana.ensure_admin_login(settings) == ""
+        assert grafana.check_admin_login(replace(settings, grafana_url=fake.url)) == ""
         assert fake.calls == [("GET", "/api/user")]
     finally:
         fake.close()
@@ -602,10 +589,9 @@ def test_a_wrong_password_is_named_without_values(tmp_path: Path) -> None:
     grafana.ensure_secrets(settings)
     fake = _FakeGrafana("admin", "ein-anderes-kennwort")
     try:
-        note = grafana.ensure_admin_login(replace(settings, grafana_url=fake.url))
+        note = grafana.check_admin_login(replace(settings, grafana_url=fake.url))
         assert note.startswith("Grafana: Das Admin-Konto infraportal-admin meldet sich nicht an")
         assert "kennwort" not in note
-        assert not any(method == "PUT" for method, _ in fake.calls)
     finally:
         fake.close()
 
@@ -613,7 +599,7 @@ def test_a_wrong_password_is_named_without_values(tmp_path: Path) -> None:
 def test_an_unreachable_grafana_gives_no_note(tmp_path: Path) -> None:
     settings = bundle(tmp_path, grafana_url="http://127.0.0.1:9")
     grafana.ensure_secrets(settings)
-    assert grafana.ensure_admin_login(settings) == ""
+    assert grafana.check_admin_login(settings) == ""
 
 
 def test_the_init_container_does_not_walk_into_grafanas_folders() -> None:
@@ -652,7 +638,7 @@ def test_the_portal_calls_grafana_under_its_sub_page(tmp_path: Path) -> None:
     )
     try:
         # Der nachgestellte Server kennt nur Pfade ohne /grafana; es zählt, wohin das Portal fragt.
-        grafana.ensure_admin_login(replace(settings, grafana_url=fake.url))
+        grafana.check_admin_login(replace(settings, grafana_url=fake.url))
         assert fake.calls[0] == ("GET", "/grafana/api/user")
     finally:
         fake.close()

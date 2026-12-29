@@ -128,7 +128,7 @@ def test_each_changelog_file_holds_one_major_version() -> None:
             for p in archive_paths()
         ],
     ]
-    assert [p.name for p, _ in files[1:]] == ["4.x.md", "3.x.md", "2.x.md", "1.x.md"]
+    assert [p.name for p, _ in files[1:]] == ["5.x.md", "4.x.md", "3.x.md", "2.x.md", "1.x.md"]
     for path, majors in files:
         text = path.read_text(encoding="utf-8")
         found = set(re.findall(r"^## \[(\d+)\.", text, re.M))

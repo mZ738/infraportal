@@ -9,7 +9,7 @@
 <section class="card">
   <h2>{{ TERM.many }}</h2>
   <p class="muted small">Ein eingeschränktes {{ TERM.one }} zeigt seinen Mitgliedern nur die Einträge dieses {{ TERM.genitive }}. Wer in mehreren {{ TERM.dative }} ist, ist erst eingeschränkt, wenn <strong>alle</strong> seine {{ TERM.many }} eingeschränkt sind: Ein offenes {{ TERM.one }} gewinnt, dann sieht die Person alles. Benutzer ohne {{ TERM.one }} und Admins sind nie eingeschränkt. Die Zuordnung der Benutzer steht unter <a href="/admin/users">Benutzer</a>.</p>
-  <p class="muted small">Neue {{ TERM.many }} sind offen. Bis Version 4.10 stand der Schalter am einzelnen Benutzer; beim Update sind alle {{ TERM.many }} offen, bisher eingeschränkte Benutzer sehen also alles, bis ihr {{ TERM.one }} hier eingeschränkt wird.</p>
+  <p class="muted small">Neue {{ TERM.many }} sind offen: Ihre Benutzer sehen alles, bis das {{ TERM.one }} hier eingeschränkt wird.</p>
   {% if lines %}
   <form method="post" action="{{ path }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

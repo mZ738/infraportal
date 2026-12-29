@@ -21,7 +21,7 @@ from infraportal.repository import ROLE_USER, ROLE_VIEWER
 from infraportal.suggestions import SuggestionStore
 from infraportal.web import create_app
 
-from ..conftest import base_env, give_pat
+from ..conftest import base_env, give_pat, only_apps
 from ..tickets.test_tickets import BASE, CHAIN_ALPHA, FakeAzure
 from .helpers import World, add_task, as_user, build_world
 
@@ -275,7 +275,7 @@ def test_orders_are_not_filtered_by_team_but_by_who_created_them(world) -> None:
 
 
 def test_without_the_tasks_app_the_origin_is_ignored(tmp_path: Path, azure: FakeAzure) -> None:
-    settings = load_settings(env(tmp_path, ENABLED_APPS="tickets"))
+    settings = load_settings(env(tmp_path, **only_apps("tickets")))
     for client, w in start(settings, azure):
         token = as_user(client, "admin")
         page = client.get(f"/tickets/?{CHAIN}&task=1")

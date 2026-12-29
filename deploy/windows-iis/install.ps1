@@ -9,11 +9,11 @@
 
       1. Programmdateien nach -InstallDirectory kopieren (Python ist enthalten).
       2. Datenordner mit eingeschränkten Rechten anlegen; Konfiguration portal.env nur beim
-         ersten Mal aus der Vorlage erzeugen. Eine bestehende Konfiguration bleibt bis auf die
-         Auswahl der Anwendungen (-Apps) unverändert. Ohne -Apps laufen alle Anwendungen.
+         ersten Mal aus der Vorlage erzeugen. Eine bestehende Konfiguration bleibt
+         unverändert.
       3. Datenbank migrieren und Konfiguration prüfen.
       4. Aufgabe in der Aufgabenplanung registrieren, die das Portal beim Systemstart als
-         "LOKALER DIENST" (oder seit 3.45.0 als gMSA, -ServiceAccount) startet, bei Absturz
+         "LOKALER DIENST" (oder als gMSA, -ServiceAccount) startet, bei Absturz
          neu startet und nur auf 127.0.0.1 lauscht.
       5. Eigene IIS-Website (-HostName) anlegen, die per URL Rewrite + ARR an das Portal
          weiterleitet. Mit Zertifikat leitet Port 80 für diesen Namen auf HTTPS weiter.
@@ -32,12 +32,6 @@
 
 .EXAMPLE
     .\install.ps1 -ConfigFile .\install.config.psd1
-
-.EXAMPLE
-    .\install.ps1 -HostName apps.example.com -Apps firewall    # nur das Firewall-Management
-
-.EXAMPLE
-    .\install.ps1 -HostName apps.example.com -Apps all         # Einschränkung aufheben, alle
 
 .EXAMPLE
     .\install.ps1 -SkipIis    # nur Portal und Aufgabe, IIS manuell konfigurieren
@@ -61,10 +55,6 @@
 param(
     # Konfigurationsdatei (.psd1) mit beliebigen der folgenden Parameter.
     [string] $ConfigFile = "",
-    # Ohne Wirkung seit 1.40.0: Installiert sind immer alle Anwendungen; ein- und ausgeschaltet
-    # werden sie im Portal unter Verwaltung → Anwendungen. Bleibt nur, damit ältere Aufrufe und
-    # Konfigurationsdateien nicht scheitern.
-    [string[]] $Apps = @(),
     # Hostname der IIS-Bindung, z. B. apps.example.com.
     [string] $HostName = "",
     # Fingerabdruck eines Zertifikats in LocalMachine\My für die HTTPS-Bindung (empfohlen).
@@ -78,34 +68,33 @@ param(
     [ValidateRange(1024, 65535)]
     [int] $Port = 8090,
     [switch] $SkipIis,
-    # Schaltet TLS 1.0 und TLS 1.1 für eingehende Verbindungen ab (seit 2.9.0). Gilt für den
+    # Schaltet TLS 1.0 und TLS 1.1 für eingehende Verbindungen ab. Gilt für den
     # ganzen Server, nicht nur für das Portal, und wirkt sicher erst nach einem Neustart.
     [switch] $DisableLegacyTls,
-    # Schaltet die Cipher-Suites mit SHA-1 ab, also alle, deren Name auf _SHA endet (seit
-    # 3.72.0). Gilt für den ganzen Server und für ein- und ausgehende Verbindungen, nicht nur
+    # Schaltet die Cipher-Suites mit SHA-1 ab, also alle, deren Name auf _SHA
+    # endet. Gilt für den ganzen Server und für ein- und ausgehende Verbindungen, nicht nur
     # für das Portal, und wirkt sicher erst nach einem Neustart. Den Stand vorher und die
     # Befehle für den Rückbau schreibt das Skript in den Protokollordner.
     [switch] $DisableSha1CipherSuites,
-    # Neue Website ohne Zertifikat, also nur über HTTP (seit 2.10.0 nur noch mit diesem
-    # Schalter). Für einen Test; Anmeldung und Sitzung gehen dann unverschlüsselt.
+    # Neue Website ohne Zertifikat, also nur über HTTP (nur mit diesem Schalter). Für einen Test; Anmeldung und Sitzung gehen dann unverschlüsselt.
     [switch] $AllowHttp,
     # Update ohne die Sicherung von Datenbank und portal.env vorher (nicht empfohlen).
     [switch] $SkipBackup,
-    # Prometheus über HTTPS, z. B. für Grafana (seit 3.3.0): eigene Website
+    # Prometheus über HTTPS, z. B. für Grafana: eigene Website
     # "<SiteName>-prometheus" auf diesem Port mit dem Zertifikat des Portals; durchgelassen
     # werden nur lesende Abfragen. Anmeldung: Benutzer "token", Passwort das Lese-Token.
-    # Seit 3.4.1 Vorgabe 9443, ohne dass man es angeben muss; 0 = nicht einrichten bzw. entfernen.
+    # Vorgabe 9443, ohne dass man es angeben muss; 0 = nicht einrichten bzw. entfernen.
     # Geht es nicht (kein HTTPS am Portal, Port belegt), warnt install.ps1 und läuft weiter.
     [ValidateScript({ $_ -eq 0 -or ($_ -ge 1024 -and $_ -le 65535) })]
     [int] $PrometheusPort = 9443,
-    # Grafana aus dem Paket (seit 3.38.0), Anmeldung über das Portal. Grafana selbst lauscht auf
-    # 127.0.0.1:3000. Seit 3.39.0 ohne Angabe als Unterseite https://<HostName>/grafana/ der
-    # Website des Portals: kein weiterer Port, keine Firewall-Regel. Mit einem Port wie bis 3.38
+    # Grafana aus dem Paket, Anmeldung über das Portal. Grafana selbst lauscht auf
+    # 127.0.0.1:3000. Ohne Angabe als Unterseite https://<HostName>/grafana/ der
+    # Website des Portals: kein weiterer Port, keine Firewall-Regel. Mit einem Port
     # eine eigene Website "<SiteName>-grafana" auf diesem Port, mit Firewall-Regel. 0 = Grafana
     # abschalten (Aufgabe, Website und Regel entfernen). Braucht HTTPS am Portal.
     [ValidateScript({ $_ -eq -1 -or $_ -eq 0 -or ($_ -ge 1024 -and $_ -le 65535) })]
     [int] $GrafanaPort = -1,
-    # Konto der Aufgaben (seit 3.45.0): leer = wie bisher, beim ersten Mal "LOKALER DIENST";
+    # Konto der Aufgaben: leer = wie bisher, beim ersten Mal "LOKALER DIENST";
     # ein gMSA als 'DOMÄNE\name$'; "LocalService" = zurück auf "LOKALER DIENST". Ein Update ohne
     # Angabe behält das Konto der bestehenden Aufgabe. Nur gMSA, keine Konten mit Passwort.
     [string] $ServiceAccount = "",
@@ -114,8 +103,7 @@ param(
     # wird sie installiert. Mit -SkipOcr nicht, und eine vorhandene aus einem früheren Stand wird
     # samt DLLs und Sprachdaten entfernt. Das Portal nimmt dann ein auf dem Server installiertes
     # Programm Tesseract, sonst bleibt die Texterkennung aus.
-    # -SkipTesseract ist der alte Name dieses Schalters (bis 3.57.0 "Tesseract nicht
-    # installieren", von 3.58.0 bis 4.11.1 ohne Wirkung) und wird weiter angenommen.
+    # Der frühere Name -SkipTesseract wird weiter angenommen.
     [Alias("SkipTesseract")]
     [switch] $SkipOcr
 )
@@ -141,16 +129,12 @@ if ($ConfigFile) {
     }
 }
 
-if (@($Apps).Count -gt 0) {
-    Write-Warning "-Apps hat seit 1.40.0 keine Wirkung: Alle Anwendungen werden installiert, ein- und ausgeschaltet wird im Portal unter Verwaltung → Anwendungen."
-}
-
 if (-not $SkipIis -and -not $HostName) {
     throw "Bitte -HostName angeben (oder -SkipIis, wenn IIS manuell eingerichtet wird)."
 }
 
-# Ohne Zertifikat entstünde eine Website nur über HTTP. Bis 2.9.0 geschah das mit einer Warnung;
-# seit 2.10.0 braucht es -AllowHttp. Eine bestehende Website bleibt beim Update, wie sie ist.
+# Ohne Zertifikat entstünde eine Website nur über HTTP; dafür
+# braucht es -AllowHttp. Eine bestehende Website bleibt beim Update, wie sie ist.
 if (-not $SkipIis -and -not $CertificateThumbprint -and -not $AllowHttp) {
     $siteKnown = $false
     try {
@@ -174,6 +158,17 @@ foreach ($required in "python\python.exe", "site-packages", "portal.env.example"
 }
 $version = (Get-Content (Join-Path $packageRoot "VERSION") -Raw).Trim()
 Write-Host "Infrastruktur-Portal $version wird installiert nach $InstallDirectory"
+
+# Ein Update geht direkt nur ab dieser Version; das Portal prüft es beim Start am Schema noch
+# einmal. Hier vor jeder Änderung, damit eine ältere Installation unberührt weiterläuft.
+$minimumVersion = [version]"4.14.0"
+$installedVersionFile = Join-Path $InstallDirectory "VERSION"
+if (Test-Path $installedVersionFile) {
+    $installedVersion = (Get-Content $installedVersionFile -Raw).Trim()
+    if ($installedVersion -match '^\d+\.\d+\.\d+' -and [version]$Matches[0] -lt $minimumVersion) {
+        throw "Installiert ist $installedVersion. Direkt aktualisieren lässt sich ab $minimumVersion. Bitte zuerst das Paket 5.0.0 installieren, danach dieses. Es wurde nichts geändert."
+    }
+}
 
 # --- 0. IIS mit URL Rewrite und ARR --------------------------------------------------------
 # Die im IIS eingetragenen Module. Ohne WebAdministration (IIS fehlt oder die Skriptwerkzeuge
@@ -441,8 +436,8 @@ if ((Test-Path $previousVersionFile) -and (Test-Path $existingEnvFile)) {
 # gesperrte Datei ohne Ausgabe (Vorgabe: eine Million Versuche im Abstand von 30 s). Ein Update
 # bleibt sonst hinter „portal.env gesichert“ stehen, solange Plugin-Prozesse von Grafana (gpx_*)
 # aus dem Programmordner laufen: Stop-ScheduledTask beendet grafana.exe, dessen Kindprozesse nicht.
-# Seit 4.14.1 enden sie mit grafana.exe (Starter mit Job-Objekt, Schritt 4c). Dieser Abschnitt
-# bleibt: Er räumt weg, was eine Version bis 4.14.0 liegen ließ, und wartet auf alles andere.
+# Der Starter mit Job-Objekt (Schritt 4c) beendet sie mit. Dieser Abschnitt wartet auf alles
+# andere und räumt weg, was die Version 4.14.0 liegen ließ.
 $installPrefix = $InstallDirectory.TrimEnd('\') + '\'
 $findInstallProcesses = {
     Get-Process -ErrorAction SilentlyContinue | Where-Object {
@@ -591,32 +586,16 @@ else {
 }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-# Konfiguration aus Versionen vor 1.0 (Portal vor getrennten Apps): Die Schlüssel haben keine
-# Wirkung mehr, und das gemeinsame Geheimnis soll nicht liegen bleiben. Werte werden nie ausgegeben.
-$obsolete = '^\s*(PORTAL_SECRET|PORTAL_APPS|APP_[A-Z0-9_]+_(TITLE|DESCRIPTION|URL)|PROXY_TIMEOUT_SECONDS|MAX_BODY_BYTES)\s*='
-$lines = [System.IO.File]::ReadAllLines($envFile, $utf8)
-$dropped = @($lines | Where-Object { $_ -match $obsolete } | ForEach-Object { $_.Split("=")[0].Trim() })
-if ($dropped.Count -gt 0) {
-    [System.IO.File]::WriteAllLines($envFile, @($lines | Where-Object { $_ -notmatch $obsolete }), $utf8)
-    Write-Host "Überholte Einstellungen entfernt: $($dropped -join ', ')"
-}
-
-# ENABLED_APPS in portal.env (bis 1.39) übernimmt das Portal beim ersten Start einmalig in die
-# Verwaltung; "check" trägt die Zeile danach aus. install.ps1 schreibt sie nicht mehr.
-
-# Ticket-Vorlagen bearbeitet ein Admin seit 1.16.0 im Portal. Eine Vorlagendatei aus älteren
-# Versionen übernimmt das Portal bei "check" einmalig, sofern sie von der mitgelieferten abweicht.
-
-# Schlüsseldatei für die Secrets in der Datenbank (ab 1.19.0). Sie liegt unter config\ und erbt
+# Schlüsseldatei für die Secrets in der Datenbank. Sie liegt unter config\ und erbt
 # dessen Rechte: Administratoren und SYSTEM voll, der Dienst nur lesend.
 $current = [System.IO.File]::ReadAllText($envFile, $utf8)
 if ($current -notmatch '(?m)^\s*SECRET_KEY_FILE\s*=') {
-    $current = $current.TrimEnd() + "`r`n`r`n# Schlüsseldatei für die Secrets in der Datenbank (ab 1.19.0).`r`nSECRET_KEY_FILE=" + (Join-Path $configDir "portal.key") + "`r`n"
+    $current = $current.TrimEnd() + "`r`n`r`n# Schlüsseldatei für die Secrets in der Datenbank.`r`nSECRET_KEY_FILE=" + (Join-Path $configDir "portal.key") + "`r`n"
     [System.IO.File]::WriteAllText($envFile, $current, $utf8)
 }
 Invoke-Portal @("secret-key", "--create")
 
-# Lage des Monitoring-Bündels (seit 3.0.0): Fehlt sie (Update von 2.x), wird sie ergänzt. Schon
+# Lage des Monitoring-Bündels: Fehlt sie, wird sie ergänzt. Schon
 # gesetzte Werte bleiben, wie sie sind.
 $current = [System.IO.File]::ReadAllText($envFile, $utf8)
 $monitoringValues = [ordered]@{
@@ -649,7 +628,7 @@ foreach ($key in $grafanaValues.Keys) {
 }
 [System.IO.File]::WriteAllText($envFile, $current, $utf8)
 if ($missing.Count -gt 0) {
-    $block = "`r`n`r`n# Monitoring: Prometheus, Alertmanager (seit 3.0.0) und Blackbox Exporter (seit 3.9.0) aus dem Paket, nur auf 127.0.0.1."
+    $block = "`r`n`r`n# Monitoring: Prometheus, Alertmanager und Blackbox Exporter aus dem Paket, nur auf 127.0.0.1."
     foreach ($key in $missing) { $block += "`r`n$key=$($monitoringValues[$key])" }
     $current = $current.TrimEnd() + $block + "`r`n"
     [System.IO.File]::WriteAllText($envFile, $current, $utf8)
@@ -657,7 +636,7 @@ if ($missing.Count -gt 0) {
 }
 
 # --- 3. Datenbank migrieren, Konfiguration prüfen --------------------------------------------
-# "check" übernimmt beim ersten Lauf von 1.19.0 die Einstellungen aus portal.env einmalig ins
+# "check" übernimmt bei der Ersteinrichtung die Einstellungen aus portal.env einmalig ins
 # Portal (Secrets verschlüsselt). Danach trägt der Installer sie dort aus; die Kopie
 # portal.env.vor-update-* behält den alten Stand.
 Invoke-Portal @("check")
@@ -1246,15 +1225,6 @@ if ($DisableSha1CipherSuites) {
                 Write-Host "  Rückbau: die Befehle aus $record ausführen (Enable-TlsCipherSuite je Suite an ihrer alten Stelle), dann neu starten."
             }
         }
-    }
-}
-
-# Bis Version 0.3 liefen Zertifikatsinventar und Firewall-Management als eigene Programme.
-$oldApps = @("certinv", "fwinv" | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue })
-if ($oldApps.Count -gt 0) {
-    Write-Warning "Frühere Einzel-Apps sind noch installiert: $($oldApps -join ', '). Das Portal braucht sie nicht mehr."
-    foreach ($old in $oldApps) {
-        Write-Host "  Entfernen (Daten bleiben): & `"$(Join-Path $env:ProgramFiles $old)\uninstall.ps1`""
     }
 }
 

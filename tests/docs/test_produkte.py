@@ -17,7 +17,7 @@ from infraportal.docs.repository import STATUS_DRAFT, DocRepository
 from infraportal.docs.store import Store
 from infraportal.docs.web import app as docs_app
 
-from ..conftest import base_env, make_client
+from ..conftest import base_env, make_client, only_apps
 from .test_dokumente import World, as_user
 from .test_dokumente import world as world
 
@@ -134,7 +134,7 @@ def test_produkte_auch_ohne_firewall_management(tmp_path: Path) -> None:
     root = tmp_path / "doku"
     (root / "Betrieb").mkdir(parents=True)
     settings = load_settings(
-        {**base_env(tmp_path), "DOCS_ROOT": str(root), "ENABLED_APPS": "docs,tasks"}
+        {**base_env(tmp_path), "DOCS_ROOT": str(root), **only_apps("docs", "tasks")}
     )
     assert not settings.is_enabled(FIREWALL_APP)
     database = Database(settings.database_path)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fragt Linux-Server (Debian, Red-Hat-Familie) per SSH ab und sendet die Daten an das Portal.
 
-Gegenstück zu system-abfrage.ps1 für Linux (seit Portal 2.16.0). Läuft auf einem
+Gegenstück zu system-abfrage.ps1 für Linux. Läuft auf einem
 Verwaltungsrechner mit Python 3.8 oder neuer (Windows oder Linux) und dem OpenSSH-Client; auf
 den Servern genügt die Grundinstallation. Je Server startet es über SSH den Sammelteil
 linux-abfrage.sh (aus demselben Ordner) mit "sh -s", liest dessen Zeilen und baut daraus eine
@@ -133,7 +133,7 @@ def _service(unit: str, file_state: str, active: str, description: str) -> dict:
 
 
 def _runtimes(lines: list) -> tuple[list, list] | None:
-    """Laufzeiten und Container aus den Zeilen „rt“ (seit 3.72.0); None = Teil nicht gelaufen.
+    """Laufzeiten und Container aus den Zeilen „rt“; None = Teil nicht gelaufen.
 
     PHP selbst liest das Portal aus den Paketen. Von hier kommen nur Hinweise, wodurch ein
     Zweig genutzt wird: FPM-Pool, Modul des Apache, Vorgabe der Kommandozeile.
@@ -311,7 +311,7 @@ def parse_output(text: str, server: str) -> dict:
             "logical": hardware.get("logical", ""),
             "memory": str(memory_kb * 1024) if memory_kb else "",
         },
-        # Seit 3.60.0: Zähler der CPU-Zeit und verfügbarer Arbeitsspeicher (systems/load.py).
+        # Zähler der CPU-Zeit und verfügbarer Arbeitsspeicher (systems/load.py).
         "load": {
             "cpu_idle": usage.get("cpu_idle", ""),
             "cpu_total": usage.get("cpu_total", ""),
@@ -324,7 +324,7 @@ def parse_output(text: str, server: str) -> dict:
         "services": sorted(services, key=lambda s: s["name"]),
         "missing": missing,
     }
-    # Seit 3.72.0. Ohne den Teil (älterer Sammelteil) fehlen die Felder: „nicht gelesen“.
+    # Ohne den Teil (älterer Sammelteil) fehlen die Felder: „nicht gelesen“.
     found = _runtimes(runtime_lines)
     if found is not None:
         report["runtimes"], report["containers"] = found
@@ -374,7 +374,7 @@ def query(server: str, args: argparse.Namespace, collector: bytes) -> dict:
 
 
 def http_failure(exc: urllib.error.HTTPError) -> str:
-    """„HTTP 401 (token_expired)“: Status und, seit Portal 4.0.0, die Kennung ``code`` aus der
+    """„HTTP 401 (token_expired)“: Status und die Kennung ``code`` aus der
     Fehlerantwort (RFC 9457). Nur eine Kennung aus Kleinbuchstaben und _, nie ein anderer Teil
     der Antwort: Das Token steht in der Anfrage."""
     code = ""
@@ -415,7 +415,7 @@ def send(record: dict, url: str, token: str, context: ssl.SSLContext) -> str:
     return ""
 
 
-# --- Heartbeat-Lauf (seit Portal 3.10.0) ------------------------------------------------------
+# --- Heartbeat-Lauf ------------------------------------------------------
 
 HEARTBEAT_TIMEOUT = 5.0
 HTTP_TIMEOUT = 10.0
@@ -435,7 +435,7 @@ def status_matches(status: int, codes: str) -> bool:
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Weiterleitung nicht folgen: Die 3xx-Antwort selbst zählt (seit Portal 3.64.0)."""
+    """Weiterleitung nicht folgen: Die 3xx-Antwort selbst zählt."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -486,7 +486,7 @@ def probe(job: dict, ping: str) -> tuple[bool, float]:
             )
             ok = done.returncode == 0
         elif job["kind"] == "http":
-            # Seit Portal 3.64.0: Statuscodes, Text, der fehlen muss, Weiterleitung, Zertifikat.
+            # Statuscodes, Text, der fehlen muss, Weiterleitung, Zertifikat.
             # Ein älteres Portal schickt die Felder nicht; dann gilt das Verhalten von vorher.
             status, body = http_get(
                 job["target"],
@@ -622,13 +622,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--state",
         action="store_true",
-        help="kurzer Lauf (seit 3.2.0): sendet an /api/v1/systems/state; das Portal übernimmt "
+        help="kurzer Lauf: sendet an /api/v1/systems/state; das Portal übernimmt "
         "daraus nur Neustart, Laufwerke und Dienste und lässt das Inventar stehen",
     )
     parser.add_argument(
         "--heartbeat",
         action="store_true",
-        help="Heartbeat-Lauf (seit 3.10.0): holt die Prüfaufträge der Server auf „extern“ vom "
+        help="Heartbeat-Lauf: holt die Prüfaufträge der Server auf „extern“ vom "
         "Portal, prüft Erreichbarkeit (Port, HTTP, Ping) und meldet die Ergebnisse; braucht "
         "--portal-url und --token-file, keine Serverliste. Als geplante Aufgabe jede Minute",
     )
@@ -683,7 +683,7 @@ def main(argv: list[str] | None = None) -> int:
                 failures.append((server, str(exc) or type(exc).__name__))
 
     system_rows, software_rows = [], []
-    # Seit 3.10.0: Die Meldung nennt den Rechner, der sie schickt (Zulieferer).
+    # Die Meldung nennt den Rechner, der sie schickt (Zulieferer).
     sender = (args.collector or socket.getfqdn()).strip().lower()
     for _server, record in sorted(results.items()):
         record["collector"] = sender

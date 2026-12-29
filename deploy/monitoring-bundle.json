@@ -1,5 +1,5 @@
 {
-  "description": "Prometheus, Alertmanager (seit 3.0.0), Blackbox Exporter (seit 3.9.0) und Grafana (seit 3.38.0) für das Windows-Paket. Version und SHA-256 der Windows-Zip aus sha256sums.txt des jeweiligen GitHub-Releases, bei Grafana aus der .sha256-Datei neben dem Download (\"download\"). Dieselben Versionen stehen in deploy/docker/docker-compose.yml; ein Test hält beide gleich (\"image\" nennt das Docker-Image, wenn es anders heißt als das Programm). Nach einem Versionssprung (Renovate) die Prüfsummen mit deploy/monitoring_pins.py nachziehen.",
+  "description": "Prometheus, Alertmanager, Blackbox Exporter und Grafana für das Windows-Paket. Version und SHA-256 der Windows-Zip aus sha256sums.txt des jeweiligen GitHub-Releases, bei Grafana aus der .sha256-Datei neben dem Download (\"download\"). Dieselben Versionen stehen in deploy/docker/docker-compose.yml; ein Test hält beide gleich (\"image\" nennt das Docker-Image, wenn es anders heißt als das Programm). Nach einem Versionssprung (Renovate) die Prüfsummen mit deploy/monitoring_pins.py nachziehen.",
   "components": [
     {
       "name": "prometheus",

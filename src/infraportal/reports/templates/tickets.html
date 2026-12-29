@@ -35,7 +35,7 @@
 </div>
 <p class="muted small report-more"><a href="{{ prefix }}/?{{ period.query }}">Zur Übersicht aller Anwendungen</a></p>
 {% else %}
-<section class="card"><p class="empty">Für diesen Zeitraum gibt es keinen Stand der Tickets je Status. Der Abruf der Ticket-Übersicht hält ihn seit 3.28.0 je Tag fest.</p></section>
+<section class="card"><p class="empty">Für diesen Zeitraum gibt es keinen Stand der Tickets je Status. Der Abruf der Ticket-Übersicht hält ihn je Tag fest.</p></section>
 {% endif %}
 {{ notes() }}
 {% endblock %}

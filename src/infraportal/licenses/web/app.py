@@ -58,9 +58,6 @@ def create_app(
     config = settings.licenses
     zone = settings.display_timezone
     repository = LicenseRepository(database)
-    adopted = repository.adopt_automic_token()  # einmalig beim Update auf 3.41.1
-    if adopted:
-        logger.info("Lizenzen und Zugänge: Token der Automic-Anbindung übernommen (%s)", adopted)
     sync = LicenseSync(
         database,
         config,

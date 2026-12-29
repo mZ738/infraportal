@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 from ..env import ConfigError, env_bool, env_int, env_str
 from ..integrations.azuredevops.config import load_parent_id, load_project
 from ..integrations.azuredevops.target import TicketTarget
-from ..setting_values import MONITOR_NOTIFY_OLD
 from .ticket_template import load_template
 
 DEFAULT_SKIP_STATUSES = ("Gelöscht",)
@@ -184,8 +183,6 @@ def _parse_networks(raw: str | None, key: str) -> tuple[str, ...]:
 
 def _parse_monitor_notify(env: dict[str, str]) -> str:
     value = (env_str(env, "MONITOR_NOTIFY", "off") or "off").lower()
-    if value in MONITOR_NOTIFY_OLD:
-        return "on"
     if value not in MONITOR_NOTIFY_CHOICES:
         raise ConfigError("MONITOR_NOTIFY muss off oder on sein")
     return value

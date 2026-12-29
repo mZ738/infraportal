@@ -23,7 +23,7 @@ from infraportal.repository import Repository
 from infraportal.web import create_app
 
 from ..certificates.conftest import make_bundle
-from ..conftest import base_env, load_settings_api, login
+from ..conftest import base_env, load_settings_api, login, only_apps
 from ..systems.conftest import report
 
 TOKEN = "t" * 40
@@ -99,7 +99,7 @@ def test_overview_counts_like_the_lists(client: TestClient) -> None:
 
 def test_an_app_that_is_off_reports_null(tmp_path: Path) -> None:
     settings = load_settings_api(
-        {**base_env(tmp_path), "API_TOKEN": TOKEN, "ENABLED_APPS": "firewall"}
+        {**base_env(tmp_path), "API_TOKEN": TOKEN, **only_apps("firewall")}
     )
     with TestClient(create_app(settings, start_scheduler=False)) as client:
         overview = client.get("/api/v1/overview", headers=AUTH).json()

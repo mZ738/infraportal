@@ -90,7 +90,7 @@ def automic_families(
     )
     unusual = Family(
         "portal_automic_run_unusual_seconds",
-        "Laufzeit eines Laufs weit außerhalb der eigenen Statistik (seit 3.67.0); kind = lang"
+        "Laufzeit eines Laufs weit außerhalb der eigenen Statistik; kind = lang"
         " (läuft noch) oder kurz (jüngster gelungener Lauf), median_seconds aus den letzten"
         " 30 gelungenen Läufen",
     )

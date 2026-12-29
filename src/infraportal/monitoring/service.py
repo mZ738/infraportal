@@ -258,8 +258,8 @@ class MonitoringService:
         except OSError as exc:
             errors.append(f"Grafana: Konfiguration nicht geschrieben ({type(exc).__name__})")
             return
-        # Vor allem anderen: Die Aufrufe unten melden sich mit dem Admin-Konto an (seit 3.38.1).
-        note = grafana.ensure_admin_login(self.config)
+        # Vor allem anderen: Die Aufrufe unten melden sich mit dem Admin-Konto an.
+        note = grafana.check_admin_login(self.config)
         if note:
             problems.append(note)
         if written.datasources_changed or force_reload:

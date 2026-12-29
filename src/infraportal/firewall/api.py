@@ -67,7 +67,7 @@ class ServerItem(BaseModel):
     products: str = Field(description="Produkte")
     applications: str = Field(description="Anwendung, z. B. eine SAP-SID")
     rules: int = Field(description="Zahl der Firewall-Regeln")
-    kind: str = Field(description="server oder client_net (seit 3.37.0)")
+    kind: str = Field(description="server oder client_net")
     net_type: str = Field(description="Client-Netz: Art des Netzes")
     owner: str = Field(description="Client-Netz: Verantwortlich")
     tenants: str = Field(description="Client-Netz: Mandanten des Netzes")

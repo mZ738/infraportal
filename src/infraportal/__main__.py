@@ -42,9 +42,7 @@ from .firewall.config import DEFAULT_TEMPLATE as FIREWALL_TEMPLATE
 from .integrations.azuredevops.client import AzureDevOpsClient, AzureDevOpsError
 from .repository import APP_ROLE_TITLES, ROLE_TITLES, Repository
 from .runtime_settings import (
-    APPS_IMPORTED_KEY,
     ENV_IMPORTED_KEY,
-    LEGACY_APPS_KEY,
     SettingsStore,
     decrypt_values,
     ignored_env_keys,
@@ -330,16 +328,6 @@ def _cmd_portal_env_cleanup(args: argparse.Namespace) -> int:
         key, sep, _value = line.strip().partition("=")
         key = key.strip()
         if not sep or key not in ignored_env_keys({key: ""}):
-            continue
-        # ENABLED_APPS (bis 1.39) steht nach der einmaligen Übernahme als Auswahl im Portal.
-        if key == LEGACY_APPS_KEY:
-            if store.meta(APPS_IMPORTED_KEY):
-                lines[index] = (
-                    f"# {key}: ins Portal übernommen ({__version__}), gilt hier nicht mehr"
-                )
-                removed.append(key)
-            else:
-                kept.append(key)
             continue
         # Nur austragen, was nachweislich gleich in der Datenbank steht.
         if _value.strip() and stored.get(key) != _value.strip():

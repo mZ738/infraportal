@@ -12,7 +12,6 @@ from importlib import resources
 from pathlib import Path
 
 from . import auditchain, teamscope
-from .integrations.ldap.sid import sid_text
 
 logger = logging.getLogger(__name__)
 
@@ -326,7 +325,6 @@ class Database:
                 _run_migrations(connection)
             finally:
                 connection.execute("PRAGMA foreign_keys = ON")
-            repair_ad_sids(connection)
             _seal_audit(connection)
 
 
@@ -409,38 +407,34 @@ def _seal_audit(connection: sqlite3.Connection) -> None:
         connection.execute("COMMIT")
 
 
-def repair_ad_sids(connection: sqlite3.Connection) -> int:
-    """Bis 1.20.0 als ``b'\\x01…'`` gespeicherte AD-SIDs in die Textform S-1-… umschreiben.
-
-    Läuft bei jedem Start, ändert aber nur solche Zeilen und ist damit ohne Wirkung, sobald
-    alle umgeschrieben sind. Ohne Reparatur fände die nächste AD-Anmeldung das Konto nicht
-    mehr, weil sie es über die SID sucht. Gibt die Zahl der umgeschriebenen Konten zurück.
-    """
-    columns = {row[1] for row in connection.execute("PRAGMA table_info(users)")}
-    if "ad_sid" not in columns:  # ältere Teilstände in Tests und Übernahmen
-        return 0
-    rows = connection.execute(
-        "SELECT id, username, ad_sid FROM users WHERE ad_sid LIKE 'b%'"
-    ).fetchall()
-    fixed = 0
-    for row in rows:
-        sid = sid_text(row[2])
-        if not sid:
-            logger.warning("AD-SID von %s nicht lesbar, bleibt unverändert", row[1])
-            continue
-        try:
-            connection.execute("UPDATE users SET ad_sid = ? WHERE id = ?", (sid, row[0]))
-        except sqlite3.IntegrityError:
-            logger.warning("AD-SID von %s gehört schon einem anderen Konto", row[1])
-            continue
-        fixed += 1
-    if fixed:
-        logger.info("AD-SIDs in Textform umgeschrieben: %d Konto/Konten", fixed)
-    return fixed
-
-
 def latest_schema_version() -> int:
     return len(_MIGRATIONS)
+
+
+MIN_UPDATE_SCHEMA = 136
+"""Ältester Stand, von dem ein Update direkt geht: Schema 136 der Versionen 4.12.0 bis 4.14.1."""
+
+
+class UpdateBaseError(ValueError):
+    """Die Datenbank stammt aus einer Version, von der ein direktes Update nicht mehr geht."""
+
+
+def check_update_base(path: Path) -> None:
+    """Lehnt eine zu alte Datenbank ab, bevor etwas an ihr geschieht.
+
+    Das Schema ließe sich weiter anheben. Die Übernahmen aus früheren Versionen, die außerhalb der
+    Migrationen liefen, gibt es aber nicht mehr: Einstellungen gingen dabei still verloren.
+    """
+    if not path.exists():
+        return
+    with closing(sqlite3.connect(path)) as connection:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if 0 < version < MIN_UPDATE_SCHEMA:
+        raise UpdateBaseError(
+            f"Die Datenbank ist für ein direktes Update zu alt (Schema {version}, nötig ist "
+            f"mindestens {MIN_UPDATE_SCHEMA}). Bitte zuerst auf Version 5.0.0 aktualisieren und "
+            "das Portal einmal starten, danach auf diese Version. Die Datenbank ist unverändert."
+        )
 
 
 def _split_statements(script: str) -> list[str]:

@@ -23,7 +23,7 @@ from infraportal.systems.models import INVENTORY_AUTO, INVENTORY_EXTERN, INVENTO
 from infraportal.systems.report_parse import parse_report
 from infraportal.systems.repositories import SystemRepository
 
-from ..conftest import base_env, load_settings_api, login, make_client
+from ..conftest import base_env, load_settings_api, login, make_client, only_apps
 from .conftest import AUTH, OTHER, REPORT, TOKEN, report
 
 COLLECTOR_ERROR = "collector: der Name des meldenden Rechners, am besten der FQDN"
@@ -95,7 +95,7 @@ def test_report_assigns_the_collector_once_and_in_lower_case(
 
 def test_report_assigns_the_collector_without_the_monitoring_application(tmp_path: Path) -> None:
     """Die Zuordnung hängt nicht daran, ob die Anwendung Monitoring läuft."""
-    settings = _settings(tmp_path, ENABLED_APPS="systems")
+    settings = _settings(tmp_path, **only_apps("systems"))
     with make_client(settings) as client:
         answer = client.post(REPORT, json=report(collector="mgmt01.firma.example"), headers=AUTH)
         assert answer.status_code == 200
@@ -258,7 +258,7 @@ def test_server_page_says_when_the_blackbox_exporter_is_missing(tmp_path: Path) 
 def test_server_page_without_the_monitoring_application_shows_neither_block(
     tmp_path: Path,
 ) -> None:
-    settings = _settings(tmp_path, ENABLED_APPS="systems")
+    settings = _settings(tmp_path, **only_apps("systems"))
     database = Database(settings.database_path)
     database.migrate()
     system_id = _system(database, "web01.firma.example", "192.0.2.10", INVENTORY_AUTO)

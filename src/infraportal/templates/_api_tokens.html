@@ -11,7 +11,7 @@
 </section>
 {% endif %}
 {% if token_view.inherited %}
-<p class="flash warning" role="status"><strong>Übernommen aus 3.x:</strong> Die Tokens „übernommen (…)“ sind die bisherigen <span class="mono">API_TOKEN</span> und <span class="mono">API_READ_TOKEN</span>. Sie gelten wie bisher für alle Anwendungen, damit kein Skript ausfällt, und laufen {{ token_legacy_days }} Tage nach dem Update ab. Bis dahin für jeden Client ein eigenes Token anlegen, im Skript eintragen und das übernommene löschen.</p>
+<p class="flash warning" role="status"><strong>Übernommene Tokens:</strong> Die Tokens „übernommen (…)“ stammen aus <span class="mono">API_TOKEN</span> und <span class="mono">API_READ_TOKEN</span>. Sie gelten für alle Anwendungen und laufen {{ token_legacy_days }} Tage nach der Übernahme ab. Bis dahin für jeden Client ein eigenes Token anlegen, im Skript eintragen und das übernommene löschen.</p>
 {% endif %}
 {% if token_view.expired %}
 <p class="flash error" role="status">Abgelaufene Tokens: {{ token_view.expired }}. Die API lehnt sie mit 401 ab.</p>

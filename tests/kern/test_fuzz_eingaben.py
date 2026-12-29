@@ -96,7 +96,6 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "tasks.TicketDigits.number": TicketDigits(1, 9).number,
     "env.parse_base_url": env.parse_base_url,
     "dnslookup.parse_suffixes": dnslookup.parse_suffixes,
-    "config.parse_enabled_apps": config.parse_enabled_apps,
     "config.parse_app_order": config.parse_app_order,
     "changelog.parse": changelog.parse,
     "changelog.render_text": changelog.render_text,

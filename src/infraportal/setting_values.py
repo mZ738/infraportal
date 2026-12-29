@@ -8,10 +8,6 @@ Anwendung importieren. Was beide Seiten brauchen, steht hier genau einmal.
 
 from __future__ import annotations
 
-MONITOR_NOTIFY_OLD = ("email", "webhook", "all")
-"""Werte von ``MONITOR_NOTIFY`` bis 3.21. Seit 3.0.0 meldet der Alertmanager an die Ziele des
-Monitorings, die Wahl des Wegs hatte keine Wirkung mehr; jeder dieser Werte heißt „ein“."""
-
 DEFAULT_AUTO_PATTERNS = (
     # Annahme, nicht an echten Daten geprüft: So nennt
     # Tenable die Familien und Plugins, die der regelmäßige Patchlauf erledigt.

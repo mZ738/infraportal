@@ -44,9 +44,9 @@ class CertificateItem(BaseModel):
     name: str = Field(description="Angezeigter Name")
     common_name: str | None = Field(description="Common Name")
     not_after: datetime = Field(description="Ablauf (UTC)")
-    not_after_month: str = Field(description="Monat des Ablaufs, z. B. 2026-12 (seit 2.14.0)")
+    not_after_month: str = Field(description="Monat des Ablaufs, z. B. 2026-12")
     days_remaining: int = Field(description="Tage bis zum Ablauf, negativ wenn abgelaufen")
-    state_title: str = Field(description="Zustand in Worten (seit 2.14.0)")
+    state_title: str = Field(description="Zustand in Worten")
     state: str = Field(
         description=(
             "Ampel: expired, critical (bis 7 Tage), warning (bis zur größten Warnschwelle,"
@@ -59,13 +59,11 @@ class CertificateItem(BaseModel):
     products: str = Field(description="Produkte, kommagetrennt")
     tenants: str = Field(description="Mandanten, kommagetrennt")
     systems: str = Field(description="Server / System, kommagetrennt")
-    applications: str = Field(description="Anwendungen, kommagetrennt (seit 1.29.0)")
+    applications: str = Field(description="Anwendungen, kommagetrennt")
     owner: str = Field(description="Verantwortlich")
     issuer: str = Field(description="Aussteller")
     external_dependency: bool = Field(description="Externe Abhängigkeit")
-    renewal: str = Field(
-        default="", description="Erneuerung: ACME, ADCS, manuell oder leer (seit 3.68.0)"
-    )
+    renewal: str = Field(default="", description="Erneuerung: ACME, ADCS, manuell oder leer")
     archived: bool = Field(description="Archiviert")
     ticket_id: int | None = Field(description="Nummer des Tickets")
     ticket_url: str | None = Field(description="Adresse des Tickets in Azure DevOps")
@@ -91,7 +89,7 @@ class MonitorTargetItem(BaseModel):
     served_certificate_id: int | None = Field(description="Nummer im Inventar, falls bekannt")
     team: str = Field(
         default="",
-        description="{TERM.one} (seit 3.45.0), abgeleitet vom zugeordneten, ausgelieferten oder"
+        description="{TERM.one}, abgeleitet vom zugeordneten, ausgelieferten oder"
         " erwarteten Zertifikat; leer, wenn keins eins hat",
     )
     served_not_after: datetime | None = Field(description="Ablauf des ausgelieferten Zertifikats")

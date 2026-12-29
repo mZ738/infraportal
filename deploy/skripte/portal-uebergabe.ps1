@@ -44,10 +44,10 @@
 
     Ergebnis: 0 = erledigt, 1 = Aufruf oder Eingabe falsch (auch: Übergabe unvollständig),
     2 = das Portal hat mindestens eine Meldung nicht angenommen, 3 = Portal nicht erreichbar.
-    Fehlermeldungen nennen nie das Token und nie die Meldung einer Ausnahme; seit Portal 4.0.0
-    hinter dem HTTP-Status die Kennung des Fehlers, z. B. "HTTP 401 (token_expired)".
+    Fehlermeldungen nennen nie das Token und nie die Meldung einer Ausnahme;
+    hinter dem HTTP-Status steht die Kennung des Fehlers, z. B. "HTTP 401 (token_expired)".
 
-    Token (-TokenFile, nur -Send und -FetchChecks): seit Portal 4.0.0 ein eigenes Token je Skript
+    Token (-TokenFile, nur -Send und -FetchChecks): ein eigenes Token je Skript
     (Seite API, Reiter Tokens), Art "nur schreiben", Anwendungen "Server / Systeme" und, für
     sap-report, "SAP".
 
@@ -254,7 +254,7 @@ function Read-Token {
     return $value
 }
 
-# Seit Portal 4.0.0: die Kennung "code" aus der Fehlerantwort (RFC 9457), z. B. " (token_expired)".
+# Die Kennung "code" aus der Fehlerantwort (RFC 9457), z. B. " (token_expired)".
 # Nur eine Kennung aus Kleinbuchstaben und _, nie ein anderer Teil der Antwort.
 function Get-ProblemCode($ErrorRecord) {
     try {

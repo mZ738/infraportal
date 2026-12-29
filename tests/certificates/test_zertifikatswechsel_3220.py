@@ -14,7 +14,7 @@ from infraportal.certificates.config import MONITOR_NOTIFY_CHOICES
 from infraportal.config import load_settings
 from infraportal.db import _MIGRATIONS, Database, _split_statements, latest_schema_version
 from infraportal.env import ConfigError
-from infraportal.runtime_settings import DEFINITIONS, SettingsStore, resolve_settings
+from infraportal.runtime_settings import DEFINITIONS, SettingsStore
 
 from ..conftest import base_env
 
@@ -28,9 +28,9 @@ def test_the_setting_offers_off_and_on() -> None:
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [("", "off"), ("off", "off"), ("on", "on"), ("ON", "on"), ("email", "on"), ("all", "on")],
+    [("", "off"), ("off", "off"), ("on", "on"), ("ON", "on")],
 )
-def test_old_values_still_mean_on(tmp_path: Path, value: str, expected: str) -> None:
+def test_off_and_on(tmp_path: Path, value: str, expected: str) -> None:
     env = {**base_env(tmp_path), "MONITOR_NOTIFY": value}
     assert load_settings(env).certificates.monitoring.notify == expected
 
@@ -61,13 +61,6 @@ def test_the_update_rewrites_stored_old_values(tmp_path: Path) -> None:
     values = SettingsStore(database).values()
     assert values["MONITOR_NOTIFY"] == "on"
     assert values["PORTAL_TITLE"] == "email"
-
-
-def test_an_old_line_in_the_environment_is_taken_over_as_on(tmp_path: Path) -> None:
-    settings, problem = resolve_settings({**base_env(tmp_path), "MONITOR_NOTIFY": "email"})
-    assert problem is None
-    assert settings.certificates.monitoring.notify == "on"
-    assert SettingsStore(Database(settings.database_path)).values().get("MONITOR_NOTIFY") == "on"
 
 
 def test_the_page_offers_only_off_and_on(tmp_path: Path) -> None:

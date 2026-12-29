@@ -191,7 +191,7 @@ def _write(path: Path, text: str) -> Path:
 def test_the_old_switch_and_old_config_files_still_work(tmp_path: Path) -> None:
     """Parameterblock und Einlesen der Konfigurationsdatei aus install.ps1, unverändert."""
     start = INSTALL.index("[CmdletBinding()]")
-    end = INSTALL.index("if (@($Apps).Count -gt 0)")
+    end = INSTALL.index("if (-not $SkipIis -and -not $HostName)")
     script = _write(
         tmp_path / "kopf.ps1", INSTALL[start:end] + 'Write-Output "SkipOcr=$([bool]$SkipOcr)"\n'
     )

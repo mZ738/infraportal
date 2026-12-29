@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient
 from infraportal.api import API_PREFIX, describe_endpoints
 from infraportal.web import create_app
 
-from ..conftest import base_env, load_settings_api
+from ..conftest import base_env, load_settings_api, only_apps
 
 READ_TOKEN = "r" * 40
 
@@ -217,7 +217,7 @@ def test_grafana_routes_come_last_and_stay_off_the_page(tmp_path: Path) -> None:
 )
 def test_a_single_app_brings_only_its_own_routes(tmp_path: Path, app_id: str) -> None:
     """Ist eine Anwendung aus, fehlen ihre Router und ihre Felder in /overview."""
-    app = _portal(tmp_path, ENABLED_APPS=app_id)
+    app = _portal(tmp_path, **only_apps(app_id))
     expected = [
         route
         for route in ROUTES

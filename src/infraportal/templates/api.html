@@ -13,7 +13,7 @@
 {#- Seit 4.0.0, nur für Admins und auf jedem Reiter: übernommene und bald ablaufende Tokens. -#}
 {% if token_view and tab != 'tokens' %}
 {% if token_view.inherited %}
-<p class="flash warning" role="status">Aus 3.x übernommene Tokens: {{ token_view.inherited }}. Sie gelten für alle Anwendungen und laufen {{ token_legacy_days }} Tage nach dem Update ab. <a href="/api?tab=tokens">Tokens je Client anlegen</a></p>
+<p class="flash warning" role="status">Übernommene Tokens ohne eigenen Client: {{ token_view.inherited }}. Sie gelten für alle Anwendungen und laufen {{ token_legacy_days }} Tage nach der Übernahme ab. <a href="/api?tab=tokens">Tokens je Client anlegen</a></p>
 {% endif %}
 {% if token_view.expiring %}
 <p class="flash warning" role="status">Tokens, die in den nächsten {{ token_warn_days }} Tagen ablaufen: {{ token_view.expiring }}. <a href="/api?tab=tokens">Zu den Tokens</a></p>

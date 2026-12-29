@@ -4,7 +4,7 @@
 {% block content %}
 <section class="card">
   <h1>Namen bereinigen</h1>
-  <p>Seit Version 1.33.0 ist der Name eines Servers der vollständige Name (FQDN). Diese Server tragen noch einen älteren Namen. Der Vorschlag kommt aus der letzten Meldung des Servers{% if dns %} oder aus dem DNS{% endif %}. Gibt es den neuen Namen schon als Server, werden beide zu einem.</p>
+  <p>Der Name eines Servers ist der vollständige Name (FQDN). Diese Server tragen keinen vollständigen Namen. Der Vorschlag kommt aus der letzten Meldung des Servers{% if dns %} oder aus dem DNS{% endif %}. Gibt es den neuen Namen schon als Server, werden beide zu einem.</p>
   {% if result %}<p class="flash {{ result[0] }}" role="{{ 'alert' if result[0] == 'error' else 'status' }}">{{ result[1] }}</p>{% endif %}
   {% if rows %}
   <div class="actions">

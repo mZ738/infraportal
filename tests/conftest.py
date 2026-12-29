@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from infraportal import apitokens, security, team_term
-from infraportal.config import Settings, load_settings
+from infraportal.config import KNOWN_APPS, Settings, load_settings
 from infraportal.db import Database
 from infraportal.devopsaccounts import DevopsAccounts
 from infraportal.integrations.azuredevops.client import AzureDevOpsError, WorkItemDraft
@@ -229,6 +229,13 @@ def devops(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[str, type[FakeDevo
     finally:
         server.shutdown()
         server.server_close()
+
+
+def only_apps(*app_ids: str) -> dict[str, str]:
+    """Die Einstellung, mit der nur diese Anwendungen eingeschaltet sind."""
+    known = [app.id for app in KNOWN_APPS]
+    assert set(app_ids) <= set(known)
+    return {"APPS_DISABLED": ",".join(app_id for app_id in known if app_id not in app_ids)}
 
 
 def base_env(tmp_path: Path) -> dict[str, str]:

@@ -16,7 +16,6 @@ from ..security import MIN_PASSWORD_LENGTH, PasswordPolicyError, new_token, toke
 from ..setup_code import clear_code, ensure_code, normalize_code
 from .common import (
     _LOGIN_CSRF_COOKIE,
-    _SESSION_COOKIE,
     PASSWORD_CHANGE_TARGET,
     _client_ip,
     logger,
@@ -306,9 +305,6 @@ def create_router(ctx: PortalContext) -> APIRouter:
                     response, session_cookie, token, max_age=settings.session_ttl_hours * 3600
                 )
                 response.delete_cookie(_LOGIN_CSRF_COOKIE, path="/")
-                if session_cookie != _SESSION_COOKIE:
-                    # Cookie mit dem Namen bis 2.9.0 aufräumen; es gilt nicht mehr.
-                    response.delete_cookie(_SESSION_COOKIE, path="/")
                 logger.info("Anmeldung erfolgreich: %s von %s", user.username, ip)
                 await run_in_threadpool(audit.record, user.username, ip, "Anmeldung")
                 return response
