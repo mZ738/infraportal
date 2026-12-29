@@ -84,6 +84,7 @@ ALL_FIELDS: tuple[SuggestionField, ...] = (
             Source(AD_APP, "ad_tenants", "name", touch=False),
             # Seit 3.15.0: Mandanten der über das Portal angelegten Aufgaben (ihr Tag).
             Source(TICKETS_APP, "ticket_orders", "tenants", touch=False),
+            Source(TICKETS_APP, "ticket_form_templates", "tenants"),
             # Seit 3.46.0: Mandanten an Lizenzen.
             Source(LICENSES_APP, "licenses", "tenants"),
             # Seit 3.47.0: Mandanten an Aufgaben.
@@ -115,6 +116,7 @@ ALL_FIELDS: tuple[SuggestionField, ...] = (
             Source(TASKS_APP, "tasks", "team"),
             # Seit 4.4.0: Sachgebiet eines Epics.
             Source(TICKETS_APP, "ticket_epics", "team", touch=False),
+            Source(TICKETS_APP, "ticket_form_templates", "team"),
         ),
     ),
     SuggestionField(

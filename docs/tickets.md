@@ -41,7 +41,8 @@ werden die Tags der Aufgabe.
    [azure-devops.md](azure-devops.md), „Eigenes Konto für ‚Zugewiesen an‘“); von Hand trägt es
    niemand ein, die Verwaltung kann es nur leeren. Die Liste zeigt den Namen aus dem AD, sonst den
    Benutzernamen, und dahinter das Konto. Hat noch niemand ein Konto, ist es ein Textfeld. Das
-   Formular nimmt **Bilder** an, siehe „Bilder am Ticket“.
+   Formular nimmt **Bilder** an, siehe „Bilder am Ticket“. Gibt es Formularvorlagen, steht ihre
+   Auswahl oben im Formular, siehe „Formularvorlagen“.
 5. **„Aufgabe anlegen“:** Die Aufgabe entsteht in Azure DevOps und **öffnet sich in einem neuen
    Tab**. Die Seite im Portal zeigt die Bestätigung mit Link; die Auswahl bleibt für die nächste
    Aufgabe unter derselben Story stehen.
@@ -62,6 +63,34 @@ Aufgabe bekommt“).
 
 Beide Ketten gehen ohne Einstellung: Epic → User Story → Aufgabe und Epic → Feature → User Story
 → Aufgabe. Auch Epics unter Epics werden gelesen.
+
+## Formularvorlagen
+
+Für wiederkehrende Tickets: Eine Formularvorlage füllt das Formular „Ticket anlegen“. Gepflegt
+werden sie auf der Seite **Formularvorlagen** (`/tickets/templates`) der Anwendung; das Portal
+liefert keine mit und liest keine aus Azure DevOps.
+
+| Feld der Vorlage | Wirkung im Formular |
+|---|---|
+| Name | steht in der Auswahl; je Team nur einmal, Groß- und Kleinschreibung zählt nicht |
+| Team | die Vorlagen der eigenen Teams stehen in der Auswahl oben; leer = für alle |
+| Titel | füllt den Titel |
+| Beschreibung | füllt die Beschreibung, zum Beispiel als Gerüst mit Zwischenüberschriften |
+| Mandanten | hakt sie an; ein Name, den die Vorschlagsliste nicht mehr kennt, bleibt weg |
+| Fällig in Tagen | setzt die Fälligkeit, gezählt ab dem Tag der Übernahme; wirkt nur, wenn das Formular ein Feld für die Fälligkeit hat |
+
+- **Schon Eingetragenes bleibt stehen.** „Übernehmen“ füllt nur leere Felder, und die Meldung
+  nennt, was unverändert blieb. „Zugewiesen an“ und Bilder ändert eine Vorlage nie. Ohne
+  JavaScript lädt die Seite neu; gewählte Bilder sind dann neu auszuwählen.
+- Projekt, Bereich und Typ stehen nicht in der Vorlage: Sie folgen aus der gewählten User Story
+  und den Einstellungen.
+- Anlegen, ändern und löschen darf, wer in der Anwendung schreiben darf, auch die Vorlagen für
+  alle. Wer auf Teams eingeschränkt ist, sieht die Vorlagen für alle und die der eigenen Teams und
+  ändert nur letztere. Nur-Lesen sieht die Liste. Jede Änderung steht im Änderungsprotokoll.
+- Höchstens 200 Vorlagen je Team, ebenso viele für alle.
+- Etwas anderes sind die **Ticket-Vorlagen** der Verwaltung: Sie bestimmen den Text der Tickets,
+  die das Portal zu Zertifikaten, Firewall-Regeln und AD-Gruppen erzeugt
+  ([azure-devops.md](azure-devops.md)).
 
 ## Bilder am Ticket
 

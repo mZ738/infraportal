@@ -64,6 +64,7 @@ TEAM_TABLES = (
     "tasks",
     "task_templates",
     "task_checklist_templates",
+    "ticket_form_templates",
     "docs",
     "doc_folders",
     "doc_images",
@@ -74,10 +75,11 @@ TEAM_TABLES = (
 ``report_subscriptions.team`` (seit 3.68.0) sind Filter, kein Sachgebiet eines Eintrags, und
 stehen deshalb nicht hier."""
 
-SHARED_WHEN_EMPTY = frozenset({"software_products"})
+SHARED_WHEN_EMPTY = frozenset({"software_products", "ticket_form_templates"})
 """Tabellen, deren Einträge ohne Sachgebiet alle sehen: Standard-Software (Entscheidung
 2026-12-07). Eingeschränkte sehen und nutzen sie (Installation nur auf eigenen Servern, die
-filtert ``systems``), ändern sie aber nicht: Die Trigger der Tabelle selbst bleiben streng."""
+filtert ``systems``), ändern sie aber nicht: Die Trigger der Tabelle selbst bleiben streng.
+Ebenso die Formularvorlagen der Anwendung Tickets, die für alle gelten."""
 
 CLIENT_NET = "client_net"
 """``servers.kind`` eines Client-Netzes der Firewall (seit 3.37.0). Es gehört keinem Sachgebiet

@@ -105,8 +105,11 @@ ROLE_INFO: dict[str, RoleInfo] = {
         user="Ein SAP-System bearbeiten oder entfernen.",
     ),
     TICKETS_APP: RoleInfo(
-        viewer="Sieht die Auswahl und die angelegten Aufgaben.",
-        user="Aufgaben in Azure DevOps anlegen; die Hierarchie neu laden.",
+        viewer="Sieht die Auswahl, die Formularvorlagen und die angelegten Aufgaben.",
+        user=(
+            "Aufgaben in Azure DevOps anlegen; die Hierarchie neu laden; Formularvorlagen "
+            "anlegen, bearbeiten und löschen."
+        ),
         admin="Die Seite „Epics und Prüfung“: Epics {TERM.dative} zuordnen, Probeanlage.",
     ),
     ADCOMPARE_APP: RoleInfo(

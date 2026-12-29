@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ...audit import AuditLog
 from ...config import Settings
-from ...db import Database, latest_schema_version
+from ...db import Database, latest_schema_version, utc_now
 from ...repository import Session
 from ...ui.kit import (
     can_write,
@@ -21,11 +21,13 @@ from ...ui.kit import (
 )
 from ..epics import EpicRepository
 from ..form import People
+from ..formtemplates import TemplateRepository
 from ..images import MAX_IMAGE_BYTES, MAX_IMAGES, MAX_IMAGES_BYTES
 from ..imports import Importer, ImportRepository
 from ..repository import TicketRepository
 from ..tree import TicketClient, TreeCache
 from . import check, create, special, tree
+from . import templates as form_templates
 from .common import (
     _FLASH,
     _MAX_BODY_BYTES,
@@ -118,9 +120,11 @@ def create_app(
         client=client,
         repository=repository,
         epics=EpicRepository(database),
+        templates=TemplateRepository(database),
         cache=cache,
         render=render,
         work_item_url=work_item_url,
+        today=lambda: utc_now().astimezone(settings.display_timezone).date(),
         audit=audit,
         tenants=tenants,
         teams=teams,
@@ -134,6 +138,7 @@ def create_app(
     app.include_router(tree.create_router(ctx))
     app.include_router(create.create_router(ctx))
     app.include_router(check.create_router(ctx))
+    app.include_router(form_templates.create_router(ctx))
     imports = ImportRepository(database)
     # Nur beim ersten Aufbau im Prozess: Das Speichern einer Einstellung baut die Anwendung neu,
     # der Thread eines laufenden Imports lebt dabei weiter.

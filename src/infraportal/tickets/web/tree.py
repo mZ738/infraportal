@@ -12,6 +12,7 @@ from ...repository import Session
 from ...tasklinks import AFTER_FORM_CHOICES
 from ...ui.kit import SessionDep, can_write, posted
 from ..epics import EpicChoice
+from ..formtemplates import grouped
 from ..tree import MAX_DEPTH, Level, Node, levels, parse_item
 from .common import PREFIX, _int, owner_of
 from .context import TicketsContext, chosen_from
@@ -59,11 +60,15 @@ def index_page(
     origin = ctx.origin_of(request, task_raw or request.query_params.get("task"))
     writable = can_write(request)
     # Seit 3.49.0: Erst die Tickets unter der Story, das Formular erst auf „Neues Ticket“.
-    # Offen ist es auch nach einer abgelehnten Eingabe und aus einer Aufgabe heraus.
+    # Offen ist es auch nach einer abgelehnten Eingabe, mit einer Vorlage und aus
+    # einer Aufgabe heraus.
     form_open = (
         parent is not None
         and writable
-        and (request.query_params.get("new") == "1" or "error" in context or origin is not None)
+        and (request.query_params.get("new") == "1" or "entered" in context or origin is not None)
+    )
+    template_groups = (
+        grouped(ctx.templates.all(), ctx.epics.member_teams(session.user.id)) if form_open else []
     )
     selection = {
         f"l{depth}": str(level.selected.id)
@@ -94,6 +99,7 @@ def index_page(
         after_choices=AFTER_FORM_CHOICES,
         writable=writable,
         form_open=form_open,
+        template_groups=template_groups,
         close_url=f"{PREFIX}/?{urlencode(selection)}",
         **context,
     )

@@ -36,7 +36,7 @@
   const form = document.getElementById("task");
   if (!form || !window.fetch || !window.FormData) { return; }
   const message = document.getElementById("task-error");
-  const button = form.querySelector("button[type=submit]");
+  const button = form.querySelector("button[type=submit]:not(#template-use)");
 
   // Bilder: Die Liste führt das Skript, nicht die Dateiauswahl; so lassen sich einzelne Bilder
   // entfernen und Bilder aus der Zwischenablage dazunehmen. Die Vorschau ist eine data:-Adresse:
@@ -167,6 +167,46 @@
     button.disabled = false;
     const target = field ? form.querySelector("[name=" + field + "]") : null;
     (target || message).focus();
+  }
+
+  // Formularvorlage: Das Portal rechnet aus, welche leeren Felder sie füllt; die Seite bleibt
+  // stehen, samt Bildern. Als „button“ löst der Knopf nicht mehr aus, wenn jemand Enter drückt.
+  const use = document.getElementById("template-use");
+  if (use) {
+    const status = document.getElementById("template-status");
+    use.type = "button";
+    use.addEventListener("click", function () {
+      const data = new FormData(form);
+      data.delete("images");
+      use.disabled = true;
+      fetch(use.getAttribute("formaction"), {
+        method: "POST",
+        body: data,
+        credentials: "same-origin",
+        headers: { "X-Portal-Fetch": "1" }
+      })
+        .then(function (response) {
+          const type = response.headers.get("content-type") || "";
+          if (!response.ok || type.indexOf("application/json") !== 0) {
+            throw new Error("unavailable");
+          }
+          return response.json();
+        })
+        .then(function (body) {
+          ["title", "description", "due"].forEach(function (name) {
+            const target = form.querySelector("[name=" + name + "]");
+            if (target && !target.value.trim()) { target.value = body[name]; }
+          });
+          form.querySelectorAll("[name=tenants]").forEach(function (box) {
+            if (body.tenants.indexOf(box.value) >= 0) { box.checked = true; }
+          });
+          status.textContent = body.message;
+        })
+        .catch(function () {
+          status.textContent = "Die Vorlage ließ sich nicht laden. Bitte die Seite neu laden.";
+        })
+        .then(function () { use.disabled = false; });
+    });
   }
 
   form.addEventListener("submit", function (event) {
