@@ -1,4 +1,4 @@
--- 144: Aufgaben, weitere Takte und Erwähnungen.
+-- 148: Aufgaben, weitere Takte und Erwähnungen.
 -- Die Takte vierteljaehrlich, halbjaehrlich, wochentag:<n>:<Tag> und patchday:<Tage> lässt die
 -- Bedingung an tasks.recurrence und task_templates.recurrence bisher nicht zu. SQLite ändert ein
 -- CHECK nicht nachträglich, deshalb baut db._add_recurrence_rules beide Tabellen wie in

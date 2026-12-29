@@ -217,10 +217,10 @@ _STEPS: dict[int, Callable[[sqlite3.Connection], None]] = {
     # Seit 3.72.0: Takte „werktags“, „alle zwei Wochen“ und „jährlich“.
     111: _widen_recurrence,
     # Weitere Takte der Aufgaben; baut wie 111 tasks und task_templates um.
-    144: _add_recurrence_rules,
+    148: _add_recurrence_rules,
 }
 # Migrationen, die Elterntabellen neu aufbauen: ohne Fremdschlüssel, danach foreign_key_check.
-_WITHOUT_FOREIGN_KEYS = frozenset({95, 111, 121, 128, 133, 143, 144})
+_WITHOUT_FOREIGN_KEYS = frozenset({95, 111, 121, 128, 133, 143, 148})
 
 
 def inserted_id(cursor: sqlite3.Cursor) -> int:
