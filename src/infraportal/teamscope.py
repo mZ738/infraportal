@@ -354,6 +354,12 @@ class _Plan:
             c["ad_orders"] = lambda p: (
                 f"{p}ad_group COLLATE NOCASE IN ({self.keys('ad_groups', 'name')})"
             )
+        if "system_connections" in known:
+            # Beide Server zählen; ein Client-Netz als Gegenstelle gehört keinem Team.
+            c["system_connections"] = lambda p: (
+                f"({p}system_id IN ({self.keys('systems', 'id')}) AND ({p}peer_system_id IS NULL"
+                f" OR {p}peer_system_id IN ({self.keys('systems', 'id')})))"
+            )
         # Was per Fremdschlüssel an einer gefilterten Tabelle hängt, bis nichts mehr dazukommt.
         changed = True
         while changed:

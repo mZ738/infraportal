@@ -49,6 +49,7 @@ from infraportal.monitoring.web.alerts_bulk import parse_choice  # noqa: E402
 from infraportal.reports.notes import clean_text  # noqa: E402
 from infraportal.software import config as software_config  # noqa: E402
 from infraportal.software import installer, versions  # noqa: E402
+from infraportal.systems import connection_store  # noqa: E402
 from infraportal.systems import report_parse as systems  # noqa: E402
 from infraportal.tasks.models import TicketDigits  # noqa: E402
 from infraportal.tickets import config as tickets_config  # noqa: E402
@@ -90,6 +91,7 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "firewall.parse_peer": firewall.parse_peer,
     "firewall.parse_search_network": firewall.parse_search_network,
     "firewall.parse_ports": firewall.parse_ports,
+    "connections.parse_details": lambda text: connection_store.parse_details("tcp", text, text),
     "firewall.parse_vlan": firewall.parse_vlan,
     "firewall.normalize_single_line": lambda v: firewall.normalize_single_line(v, "Feld"),
     "firewall.normalize_multiline": lambda v: firewall.normalize_multiline(v, "Feld"),

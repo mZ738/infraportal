@@ -83,6 +83,9 @@ _FLASH = {
     "journal_added": ("success", "Die Änderung wurde eingetragen."),
     "journal_saved": ("success", "Der Eintrag wurde gespeichert."),
     "journal_deleted": ("success", "Der Eintrag wurde gelöscht."),
+    "connection_added": ("success", "Die Verbindung wurde eingetragen."),
+    "connection_saved": ("success", "Die Verbindung wurde gespeichert."),
+    "connection_deleted": ("success", "Die Verbindung wurde gelöscht."),
     "queried": ("success", "Der Server wurde abgefragt."),
     # Seit 3.51.0: Dienst starten und Server neu starten (web/control.py).
     "service_started": ("success", "Der Dienst wurde gestartet und läuft."),

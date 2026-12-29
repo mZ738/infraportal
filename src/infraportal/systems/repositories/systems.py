@@ -150,6 +150,15 @@ def _merge_into(conn: sqlite3.Connection, keep: int, drop: int) -> None:
         "UPDATE OR IGNORE service_requirements SET req_system_id = ? WHERE req_system_id = ?",
         (keep, drop),
     )
+    # Von Hand gepflegte Verbindungen, beide Enden. Eine zwischen den beiden Systemen verletzt
+    # danach die Bedingung „nicht mit sich selbst“; sie bleibt an ``drop`` und fällt mit ihm weg.
+    conn.execute(
+        "UPDATE OR IGNORE system_connections SET system_id = ? WHERE system_id = ?", (keep, drop)
+    )
+    conn.execute(
+        "UPDATE OR IGNORE system_connections SET peer_system_id = ? WHERE peer_system_id = ?",
+        (keep, drop),
+    )
     conn.execute(
         "UPDATE OR IGNORE check_unwatched SET system_id = ? WHERE system_id = ?", (keep, drop)
     )

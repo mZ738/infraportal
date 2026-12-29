@@ -36,6 +36,7 @@ from ..api import STALE_DAYS
 from ..autostart import AutoStarter
 from ..checks import CheckService
 from ..cleared import ClearedStore
+from ..connection_store import ConnectionStore
 from ..control import ServerControl
 from ..dependencies import DependencyReader
 from ..health import HealthService, HealthSettings
@@ -52,6 +53,8 @@ from . import (
     bulk,
     changes,
     compare,
+    connection_form,
+    connections,
     control,
     dependencies,
     detail,
@@ -457,6 +460,9 @@ def create_app(
     app.include_router(
         dependencies.create_router(ctx, autostart, dependency_reader, sap_links=sap_links)
     )
+    # Verbindungen zwischen Servern: Netzgraph, Liste und die von Hand gepflegten.
+    app.include_router(connections.create_router(ctx))
+    app.include_router(connection_form.create_router(ctx, ConnectionStore(database)))
     app.include_router(detail.create_router(ctx))
     app.include_router(changes.create_router(ctx))
     # Von Hand eingetragene Änderungen im Verlauf.

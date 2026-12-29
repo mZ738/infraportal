@@ -176,7 +176,13 @@ def test_admin_sees_the_tabs_of_other_apps_with_counts(
     tabs = _tabs(page)
     assert set(NEW_TABS) <= set(tabs)
     assert tabs[-1] == "verlauf"
-    assert _counts(page) == {"schwachstellen": 2, "firewall": 3, "lizenzen": 2, "sap": 1}
+    assert _counts(page) == {
+        "schwachstellen": 2,
+        "firewall": 3,
+        "verbindungen": 4,
+        "lizenzen": 2,
+        "sap": 1,
+    }
 
     found = _panel(page, "schwachstellen")
     assert "<strong>1</strong> kritisch · <strong>1</strong> hoch" in found
@@ -271,7 +277,12 @@ def test_restricted_user_sees_only_entries_of_own_teams(
     assert login(client, "eng", OTHER).status_code == 303
     page = client.get(f"/systems/systems/{system}").text
     assert set(NEW_TABS) & set(_tabs(page)) == {"schwachstellen", "firewall", "lizenzen"}
-    assert _counts(page) == {"schwachstellen": 2, "firewall": 3, "lizenzen": 1}
+    assert _counts(page) == {
+        "schwachstellen": 2,
+        "firewall": 3,
+        "verbindungen": 3,
+        "lizenzen": 1,
+    }
     licensed = _panel(page, "lizenzen")
     assert "Eigene Lizenz" in licensed
     assert "Beispiel-Datenbank" not in page

@@ -248,13 +248,16 @@ Abgeleitet wird sie an einer Stelle, `src/infraportal/teamrestrictions.py` (Tabe
 - **Sichtbar** sind nur Einträge der eigenen Teams: in Listen, Detailseiten (ein fremder
   Eintrag ergibt 404), Suche, Zählern, Exporten und Berichten. Was am Server hängt, folgt dem
   Server; Einträge ohne Team sieht ein Eingeschränkter nie (siehe „Team fehlt“).
-  Zwei Ausnahmen, beide nur zum Lesen: Standard-Software ([software.md](software.md)) und
-  Client-Netze.
+  Drei Ausnahmen, alle nur zum Lesen: Standard-Software ([software.md](software.md)),
+  Client-Netze und die Namen von Gegenstellen in den Verbindungen der Server.
 - **Client-Netze** des Firewall-Managements: Ein Eingeschränkter sieht jedes Client-Netz mit seinem
   Bereich. Von den Regeln des Netzes sieht er die, deren Gegenstück genau eine Adresse eines Servers
   seiner Teams ist; Regeln zu fremden Servern bleiben verborgen. Anlegen, Ändern und Löschen von
   Client-Netzen und ihren Regeln lehnt das Portal für ihn ab (403), die Knöpfe dazu fehlen
   ([firewall.md](firewall.md)).
+- **Verbindungen der Server**: Hat ein eigener Server eine Verbindung zu einem Server eines anderen
+  Teams, steht dieser mit seinem Namen da, ohne Link und ohne weitere Angaben
+  ([systeme.md](systeme.md#verbindungen-zwischen-servern)).
 - **Automic, „Starten“**: Er sieht und startet nur Objekte der Freigabeliste, deren
   Name nach `AUTOMIC_TEAM_RULES` zu einem seiner Teams gehört. Ein anderes Objekt, auch
   eines ohne passende Regel, gilt für ihn als nicht freigegeben; der Versuch steht so im

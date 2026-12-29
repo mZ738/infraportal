@@ -77,6 +77,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
         SubPage("/software", "Anwendung suchen"),
         SubPage("/runtimes", "Laufzeiten"),
         SubPage("/dependencies", "Abhängigkeiten"),
+        SubPage("/connections", "Verbindungen"),
         SubPage("/vergleich", "Server vergleichen"),
     ),
     SOFTWARE_APP: (
