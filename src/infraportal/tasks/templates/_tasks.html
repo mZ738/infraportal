@@ -2,6 +2,7 @@
     Die Karte ist in allen Ansichten gleich: Titel, Nummer, Fälligkeit, verantwortliche Person,
     Mandant, Checkliste, Fortschritt und Mitwirkende. -#}
 {%- from "_icons.html" import ui_icon -%}
+{%- from "_form.html" import field_error, invalid -%}
 
 {#- Seit 4.2.0: die Nummer der Aufgabe hinter dem Titel. Nur Anzeige: Der Verweis heißt
     „#tasks/12“, und der Text hier läuft nie durch ref_html oder ref_plain. -#}
@@ -65,6 +66,29 @@
     schon, steht das Zeichen nur noch an der Folgeaufgabe. -#}
 {% macro recurs(task) -%}
 {%- if task.recurrence and not task.recurred_at %}<span class="recurs" title="Wiederholung: {{ task.recurrence_title }}. Beim Erledigen entsteht die Folgeaufgabe.">{{ ui_icon("repeat") }}{{ task.recurrence_title }}</span>{% endif -%}
+{%- endmacro %}
+
+{#- Angaben zu den Takten mit eigener Regel. Ohne :has() sind sie immer sichtbar und nennen den
+    Takt, zu dem sie gehören; sonst zeigt sie style.css nur beim gewählten. -#}
+{% macro recurrence_field(values, error, hint) -%}
+<div class="field recur-field">
+  <label for="field-recurrence"><span>Wiederholung<span class="hint">{{ hint }}</span>{{ field_error(error, "recurrence") }}</span></label>
+  <select id="field-recurrence" name="recurrence"{{ invalid(error, "recurrence") }}>
+    {% for key, title in recurrence_titles.items() %}<option value="{{ key }}"{% if values.recurrence == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+<fieldset class="recur-rule recur-nth">
+    <legend>Tag im Monat <span class="hint">bei „{{ recurrence_titles.wochentag }}“</span></legend>
+    <label for="field-recurrence_nth" class="visually-hidden">Woche im Monat</label>
+    <select id="field-recurrence_nth" name="recurrence_nth">{% for n, title in nth_titles.items() %}<option value="{{ n }}"{% if values.recurrence_nth == n|string %} selected{% endif %}>am {{ title }}</option>{% endfor %}</select>
+    <label for="field-recurrence_weekday" class="visually-hidden">Wochentag</label>
+    <select id="field-recurrence_weekday" name="recurrence_weekday">{% for name in weekday_titles %}<option value="{{ loop.index0 }}"{% if values.recurrence_weekday == loop.index0|string %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+</fieldset>
+<fieldset class="recur-rule recur-patchday">
+    <legend>Abstand <span class="hint">bei „{{ recurrence_titles.patchday }}“</span></legend>
+    <label for="field-recurrence_offset">Tage nach dem Patchday (zweiter Dienstag im Monat), 0 bis {{ max_offset }}</label>
+    <input type="number" id="field-recurrence_offset" name="recurrence_offset" min="0" max="{{ max_offset }}" value="{{ values.recurrence_offset }}">
+</fieldset>
 {%- endmacro %}
 
 {#- Aufgabe aus einem Ablauf (tasks/expiry.py): Marke als Wort, nie nur Farbe. -#}

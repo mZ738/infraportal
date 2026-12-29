@@ -29,7 +29,7 @@
         <td data-label="Vorlage">{{ preset.name }}</td>
         <td data-label="{{ TERM.one }}">{{ preset.team }}</td>
         <td data-label="Titel der Aufgabe">{{ ref_plain(preset.title) if preset.title else "—" }}{% if preset.priority == "hoch" %} <span class="muted small">(Priorität hoch)</span>{% endif %}</td>
-        <td data-label="Fällig">{% if preset.due_days is none %}—{% elif preset.due_days == 0 %}am Tag des Anlegens{% elif preset.due_days == 1 %}nach 1 Tag{% else %}nach {{ preset.due_days }} Tagen{% endif %}</td>
+        <td data-label="Fällig">{% if preset.due_from_rule %}nächster Termin der Wiederholung{% elif preset.due_days is none %}—{% elif preset.due_days == 0 %}am Tag des Anlegens{% elif preset.due_days == 1 %}nach 1 Tag{% else %}nach {{ preset.due_days }} Tagen{% endif %}</td>
         <td data-label="Wiederholung">{{ preset.recurrence_title }}</td>
         <td data-label="Checkliste">{% if preset.checklist_id %}{{ preset.checklist_name }} <span class="muted small">({{ preset.checklist_items }} {{ "Punkt" if preset.checklist_items == 1 else "Punkte" }})</span>{% else %}—{% endif %}</td>
         <td data-label="Aktionen">

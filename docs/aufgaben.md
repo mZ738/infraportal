@@ -4,8 +4,8 @@ Aufgaben je Team planen und abarbeiten: Jede Aufgabe hat genau eine verantwortli
 können mitwirken, und der Fortschritt steht in Prozent daran. Verantwortliche und Mitwirkende
 bekommen eine Tagesübersicht und eine Nachricht, wenn jemand sie einträgt. Aufgaben verweisen mit
 `#` auf Einträge anderer Anwendungen, aus einer Aufgabe heraus lässt sich ein Ticket anlegen, und
-eine Aufgabe kann sich wiederholen: täglich, werktags, wöchentlich, alle zwei Wochen, monatlich oder
-jährlich.
+eine Aufgabe kann sich wiederholen: täglich, werktags, wöchentlich, alle zwei Wochen, monatlich (auch an
+einem Wochentag oder nach dem Patchday), vierteljährlich, halbjährlich oder jährlich.
 
 Die Anwendung liegt unter `/tasks/` in der Gruppe „Aufträge“. Ein- und ausgeschaltet wird sie
 unter Verwaltung → Anwendungen; ausgeschaltet bleiben ihre Daten erhalten.
@@ -36,9 +36,9 @@ unter Verwaltung → Anwendungen; ausgeschaltet bleiben ihre Daten erhalten.
 | Fortschritt | 0 bis 100 %; mit Checkliste gerechnet, sonst von Hand in Schritten von 10 %. Nicht im Formular, sondern auf der Seite der Aufgabe. Siehe „Fortschritt“ |
 | Status | Offen (noch nicht begonnen), In Arbeit, Wartet, Erledigt; bei „Wartet“ ein Freitext „wartet auf“. **Wartet** heißt: Der Ball liegt woanders (Kunde, Lieferant, Freigabe, Ticket). Die Bedeutung steht als Hinweis unter dem Feld |
 | Blockiert | kein Status: kommt zu jedem nicht erledigten hinzu. Man würde weiterarbeiten, kann aber nicht. Nicht im Formular, sondern auf der Seite der Aufgabe. Siehe „Blockiert“ |
-| Fällig am | optional, `TT.MM.JJJJ`; Pflicht, wenn die Aufgabe sich wiederholt |
+| Fällig am | optional, `TT.MM.JJJJ`; Pflicht, wenn die Aufgabe sich wiederholt (bei „an einem Wochentag“ und „nach dem Patchday“ setzt das Portal ein leeres Feld auf den nächsten Termin der Regel) |
 | Beginn | optional, `TT.MM.JJJJ`, nicht nach der Fälligkeit. Für den Zeitstrahl; ohne Angabe gilt der Tag, an dem die Aufgabe zum ersten Mal nicht mehr „Offen“ war |
-| Wiederholung | keine (Vorgabe), täglich, werktags (Mo bis Fr), wöchentlich, alle zwei Wochen, monatlich oder jährlich; siehe „Wiederkehrende Aufgaben“ |
+| Wiederholung | keine (Vorgabe), täglich, werktags (Mo bis Fr), wöchentlich, alle zwei Wochen, monatlich, monatlich an einem Wochentag, monatlich nach dem Patchday, vierteljährlich, halbjährlich oder jährlich; siehe „Wiederkehrende Aufgaben“ |
 | Priorität | normal oder hoch |
 | Mandant | optional, aus der Vorschlagsliste „Mandant“, mehrere mit Komma |
 | Beschreibung | optional, höchstens 4000 Zeichen |
@@ -198,9 +198,21 @@ Jede Aufgabe zeigt ihren Fortschritt als Balken mit Zahl
 ## Wiederkehrende Aufgaben
 
 Das Feld **Wiederholung** im Formular (unter „Weitere Angaben“) macht aus einer Aufgabe eine
-wiederkehrende: täglich, „werktags (Mo bis Fr)“, wöchentlich, „alle zwei Wochen“, monatlich oder
+wiederkehrende: täglich, „werktags (Mo bis Fr)“, wöchentlich, „alle zwei Wochen“, monatlich,
+„monatlich an einem Wochentag“, „monatlich nach dem Patchday“, vierteljährlich, halbjährlich oder
 „jährlich“. Sie braucht eine Fälligkeit; ohne Datum meldet das Formular den Fehler am Feld „Fällig
 am“.
+
+Zwei Takte tragen eine eigene Regel, die das Formular nach der Auswahl abfragt:
+
+- **monatlich an einem Wochentag:** erster bis vierter oder letzter, dazu der Wochentag („am
+  zweiten Dienstag im Monat“),
+- **monatlich nach dem Patchday:** 0 bis 27 Tage nach dem Patchday („Patchday + 3 Tage“).
+  Patchday ist der zweite Dienstag im Monat.
+
+Bei diesen beiden darf „Fällig am“ leer bleiben: Das Portal trägt den nächsten Termin der Regel
+ein, heute eingeschlossen. Ein eingetragenes Datum gilt auch, wenn es nicht auf der Regel liegt;
+erst die Folgeaufgabe folgt ihr dann.
 
 **Beim Erledigen** legt das Portal genau eine **Folgeaufgabe** an, in derselben Transaktion wie
 die Statusänderung. Das gilt auf jedem Weg: Detailseite, Auswahl in „Meine Aufgaben“, „Ändern“
@@ -227,6 +239,9 @@ Tag des Erledigens.
 | wöchentlich | derselbe Wochentag der folgenden Woche |
 | alle zwei Wochen | derselbe Wochentag 14 Kalendertage später, auch über Monats- und Jahreswechsel |
 | monatlich | derselbe Tag im folgenden Monat; gibt es ihn dort nicht, der letzte Tag des Monats (31.01. → 28.02., im Schaltjahr 29.02.). Das Portal merkt sich den gewünschten Tag: Nach dem 28.02. folgt wieder der 31.03. Er richtet sich neu aus, sobald jemand Fälligkeit oder Wiederholung von Hand ändert |
+| monatlich an einem Wochentag | der nächste Termin der Regel nach der bisherigen Fälligkeit, zum Beispiel vom zweiten Dienstag im Dezember auf den zweiten Dienstag im Januar |
+| monatlich nach dem Patchday | der nächste Patchday plus Tage nach der bisherigen Fälligkeit; mit vielen Tagen kann er im Folgemonat des Patchdays liegen |
+| vierteljährlich, halbjährlich | derselbe Tag drei oder sechs Monate später, am Monatsende wie bei „monatlich“ |
 | jährlich | derselbe Tag und Monat im folgenden Jahr. Vom 29.02. aus folgt in einem Jahr ohne Schalttag der 28.02.; das Portal merkt sich den 29. wie bei „monatlich“, im nächsten Schaltjahr ist es wieder der 29.02. |
 
 Liegt das Ergebnis nicht nach heute (eine lange überfällige Aufgabe wird erledigt), geht das
@@ -675,7 +690,7 @@ Name ist je Team und Art eindeutig (Groß- und Kleinschreibung zählt nicht).
 
 | Art | Enthält | Wirkt |
 |---|---|---|
-| Aufgabenvorlage | Name, Titel, Beschreibung, Priorität, Mandant, Wiederholung, „fällig in N Tagen“ (0 bis 3650, leer = kein Termin), auf Wunsch den Verweis auf eine Checklisten-Vorlage desselben Teams | belegt „Aufgabe anlegen“ vor |
+| Aufgabenvorlage | Name, Titel, Beschreibung, Priorität, Mandant, Wiederholung, „fällig in N Tagen“ (0 bis 3650, leer = kein Termin, bei „an einem Wochentag“ und „nach dem Patchday“ der nächste Termin der Regel), auf Wunsch den Verweis auf eine Checklisten-Vorlage desselben Teams | belegt „Aufgabe anlegen“ vor |
 | Checklisten-Vorlage | Name und Punkte (je Zeile einer, höchstens 50, je höchstens 200 Zeichen) | Punkte kommen an eine Aufgabe |
 
 **Aufgabe aus einer Vorlage:** Im Formular „Aufgabe anlegen“ steht oben die Auswahl „Vorlage“
@@ -694,7 +709,8 @@ kommen ans Ende, ohne Haken; vorhandene Punkte bleiben. Hätte die Checkliste da
 **Aus einer Aufgabe speichern:**
 
 - „Als Vorlage speichern“ (Aktionsleiste der Aufgabe): Titel, Beschreibung, Priorität, Mandant,
-  Wiederholung und der Abstand zwischen Anlegen und Fälligkeit in Tagen. Hat die Aufgabe
+  Wiederholung und der Abstand zwischen Anlegen und Fälligkeit in Tagen (nicht bei „an einem
+  Wochentag“ und „nach dem Patchday“, dort bestimmt die Regel den Termin). Hat die Aufgabe
   Punkte, entsteht zugleich eine Checklisten-Vorlage gleichen Namens, auf die die
   Aufgabenvorlage verweist. Nicht übernommen werden verantwortliche Person, Mitwirkende,
   Status, Beginn, Kommentare, Tickets und Verlauf.
@@ -1018,9 +1034,8 @@ Konfiguration des Servers ab.
   Aufgabe also spätestens am nächsten Tag. Wird eine Art abgeschaltet, ein Zugang deaktiviert
   oder der Status eines Zertifikats geändert, bleibt eine schon angelegte Aufgabe offen. Das
   Feld „Verantwortlich“ am Zertifikat bestimmt die Zuweisung nicht.
-- Wiederholung nur in den sechs festen Takten (täglich, werktags, wöchentlich, alle zwei
-  Wochen, monatlich, jährlich): kein frei wählbarer Abstand, keine Auswahl einzelner Wochentage
-  und kein Enddatum. „Täglich“ zählt Kalendertage; die Tagesübersicht kommt trotzdem nur an
+- Wiederholung nur in den angebotenen Takten: kein frei wählbarer Abstand, keine Auswahl
+  mehrerer Wochentage und kein Enddatum. „Täglich“ zählt Kalendertage; die Tagesübersicht kommt trotzdem nur an
   Werktagen. „Werktags“ heißt Montag bis Freitag: Feiertage werden nicht übersprungen, auch
   keine regionalen.
 - Die Folgeaufgabe entsteht nur beim Erledigen. Bleibt eine wiederkehrende Aufgabe offen,

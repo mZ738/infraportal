@@ -82,12 +82,7 @@
   {{ day_input("field-start_on", "start_on", values.start_on, error) }}
 </div>
 {%- elif name == "recurrence" %}
-<div class="field">
-  <label for="field-recurrence"><span>Wiederholung<span class="hint">beim Erledigen entsteht die Folgeaufgabe mit der nächsten Fälligkeit; braucht „Fällig am“. „werktags“ überspringt Samstag und Sonntag, Feiertage nicht</span>{{ field_error(error, "recurrence") }}</span></label>
-  <select id="field-recurrence" name="recurrence">
-    {% for key, title in recurrence_titles.items() %}<option value="{{ key }}"{% if values.recurrence == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
-  </select>
-</div>
+{{ tx.recurrence_field(values, error, "beim Erledigen entsteht die Folgeaufgabe mit der nächsten Fälligkeit; braucht „Fällig am“, nur Wochentag und Patchday setzen einen leeren Termin selbst. „werktags“ überspringt Samstag und Sonntag, Feiertage nicht") }}
 {%- elif name == "tenants" %}
 {{ combo("tenants", "Mandant", values.tenants, tenant_choices(), "z. B. Mandant A", "aus der Vorschlagsliste „Mandant“; mehrere mit Komma trennen", multi=True, form_error=error) }}
 {%- elif name == "ref_help" %}

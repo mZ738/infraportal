@@ -18,6 +18,7 @@ from ...audit import note as audit_note
 from ...config import TASKS_APP, Settings
 from ...db import Database, utc_now
 from ...expirytasks import KIND_TITLES
+from ...monthrules import MAX_OFFSET_DAYS, NTH, WEEKDAYS
 from ...repository import Session
 from ...tasklinks import (
     OwnTicketSource,
@@ -121,6 +122,9 @@ def create_app(
         # Aufgaben aus Abläufen: Name der Art für „Herkunft“.
         auto_titles=KIND_TITLES,
         recurrence_titles=RECURRENCE_TITLES,
+        nth_titles=NTH,
+        weekday_titles=WEEKDAYS,
+        max_offset=MAX_OFFSET_DAYS,
         tenant_choices=tenant_choices or (lambda: []),
         notify_on=notifications_on,
         archive_days=ARCHIVE_DAYS,

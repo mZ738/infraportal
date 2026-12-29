@@ -187,9 +187,9 @@ def test_restricted_user_sees_and_assigns_only_in_own_team(world) -> None:
     assert '<option value="Betrieb"' not in board
     assert client.get("/tasks/board?team=Betrieb").text.count("Im Betrieb") == 0
     form = client.get("/tasks/new?team=Netz").text
-    assert f'value="{w.ids["bert"]}"' not in form
-    assert f'value="{w.ids["carla"]}"' in form
-    assert f'value="{w.ids["anna"]}"' in form
+    assert f'name="assignee" value="{w.ids["bert"]}"' not in form
+    assert f'name="assignee" value="{w.ids["carla"]}"' in form
+    assert f'name="assignee" value="{w.ids["anna"]}"' in form
     answer = client.post("/tasks/new", data=task_form(token, team="Betrieb"))
     assert answer.status_code == 400
     assert "Nur eigene Sachgebiete" in answer.text

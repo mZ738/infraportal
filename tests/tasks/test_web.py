@@ -127,11 +127,12 @@ def test_assignee_must_be_selectable_in_the_team(world) -> None:
         assert "nicht wählbar" in answer.text
     form = client.get("/tasks/new?team=Betrieb").text
     assert ">anna<" not in form  # Name steht mit Leerzeichen und Hinweis in der Zeile
-    assert f'value="{w.ids["bert"]}"' in form
-    assert f'value="{w.ids["anna"]}"' in form  # gehört zu Betrieb, ohne Einschränkung
-    assert f'value="{w.ids["carla"]}"' not in form
-    assert f'value="{w.ids["dora"]}"' not in form
-    assert f'value="{w.ids["emil"]}"' not in form
+    assert f'name="assignee" value="{w.ids["bert"]}"' in form
+    # anna gehört zu Betrieb, ohne Einschränkung
+    assert f'name="assignee" value="{w.ids["anna"]}"' in form
+    assert f'name="assignee" value="{w.ids["carla"]}"' not in form
+    assert f'name="assignee" value="{w.ids["dora"]}"' not in form
+    assert f'name="assignee" value="{w.ids["emil"]}"' not in form
 
 
 def test_without_a_team_nobody_is_selectable_even_admins(world) -> None:
@@ -142,8 +143,8 @@ def test_without_a_team_nobody_is_selectable_even_admins(world) -> None:
     w.users.set_teams("anna", ("Netz", "Stab"))  # „Stab“ ist offen: anna sieht alles
     token = as_user(client, "carla")  # auf Netz eingeschränkt
     form = client.get("/tasks/new?team=Netz").text
-    assert f'value="{w.ids["anna"]}"' in form
-    assert f'value="{w.ids["admin"]}"' not in form
+    assert f'name="assignee" value="{w.ids["anna"]}"' in form
+    assert f'name="assignee" value="{w.ids["admin"]}"' not in form
     refused = client.post(
         "/tasks/new", data=task_form(token, team="Netz", assignee=str(w.ids["admin"]))
     )
@@ -153,8 +154,8 @@ def test_without_a_team_nobody_is_selectable_even_admins(world) -> None:
     token = as_user(client, "anna")
     assert client.get("/tasks/board?team=Betrieb").status_code == 200
     form = client.get("/tasks/new?team=Betrieb").text
-    assert f'value="{w.ids["anna"]}"' not in form
-    assert f'value="{w.ids["bert"]}"' in form
+    assert f'name="assignee" value="{w.ids["anna"]}"' not in form
+    assert f'name="assignee" value="{w.ids["bert"]}"' in form
     board = client.get("/tasks/board?team=Betrieb").text
     assert ">admin</span>" not in board
     # Ein Sachgebiet ohne Mitglieder: Das Formular sagt, warum die Liste leer ist.

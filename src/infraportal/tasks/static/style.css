@@ -38,6 +38,12 @@ fieldset.people + fieldset.people { margin-top: 0; }
 /* Wiederkehrende Aufgabe (Stufe 4): Symbol und Text. */
 .recurs { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .recurs .app-icon { width: 1.05em; height: 1.05em; }
+/* Takte mit eigener Regel: Ohne :has() sind die Angaben immer sichtbar, sonst nur die passenden. */
+.recur-rule { margin: 0; align-self: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.recur-rule legend { padding: 0 4px; }
+.recur-rule select, .recur-rule input { width: auto; max-width: 100%; }
+.recur-field:not(:has(option[value="wochentag"]:checked)) ~ .recur-nth,
+.recur-field:not(:has(option[value="patchday"]:checked)) ~ .recur-patchday { display: none; }
 .recur-note { display: block; font-size: 0.9rem; color: var(--muted); overflow-wrap: anywhere; }
 select.short-select { max-width: 16rem; }
 .action-bar form.inline { display: inline-flex; margin: 0; }

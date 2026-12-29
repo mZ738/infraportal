@@ -163,16 +163,36 @@ _RECURRENCE_CHECK_NEW = (
     "CHECK (recurrence IN ('', 'taeglich', 'werktags', 'woechentlich', 'zweiwoechentlich',"
     " 'monatlich', 'jaehrlich'))"
 )
+# Dazu vierteljährlich, halbjährlich und zwei Takte, die ihre Regel im Wert tragen
+# (wochentag:2:1, patchday:3). Der Doppelpunkt gehört zum Muster.
+_RECURRENCE_CHECK_RULES = (
+    "CHECK (recurrence IN ('', 'taeglich', 'werktags', 'woechentlich', 'zweiwoechentlich',"
+    " 'monatlich', 'vierteljaehrlich', 'halbjaehrlich', 'jaehrlich')"
+    " OR recurrence GLOB 'wochentag:[1-5]:[0-6]' OR recurrence GLOB 'patchday:[0-9]'"
+    " OR recurrence GLOB 'patchday:1[0-9]' OR recurrence GLOB 'patchday:2[0-7]')"
+)
 
 
 def _widen_recurrence(connection: sqlite3.Connection) -> None:
-    """Erlaubt in ``tasks.recurrence`` und ``task_templates.recurrence`` die neuen Takte.
+    """Migration 111: werktags, alle zwei Wochen und jährlich."""
+    _replace_recurrence_check(connection, _RECURRENCE_CHECK_OLD, _RECURRENCE_CHECK_NEW)
+
+
+def _add_recurrence_rules(connection: sqlite3.Connection) -> None:
+    """Weitere Takte: vierteljährlich, halbjährlich, Wochentag im Monat und Patchday. Trägt eine
+    Tabelle noch die Bedingung von vor Migration 111, kommt deren Schritt zuerst."""
+    _widen_recurrence(connection)
+    _replace_recurrence_check(connection, _RECURRENCE_CHECK_NEW, _RECURRENCE_CHECK_RULES)
+
+
+def _replace_recurrence_check(connection: sqlite3.Connection, old: str, new: str) -> None:
+    """Erlaubt in ``tasks.recurrence`` und ``task_templates.recurrence`` weitere Takte.
 
     SQLite kann eine CHECK-Bedingung nicht ändern; die Tabellen werden wie in Migration 95 neu
     aufgebaut (sqlite.org/lang_altertable.html, Abschnitt 8), mit der Definition aus
     sqlite_master, in der nur diese eine Bedingung ersetzt ist. Eine Tabelle, die die neue
-    Bedingung schon trägt, bleibt (wie in _with_autoincrement). Steht die alte dort nicht genau
-    einmal, bricht die Migration ab, statt eine unbekannte Tabelle umzubauen.
+    oder eine spätere Bedingung schon trägt, bleibt (wie in _with_autoincrement). Steht die alte
+    dort nicht genau einmal, bricht die Migration ab, statt eine unbekannte Tabelle umzubauen.
     """
     for table in _RECURRENCE_TABLES:
         row = connection.execute(
@@ -181,11 +201,11 @@ def _widen_recurrence(connection: sqlite3.Connection) -> None:
         if row is None:
             raise RuntimeError(f"Tabelle {table} fehlt")
         sql: str = row[0]
-        if _RECURRENCE_CHECK_NEW in sql:
+        if new in sql or _RECURRENCE_CHECK_RULES in sql:
             continue
-        if sql.count(_RECURRENCE_CHECK_OLD) != 1:
+        if sql.count(old) != 1:
             raise RuntimeError(f"Tabelle {table}: Bedingung der Wiederholung nicht gefunden")
-        sql = sql.replace(_RECURRENCE_CHECK_OLD, _RECURRENCE_CHECK_NEW)
+        sql = sql.replace(old, new)
         _rebuild(connection, table, sql, f"{table}_umbau")
 
 
@@ -196,9 +216,11 @@ _STEPS: dict[int, Callable[[sqlite3.Connection], None]] = {
     100: auditchain.migration_step,
     # Seit 3.72.0: Takte „werktags“, „alle zwei Wochen“ und „jährlich“.
     111: _widen_recurrence,
+    # Weitere Takte der Aufgaben; baut wie 111 tasks und task_templates um.
+    144: _add_recurrence_rules,
 }
 # Migrationen, die Elterntabellen neu aufbauen: ohne Fremdschlüssel, danach foreign_key_check.
-_WITHOUT_FOREIGN_KEYS = frozenset({95, 111, 121, 128, 133, 143})
+_WITHOUT_FOREIGN_KEYS = frozenset({95, 111, 121, 128, 133, 143, 144})
 
 
 def inserted_id(cursor: sqlite3.Cursor) -> int:

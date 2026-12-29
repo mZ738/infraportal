@@ -18,6 +18,7 @@ from ...repository import Session
 from ...ui.kit import SessionDep, posted
 from ..models import LimitError, Task
 from ..presets import MAX_DUE_DAYS, MAX_NAME, TaskPresetInput
+from ..recurrence import sets_day
 from .common import PREFIX, digits
 from .context import TasksContext
 from .presets import HOME, PRESET_TITLES, clean_name
@@ -46,8 +47,9 @@ def create_router(ctx: TasksContext) -> APIRouter:
         return kept, len(checklist) - len(kept)
 
     def due_days_of(task: Task) -> int | None:
-        """Abstand zwischen Anlegen und Fälligkeit in Tagen, mindestens 0."""
-        if task.due_on is None:
+        """Abstand zwischen Anlegen und Fälligkeit in Tagen, mindestens 0. Ein Takt mit eigener
+        Regel (Wochentag, Patchday) bestimmt die Fälligkeit selbst."""
+        if task.due_on is None or sets_day(task.recurrence):
             return None
         return min(max((task.due_on - task.created_at.date()).days, 0), MAX_DUE_DAYS)
 

@@ -50,12 +50,7 @@
   <textarea id="field-description" name="description" rows="6" maxlength="4000"{% if ref_targets %} data-refs{% endif %}{{ invalid(error, "description") }}>{{ values.description }}</textarea>
 </div>
 {%- elif name == "recurrence" %}
-<div class="field">
-  <label for="field-recurrence"><span>Wiederholung<span class="hint">braucht „Fällig in Tagen“. „werktags“ überspringt Samstag und Sonntag, Feiertage nicht</span></span></label>
-  <select id="field-recurrence" name="recurrence">
-    {% for key, title in recurrence_titles.items() %}<option value="{{ key }}"{% if values.recurrence == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
-  </select>
-</div>
+{{ tx.recurrence_field(values, error, "braucht „Fällig in Tagen“; bei Wochentag und Patchday gilt ohne Angabe der nächste Termin der Regel. „werktags“ überspringt Samstag und Sonntag, Feiertage nicht") }}
 {%- elif name == "tenants" %}
 {{ combo("tenants", "Mandant", values.tenants, tenant_choices(), "z. B. Mandant A", "aus der Vorschlagsliste „Mandant“; mehrere mit Komma trennen", multi=True, form_error=error) }}
 {%- elif name == "ref_help" %}
