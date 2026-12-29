@@ -20,6 +20,14 @@ und Anleitungen beschreiben nur noch den aktuellen Funktionsumfang.
 - **Zugriffstoken für Azure DevOps:** Ein persönliches Token, das vor 4.10 eingetragen und seitdem
   nie benutzt wurde, gilt nicht mehr. Das Portal bittet dann, es unter „Konto“ neu einzutragen.
 
+### Neu
+
+- **Automatisches Update (Windows):** Liegen ein neues Paket und seine Prüfsumme im eingerichteten
+  Ordner, installiert der Server es zur eingestellten Uhrzeit selbst (Vorgabe 20:00 Uhr). Alle
+  Benutzer sehen es mindestens 24 Stunden vorher auf der Anmeldeseite und im Portal. Admins können es
+  unter Verwaltung → Allgemein aussetzen, sofort starten oder nach einem Fehler wiederholen.
+  Misslingt das Update, läuft die vorherige Version weiter.
+
 ### Geändert
 
 - **Texte:** Seiten, Einstellungen, API-Beschreibung, Skripte und Anleitungen nennen nicht mehr,

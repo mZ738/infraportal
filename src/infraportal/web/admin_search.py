@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from ..runtime_settings import page_title, tab_of, visible_definitions
+from ..runtime_settings import GROUP_AUTO_UPDATE, page_title, tab_of, visible_definitions
 from .context import PortalContext
 from .settings_notes import setting_url
 
@@ -45,6 +45,8 @@ def create_router(ctx: PortalContext) -> APIRouter:
                     {"title": title, "where": "Verwaltung", "href": href, "help": keywords}
                 )
         for definition in visible_definitions(settings.enabled_apps):
+            if definition.group == GROUP_AUTO_UPDATE and not settings.auto_update.available:
+                continue
             tab = tab_of(definition)
             page = page_title(tab) or titles.get(tab, tab)
             haystack = (

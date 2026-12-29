@@ -1,0 +1,65 @@
+{# Automatisches Update unter Verwaltung → Allgemein (web/auto_update.py); braucht auto_update
+   (autoupdateplan.View). Uhrzeit, Tage und Vorlauf stehen im Formular der Einstellungen. #}
+{% set status = auto_update.status %}
+{% set package = auto_update.package %}
+<section class="card" id="automatisches-update">
+  <h2>Automatisches Update</h2>
+  {% if not status %}
+  <p class="flash warning">Kein Stand der Aufgabe: {{ auto_update.error }}. Bitte in der Aufgabenplanung des Servers prüfen, ob die Aufgabe für das automatische Update läuft.</p>
+  {% elif auto_update.stale %}
+  <p class="flash warning">Die Aufgabe hat sich zuletzt am {{ local_time(status.checked_at) }} Uhr gemeldet. Sie läuft sonst alle 5 Minuten; bitte in der Aufgabenplanung des Servers prüfen.</p>
+  {% endif %}
+  {% if auto_update.problem %}<p class="flash error">{{ auto_update.problem }} Bitte die Rechte des Ordners prüfen.</p>{% endif %}
+  {% if status and status.directory_problem %}<p class="flash error">Ordner der Pakete: {{ status.directory_problem }}</p>{% endif %}
+  <dl class="details">
+    <dt>Nächstes Update</dt>
+    <dd>
+      {% if not auto_update.enabled %}Ausgeschaltet
+      {% elif status and status.running %}Update auf Version {{ status.running.version }} läuft seit {{ local_time(status.running.started_at) }} Uhr
+      {% elif auto_update.due %}<strong>{{ local_time(auto_update.due) }} Uhr</strong>
+      {% elif auto_update.paused %}Ausgesetzt
+      {% else %}Nichts geplant{% endif %}
+    </dd>
+    <dt>Installiert</dt>
+    <dd>{{ portal_version }}</dd>
+    {% if status %}
+    <dt>Paket</dt>
+    <dd>
+      {% if package %}{% if package.version %}Version {{ package.version }}{% else %}{{ package.file }}{% endif %}: {{ package.label }}{% if package.problem %} <span class="muted">({{ package.problem }})</span>{% endif %}{% if package.version and package.file %}<br><span class="mono small break">{{ package.file }}</span>{% endif %}
+      {% else %}Kein Paket im Ordner{% endif %}
+    </dd>
+    <dt>Ordner</dt>
+    <dd class="mono break">{{ status.directory or "–" }}</dd>
+    <dt>Letztes Update</dt>
+    <dd>
+      {% if status.last %}{% if status.last.finished_at %}{{ local_time(status.last.finished_at) }} Uhr: {% endif %}{% if status.last.to_version %}Version {{ status.last.to_version }}, {% endif %}{{ status.last.label }}{% if status.last.message %}<br><span class="muted break">{{ status.last.message }}</span>{% endif %}
+      {% else %}Noch keins{% endif %}
+    </dd>
+    {% endif %}
+  </dl>
+  {% if package and package.sha256 and auto_update.enabled and not status.running %}
+  <div class="action-bar">
+    {% macro action(name, label, css="button") %}
+    <form method="post" action="/admin/settings/auto-update" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="sha256" value="{{ package.sha256 }}">
+      <button type="submit" name="action" value="{{ name }}" class="{{ css }}">{{ label }}</button>
+    </form>
+    {% endmacro %}
+    {% if auto_update.due %}{{ action("pause", "Aussetzen") }}{% endif %}
+    {% if auto_update.paused and auto_update.installable and not auto_update.stale %}{{ action("resume", "Fortsetzen", "button primary") }}{% endif %}
+    {% if auto_update.can_retry %}{{ action("retry", "Erneut versuchen") }}{% endif %}
+    {% if auto_update.installable and not auto_update.stale %}
+    <details class="confirm-delete">
+      <summary>Jetzt aktualisieren</summary>
+      <form method="post" action="/admin/settings/auto-update">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="sha256" value="{{ package.sha256 }}">
+        <label class="checkbox wrap"><input type="checkbox" name="confirm" value="1" required> Version {{ package.version }} in den nächsten Minuten installieren; das Portal ist dabei für alle kurz nicht erreichbar</label>
+        <button type="submit" name="action" value="now" class="button danger">Jetzt aktualisieren</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>

@@ -49,6 +49,9 @@
     .\install.ps1 -HostName apps.example.com -ServiceAccount 'FIRMA\svc-portal$'   # als gMSA
 
 .EXAMPLE
+    .\install.ps1 -HostName apps.example.com -UpdateDirectory '\\server\software\infraportal'   # Pakete von einer Freigabe
+
+.EXAMPLE
     .\install.ps1 -HostName apps.example.com -SkipOcr    # ohne Texterkennung, vorhandene entfernen
 #>
 [CmdletBinding()]
@@ -105,7 +108,18 @@ param(
     # Programm Tesseract, sonst bleibt die Texterkennung aus.
     # Der frühere Name -SkipTesseract wird weiter angenommen.
     [Alias("SkipTesseract")]
-    [switch] $SkipOcr
+    [switch] $SkipOcr,
+    # Automatisches Update: Die Aufgabe "<TaskName>-update" installiert als SYSTEM ein neueres Paket
+    # (ZIP und .sha256) aus diesem Ordner, zu dem Termin, den das Portal plant und ankündigt.
+    # Ohne Angabe bleibt der bisherige Ordner, beim ersten Mal <DataRoot>\auto-update\pakete.
+    # Eine Freigabe (\\Server\Name) liest der Server mit seinem Computerkonto. Schreiben dürfen
+    # im Ordner nur Administratoren; sonst installiert die Aufgabe nichts.
+    [string] $UpdateDirectory = "",
+    # Weitere Konten oder Gruppen, die in den Paketordner schreiben dürfen ('DOMÄNE\Gruppe'). Wer
+    # hier steht, kann auf diesem Server Programme als SYSTEM ausführen lassen.
+    [string[]] $UpdateWriters = @(),
+    # Kein automatisches Update: Aufgabe nicht anlegen, vorhandene entfernen.
+    [switch] $SkipAutoUpdate
 )
 
 Set-StrictMode -Version Latest
@@ -113,6 +127,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 # --- Konfigurationsdatei einlesen (direkt übergebene Parameter haben Vorrang) ---------------
+$fileSettings = @{}
 if ($ConfigFile) {
     $allowed = @($MyInvocation.MyCommand.Parameters.Keys | Where-Object {
         $_ -ne "ConfigFile" -and $_ -notin [System.Management.Automation.PSCmdlet]::CommonParameters
@@ -127,6 +142,23 @@ if ($ConfigFile) {
             Set-Variable -Name $name -Value $fileSettings[$key]
         }
     }
+}
+
+# Automatisches Update: Was hier nicht angegeben ist, gilt wie bei der letzten Installation.
+$autoUpdateDir = Join-Path $DataRoot "auto-update"
+$autoUpdateSettings = Join-Path $autoUpdateDir "intern\install.config.psd1"
+if (Test-Path -LiteralPath $autoUpdateSettings) {
+    $savedSettings = Import-PowerShellDataFile -LiteralPath $autoUpdateSettings
+    foreach ($name in "UpdateDirectory", "UpdateWriters", "SkipAutoUpdate") {
+        if (-not $PSBoundParameters.ContainsKey($name) -and -not $fileSettings.ContainsKey($name) -and $savedSettings.ContainsKey($name)) {
+            Set-Variable -Name $name -Value $savedSettings[$name]
+        }
+    }
+}
+if (-not $UpdateDirectory) { $UpdateDirectory = Join-Path $autoUpdateDir "pakete" }
+$UpdateDirectory = $UpdateDirectory.TrimEnd('\')
+if ($UpdateDirectory -notmatch '^([A-Za-z]:\\[^\\/]|\\\\[^\\/?.][^\\/?]*\\[^\\/]+)' -or $UpdateDirectory -match '[\r\n/]|\\\.\.?(\\|$)') {
+    throw "-UpdateDirectory braucht einen vollständigen Pfad, etwa D:\Pakete oder \\server\software\infraportal."
 }
 
 if (-not $SkipIis -and -not $HostName) {
@@ -313,6 +345,15 @@ else {
     # "Password" heißt beim gMSA: Die Aufgabenplanung holt das Kennwort selbst vom DC.
     $serviceLogonType = "Password"
 }
+
+# Vor jeder Änderung: Ein Tippfehler bricht ab, solange noch nichts geschehen ist.
+$updateWriterSids = @(foreach ($writer in $UpdateWriters) {
+        if (-not $writer) { continue }
+        if ($writer -match '^S-1-[\d-]+$') { $writer; continue }
+        $writerSid = Get-AccountSid $writer
+        if (-not $writerSid) { throw "-UpdateWriters: $writer nicht gefunden." }
+        $writerSid
+    })
 
 function Invoke-Icacls([string[]] $Arguments) {
     & icacls.exe @Arguments | Out-Null
@@ -515,7 +556,7 @@ else {
         Write-Warning "Das Paket enthält keinen Ordner texterkennung: Die Texterkennung wird nicht installiert."
     }
 }
-foreach ($file in "install.ps1", "uninstall.ps1", "portal.env.example", "web.config.template", "wartung.html", "install.config.example.psd1", "README.md", "VERSION") {
+foreach ($file in "install.ps1", "uninstall.ps1", "auto-update.ps1", "portal.env.example", "web.config.template", "wartung.html", "install.config.example.psd1", "README.md", "VERSION") {
     Copy-Item -Path (Join-Path $packageRoot $file) -Destination $InstallDirectory -Force
 }
 $pythonExe = Join-Path $InstallDirectory "python\python.exe"
@@ -548,6 +589,23 @@ $staleSids = @($sidLocalService, $previousServiceSid) | Where-Object { $_ -and $
 foreach ($staleSid in $staleSids) {
     foreach ($dir in $InstallDirectory, $DataRoot, $configDir, $dataDir, $logDir, $monitoringConfigDir, $monitoringDataDir) {
         Invoke-Icacls @($dir, "/remove:g", "*$staleSid")
+    }
+}
+
+# Automatisches Update. Das Portal liest status und schreibt plan; in intern (Einstellungen,
+# entpacktes Paket, Sicherung) und in den Paketordner kommt es nicht: Von dort führt eine Aufgabe
+# als SYSTEM Programme aus. Beide erben nur die Rechte von SYSTEM und Administratoren.
+if (-not $SkipAutoUpdate) {
+    foreach ($name in "intern", "pakete", "status", "plan") {
+        New-Item -ItemType Directory -Path (Join-Path $autoUpdateDir $name) -Force | Out-Null
+    }
+    Invoke-Icacls @($autoUpdateDir, "/grant:r", "*${serviceSid}:(RX)")
+    Invoke-Icacls @((Join-Path $autoUpdateDir "status"), "/grant:r", "*${serviceSid}:(OI)(CI)RX")
+    Invoke-Icacls @((Join-Path $autoUpdateDir "plan"), "/grant:r", "*${serviceSid}:(OI)(CI)M")
+    foreach ($staleSid in $staleSids) {
+        foreach ($dir in $autoUpdateDir, (Join-Path $autoUpdateDir "status"), (Join-Path $autoUpdateDir "plan")) {
+            Invoke-Icacls @($dir, "/remove:g", "*$staleSid")
+        }
     }
 }
 
@@ -617,8 +675,12 @@ $grafanaValues = [ordered]@{
     "MONITORING_GRAFANA_URL"        = "http://127.0.0.1:3000"
     "MONITORING_GRAFANA_PUBLIC_URL" = $(if ($grafanaOwnPort) { "https://${HostName}:$GrafanaPort" } elseif ($grafanaSubPath) { "https://$HostName/grafana" } else { "" })
 }
-foreach ($key in $grafanaValues.Keys) {
-    $line = "$key=$($grafanaValues[$key])"
+# Der Ordner, über den Portal und Update-Aufgabe sich verständigen; leer = kein automatisches Update.
+$installerValues = $grafanaValues + [ordered]@{
+    "AUTO_UPDATE_DIR" = $(if ($SkipAutoUpdate) { "" } else { $autoUpdateDir })
+}
+foreach ($key in $installerValues.Keys) {
+    $line = "$key=$($installerValues[$key])"
     if ($current -match "(?m)^\s*$key\s*=.*$") {
         $current = [regex]::Replace($current, "(?m)^\s*$key\s*=.*$", $line.Replace('$', '$$'))
     }
@@ -1226,6 +1288,55 @@ if ($DisableSha1CipherSuites) {
             }
         }
     }
+}
+
+# --- 7. Automatisches Update ------------------------------------------------------------------
+$updateTask = "$TaskName-update"
+if ($SkipAutoUpdate) {
+    if (Get-ScheduledTask -TaskName $updateTask -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $updateTask -Confirm:$false
+        Write-Host "Aufgabe $updateTask entfernt (kein automatisches Update)."
+    }
+}
+else {
+    # Mit diesen Einstellungen ruft die Aufgabe das install.ps1 eines neuen Pakets auf. Nicht
+    # dabei: das Zertifikat (die Bindung der Website bleibt, auch nach einem Tausch im IIS), das
+    # Konto (gilt aus der bestehenden Aufgabe) und einmalige Schalter für den Server.
+    $settingValues = [ordered]@{
+        HostName = $HostName; InstallDirectory = $InstallDirectory; DataRoot = $DataRoot; SiteDirectory = $SiteDirectory
+        SiteName = $SiteName; TaskName = $TaskName; Port = $Port; SkipIis = [bool] $SkipIis; AllowHttp = [bool] $AllowHttp
+        PrometheusPort = $PrometheusPort; GrafanaPort = $GrafanaPort; SkipOcr = [bool] $SkipOcr
+        UpdateDirectory = $UpdateDirectory; UpdateWriters = $updateWriterSids; SkipAutoUpdate = $false
+    }
+    $settingLines = @("# Von install.ps1 geschrieben, für das automatische Update. Änderungen: install.ps1 mit anderen Parametern.", "@{")
+    foreach ($key in $settingValues.Keys) {
+        $value = $settingValues[$key]
+        $text = if ($value -is [bool]) { "`$$value".ToLowerInvariant() }
+        elseif ($value -is [int]) { "$value" }
+        elseif ($value -is [array]) { "@(" + (@($value | ForEach-Object { "'$_'" }) -join ", ") + ")" }
+        else { "'" + ([string] $value).Replace("'", "''") + "'" }
+        $settingLines += "    $key = $text"
+    }
+    [System.IO.File]::WriteAllLines($autoUpdateSettings, [string[]] ($settingLines + "}"), (New-Object System.Text.UTF8Encoding($true)))
+    # Eine Installation, die bis hierher kommt, erledigt ein gescheitertes Update.
+    $brokenUpdate = Join-Path $autoUpdateDir "intern\gescheitert.json"
+    if (Test-Path -LiteralPath $brokenUpdate) { Remove-Item -LiteralPath $brokenUpdate -Force }
+
+    $updateScript = Join-Path $InstallDirectory "auto-update.ps1"
+    $updateArgument = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$updateScript`" -Root `"$autoUpdateDir`""
+    $registeredUpdate = Get-ScheduledTask -TaskName $updateTask -ErrorAction SilentlyContinue
+    # Beim automatischen Update läuft dieses Skript aus der Aufgabe heraus: Stimmt sie schon,
+    # bleibt sie unberührt.
+    if (-not $registeredUpdate -or @($registeredUpdate.Actions)[0].Arguments -ne $updateArgument) {
+        $updateAction = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -Argument $updateArgument
+        $updateTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5)
+        $updatePrincipal = New-ScheduledTaskPrincipal -UserId $sidSystem -LogonType ServiceAccount -RunLevel Highest
+        $updateTaskSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 3) -Priority 5 `
+            -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+        Register-ScheduledTask -TaskName $updateTask -Action $updateAction -Trigger $updateTrigger -Principal $updatePrincipal `
+            -Settings $updateTaskSettings -Description "Automatisches Update des Infrastruktur-Portals aus $UpdateDirectory" -Force | Out-Null
+    }
+    Write-Host "Automatisches Update: Pakete aus $UpdateDirectory (Aufgabe $updateTask); Termin im Portal unter Verwaltung > Allgemein"
 }
 
 Write-Host ""

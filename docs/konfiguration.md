@@ -13,6 +13,7 @@ Installer setzt:
 | `COOKIE_SECURE` | Cookies nur über HTTPS |
 | `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD` | erster Admin bei automatisierten Installationen |
 | `PORTAL_ENV_FILE` | Pfad der `portal.env`, statt `--env-file` |
+| `AUTO_UPDATE_DIR` | Austauschordner für das automatische Update (nur Windows, setzt der Installer); ohne Eintrag gibt es die Funktion nicht |
 | `MONITORING_CONFIG_DIR`, `MONITORING_PROMETHEUS_URL`, `MONITORING_ALERTMANAGER_URL`, `MONITORING_SCRAPE_URL`, `MONITORING_BLACKBOX_URL`, `MONITORING_GRAFANA_URL`, `MONITORING_GRAFANA_PUBLIC_URL` | Lage des Monitoring-Bündels; setzen der Installer bzw. `docker-compose.yml` |
 
 Ungültige Start-Werte brechen den Start ab. Die Vorlagen: [deploy/docker](../deploy/docker/portal.env.example),
@@ -33,7 +34,7 @@ Die portalweiten Einstellungen sind nach dem geteilt, was andere Systeme auch tr
 
 | Reiter | Abschnitte |
 |---|---|
-| Allgemein | Titel, Zeitzone, Adresse des Portals, Umgebung, Bezeichnung für ein Team; Anmeldeseite (Version zeigen, Kontakt, Nutzungshinweis) |
+| Allgemein | Titel, Zeitzone, Adresse des Portals, Umgebung, Bezeichnung für ein Team; Anmeldeseite (Version zeigen, Kontakt, Nutzungshinweis); unter Windows Automatisches Update ([Abschnitt unten](#automatisches-update)) |
 | Anmeldung und Sicherheit | Sitzungen und Konten (Höchstdauer, Leerlauf, Sperre inaktiver Konten), Anmeldung mit dem AD-Konto. Die Tokens der API für Skripte stehen auf der Seite API ([api.md](api.md)) |
 | Anbindungen | Azure DevOps, AD-Zugang, Mailserver, Namen der Server (DNS-Suffixe); dazu die Zugänge einzelner Anwendungen: Verbindung zum Security Center, Verbindung zu Automic, Zugang zu Windows-Servern, Zugang zu Linux-Servern (SSH, mit dem Schlüssel des Portals), Lesekonto der Software-Freigaben, Konto der Dokumentations-Freigabe. Jede nennt, welche Anwendung sie nutzt; die Zugänge einer ausgeschalteten Anwendung fehlen |
 | Betrieb | Backup (Ordner, Anzahl, Abstand), Aufbewahrung des Änderungsprotokolls |
@@ -260,6 +261,22 @@ und das mitgelieferte Dashboard. Diese Dokumentation schreibt „Team“.
 - schon geschriebene Texte, etwa im Änderungsprotokoll, in Verläufen und in versendeten Nachrichten.
 - die Adressen: Sie enthalten `team`. Alte Adressen und Links (`/admin/sachgebiete`,
   `?sachgebiet=…`) führen weiter zum Ziel.
+
+### Automatisches Update
+
+Der Abschnitt steht unter **Verwaltung → Portal → Allgemein**, sobald der Installer das automatische
+Update eingerichtet hat (`AUTO_UPDATE_DIR`). Unter Docker gibt es ihn nicht. Was wann geschieht:
+[betrieb.md](betrieb.md#automatisches-update).
+
+| Einstellung | Schlüssel | Vorgabe |
+|---|---|---|
+| Neue Pakete automatisch installieren | `AUTO_UPDATE_ENABLED` | an |
+| Uhrzeit des Updates (HH:MM, Zeitzone des Portals) | `AUTO_UPDATE_TIME` | `20:00` |
+| Ankündigung mindestens (Stunden vorher, 1 bis 336) | `AUTO_UPDATE_NOTICE_HOURS` | `24` |
+| Erlaubte Wochentage | `AUTO_UPDATE_DAYS` | alle |
+
+Ändert sich Uhrzeit, Vorlauf, Wochentag oder Zeitzone, plant das Portal ein schon angekündigtes
+Update neu, wieder mit dem vollen Vorlauf.
 
 ### Hintergrundbild je Design
 
