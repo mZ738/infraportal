@@ -499,6 +499,14 @@ Anwendung Monitoring: [monitoring.md](monitoring.md). Die Prometheus-Daten liege
 `prometheus-data` bzw. unter `…\infraportal\monitoring-daten`; sie gehören nicht ins Backup (Verlauf
 von 40 Tagen, wird neu gefüllt). Stummschaltungen liegen im Alertmanager (`alertmanager-data`).
 
+## Ein Prozess je Datenbank
+
+Das Portal läuft in genau einem Prozess, und zu einer Datenbank gehört genau eine laufende Instanz.
+Drosselung und die Anmeldung an Grafana halten ihren Stand im Speicher, und jeder Prozess startet
+seine eigenen Hintergrundläufe. Deshalb keine zweite Instanz auf dieselbe Datenbank setzen, den
+Container nicht vervielfachen und `WEB_CONCURRENCY` nicht setzen: Mit einem Wert über 1 startet das
+Portal nicht.
+
 ## Backup
 
 Mit `BACKUP_DIR` sichert das Portal selbst, standardmäßig alle 24 Stunden, und bewahrt 14 Backups
