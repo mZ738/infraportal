@@ -47,6 +47,21 @@
   {% else %}<p class="empty">{% if last_run %}Kein Ticket passt auf den Filter.{% else %}Noch kein Stand. {% if configured %}Der erste Abruf läuft kurz nach dem Start des Portals{% if can_write %} oder über „Jetzt abrufen“{% endif %}.{% endif %}{% endif %}</p>{% endif %}
 </section>
 {%- endmacro %}
+{% macro chart(history, label, day_format, show=none, word="am") -%}
+  <figure class="tb-chart">
+    <svg viewBox="0 0 {{ history.WIDTH }} {{ history.HEIGHT }}" role="img" aria-label="{{ label }}, von {{ show(history.points[0].value) if show else history.points[0].value }} {{ word }} {{ history.points[0].day.strftime(day_format) }} bis {{ show(history.points[-1].value) if show else history.points[-1].value }} {{ word }} {{ history.points[-1].day.strftime(day_format) }}; die Werte stehen in der Tabelle darunter.">
+      <line class="tb-grid" x1="{{ history.LEFT }}" x2="{{ history.WIDTH - history.RIGHT }}" y1="{{ history.TOP }}" y2="{{ history.TOP }}"/>
+      <line class="tb-axis" x1="{{ history.LEFT }}" x2="{{ history.WIDTH - history.RIGHT }}" y1="{{ history.HEIGHT - history.BOTTOM }}" y2="{{ history.HEIGHT - history.BOTTOM }}"/>
+      <text class="tb-tick" x="{{ history.LEFT - 6 }}" y="{{ history.TOP + 4 }}" text-anchor="end">{{ show(history.top) if show else history.top }}</text>
+      <text class="tb-tick" x="{{ history.LEFT - 6 }}" y="{{ history.HEIGHT - history.BOTTOM + 4 }}" text-anchor="end">0</text>
+      <text class="tb-tick" x="{{ history.LEFT }}" y="{{ history.HEIGHT - 6 }}">{{ history.points[0].day.strftime(day_format) }}</text>
+      <text class="tb-tick" x="{{ history.WIDTH - history.RIGHT }}" y="{{ history.HEIGHT - 6 }}" text-anchor="end">{{ history.points[-1].day.strftime(day_format) }}</text>
+      <polyline class="tb-line" points="{{ history.path }}"/>
+      {% for point in history.points %}<g class="tb-point"><circle class="tb-hit" cx="{{ "%.1f"|format(point.x) }}" cy="{{ "%.1f"|format(point.y) }}" r="10"/><circle class="tb-dot" cx="{{ "%.1f"|format(point.x) }}" cy="{{ "%.1f"|format(point.y) }}" r="{{ 4 if loop.last else 2.5 }}"/><title>{{ point.day.strftime(day_format) }}: {{ show(point.value) if show else point.value }}</title></g>{% endfor %}
+      <text class="tb-value" x="{{ "%.1f"|format(history.points[-1].x - 8) }}" y="{{ "%.1f"|format([history.points[-1].y - 8, 12] | max) }}" text-anchor="end">{{ show(history.points[-1].value) if show else history.points[-1].value }}</text>
+    </svg>
+  </figure>
+{%- endmacro %}
 {% block content %}
 <section class="card">
   <div class="tb-head">
@@ -77,7 +92,7 @@
   </nav>
 </section>
 
-{% set narrow = tab in ("status", "verlauf") %}
+{% set narrow = tab in ("status", "verlauf", "durchlaufzeit") %}
 <section class="card">
   <h2>Filter</h2>
   <form method="get" action="{{ prefix }}/" class="tb-filter">
@@ -90,7 +105,7 @@
       </select>
     </label>
     {% if narrow %}
-    {#- Status und Verlauf kennen nur das Projekt; die übrigen Filter wandern unsichtbar mit. -#}
+    {#- Status, Verlauf und Durchlaufzeit kennen nur das Projekt; die übrigen Filter wandern unsichtbar mit. -#}
     {% for name in ("show", "priority", "q") %}{% if chosen.query().get(name) %}<input type="hidden" name="{{ name }}" value="{{ chosen.query()[name] }}">{% endif %}{% endfor %}
     {% else %}
     <label for="f-show">Anzeigen
@@ -195,19 +210,7 @@
   <h2>Verlauf: liegengebliebene Tickets{% if chosen.project %} in {{ chosen.project }}{% endif %}</h2>
   <p class="muted small">Ein Wert je Tag mit Abruf, höchstens die letzten 90 Tage. Der Verlauf enthält nur Zahlen je Projekt, keine Personen.</p>
   {% if history.drawable %}
-  <figure class="tb-chart">
-    <svg viewBox="0 0 {{ history.WIDTH }} {{ history.HEIGHT }}" role="img" aria-label="Liegengebliebene Tickets je Tag, von {{ history.points[0].value }} am {{ history.points[0].day.strftime("%d.%m.%Y") }} bis {{ history.points[-1].value }} am {{ history.points[-1].day.strftime("%d.%m.%Y") }}; die Werte stehen in der Tabelle darunter.">
-      <line class="tb-grid" x1="{{ history.LEFT }}" x2="{{ history.WIDTH - history.RIGHT }}" y1="{{ history.TOP }}" y2="{{ history.TOP }}"/>
-      <line class="tb-axis" x1="{{ history.LEFT }}" x2="{{ history.WIDTH - history.RIGHT }}" y1="{{ history.HEIGHT - history.BOTTOM }}" y2="{{ history.HEIGHT - history.BOTTOM }}"/>
-      <text class="tb-tick" x="{{ history.LEFT - 6 }}" y="{{ history.TOP + 4 }}" text-anchor="end">{{ history.top }}</text>
-      <text class="tb-tick" x="{{ history.LEFT - 6 }}" y="{{ history.HEIGHT - history.BOTTOM + 4 }}" text-anchor="end">0</text>
-      <text class="tb-tick" x="{{ history.LEFT }}" y="{{ history.HEIGHT - 6 }}">{{ history.points[0].day.strftime("%d.%m.%Y") }}</text>
-      <text class="tb-tick" x="{{ history.WIDTH - history.RIGHT }}" y="{{ history.HEIGHT - 6 }}" text-anchor="end">{{ history.points[-1].day.strftime("%d.%m.%Y") }}</text>
-      <polyline class="tb-line" points="{{ history.path }}"/>
-      {% for point in history.points %}<g class="tb-point"><circle class="tb-hit" cx="{{ "%.1f"|format(point.x) }}" cy="{{ "%.1f"|format(point.y) }}" r="10"/><circle class="tb-dot" cx="{{ "%.1f"|format(point.x) }}" cy="{{ "%.1f"|format(point.y) }}" r="{{ 4 if loop.last else 2.5 }}"/><title>{{ point.day.strftime("%d.%m.%Y") }}: {{ point.value }}</title></g>{% endfor %}
-      <text class="tb-value" x="{{ "%.1f"|format(history.points[-1].x - 8) }}" y="{{ "%.1f"|format([history.points[-1].y - 8, 12] | max) }}" text-anchor="end">{{ history.points[-1].value }}</text>
-    </svg>
-  </figure>
+  {{ chart(history, "Liegengebliebene Tickets je Tag", "%d.%m.%Y") }}
   {% else %}<p class="muted">Für eine Linie braucht es Werte von mindestens zwei Tagen.</p>{% endif %}
   <details class="tb-history">
     <summary>Werte als Tabelle</summary>
@@ -221,6 +224,67 @@
 </section>
 {% else %}
 <section class="card"><h2>Verlauf: liegengebliebene Tickets{% if chosen.project %} in {{ chosen.project }}{% endif %}</h2><p class="empty">Noch kein Verlauf.</p></section>
+{% endif %}
+
+{% elif tab == "durchlaufzeit" %}
+{% macro lead_cells(value) -%}
+<td data-label="abgeschlossen">{{ value.count }}</td><td data-label="Median (Tage)">{% if value.count %}<strong>{{ days_text(value.median) }}</strong>{% else %}<span class="muted">–</span>{% endif %}</td><td data-label="85-%-Wert (Tage)">{% if value.count %}{{ days_text(value.most) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+{%- endmacro %}
+{% set few_pill %}<span class="pill tb-warn">wenig aussagekräftig</span>{% endset %}
+<section class="card">
+  <div class="tb-head">
+    <h2>Durchlaufzeit{% if chosen.project %} in {{ chosen.project }}{% endif %}</h2>
+    {% if lead.months %}<a class="button" href="{{ prefix }}/durchlaufzeit.csv{% if chosen.project %}?{{ {"project": chosen.project}|urlencode }}{% endif %}">CSV je Projekt und Monat</a>{% endif %}
+  </div>
+  {% if lead.months %}
+  <p class="muted small">Tage von der Anlage bis zum Abschluss, nach dem Monat des Abschlusses. Median: Die Hälfte der Tickets war schneller. 85-%-Wert: 85 von 100 Tickets waren nach so vielen Tagen fertig. Unter {{ lead_limits[1] }} Tickets im Monat sagt der Wert wenig aus. Gezählt werden dieselben Typen wie auf dem Reiter Tickets; Personen sind weder gespeichert noch ausgewertet.</p>
+  {% if lead.loading %}<p class="flash info" role="status">Vollständig ab {{ lead.covered.strftime("%d.%m.%Y") }}. Ältere Abschlüsse holt jeder Abruf stückweise nach, bis {{ lead_limits[0] }} Monate zurück.</p>{% endif %}
+  {% if not lead.exact %}<p class="flash warning" role="status">Ohne Feld für den Zustandswechsel in Azure DevOps gilt die letzte Änderung als Abschluss. Wird ein Ticket danach noch geändert, ist seine Durchlaufzeit zu lang.</p>{% endif %}
+  {% if lead.chart.drawable %}{{ chart(lead.chart, "Median der Durchlaufzeit in Tagen je Monat", "%m.%Y", days_text, "im Monat") }}
+  <p class="muted small">Median je Monat in Tagen, ohne Monate mit weniger als {{ lead_limits[1] }} Tickets.</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Durchlaufzeit je Monat{% if chosen.project %} in {{ chosen.project }}{% endif %}</caption>
+    <thead><tr><th scope="col">Monat</th><th scope="col">abgeschlossen</th><th scope="col">Median (Tage)</th><th scope="col">85-%-Wert (Tage)</th><th scope="col" class="tb-left">Hinweis</th></tr></thead>
+    <tbody>
+    {% for row in lead.months %}
+      <tr><th scope="row">{{ row.month.strftime("%m.%Y") }}</th>{{ lead_cells(row.lead) }}<td data-label="Hinweis" class="tb-left">{% if row.lead.few %}{{ few_pill }} {% endif %}<span class="muted small">{{ row.notes|reject("equalto", "wenig aussagekräftig")|join(", ") or ("" if row.lead.few else "–") }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">{% if chosen.project and lead.names %}Für {{ chosen.project }} gibt es keine Durchlaufzeit.{% else %}Noch keine Durchlaufzeit. Der nächste Abruf liest sie.{% endif %}</p>{% endif %}
+</section>
+{% if lead.projects %}
+<section class="card">
+  <h2>Je Projekt</h2>
+  <p class="muted small">Alle gelesenen Abschlüsse der letzten {{ lead_limits[0] }} Monate und des laufenden. Ein Klick zeigt die Monate des Projekts.</p>
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Durchlaufzeit je Projekt</caption>
+    <thead><tr><th scope="col">Projekt</th><th scope="col">abgeschlossen</th><th scope="col">Median (Tage)</th><th scope="col">85-%-Wert (Tage)</th><th scope="col" class="tb-left">Hinweis</th></tr></thead>
+    <tbody>
+    {% for name, value in lead.projects %}
+      <tr><th scope="row"><a href="{{ prefix }}/{{ link("durchlaufzeit", project=name) }}">{{ name }}</a></th>{{ lead_cells(value) }}<td data-label="Hinweis" class="tb-left">{% if value.few %}{{ few_pill }}{% else %}<span class="muted">–</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% if lead.ages %}
+<section class="card">
+  <h2>Alter der offenen Tickets</h2>
+  <p class="muted small">Alle offenen Tickets nach der Zeit seit ihrer Anlage, beim letzten Abruf gezählt.</p>
+  <div class="table-wrap">
+  <table class="data tb-numbers"><caption class="visually-hidden">Offene Tickets je Projekt und Alter</caption>
+    <thead><tr><th scope="col">Projekt</th>{% for title in age_titles %}<th scope="col">{{ title }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for name, cells in lead.ages.items() %}
+      <tr><th scope="row">{{ name }}</th>{% for cell in cells %}<td data-label="{{ age_titles[loop.index0] }}">{{ cell }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 {% endif %}
 
 {% elif tab == "personen" %}

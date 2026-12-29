@@ -52,6 +52,8 @@ from infraportal.software import installer, versions  # noqa: E402
 from infraportal.systems import report_parse as systems  # noqa: E402
 from infraportal.tasks.models import TicketDigits  # noqa: E402
 from infraportal.tickets import config as tickets_config  # noqa: E402
+from infraportal.tickets import formtemplates  # noqa: E402
+from infraportal.tickets.form import FormError  # noqa: E402
 
 TEXT = st.one_of(
     st.text(max_size=80),
@@ -70,6 +72,16 @@ JSON = st.recursive(
     ),
     max_leaves=20,
 )
+
+
+def _ticket_template(name: str, value: str) -> object:
+    """Formularvorlage der Tickets; ihre Ablehnung ist ``FormError`` mit dem Namen des Feldes."""
+    values = {**dict.fromkeys(formtemplates.FIELDS, ""), "name": "N", "title": "T", name: value}
+    try:
+        return formtemplates.read_template(values, [value] if name == "tenants" else [], ["M"])
+    except FormError as exc:
+        raise ValueError(str(exc)) from exc
+
 
 TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "firewall.parse_form_url": firewall.parse_form_url,
@@ -101,6 +113,10 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "azuredevops.parse_work_item_id": azuredevops.parse_work_item_id,
     "azuredevops._parse_fixed_fields": azuredevops._parse_fixed_fields,
     "tickets._story_tasks": tickets_config._story_tasks,
+    **{
+        f"tickets.read_template[{name}]": lambda v, name=name: _ticket_template(name, v)
+        for name in (*formtemplates.FIELDS, "tenants")
+    },
     "tasks.TicketDigits.number": TicketDigits(1, 9).number,
     "autoupdate.parse_status": autoupdate.parse_status,
     "autoupdate.parse_days": autoupdate.parse_days,

@@ -10,8 +10,9 @@ from fastapi.staticfiles import StaticFiles
 
 from ...audit import AuditLog
 from ...config import Settings
-from ...db import Database, latest_schema_version
+from ...db import Database, latest_schema_version, utc_now
 from ...repository import Session
+from ...tasklinks import TicketFactsReader
 from ...ui.kit import (
     can_write,
     install_error_page,
@@ -21,11 +22,13 @@ from ...ui.kit import (
 )
 from ..epics import EpicRepository
 from ..form import People
+from ..formtemplates import TemplateRepository
 from ..images import MAX_IMAGE_BYTES, MAX_IMAGES, MAX_IMAGES_BYTES
 from ..imports import Importer, ImportRepository
 from ..repository import TicketRepository
 from ..tree import TicketClient, TreeCache
 from . import check, create, special, tree
+from . import templates as form_templates
 from .common import (
     _FLASH,
     _MAX_BODY_BYTES,
@@ -57,13 +60,15 @@ def create_app(
     ticket_writer: Callable[[int], TicketClient | None] | None = None,
     has_pat: Callable[[int], bool] | None = None,
     pat_notice: Callable[[int], str] | None = None,
+    ticket_facts: TicketFactsReader | None = None,
 ) -> FastAPI:
     """``task_title`` und ``task_ticketed`` verbinden die Anwendung mit der Anwendung Aufgaben
     (seit 3.47.0, „Ticket aus einer Aufgabe“); ohne sie gibt es die Herkunft ``?task=`` nicht.
     ``people``: wer unter „Zugewiesen an“ wählbar ist (seit 3.58.0, form.assignee).
     ``ticket_client`` und ``has_pat``: Zugang einer Person zum Lesen, und ob sie ein eigenes
     Zugriffstoken hat (seit 4.2.0); ``ticket_writer``: ihr Zugang zum Anlegen, nur mit eigenem
-    Token; ``pat_notice``: Hinweis, wenn es bald abläuft (seit 4.3.0)."""
+    Token; ``pat_notice``: Hinweis, wenn es bald abläuft (seit 4.3.0).
+    ``ticket_facts``: Status und Zuweisung der angelegten Tickets für die Seite „Angelegt“."""
     config = settings.tickets
     devops = settings.azure_devops
     repository = TicketRepository(database)
@@ -118,9 +123,11 @@ def create_app(
         client=client,
         repository=repository,
         epics=EpicRepository(database),
+        templates=TemplateRepository(database),
         cache=cache,
         render=render,
         work_item_url=work_item_url,
+        today=lambda: utc_now().astimezone(settings.display_timezone).date(),
         audit=audit,
         tenants=tenants,
         teams=teams,
@@ -129,11 +136,13 @@ def create_app(
         task_ticketed=task_ticketed,
         ticket_client=ticket_client,
         ticket_writer=ticket_writer,
+        ticket_facts=ticket_facts,
     )
     # Reihenfolge wie bisher: Auswahl und Neu lesen, Anlegen und Angelegt, Prüfung.
     app.include_router(tree.create_router(ctx))
     app.include_router(create.create_router(ctx))
     app.include_router(check.create_router(ctx))
+    app.include_router(form_templates.create_router(ctx))
     imports = ImportRepository(database)
     # Nur beim ersten Aufbau im Prozess: Das Speichern einer Einstellung baut die Anwendung neu,
     # der Thread eines laufenden Imports lebt dabei weiter.

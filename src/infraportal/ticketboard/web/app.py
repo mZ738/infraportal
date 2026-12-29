@@ -27,10 +27,12 @@ from ...paging import page_url, paginate
 from ...repository import Session
 from ...ui.kit import install_error_page, install_security, make_templates, page_context
 from .. import people as persons
+from ..lead_view import FEW, days_text, lead_view
+from ..leadtime import MONTHS_BACK, LeadRepository
 from ..people import Person
 from ..repository import BoardRepository
 from ..state_view import SPARK_HEIGHT, SPARK_WIDTH, matrix, project_rows
-from ..states import StateRepository
+from ..states import AGE_TITLES, StateRepository
 from ..sync import BoardClient, BoardSync
 from ..tickets import Rated, rate
 from ..view import (
@@ -38,6 +40,7 @@ from ..view import (
     PAGE_SIZE,
     SHOW_TITLES,
     TAB_HISTORY,
+    TAB_LEAD,
     TAB_PEOPLE,
     TAB_PROJECTS,
     TAB_STATES,
@@ -73,6 +76,7 @@ def create_app(
     zone = settings.display_timezone
     repository = BoardRepository(database)
     states = StateRepository(database)
+    leads = LeadRepository(database)
     configured = client is not None and devops is not None
     sync = (
         BoardSync(
@@ -93,6 +97,9 @@ def create_app(
     templates = make_templates(_PACKAGE_DIR, PREFIX, zone, database=database)
     templates.env.globals["configured"] = configured
     templates.env.globals["show_titles"] = SHOW_TITLES
+    templates.env.globals["days_text"] = days_text
+    templates.env.globals["age_titles"] = AGE_TITLES
+    templates.env.globals["lead_limits"] = (MONTHS_BACK, FEW)
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     install_security(app, PREFIX, _MAX_BODY_BYTES)
     install_error_page(app, templates)
@@ -193,6 +200,9 @@ def create_app(
             if state_day is not None and not chosen.project
             else ([], [])
         )
+        lead = lead_view(leads, chosen.project, today()) if tab == TAB_LEAD else None
+        # Die Auswahl nennt auch Projekte, in denen gerade nichts liegenbleibt.
+        names = {r.ticket.project for r in everything} | set(lead.names if lead else ())
         wanted = request.query_params.get("page") if people is None else None
         page = paginate(len(rows), wanted, PAGE_SIZE)
 
@@ -226,11 +236,12 @@ def create_app(
                 "projects": by_project(r for r in everything if without_project.accepts(r))
                 if tab == TAB_PROJECTS
                 else [],
-                "project_names": sorted({r.ticket.project for r in everything}, key=str.casefold),
+                "project_names": sorted(names, key=str.casefold),
                 "priorities": sorted({r.ticket.priority for r in everything if r.ticket.priority}),
                 "history": history(repository.counts(since), chosen.project)
                 if tab == TAB_HISTORY
                 else None,
+                "lead": lead,
                 "people": people,
                 "everyone": everyone,
                 "ask_everyone": may_ask_everyone(session),
@@ -252,6 +263,7 @@ def create_app(
     ctx = BoardContext(
         zone=zone,
         sync=sync,
+        leads=leads,
         render=render,
         rated_tickets=rated_tickets,
         with_people=with_people,

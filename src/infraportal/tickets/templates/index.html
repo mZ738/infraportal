@@ -55,6 +55,21 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {% if origin %}<input type="hidden" name="task" value="{{ origin[0] }}">{% endif %}
       {% for level in levels %}{% if level.selected %}<input type="hidden" name="l{{ loop.index0 }}" value="{{ level.selected.id }}">{% endif %}{% endfor %}
+      {# Das Portal füllt nur leere Felder; ohne JavaScript schickt der Knopf das Formular mit. #}
+      {% if template_groups %}
+      <div class="template-pick">
+        <label for="field-template">Formularvorlage<span class="hint">freiwillig; füllt nur Felder, die noch leer sind</span>
+          <select id="field-template" name="template">
+            <option value="">ohne Vorlage</option>
+            {% for team, items in template_groups %}<optgroup label="{{ team or "für alle" }}">
+              {% for item in items %}<option value="{{ item.id }}"{% if entered and entered.template == item.id|string %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+            </optgroup>{% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="button" id="template-use" formaction="{{ prefix }}/create/template" formnovalidate>Übernehmen</button>
+        <p class="template-status" id="template-status" role="status">{{ template_message or "" }}</p>
+      </div>
+      {% endif %}
       <label for="field-title">Titel{{ field_error(error, "title") }}
         <input type="text" id="field-title" name="title" value="{{ entered.title if entered else '' }}"{{ invalid(error, "title") }} maxlength="255" required autocomplete="off"{% if not error %} autofocus{% endif %}>
       </label>

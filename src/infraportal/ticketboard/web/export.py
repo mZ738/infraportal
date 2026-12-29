@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import csvexport
 from ...ui.kit import SessionDep, posted
+from ..lead_view import days_text, export_rows
 from ..people import MAX_ALL, MAX_TICKETS, Person
 from ..tickets import Rated
 from ..view import Filter
@@ -75,6 +76,35 @@ def create_router(ctx: BoardContext) -> APIRouter:
         """Die gefilterte Liste ohne Personen, alle Zeilen."""
         chosen = Filter.read(request.query_params)
         return csv([rated for rated in rated_tickets() if chosen.accepts(rated)], None)
+
+    @router.get("/durchlaufzeit.csv")
+    def export_lead_times(request: Request, session: SessionDep) -> Response:
+        """Durchlaufzeit je Projekt und Monat, wie auf dem Reiter."""
+        day = today()
+        rows = export_rows(ctx.leads, Filter.read(request.query_params).project, day)
+        header = [
+            "Projekt",
+            "Monat",
+            "Abgeschlossen",
+            "Median (Tage)",
+            "85-%-Wert (Tage)",
+            "Hinweis",
+        ]
+        return csvexport.response(
+            f"durchlaufzeit-{day.isoformat()}.csv",
+            header,
+            [
+                [
+                    row.project,
+                    row.month.strftime("%m.%Y"),
+                    row.lead.count,
+                    days_text(row.lead.median) if row.lead.count else "",
+                    days_text(row.lead.most) if row.lead.count else "",
+                    ", ".join(row.notes),
+                ]
+                for row in rows
+            ],
+        )
 
     @router.post("/export.csv")
     async def export_people(request: Request, session: SessionDep) -> Response:

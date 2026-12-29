@@ -23,6 +23,8 @@ FETCH_HEADER = "x-portal-fetch"
 _FLASH = {
     "reloaded": ("success", "Die Hierarchie ist neu aus Azure DevOps gelesen."),
     "epics_saved": ("success", "Die {TERM.many} der Epics sind gespeichert."),
+    "template_saved": ("success", "Die Formularvorlage ist gespeichert."),
+    "template_deleted": ("success", "Die Formularvorlage ist gelöscht."),
     "import_discarded": ("success", "Die Vorschau ist verworfen; angelegt wurde nichts."),
 }
 # Felder, die das Portal an jeder Aufgabe setzt oder die Azure DevOps selbst füllt. Die beiden

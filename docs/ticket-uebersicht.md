@@ -11,7 +11,7 @@ Oben stehen auf jedem Reiter dieselben zwei Blöcke:
   zugewiesen, am längsten unverändert. Ein Klick filtert die Liste und öffnet den Reiter Tickets.
 - **Filter:** Projekt, Ansicht, Priorität, Titel oder Nummer. Die Adresse der Seite enthält die
   Filter und den Reiter und lässt sich weitergeben. Beim Wechsel des Reiters bleibt der Filter.
-  Auf Status und Verlauf steht nur das Projekt, weil nur es dort wirkt.
+  Auf Status, Verlauf und Durchlaufzeit steht nur das Projekt, weil nur es dort wirkt.
 - **CSV exportieren:** die gefilterte Liste, Semikolon und UTF-8 mit BOM für Excel.
 
 Darunter der gewählte Reiter:
@@ -22,6 +22,7 @@ Darunter der gewählte Reiter:
 | Projekte | `?tab=projekte` | die Kennzahlen je Projekt; der Name zeigt die Tickets des Projekts |
 | Status | `?tab=status` | Bestand aller Tickets je Status, siehe „Tickets je Status“ unten |
 | Verlauf | `?tab=verlauf` | liegengebliebene Tickets je Tag als Linie, höchstens 90 Tage, darunter die Werte als Tabelle |
+| Durchlaufzeit | `?tab=durchlaufzeit` | Tage von der Anlage bis zum Abschluss je Monat und Projekt, dazu das Alter der offenen Tickets, siehe „Durchlaufzeit“ unten |
 | Personen | `?tab=personen` | nur mit der Rolle „Benutzer“ oder als Leitung eines Teams: siehe „Personen: nur auf Abruf“ unten |
 
 ## Wann ein Ticket in der Übersicht steht
@@ -73,6 +74,39 @@ Grenzen:
 
 Den Bericht je Monat oder Woche gibt es unter [Berichte](berichte.md) („Ticketbericht“).
 
+## Durchlaufzeit
+
+Der Reiter „Durchlaufzeit“ zeigt, wie viele Tage zwischen der Anlage und dem Abschluss eines
+Tickets lagen, nach dem Monat des Abschlusses: alle Projekte zusammen oder das gewählte.
+
+- **Anzahl, Median, 85-%-Wert:** Der Median ist die Mitte (die Hälfte war schneller). Der 85-%-Wert
+  ist die Dauer, die 85 von 100 Tickets nicht überschritten haben. Beides steht mit einer
+  Nachkommastelle da.
+- **Wenig aussagekräftig** steht an einem Wert aus weniger als 5 Tickets. Er bleibt sichtbar; die
+  Linie über der Tabelle lässt solche Monate weg.
+- **Zeitraum:** der laufende Monat und die zwölf davor. Der erste Abruf liest die letzten sieben
+  Tage, danach holt jeder Abruf ältere Abschlüsse in Schritten von 31 Tagen nach, das am wenigsten
+  weit gelesene Projekt zuerst: höchstens 60 Abfragen und rund 5000 Tickets je Abruf. Bis dahin
+  nennt die Seite den Tag, ab dem der Stand vollständig ist.
+- **Alter der offenen Tickets:** je Projekt die Zahl der offenen Tickets, seit deren Anlage bis 30,
+  31 bis 90, 91 bis 180, 181 bis 365 oder mehr als 365 Tage vergangen sind. Dafür stellt jeder
+  Abruf je Projekt fünf Abfragen, die nur Nummern liefern.
+- **CSV je Projekt und Monat:** eine Zeile je Projekt und Monat, mit den Hinweisen.
+- **Keine Personen:** Gelesen werden nur Nummer, Anlage und Abschluss. Eine Auswertung je Person
+  gibt es nicht, auch nicht auf Abruf.
+
+Gezählt werden dieselben Typen wie auf dem Reiter Status. Als Abschluss gilt der letzte Wechsel in
+einen abgeschlossenen Zustand. Grenzen:
+
+- Fehlt in der Sammlung das Feld für den Zustandswechsel, gilt die letzte Änderung als Abschluss;
+  die Seite sagt das.
+- Wechselt ein Ticket von einem abgeschlossenen Zustand in einen anderen, zählt der letzte Wechsel.
+- Ein wieder geöffnetes Ticket fällt heraus, wenn sein Abschluss im Zeitraum liegt, den der Abruf neu
+  liest (sieben Tage). Ein älterer Abschluss bleibt gezählt, bis das Ticket erneut abgeschlossen
+  ist.
+- Ändern sich die ausgenommenen Typen oder das Feld für den Abschluss, beginnt das Sammeln je
+  Projekt von vorn.
+
 ## Was gespeichert wird und was nicht
 
 Der Stand kommt aus einem **Abruf im Hintergrund** (Vorgabe alle 360 Minuten) oder über „Jetzt
@@ -85,8 +119,10 @@ zeigt bis zum Ende „Gerade läuft ein Abruf.“ und das Ergebnis beim nächste
 | ob ein Ticket zugewiesen ist (ja/nein) | wem es zugewiesen ist |
 | je Tag und Projekt drei Zahlen für den Verlauf (400 Tage) | |
 | je Tag, Projekt und Status eine Zahl, je Tag und Projekt die Zahl der abgeschlossenen (400 Tage) | |
+| je abgeschlossenem Ticket Nummer, Projekt, Tag des Abschlusses und Dauer in Tagen (zwölf volle Monate und der laufende) | Titel, Bearbeiter und Ersteller dieser Tickets |
+| je Projekt und Altersstufe die Zahl der offenen Tickets (nur der letzte Stand) | |
 
-Jeder Abruf ersetzt den Stand ganz. Scheitert er, bleibt der alte Stand, und die Seite nennt
+Jeder Abruf ersetzt den Stand der Tickets ganz. Scheitert er, bleibt der alte Stand, und die Seite nennt
 den Grund.
 
 ## Personen: nur auf Abruf
@@ -142,6 +178,8 @@ Gegenstelle hängen diese Punkte ab und sind nach der Einrichtung zu prüfen:
 
 - Nimmt der Server die Abfrage an (WIQL mit `@Today`, dem Terminfeld und den Projekten)?
 - Stimmen die Zahlen mit einer gleichen Abfrage in Azure DevOps Boards überein?
+- Liefert die Sammlung `System.CreatedDate` und das Feld für den Zustandswechsel? Ohne Anlagedatum
+  zählt ein Ticket nicht zur Durchlaufzeit.
 - Wie lange dauert der Abruf? Mehr als 20000 Treffer lehnt Azure DevOps ab; dann die Projekte
   einschränken.
 - Liefert „Personen anzeigen“ Mailadressen? Die Adresse der Identitäten ist nur für Azure

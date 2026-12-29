@@ -258,12 +258,19 @@ def create_router(ctx: TicketsContext) -> APIRouter:
     def orders(request: Request, session: SessionDep) -> Response:
         # Seit 4.7.0: jeder die selbst angelegten, Admins alle.
         owner = owner_of(session)
+        found = ctx.repository.orders(owner=owner)
+        numbers = [order.work_item_id for order in found]
+        facts = ctx.ticket_facts(numbers) if ctx.ticket_facts is not None and numbers else {}
         return ctx.render(
             request,
             "orders.html",
             session,
-            orders=ctx.repository.orders(owner=owner),
+            orders=found,
             own_only=owner is not None,
+            ticket_facts=facts or {},
+            # Ohne Antwort bleibt die Zuweisung stehen, die beim Anlegen galt.
+            facts_on=ctx.ticket_facts is not None and facts is not None,
+            facts_failed=facts is None,
         )
 
     return router

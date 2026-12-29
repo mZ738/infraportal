@@ -109,6 +109,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
     ),
     TICKETS_APP: (
         SubPage("/orders", "Angelegt"),
+        SubPage("/templates", "Formularvorlagen"),
         SubPage("/special", "Spezialfunktionen", WRITE),
         SubPage("/check", "Epics und Prüfung", ADMIN),
     ),

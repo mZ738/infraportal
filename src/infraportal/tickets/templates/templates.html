@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_create.html" import create_fold %}
+{% from "_form.html" import error_summary %}
+{% block title %}{% if error %}Fehler: {% endif %}Formularvorlagen{% endblock %}
+{% block content %}
+<h1>Formularvorlagen</h1>
+<p class="muted">Eine Formularvorlage füllt „Ticket anlegen“ mit Titel, Beschreibung, Mandant und Fälligkeit. Alles lässt sich dort noch ändern; angelegte Tickets ändern sich nicht mit der Vorlage.{% if is_admin %} Der Text der Tickets, die das Portal selbst für Zertifikate, Firewall-Regeln und AD-Gruppen schreibt, steht dagegen in der Verwaltung der jeweiligen Anwendung.{% endif %}</p>
+{{ error_summary(error) }}
+{% if can_write %}
+{% call create_fold("Formularvorlage anlegen", open=not form_templates or error, id="vorlage-neu") %}
+{% include "_template_form.html" %}
+{% endcall %}
+{% endif %}
+{% if form_templates %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Formularvorlagen, die für alle zuerst</caption>
+  <thead><tr><th>Vorlage</th><th>{{ TERM.one }}</th><th>Titel des Tickets</th><th>Mandant</th><th>Fällig</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for item in form_templates %}
+    <tr>
+      <td data-label="Vorlage" class="wrap">{% if item.description %}<details><summary>{{ item.name }}</summary><p class="template-text">{{ item.description }}</p></details>{% else %}{{ item.name }}{% endif %}</td>
+      <td data-label="{{ TERM.one }}">{{ item.team or "für alle" }}</td>
+      <td data-label="Titel des Tickets" class="wrap">{{ item.title or "—" }}</td>
+      <td data-label="Mandant">{{ item.tenants|join(", ") or "—" }}</td>
+      <td data-label="Fällig">{% if item.due_days is none %}—{% elif item.due_days == 0 %}am Tag des Anlegens{% elif item.due_days == 1 %}nach 1 Tag{% else %}nach {{ item.due_days }} Tagen{% endif %}</td>
+      {% if can_write %}<td data-label="Aktion">{% if may_change(item) %}<a href="{{ prefix }}/templates/{{ item.id }}" aria-label="Formularvorlage „{{ item.name }}“ bearbeiten">Bearbeiten</a>{% else %}—{% endif %}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p class="empty">Noch keine Formularvorlage.</p></section>
+{% endif %}
+{% endblock %}
