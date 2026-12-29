@@ -16,8 +16,9 @@
   Empfänger nebeneinander und höchstens ``TICKET_WAIT_SECONDS`` lang; was bis dahin fehlt oder
   scheitert, fehlt in der Übersicht, und sie sagt es in einem Satz. Allein deswegen geht keine
   Nachricht raus. Ohne eigenes Zugriffstoken fragt das Portal nicht und sagt nichts.
-- **Sofortnachricht**, wenn jemand anderes einem eine Aufgabe zuweist oder einen als
-  Mitwirkenden einträgt; nicht, wenn man es selbst tut. Sie geht nach der Antwort raus und
+- **Sofortnachricht**, wenn jemand anderes einem eine Aufgabe zuweist, einen als
+  Mitwirkenden einträgt oder in einem Kommentar mit „@“ erwähnt (ohne dessen Text); nicht,
+  wenn man es selbst tut. Sie geht nach der Antwort raus und
   darf die Anfrage nie stören.
 
 Wohin, entscheidet die Anwendung Monitoring (persönliche Ziele, Standardziel). Diese Anwendung
@@ -61,6 +62,7 @@ WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"
 KIND_DAILY = "portal.tasks.daily"
 KIND_ASSIGNED = "portal.tasks.assigned"
 KIND_CONTRIBUTOR = "portal.tasks.contributor"
+KIND_MENTION = "portal.tasks.mentioned"
 SECTION_CONTRIBUTING = "Ich wirke mit"
 SECTION_OVERDUE = "Überfällig"
 SECTION_TODAY = "Heute fällig"
@@ -508,12 +510,37 @@ class TaskNotifier:
             links=self._links(),
         )
 
+    def mention_message(
+        self, task: Task, user_id: int, actor: str, now: datetime | None = None
+    ) -> Message:
+        """Sofortnachricht an jemanden, den ein anderer in einem Kommentar erwähnt. Der Text des
+        Kommentars bleibt im Portal, wie in der Tagesübersicht."""
+        people = {p.id: p.username for p in self.repository.people(TASKS_APP)}
+        due = f"Fällig am {task.due_on:%d.%m.%Y}" if task.due_on else "Ohne Fälligkeit"
+        lines = [
+            Line(f"{task.title} ({TERM.one} {task.team})", self._link(f"/{task.id}#kommentare")),
+            Line(due + self._extra(task)),
+        ]
+        return Message(
+            kind=KIND_MENTION,
+            key=self._local(now or utc_now()).date().isoformat(),
+            owner=people.get(user_id, ""),
+            title=f"In einem Kommentar erwähnt: {task.title}",
+            intro=f"{actor} hat dich in einem Kommentar zu einer Aufgabe erwähnt.",
+            sections=(Section("Aufgabe", tuple(lines)),),
+            links=self._links(),
+        )
+
     # -- Versand -----------------------------------------------------------------------------
+
+    def reaches(self, user_id: int) -> bool:
+        """Bekommt die Person Sofortnachrichten: Standardziel und Schalter an?"""
+        return self.prefs.get(user_id).assign and user_id in self.targets()
 
     def deliver_assignment(self, user_id: int, message: Message) -> None:
         """Sofortnachricht; läuft nach der Antwort und wirft nie (Protokoll nur mit Fehlerart)."""
         try:
-            if not self.prefs.get(user_id).assign or user_id not in self.targets():
+            if not self.reaches(user_id):
                 return
             self.send(user_id, message)
         except Exception as exc:  # Versand darf die Anfrage nie stören

@@ -53,6 +53,20 @@
 {%- if notify_on and person_id is not none and person_id not in channels %} – erhält keine Benachrichtigung{% endif -%}
 {%- endmacro %}
 
+{#- Wen man in einem Kommentar mit „@“ erwähnen kann: Hilfe zum Tippen von Hand und Vorschläge
+    für refs.js (data-mentions am Textfeld nennt diese Liste). -#}
+{% macro mention_help(people, handles) -%}
+<details class="ref-help" id="mention-people">
+  <summary>Erwähnen mit @</summary>
+  <p class="muted small">„@“ und der Name erwähnen eine Person; sie bekommt sofort eine Nachricht, ohne den Text des Kommentars. Zur Auswahl steht, wer im {{ TERM.one }} der Aufgabe wählbar ist.</p>
+  <ul>
+    {% for person in people if not user or person.id != user.id %}<li data-token="{{ handles[person.id] }}" data-name="{{ person.label }}" data-detail="{{ no_channel_text(person.id)|replace(" – ", "") }}"><span class="mono">@{{ handles[person.id] }}</span>{% if handles[person.id] != person.label %} {{ person.label }}{% endif %} {{ no_channel(person.id) }}</li>
+    {% else %}<li>Zurzeit niemand.</li>
+    {% endfor %}
+  </ul>
+</details>
+{%- endmacro %}
+
 {% macro due(task) -%}
 {%- if task.due_on -%}
 {%- if task.overdue(today) -%}<span class="due overdue"><strong>überfällig</strong> seit {{ task.due_on|day }}</span>

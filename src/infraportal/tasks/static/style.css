@@ -139,6 +139,7 @@ tr.blocked td { background: var(--warn-bg); }
 .comment { border-top: 1px solid var(--border); padding: 8px 0; }
 .comment:first-of-type { border-top: 0; }
 .comment-form { margin-top: 12px; }
+.mention { font-weight: 600; color: var(--accent); }
 .comment-head { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 
 /* Formular: Auswahl der Person als Liste, damit der Hinweis mit Symbol daneben stehen kann. */

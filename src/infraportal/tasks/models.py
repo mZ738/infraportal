@@ -369,12 +369,22 @@ class TicketItem:
 
 
 @dataclass(frozen=True)
+class Mention:
+    """Eine Erwähnung im Text eines Kommentars: Stelle, Länge (mit „@“) und Person."""
+
+    start: int
+    length: int
+    user_id: int
+
+
+@dataclass(frozen=True)
 class Comment:
     id: int
     author_id: int | None
     author_name: str
     text: str
     created_at: datetime
+    mentions: tuple[Mention, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -103,8 +103,8 @@ neu und als kritisch gilt und was die Meldung nennt: [schwachstellen.md](schwach
 ## Aufgaben
 
 Die Anwendung [Aufgaben](aufgaben.md) schickt eine Tagesübersicht an Werktagen und
-eine Sofortnachricht, wenn jemand anderes einem eine Aufgabe zuweist oder einen als
-Mitwirkenden einträgt. Beides geht an das
+eine Sofortnachricht, wenn jemand anderes einem eine Aufgabe zuweist, einen als
+Mitwirkenden einträgt oder in einem Kommentar mit „@“ erwähnt. Beides geht an das
 **Standardziel**, ohne Abonnement. Unter Mein Konto → Benachrichtigungen steht dafür der
 Abschnitt **„Aufgaben“** mit zwei Schaltern (vorgegeben an), nur für Benutzer, die die Anwendung
 nutzen dürfen. Mit angebundenem Azure DevOps steht dort ein dritter Schalter
@@ -112,7 +112,8 @@ nutzen dürfen. Mit angebundenem Azure DevOps steht dort ein dritter Schalter
 heute fällig oder liegengeblieben. Die Uhrzeit stellt ein Admin unter Verwaltung → Aufgaben
 ein. Dargestellt wird
 wie die Wochenübersicht (E-Mail mit Text und HTML, Adaptive Card für Teams); an einen Webhook geht
-`type` `portal.tasks.daily`, `portal.tasks.assigned` bzw. `portal.tasks.contributor` (Mitwirkung)
+`type` `portal.tasks.daily`, `portal.tasks.assigned`, `portal.tasks.contributor` (Mitwirkung) bzw.
+`portal.tasks.mentioned` (Erwähnung)
 mit `day` statt `week` und dazu `links`.
 
 ## Alarme meiner Server

@@ -76,6 +76,11 @@ _FLASH = {
     "item_saved": ("success", "Der Punkt wurde geändert."),
     "item_same": ("info", "Der Punkt ist unverändert."),
     "comment_added": ("success", "Der Kommentar wurde gespeichert."),
+    "comment_silent": (
+        "warning",
+        "Der Kommentar wurde gespeichert. Mindestens eine erwähnte Person erhält keine"
+        " Benachrichtigung.",
+    ),
     "comment_deleted": ("success", "Der Kommentar wurde gelöscht."),
     "ticket": ("success", "Das Ticket ist angelegt und an der Aufgabe vermerkt."),
     "ticket_noted": ("success", "Das Ticket ist an der Aufgabe vermerkt."),

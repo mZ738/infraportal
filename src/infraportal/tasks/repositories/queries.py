@@ -12,7 +12,16 @@ from datetime import date, datetime
 
 from ...db import from_db_timestamp, to_db_timestamp
 from ...teamrestrictions import restricted_sql
-from ..models import ChecklistItem, Comment, CommentNews, Contribution, Event, Person, Task
+from ..models import (
+    ChecklistItem,
+    Comment,
+    CommentNews,
+    Contribution,
+    Event,
+    Mention,
+    Person,
+    Task,
+)
 from .base import TaskRepositoryBase
 
 _ROLE_ADMIN = "admin"
@@ -253,6 +262,16 @@ class TaskQueries(TaskRepositoryBase):
                 " WHERE task_id = ? ORDER BY id",
                 (task_id,),
             ).fetchall()
+            mentions: dict[int, list[Mention]] = {}
+            for m in conn.execute(
+                "SELECT comment_id, start, length, user_id FROM task_comment_mentions"
+                " WHERE comment_id IN (SELECT id FROM task_comments WHERE task_id = ?)"
+                " ORDER BY comment_id, start",
+                (task_id,),
+            ):
+                mentions.setdefault(m["comment_id"], []).append(
+                    Mention(m["start"], m["length"], m["user_id"])
+                )
         return [
             Comment(
                 r["id"],
@@ -260,6 +279,7 @@ class TaskQueries(TaskRepositoryBase):
                 r["author_name"],
                 r["text"],
                 from_db_timestamp(r["created_at"]),
+                tuple(mentions.get(r["id"], ())),
             )
             for r in rows
         ]

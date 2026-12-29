@@ -17,6 +17,7 @@ from ...tasklinks import AFTER_FORM_CHOICES, ref_from
 from ...team_term import TERM
 from ...teams import check_team
 from ...ui.kit import SessionDep, can_write, posted, require_write
+from .. import mentions
 from ..models import (
     AFTER_TITLES,
     MAX_CONTRIBUTORS,
@@ -412,6 +413,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
             comments=repository.comments(task.id),
             events=repository.events(task.id),
             people=people,
+            handles=mentions.handles(people),
             # Seit 3.63.0: Checklisten-Vorlagen des Sachgebiets zum Einfügen.
             checklist_presets=ctx.presets.checklists(task.team),
             previous=previous,

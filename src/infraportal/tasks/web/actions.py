@@ -21,6 +21,7 @@ from ...integrations.azuredevops.config import parse_work_item_id
 from ...repository import Session
 from ...tasklinks import after_choice
 from ...ui.kit import SessionDep, posted
+from .. import mentions
 from ..models import (
     AFTER_TITLES,
     MAX_BLOCKERS,
@@ -443,6 +444,8 @@ def create_router(ctx: TasksContext) -> APIRouter:
             text = fields["text"].replace("\r\n", "\n").strip()
             if not text or len(text) > MAX_COMMENT:
                 return done(task, "", "empty")
+            # Erwähnen lässt sich, wer im Team der Aufgabe wählbar ist und sie damit sieht.
+            found = mentions.find(text, ctx.candidates(task.team))
             try:
                 repository.add_comment(
                     task.id,
@@ -450,11 +453,14 @@ def create_router(ctx: TasksContext) -> APIRouter:
                     author_name=session.user.label,
                     text=text,
                     now=ctx.now(),
+                    mentions=found,
                 )
             except LimitError:
                 return done(task, "", "limit")
             note(request, session, "Aufgabe: kommentieren", f"#{task.id}")
-            return done(task, "", "comment_added")
+            background, silent = ctx.announce_mentions(task, session, [m.user_id for m in found])
+            message = "comment_silent" if silent else "comment_added"
+            return done(task, "", message, background=background)
 
         return await run_in_threadpool(handle)
 

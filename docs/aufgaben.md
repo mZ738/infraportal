@@ -73,6 +73,18 @@ Mitwirkende mit „Nur-Lesen“. Ein unveränderter Text schreibt nichts, auch n
 **Kommentare:** höchstens 500 je Aufgabe, je höchstens 4000 Zeichen. Nicht änderbar; löschen kann
 nur, wer ihn geschrieben hat, auch kein Admin.
 
+**Erwähnen:** „@“ und ein Name im Kommentar erwähnen eine Person; sie bekommt sofort eine
+Nachricht (siehe „Benachrichtigungen“).
+
+- Erwähnen lässt sich, wer im Team der Aufgabe wählbar ist, also auch, wer sie sehen darf. Beim
+  Tippen von „@“ öffnet sich dieselbe Auswahl wie bei „#“; ohne JavaScript steht die Liste unter
+  „Erwähnen mit @“.
+- Es gilt der Anzeigename, auch mit Leerzeichen („@Anna Beispiel“), oder der Benutzername
+  („@anna“); Groß- und Kleinschreibung zählt nicht, der längste passende Name gewinnt. Tragen zwei
+  Personen denselben Anzeigenamen, geht nur der Benutzername; die Auswahl setzt ihn dann ein.
+- Aufgelöst wird beim Speichern. Angezeigt wird danach immer der heutige Anzeigename. Was niemanden
+  meint, bleibt Text, auch eine E-Mail-Adresse.
+
 **Verlauf:** Anlegen sowie jede Änderung an Status, verantwortlicher Person, Mitwirkenden
 (hinzugefügt, entfernt), Fortschritt, Fälligkeit und Wiederholung mit Zeit, Benutzer, altem und
 neuem Wert, dazu „Ticket angelegt“ und „Folgeaufgabe angelegt“. Er
@@ -892,11 +904,18 @@ Team, verantwortlicher Person, Fälligkeit, wer eingetragen hat, und denselben L
 Nicht, wenn man sich selbst einträgt, nicht für Personen, die schon mitwirkten, und nicht für
 die Folgeaufgabe. Es gelten derselbe Schalter und dieselben Bedingungen wie für die Zuweisung.
 Für das Entfernen und für Kommentare an Aufgaben, an denen man nur mitwirkt, gibt es keine
-Nachricht.
+Nachricht, außer man ist darin erwähnt.
+
+**Sofortnachricht bei Erwähnung:** Erwähnt jemand anderes eine Person in einem Kommentar mit „@“,
+bekommt sie eine Nachricht mit Titel, Team, Fälligkeit, wer kommentiert hat, und einem Link zu den
+Kommentaren, ohne den Text des Kommentars. Je Kommentar höchstens eine je Person, nie an sich
+selbst und nur beim Speichern. Es gelten derselbe Schalter und dieselben Bedingungen wie für die
+Zuweisung. Bekommt eine erwähnte Person nichts (kein Standardziel oder Schalter aus), sagt es die
+Meldung nach dem Speichern; schon die Auswahl nennt „erhält keine Benachrichtigung“.
 
 **Abschalten:** jeder für sich unter Mein Konto → Benachrichtigungen, Abschnitt „Aufgaben“, mit
-zwei Schaltern (Tagesübersicht, Sofortnachricht), beide vorgegeben an; sie gelten für
-Zuweisung und Mitwirkung. Ein Admin kann sie dort auch für einen Benutzer setzen. Der Abschnitt
+zwei Schaltern (Tagesübersicht, Sofortnachricht), beide vorgegeben an; die Sofortnachricht gilt
+für Zuweisung, Mitwirkung und Erwähnung. Ein Admin kann sie dort auch für einen Benutzer setzen. Der Abschnitt
 erscheint nur, wenn man die Anwendung nutzen darf. Mit angebundenem Azure DevOps steht dort ein
 dritter Schalter „Tickets aus Azure DevOps in der Tagesübersicht“, vorgegeben aus
 (`task_notify_prefs.tickets`). Er zählt nicht für den Hinweis „erhält keine Benachrichtigung“. Alle
@@ -1069,7 +1088,9 @@ Konfiguration des Servers ab.
   sie aber nicht selbst jemandem zu.
 - Fortschritt von Hand nur in Schritten von 10 %; Punkte der Checkliste zählen alle gleich
   (keine Gewichtung). Im Archiv steht kein Balken: Dort ist alles erledigt.
-- Mitwirkende bekommen keine Nachricht über neue Kommentare und keine, wenn sie entfernt werden.
+- Mitwirkende bekommen keine Nachricht über neue Kommentare (nur, wenn sie erwähnt sind) und
+  keine, wenn sie entfernt werden.
+- Erwähnen geht nur in Kommentaren, nicht in Titel, Beschreibung oder Checkliste.
 - Aufgaben nach dem Löschen: höchstens 50 Punkte je Aufgabe, der Rest steht als Zahl in der
   Beschreibung. Notizen zählen nur in den Feldern der Tabelle „Verweise in Notizen anderer
   Anwendungen“ und höchstens 50 je Art; Stände der Anwendung Git und Quittierungen im Monitoring

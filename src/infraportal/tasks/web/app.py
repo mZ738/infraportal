@@ -28,6 +28,7 @@ from ...tasklinks import (
     targets_for,
 )
 from ...ui.kit import install_error_page, install_security, make_templates, page_context
+from .. import mentions
 from ..models import (
     ARCHIVE_DAYS,
     BLOCKABLE,
@@ -201,6 +202,7 @@ def create_app(
                 "contributors_of": contributors_of,
                 "ref_html": names.html,
                 "ref_plain": names.plain,
+                "comment_html": lambda comment: mentions.html(comment, folk, names.html),
                 "ref_targets": [
                     (target.prefix, target.label, app_titles.get(target.app, target.app))
                     for target in targets_for(may_open)
@@ -261,6 +263,19 @@ def create_app(
                 messages.append((user_id, notifier.contributor_message(task, user_id, actor)))
         return BackgroundTask(notifier.deliver_all, messages) if messages else None
 
+    def announce_mentions(
+        task: Task, session: Session, mentioned: Sequence[int]
+    ) -> tuple[BackgroundTask | None, bool]:
+        others = [uid for uid in dict.fromkeys(mentioned) if uid != session.user.id]
+        if notifier is None or not others:
+            return None, False
+        reached = [uid for uid in others if notifier.reaches(uid)]
+        messages = [
+            (uid, notifier.mention_message(task, uid, session.user.label)) for uid in reached
+        ]
+        background = BackgroundTask(notifier.deliver_all, messages) if messages else None
+        return background, len(reached) < len(others)
+
     ctx = TasksContext(
         settings=settings,
         repository=repository,
@@ -273,6 +288,7 @@ def create_app(
         people=people,
         visible_teams=visible_teams,
         announce=announce,
+        announce_mentions=announce_mentions,
         database=database,
         allowed=allowed,
         options=OptionStore(database),
