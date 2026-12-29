@@ -1,9 +1,8 @@
 """Formular „Server anlegen/bearbeiten“ (seit 2.5.0 in Server / Systeme).
 
-Bis 2.4.x stand das Formular im Firewall-Management. Seit 2.5.0 legt man Server nur noch in
-Server / Systeme an und bearbeitet sie dort; das Firewall-Management und das
-Zertifikatsinventar leiten dorthin. Ist Server / Systeme ausgeschaltet, hängt das
-Firewall-Management denselben Router selbst ein, damit es weiter einen Weg zum Anlegen gibt.
+Verwaltet werden Server in Server / Systeme. Das Firewall-Management hängt denselben Router
+ein, damit fehlende Stammdaten beim Anlegen von Regeln gleich dort ergänzt werden; es braucht dafür
+das Schreibrecht in Server / Systeme und schreibt denselben Datensatz.
 
 Die Daten bleiben dieselben: ein Server des Firewall-Managements (Name, IP-Adresse, Netz,
 VLAN, weitere Adressen, Anwendungen, Sachgebiet, Produkte, Notizen) und das gleichnamige
@@ -19,8 +18,8 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -161,6 +160,8 @@ class FormPlace:
     """Zeigt Inventarisierung und „Extern erreichbar“ des Systems mit im Formular (seit
     3.51.0, nur in Server / Systeme). Bis dahin standen beide als eigene kleine Formulare
     auf der Seite des Servers."""
+    hints: Mapping[str, str] = field(default_factory=dict)
+    """Satz über dem Formular je ``back``, etwa wie es nach dem Speichern weitergeht."""
 
 
 @dataclass(frozen=True)
@@ -288,6 +289,7 @@ def create_router(
             server=server,
             system_id=system_id,
             back=back,
+            hint=place.hints.get(back, ""),
             form_action=action,
             cancel_url=place.cancel_url(server, system_id, back),
             values=values,
@@ -379,11 +381,13 @@ def create_router(
         return system.id if system is not None else None
 
     @router.get("/servers/new", response_class=HTMLResponse)
-    def server_new_form(request: Request, back: str = "", system: str = "") -> Response:
+    def server_new_form(
+        request: Request, back: str = "", system: str = "", name: str = ""
+    ) -> Response:
         require_write(request)
         session = current_session(request)
         system_id = system_of(system)
-        values = ServerInput()
+        values = ServerInput(name=" ".join(name.split())[:253])
         found: AddressLookup | None = None
         if system_id is not None:
             record = systems.get_system(system_id)

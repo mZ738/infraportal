@@ -95,7 +95,7 @@ def test_team_skips_client_nets_and_writes_servers(seeded) -> None:
     preview = post(client, "/servers/bulk", chosen, field="team", value="Netz")
     assert "Client-Netz ohne dieses Feld" in preview.text
     done = confirm(client, "/servers/bulk", chosen, field="team", value="Netz")
-    assert done.headers["location"] == "/?regeln=alle&msg=bulk_saved"
+    assert done.headers["location"] == "/?msg=bulk_saved"
     teams = column(repository, "team")
     assert (teams["web01.example.org"], teams["db01.example.org"]) == ("Netz", "Netz")
 
@@ -133,7 +133,7 @@ def test_all_hits_with_filter(seeded) -> None:
     client, repository, _ids = seeded
     form = {"all": "1", "f_q": "db01", "field": "environment", "value": "Test"}
     done = confirm(client, "/servers/bulk", [], **form)
-    assert done.headers["location"] == "/?q=db01&regeln=alle&msg=bulk_saved"
+    assert done.headers["location"] == "/?q=db01&msg=bulk_saved"
     environment = column(repository, "environment")
     assert (environment["db01.example.org"], environment["web01.example.org"]) == ("Test", "")
 
@@ -143,7 +143,7 @@ def test_rule_tenants_from_network_search(seeded) -> None:
     rule_id = repository.rule_matches()[0].rule.id
     form = {"f_q": "10.0.30.0/24", "field": "tenants", "mode": "add", "value": "C"}
     done = confirm(client, "/rules/bulk", [rule_id], **form)
-    assert done.headers["location"] == "/?q=10.0.30.0%2F24&regeln=alle&msg=bulk_saved"
+    assert done.headers["location"] == "/?q=10.0.30.0%2F24&msg=bulk_saved"
     assert repository.rule_matches()[0].rule.tenants == "A, C"
 
 

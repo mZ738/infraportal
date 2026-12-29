@@ -10,6 +10,7 @@
     <h1>{{ "Regel" if single else "Regeln" }} bearbeiten</h1>
     <span class="muted">{{ server.name }} · <span class="mono">{% if server.is_client_net %}{{ server.ip_address or "Bereich unbekannt" }}{% else %}{{ server.ip_addresses|join(", ") }}{% endif %}</span></span>
   </div>
+  {% if dns_hint %}<p class="flash warning" role="status">{{ dns_hint }} Gespeichert ist der Server trotzdem.</p>{% endif %}
   {% if editor_errors %}
   <div class="error-summary" role="alert" aria-labelledby="error-summary-title">
     <h2 id="error-summary-title">Bitte korrigieren</h2>

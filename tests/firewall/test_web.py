@@ -22,8 +22,8 @@ from .conftest import (
 DASH = chr(0x2013)  # Gedankenstrich in "1-20 von 57"
 
 
-def test_security_headers(logged_in: PrefixedClient) -> None:
-    response = logged_in.get("/?regeln=alle")
+def test_security_headers(without_systems: PrefixedClient) -> None:
+    response = without_systems.get("/")
     assert "default-src 'none'" in response.headers["content-security-policy"]
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["cache-control"] == "no-store"
@@ -37,10 +37,10 @@ def test_oversized_body_is_rejected(logged_in: PrefixedClient) -> None:
 # --- Server ----------------------------------------------------------------------------------
 
 
-def test_create_server_and_show_in_list(logged_in: PrefixedClient) -> None:
-    response = create_server(logged_in, description="Reverse Proxy\nTicket OPS-42")
+def test_create_server_and_show_in_list(without_systems: PrefixedClient) -> None:
+    response = create_server(without_systems, description="Reverse Proxy\nTicket OPS-42")
     assert response.status_code == 303
-    detail = logged_in.get(response.headers["location"])
+    detail = without_systems.get(response.headers["location"])
     assert "Server wurde angelegt" in detail.text
     for expected in (
         "web01.example.org",
@@ -53,7 +53,7 @@ def test_create_server_and_show_in_list(logged_in: PrefixedClient) -> None:
     assert "https://firewall.example.test/firewall/servers/" in detail.text
     assert "Noch keine Regeln" in detail.text
 
-    listing = logged_in.get("/?regeln=alle")
+    listing = without_systems.get("/")
     assert "web01" in listing.text
     assert "1 Server" in listing.text
 
@@ -64,7 +64,7 @@ def test_create_server_validation_keeps_input(logged_in: PrefixedClient) -> None
     assert "liegt nicht im Netz" in response.text
     assert 'value="web&lt;b&gt;02"' in response.text
     assert 'value="10.0.99.1"' in response.text
-    assert "Noch keine Server" in logged_in.get("/").text
+    assert "Noch keine Regeln" in logged_in.get("/").text
 
 
 def test_duplicate_server_name(logged_in: PrefixedClient) -> None:
@@ -171,30 +171,35 @@ def test_unknown_server_is_404(logged_in: PrefixedClient) -> None:
         assert "Nicht gefunden" in response.text
 
 
-def test_search(logged_in: PrefixedClient) -> None:
-    web = server_id_from(create_server(logged_in))
-    create_server(logged_in, name="db01.example.org", ip_address="10.0.10.6")
-    add_rule(logged_in, web, peer="192.0.2.0/24")
-    found = logged_in.get("/?regeln=alle&q=192.0.2")
+def test_search(without_systems: PrefixedClient) -> None:
+    web = server_id_from(create_server(without_systems))
+    create_server(without_systems, name="db01.example.org", ip_address="10.0.10.6")
+    add_rule(without_systems, web, peer="192.0.2.0/24")
+    found = without_systems.get("/?q=192.0.2")
     assert "web01" in found.text
     assert "db01" not in found.text
-    empty = logged_in.get("/?regeln=alle&q=gibt-es-nicht")
+    empty = without_systems.get("/?q=gibt-es-nicht")
     assert "Keine Treffer" in empty.text
 
 
 # --- Firewall-Regeln -------------------------------------------------------------------------
 
 
-def test_add_rules_and_show_direction(logged_in: PrefixedClient) -> None:
-    server_id = server_id_from(create_server(logged_in))
-    response = add_rule(logged_in, server_id, description="HTTPS vom Proxy")
+def test_add_rules_and_show_direction(without_systems: PrefixedClient) -> None:
+    server_id = server_id_from(create_server(without_systems))
+    response = add_rule(without_systems, server_id, description="HTTPS vom Proxy")
     assert response.status_code == 303
     assert response.headers["location"] == f"/servers/{server_id}?msg=rules_saved#rules"
     add_rule(
-        logged_in, server_id, server_role="source", peer="10.0.30.7/32", protocol="udp", ports="53"
+        without_systems,
+        server_id,
+        server_role="source",
+        peer="10.0.30.7/32",
+        protocol="udp",
+        ports="53",
     )
 
-    detail = logged_in.get(f"/servers/{server_id}")
+    detail = without_systems.get(f"/servers/{server_id}")
     rows = detail.text[detail.text.index("<tbody>") : detail.text.index("</tbody>")]
     outgoing, incoming = rows.split("</tr>")[:2]
     # Server ist Quelle: Server-IP links, Gegenstück rechts.
@@ -205,7 +210,7 @@ def test_add_rules_and_show_direction(logged_in: PrefixedClient) -> None:
     assert incoming.index("10.0.20.0/24") < incoming.index("10.0.10.5")
     assert "HTTPS vom Proxy" in incoming
     assert 'Firewall-Regeln <span class="muted">(2)</span>' in detail.text
-    assert ">2<" in logged_in.get("/?regeln=alle").text
+    assert ">2<" in without_systems.get("/").text
 
 
 def test_add_rule_validation_keeps_input(logged_in: PrefixedClient) -> None:
@@ -335,49 +340,53 @@ def test_non_numeric_ids_are_rejected(logged_in: PrefixedClient, path: str) -> N
 # --- Netzsuche und verlinkte Gegenstücke -----------------------------------------------------
 
 
-def test_network_search_shows_affected_rules(logged_in: PrefixedClient) -> None:
-    web = server_id_from(create_server(logged_in))
-    db = server_id_from(create_server(logged_in, name="db01.example.org", ip_address="10.0.10.6"))
-    add_rule(logged_in, web, peer="10.0.20.0/24", description="aus Client-Netz")
-    add_rule(logged_in, db, peer="10.0.20.70", description="nur ein Host")
+def test_network_search_shows_affected_rules(without_systems: PrefixedClient) -> None:
+    web = server_id_from(create_server(without_systems))
+    db = server_id_from(
+        create_server(without_systems, name="db01.example.org", ip_address="10.0.10.6")
+    )
+    add_rule(without_systems, web, peer="10.0.20.0/24", description="aus Client-Netz")
+    add_rule(without_systems, db, peer="10.0.20.70", description="nur ein Host")
 
-    page = logged_in.get("/?regeln=alle&q=10.0.20.7")
+    page = without_systems.get("/?q=10.0.20.7")
     assert 'Regeln, die <span class="mono">10.0.20.7</span> betreffen' in page.text
     assert "aus Client-Netz" in page.text
     # Kein Textvergleich: 10.0.20.70 enthält "10.0.20.7", ist aber eine andere Adresse.
     assert "nur ein Host" not in page.text
-    assert f'href="{logged_in.url_prefix}/servers/{web}#rules"' in page.text
+    assert f'href="{without_systems.url_prefix}/servers/{web}#rules"' in page.text
 
-    page = logged_in.get("/?regeln=alle&q=10.0.20.0/24")
+    page = without_systems.get("/?q=10.0.20.0/24")
     assert "aus Client-Netz" in page.text
     assert "nur ein Host" in page.text
     assert "überschneidet" in page.text
 
-    empty = logged_in.get("/?regeln=alle&q=192.0.2.1")
+    empty = without_systems.get("/?q=192.0.2.1")
     assert "Keine Regel betrifft 192.0.2.1" in empty.text
     assert "Keine Treffer" not in empty.text
 
 
-def test_text_search_still_works_for_partial_addresses(logged_in: PrefixedClient) -> None:
-    server_id_from(create_server(logged_in))
-    page = logged_in.get("/?regeln=alle&q=10.0.10")
+def test_text_search_still_works_for_partial_addresses(without_systems: PrefixedClient) -> None:
+    server_id_from(create_server(without_systems))
+    page = without_systems.get("/?q=10.0.10")
     assert "web01" in page.text
     assert "betreffen" not in page.text
 
 
-def test_peer_that_is_a_server_is_linked(logged_in: PrefixedClient) -> None:
-    web = server_id_from(create_server(logged_in))
-    db = server_id_from(create_server(logged_in, name="db01.example.org", ip_address="10.0.10.6"))
-    add_rule(logged_in, web, server_role="source", peer="10.0.10.6", ports="5432")
-    add_rule(logged_in, web, peer="10.0.10.0/24", ports="22")
+def test_peer_that_is_a_server_is_linked(without_systems: PrefixedClient) -> None:
+    web = server_id_from(create_server(without_systems))
+    db = server_id_from(
+        create_server(without_systems, name="db01.example.org", ip_address="10.0.10.6")
+    )
+    add_rule(without_systems, web, server_role="source", peer="10.0.10.6", ports="5432")
+    add_rule(without_systems, web, peer="10.0.10.0/24", ports="22")
 
-    detail = logged_in.get(f"/servers/{web}")
-    link = f'<a class="peer-link" href="{logged_in.url_prefix}/servers/{db}"'
+    detail = without_systems.get(f"/servers/{web}")
+    link = f'<a class="peer-link" href="{without_systems.url_prefix}/servers/{db}"'
     assert detail.text.count(link) == 1
     # Kein Link auf den Server selbst.
-    assert f'class="peer-link" href="{logged_in.url_prefix}/servers/{web}"' not in detail.text
+    assert f'class="peer-link" href="{without_systems.url_prefix}/servers/{web}"' not in detail.text
 
-    search = logged_in.get("/?regeln=alle&q=10.0.10.6")
+    search = without_systems.get("/?q=10.0.10.6")
     assert link in search.text
 
 
@@ -409,18 +418,18 @@ def test_rules_of_other_servers_are_shown(logged_in: PrefixedClient) -> None:
 # --- Netz optional, VLAN -------------------------------------------------------------------
 
 
-def test_create_server_without_network_with_vlan(logged_in: PrefixedClient) -> None:
-    form = logged_in.get("/servers/new")
+def test_create_server_without_network_with_vlan(without_systems: PrefixedClient) -> None:
+    form = without_systems.get("/servers/new")
     assert 'name="vlan"' in form.text
     assert 'name="network" value="" maxlength="64" required' not in form.text
-    response = create_server(logged_in, network="", vlan="20")
+    response = create_server(without_systems, network="", vlan="20")
     assert response.status_code == 303
-    detail = logged_in.get(response.headers["location"])
+    detail = without_systems.get(response.headers["location"])
     assert '<dt>VLAN</dt><dd class="mono">20</dd>' in detail.text
     assert '<dt>Netz</dt><dd class="mono">—</dd>' in detail.text
-    listing = logged_in.get("/?regeln=alle")
+    listing = without_systems.get("/")
     assert '<td data-label="VLAN" class="num mono">20</td>' in listing.text
-    assert "web01" in logged_in.get("/?regeln=alle&q=VLAN 20").text
+    assert "web01" in without_systems.get("/?q=VLAN 20").text
 
 
 def test_invalid_vlan_keeps_input(logged_in: PrefixedClient) -> None:
@@ -457,18 +466,18 @@ def _datalist(html: str, field: str) -> list[str]:
     return [part.split('"', 1)[0] for part in block.split('<option value="')[1:]]
 
 
-def test_server_metadata_shown_and_suggested(logged_in: PrefixedClient) -> None:
+def test_server_metadata_shown_and_suggested(without_systems: PrefixedClient) -> None:
     server_id = server_id_from(
-        create_server(logged_in, products="Jira, Confluence", team="Plattform")
+        create_server(without_systems, products="Jira, Confluence", team="Plattform")
     )
-    detail = logged_in.get(f"/servers/{server_id}")
+    detail = without_systems.get(f"/servers/{server_id}")
     assert '<span class="chip">Jira</span><span class="chip">Confluence</span>' in detail.text
     assert "<dt>Sachgebiet</dt><dd>Plattform</dd>" in detail.text
-    listing = logged_in.get("/?regeln=alle")
+    listing = without_systems.get("/")
     assert '<td data-label="Produkte">Jira, Confluence</td>' in listing.text
     assert '<td data-label="Sachgebiet">Plattform</td>' in listing.text
 
-    form = logged_in.get("/servers/new")
+    form = without_systems.get("/servers/new")
     assert _datalist(form.text, "products") == ["Confluence", "Jira"]
     assert _datalist(form.text, "team") == ["Plattform"]
     assert 'id="field-products"' in form.text
@@ -476,17 +485,17 @@ def test_server_metadata_shown_and_suggested(logged_in: PrefixedClient) -> None:
     assert "/static/combobox.js" in form.text
 
 
-def test_rule_ticket_fields(logged_in: PrefixedClient) -> None:
-    server_id = server_id_from(create_server(logged_in))
+def test_rule_ticket_fields(without_systems: PrefixedClient) -> None:
+    server_id = server_id_from(create_server(without_systems))
     response = add_rule(
-        logged_in,
+        without_systems,
         server_id,
         tenants="Partner A, Partner B",
         ticket_reference="4711",
         form_url="https://forms.example.test/antrag?id=4711&x=1",
     )
     assert response.status_code == 303
-    detail = logged_in.get(f"/servers/{server_id}")
+    detail = without_systems.get(f"/servers/{server_id}")
     assert '<span class="chip">Partner A</span><span class="chip">Partner B</span>' in detail.text
     assert '<span class="mono">4711</span>' in detail.text
     assert (
@@ -494,12 +503,12 @@ def test_rule_ticket_fields(logged_in: PrefixedClient) -> None:
         ' target="_blank" rel="noopener noreferrer"' in detail.text
     )
 
-    form = logged_in.get(f"/servers/{server_id}/rules/edit")
+    form = without_systems.get(f"/servers/{server_id}/rules/edit")
     assert _datalist(form.text, "rule-0-tenants")[-2:] == ["Partner A", "Partner B"]
     assert 'name="rule-0-ticket_reference" value="4711"' in form.text
     assert 'value="Partner A, Partner B"' in form.text
 
-    search = logged_in.get("/?regeln=alle&q=10.0.20.5")
+    search = without_systems.get("/?q=10.0.20.5")
     assert '<span class="mono">4711</span>' in search.text
 
 
@@ -546,25 +555,25 @@ def test_rule_errors_link_to_fields(logged_in: PrefixedClient) -> None:
     assert 'id="field-rule-0-ports" aria-invalid="true"' in page
 
 
-def test_unified_labels(logged_in: PrefixedClient) -> None:
-    form = logged_in.get("/servers/new").text
+def test_unified_labels(without_systems: PrefixedClient) -> None:
+    form = without_systems.get("/servers/new").text
     assert '<label for="field-name">Server / System' in form
     assert "<span>Notizen <span" in form
     assert 'maxlength="20000"' in form
-    server_id = server_id_from(create_server(logged_in, description="Notiz"))
-    add_rule(logged_in, server_id, description="HTTPS")
-    detail = logged_in.get(f"/servers/{server_id}").text
+    server_id = server_id_from(create_server(without_systems, description="Notiz"))
+    add_rule(without_systems, server_id, description="HTTPS")
+    detail = without_systems.get(f"/servers/{server_id}").text
     assert "<dt>Notizen</dt>" in detail
     assert "<th>Zweck</th>" in detail
     assert '<td data-label="Zweck">HTTPS</td>' in detail
     assert (
         '<label for="field-rule-0-description" class="rule-purpose"><span>Zweck'
-        in logged_in.get(f"/servers/{server_id}/rules/edit").text
+        in without_systems.get(f"/servers/{server_id}/rules/edit").text
     )
-    listing = logged_in.get("/?regeln=alle").text
+    listing = without_systems.get("/").text
     assert 'title="Nach Server / System sortieren">Server / System' in listing
     assert '<th class="hide-lt-1250">Notizen</th>' in listing
-    duplicate = create_server(logged_in, name="WEB01.Example.Org", ip_address="10.0.10.9")
+    duplicate = create_server(without_systems, name="WEB01.Example.Org", ip_address="10.0.10.9")
     assert "Server / System „web01.example.org“ existiert bereits" in duplicate.text
 
 
@@ -597,14 +606,14 @@ def test_lookup_by_name_is_exact_and_case_insensitive(
     assert response.headers["location"] == f"/servers/{umlaut}"
 
 
-def test_lookup_without_match_shows_search(logged_in: PrefixedClient) -> None:
-    server_id_from(create_server(logged_in, name="web010.example.org"))
-    response = logged_in.get("/servers/lookup?name=web01", follow_redirects=False)
-    assert response.headers["location"] == "/?q=web01&regeln=alle&msg=lookup_not_found"
-    page = logged_in.get(response.headers["location"])
+def test_lookup_without_match_shows_search(without_systems: PrefixedClient) -> None:
+    server_id_from(create_server(without_systems, name="web010.example.org"))
+    response = without_systems.get("/servers/lookup?name=web01", follow_redirects=False)
+    assert response.headers["location"] == "/?q=web01&msg=lookup_not_found"
+    page = without_systems.get(response.headers["location"])
     assert "Kein Server mit genau diesem Namen gefunden" in page.text
     assert "web010" in page.text
-    assert logged_in.get("/servers/lookup", follow_redirects=False).headers["location"] == "/"
+    assert without_systems.get("/servers/lookup", follow_redirects=False).headers["location"] == "/"
 
 
 # --- Seiten, Sortierung und Filter der Übersicht ------------------------------------------------
@@ -620,25 +629,27 @@ def _many_servers(repository: Repository, user, count: int) -> None:
         )
 
 
-def test_server_list_has_pages(logged_in: PrefixedClient, repository: Repository, user) -> None:
+def test_server_list_has_pages(
+    without_systems: PrefixedClient, repository: Repository, user
+) -> None:
     _many_servers(repository, user, 250)
-    prefix = logged_in.url_prefix
-    first = logged_in.get("/?regeln=alle").text
+    prefix = without_systems.url_prefix
+    first = without_systems.get("/").text
     row = '<td data-label="Server / System"><a href='
     assert first.count(row) == 200
     assert f"1{DASH}200 von 250 Server" in first
     assert '<nav class="pager" aria-label="Seiten der Serverliste">' in first
-    assert f'href="{prefix}/?regeln=alle&amp;page=2" rel="next"' in first
-    second = logged_in.get("/?regeln=alle&page=2").text
+    assert f'href="{prefix}/?page=2" rel="next"' in first
+    second = without_systems.get("/?page=2").text
     assert second.count(row) == 50
     assert f"201{DASH}250 von 250 Server" in second
     # Suche bleibt in den Seitenlinks erhalten.
-    searched = logged_in.get("/?regeln=alle&q=srv").text
-    assert f'href="{prefix}/?q=srv&amp;regeln=alle&amp;page=2" rel="next"' in searched
+    searched = without_systems.get("/?q=srv").text
+    assert f'href="{prefix}/?q=srv&amp;page=2" rel="next"' in searched
 
 
 def test_server_list_sorts_and_filters(
-    logged_in: PrefixedClient, repository: Repository, user
+    without_systems: PrefixedClient, repository: Repository, user
 ) -> None:
     for name, ip, team, products, vlan in (
         ("alpha", "10.0.0.20", "Netz", "Jira", "20"),
@@ -651,11 +662,11 @@ def test_server_list_sorts_and_filters(
             ),
             user,
         )
-    prefix = logged_in.url_prefix
+    prefix = without_systems.url_prefix
 
     def names(path: str) -> list[str]:
         # Die Server haben keine Regeln; „alle“ statt der Vorgabe (3.70.0).
-        page = logged_in.get(path + ("&" if "?" in path else "?") + "regeln=alle").text
+        page = without_systems.get(path + ("&" if "?" in path else "?") + "regeln=alle").text
         return [
             cell.split(">", 1)[1].split("<", 1)[0]
             for cell in page.split('<td data-label="Server / System">')[1:]
@@ -669,17 +680,17 @@ def test_server_list_sorts_and_filters(
     assert names("/?team=Netz") == ["alpha", "gamma"]
     assert names("/?product=Confluence") == ["beta", "gamma"]
     assert names("/?vlan=20") == ["alpha"]
-    page = logged_in.get("/?regeln=alle&team=Netz&sort=ip_address").text
+    page = without_systems.get("/?team=Netz&sort=ip_address").text
     assert 'aria-sort="ascending"' in page
     assert '<option value="Netz" selected>Netz</option>' in page
     assert f'href="{prefix}/?sort=ip_address&amp;dir=asc" data-filter-reset>' in page
-    assert 'data-filter-fields="q team product application tenant vlan kind known regeln"' in page
+    assert 'data-filter-fields="q team product application tenant vlan kind known"' in page
     assert '<script src="/-/static/filters.js?v=' in page
-    assert "Keine Treffer" in logged_in.get("/?regeln=alle&team=Netz&vlan=10").text
+    assert "Keine Treffer" in without_systems.get("/?team=Netz&vlan=10").text
 
 
 def test_server_list_filters_by_tenant(
-    logged_in: PrefixedClient, repository: Repository, user
+    without_systems: PrefixedClient, repository: Repository, user
 ) -> None:
     """Seit 1.27.0: Filter Mandant aus den Mandanten der Regeln."""
     for name, ip, tenants in (
@@ -691,10 +702,10 @@ def test_server_list_filters_by_tenant(
             valid_server(name=name, ip_address=ip, network=""), user
         )
         repository.add_rule(server_id, valid_rule(ip, peer="10.0.20.0/24", tenants=tenants), user)
-    page = logged_in.get("/?regeln=alle").text
+    page = without_systems.get("/").text
     assert '<option value="Mandant A">Mandant A</option>' in page
     assert '<option value="Mandant B">Mandant B</option>' in page
-    filtered = logged_in.get("/?regeln=alle&tenant=mandant b").text
+    filtered = without_systems.get("/?tenant=mandant b").text
     assert '<td data-label="Server / System">' in filtered
     names = [
         c.split(">", 1)[1].split("<", 1)[0]

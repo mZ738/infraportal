@@ -117,7 +117,7 @@ def test_bulk_edit_only_takes_client_nets(
 ) -> None:
     server_id = with_two_rules(logged_in)
     net = net_id(new_net(logged_in, owner="Team Nord"))
-    listing = logged_in.get("/", params={"regeln": "alle"}).text
+    listing = logged_in.get("/").text
     assert "Client-Netze bearbeiten" in listing
     assert f'value="{net}" form="bulk"' in listing
     assert f'value="{server_id}" form="bulk"' not in listing
@@ -159,19 +159,53 @@ def test_rule_start_leads_to_the_rules_or_says_what_is_missing(
 
     assert start(NAME.upper()).headers["location"] == f"/servers/{server_id}/rules/edit"
     assert start("Clients Standort Nord").headers["location"] == f"/servers/{net}#rules"
-    reported = start("gemeldet.example.org").text
-    assert "hat noch keine Stammdaten" in reported
-    assert f'href="/systems/servers/new?system={system_id}&amp;back=firewall"' in reported
+    form = f"/firewall/servers/new?system={system_id}&back=firewall"
+    assert start("gemeldet.example.org").headers["location"] == form.removeprefix("/firewall")
     unknown = start("<b>fehlt</b>").text
     assert "gibt es nicht" in unknown
     assert "<b>fehlt</b>" not in unknown
-    assert 'href="/systems/servers/new?back=firewall"' in unknown
+    assert 'href="/firewall/servers/new?name=%3Cb%3Efehlt%3C%2Fb%3E&amp;back=firewall"' in unknown
 
     with repository.database.transaction() as conn:
         conn.execute("DELETE FROM server_addresses WHERE server_id = ?", (server_id,))
     empty = logged_in.get(f"/servers/{server_id}/rules/edit")
-    assert "hat noch keine IP-Adresse" in empty.text
-    assert f'href="/systems/servers/{server_id}/edit?back=firewall"' in empty.text
+    assert empty.url.path == f"/firewall/servers/{server_id}/edit"
+    assert "Nach dem Speichern geht es mit den Regeln weiter." in empty.text
+
+
+def test_missing_master_data_is_entered_here_and_stored_once(
+    logged_in: PrefixedClient, repository: Repository
+) -> None:
+    now = to_db_timestamp(utc_now())
+    with repository.database.transaction() as conn:
+        system_id = ensure_system(conn, "gemeldet.example.org", "report", now)
+    page = logged_in.get("/rules/new", params={"name": "gemeldet.example.org"})
+    assert 'name="resp_owner"' in page.text  # dieselben Felder wie in Server / Systeme
+    owner = re.search(r'name="resp_owner".*?<option value="(\d+)"', page.text, re.S)
+    assert owner is not None
+    done = logged_in.post(
+        "/servers/new",
+        data={
+            "csrf_token": csrf_from(page.text),
+            "back": "firewall",
+            "system": str(system_id),
+            "name": "gemeldet.example.org",
+            "ip_address": "10.0.10.9",
+            "team": "Betrieb",
+            "resp_owner": owner.group(1),
+        },
+        follow_redirects=False,
+    )
+    server_id = SystemRepository(repository.database).system_server_id(system_id)
+    assert server_id is not None
+    assert done.headers["location"].startswith(f"/servers/{server_id}/rules/edit?msg=server_added")
+    assert logged_in.get(f"/servers/{server_id}/rules/edit").status_code == 200
+    # Ein Datensatz: Server / Systeme zeigt genau diese Angaben.
+    assert SystemRepository(repository.database).count_systems() == 1
+    assert "10.0.10.9" in logged_in.get(f"{PORTAL}/systems/systems/{system_id}").text
+    # Von der Seite des Servers aus führt das Speichern dorthin zurück.
+    edit = logged_in.get(f"/servers/{server_id}/edit").text
+    assert f'href="/firewall/servers/{server_id}">Abbrechen</a>' in edit
 
 
 # --- Alle Regeln löschen ------------------------------------------------------------------
@@ -259,6 +293,21 @@ def test_without_write_access_to_systems_there_is_a_hint(
     unknown = logged_in.get("/rules/new", params={"name": "fehlt.example.org"}).text
     assert HINT in unknown
     assert "/servers/new" not in unknown
+    # Auch von Hand aufgerufen oder geschickt: Es gilt das Recht in Server / Systeme.
+    token = csrf_from(logged_in.get(f"/servers/{server_id}/rules/edit").text)
+    for path in ("/servers/new", f"/servers/{server_id}/edit"):
+        assert logged_in.get(path).status_code == 403
+        data = {"csrf_token": token, "name": NAME, "ip_address": "10.0.10.99", "team": "Betrieb"}
+        assert logged_in.post(path, data=data).status_code == 403
+    assert logged_in.get("/servers/new/name-check").status_code == 403
+    unchanged = repository.get_server(server_id)
+    assert unchanged is not None
+    assert unchanged.ip_address == "10.0.10.5"
+    with repository.database.transaction() as conn:
+        ensure_system(conn, "gemeldet.example.org", "report", to_db_timestamp(utc_now()))
+    missing = logged_in.get("/rules/new", params={"name": "gemeldet.example.org"}).text
+    assert "hat noch keine Stammdaten" in missing
+    assert HINT in missing
     delete = f"{PORTAL}/systems/systems/{system_id}/delete"
     assert logged_in.get(delete).status_code == 403
     token = csrf_from(logged_in.get(f"/servers/{server_id}/rules/delete").text)
@@ -359,7 +408,7 @@ def test_without_systems_the_firewall_manages_servers(
     ).text
     assert re.search(r'href="/firewall/servers/new\?back=\w+"', certificate)
     unknown = fallback.get("/rules/new", params={"name": "fehlt.example.org"}).text
-    assert 'href="/firewall/servers/new?back=firewall"' in unknown
+    assert 'href="/firewall/servers/new?name=fehlt.example.org&amp;back=firewall"' in unknown
     listing = fallback.get("/").text
     assert f'value="{server_id}" form="bulk"' in listing
     preview = post(fallback, "/servers/bulk", [server_id], field="team", value="Netz")

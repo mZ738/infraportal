@@ -13,7 +13,7 @@ from infraportal.db import _MIGRATIONS, Database, _split_statements
 from infraportal.systems.repositories import SystemRepository
 
 from ..conftest import csrf_from, login, make_client
-from .conftest import AUTH, REPORT, report
+from .conftest import AUTH, REPORT, add_firewall_rules, report
 
 FQDN = "web01.firma.example"
 
@@ -73,24 +73,19 @@ def test_a_system_without_server_gets_one_and_keeps_its_number(client: TestClien
     assert systems.system_server_id(1) == 1
 
 
-def test_firewall_buttons_lead_to_server_systeme_and_back(client: TestClient) -> None:
+def test_firewall_has_the_same_form_and_continues_with_the_rules(client: TestClient) -> None:
     login(client)
-    new = client.get("/firewall/servers/new", follow_redirects=False)
-    assert (new.status_code, new.headers["location"]) == (303, "/systems/servers/new?back=firewall")
-    form = client.get("/systems/servers/new?back=firewall").text
+    url = "/firewall/servers/new?back=firewall"
+    form = client.get(url).text
     assert '<input type="hidden" name="back" value="firewall">' in form
-    assert 'href="/firewall/">← Zurück</a>' in form
-    created = post_form(client, "/systems/servers/new?back=firewall", back="firewall")
-    assert created.headers["location"].startswith("/firewall/servers/1?msg=server_added")
-    edit = client.get("/firewall/servers/1/edit", follow_redirects=False)
-    assert edit.headers["location"] == "/systems/servers/1/edit?back=firewall"
-    assert client.get("/firewall/servers/99/edit", follow_redirects=False).status_code == 404
-    # Ein POST an die alte Adresse kommt mit Methode und Formular an (307).
-    old = client.post("/firewall/servers/new", data={}, follow_redirects=False)
-    assert (old.status_code, old.headers["location"]) == (
-        307,
-        "/systems/servers/new?back=firewall",
-    )
+    assert 'href="/firewall/rules/new">Abbrechen</a>' in form
+    created = post_form(client, url, back="firewall")
+    location = created.headers["location"]
+    assert location.startswith("/firewall/servers/1/rules/edit?msg=server_added")
+    assert "Server wurde angelegt." in client.get(location).text
+    edit = client.get("/firewall/servers/1/edit")
+    assert 'href="/firewall/servers/1">Abbrechen</a>' in edit.text
+    assert client.get("/firewall/servers/99/edit").status_code == 404
 
 
 def test_from_a_certificate_the_form_says_where_to_go_back(client: TestClient) -> None:
@@ -266,7 +261,8 @@ def test_environment_is_a_server_field_with_suggestions(client: TestClient) -> N
     # Seit 2.6.1 erst ab 1450 Pixel, damit die Liste bei 1300 Pixel ohne Rollbalken passt.
     assert '<th class="hide-lt-1450">Hardware</th>' in listed
     assert '<th class="hide-lt-1450">Letzter Neustart</th>' in listed
-    assert FQDN in client.get("/firewall/", params={"q": "produktion", "regeln": "alle"}).text
+    add_firewall_rules(client)
+    assert FQDN in client.get("/firewall/", params={"q": "produktion"}).text
     edit = client.get("/systems/servers/1/edit").text
     assert 'name="environment" value="Produktion"' in edit
     lists = client.get("/suggestions", params={"field": "environment"}).text

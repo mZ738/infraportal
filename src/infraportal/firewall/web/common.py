@@ -7,9 +7,11 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from fastapi import Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ...ui.kit import SessionDep
+from ...config import SYSTEMS_APP
+from ...ui.kit import SessionDep, may_write_in
 from ...ui.kit import form_str as _form_str  # noqa: F401 - Wiederexport für app.py und rules.py
 from ..models import RuleMatch, ServerRecord, net_locked, nets_locked
 
@@ -24,6 +26,12 @@ _SAFE_FILENAME = re.compile(r"[^A-Za-z0-9._-]+")
 # Übersicht: höchstens so viele Zeilen je Tabelle rendern, "Weitere anzeigen" erhöht in Schritten.
 LIST_PAGE_SIZE = 200
 """Zeilen je Seite der Übersicht (seit 1.24.0 Seiten statt "Weitere anzeigen")."""
+
+
+def require_systems_write(request: Request) -> None:
+    """Stammdaten der Server ändert hier nur, wer es auch in Server / Systeme darf."""
+    if not may_write_in(request, SYSTEMS_APP):
+        raise StarletteHTTPException(status_code=403)
 
 
 _FLASH_MESSAGES: dict[str, tuple[str, str]] = {

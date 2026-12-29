@@ -62,10 +62,6 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 # POST ohne CSRF-Token, das nicht mit 403 endet: Status und Grund.
 CSRF_OTHER = {
-    # Leitet mit 307 auf das Formular in Server / Systeme weiter; das prüft das Token.
-    "/firewall/servers/new": 307,
-    # Sucht zuerst den Server (hier gibt es keinen) und leitet dann genauso weiter.
-    "/firewall/servers/{server_id}/edit": 404,
     # Ohne Azure DevOps gibt es die Funktion nicht; mit ihr folgt die Prüfung als Nächstes.
     "/firewall/servers/{server_id}/tickets/{ticket_id}/retry": 404,
     "/certmanager/tickets/run": 404,

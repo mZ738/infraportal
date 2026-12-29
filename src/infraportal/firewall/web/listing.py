@@ -49,15 +49,12 @@ _SORT_KEYS: dict[str, Callable[[ServerRecord], Any]] = {
 KIND_FILTERS = {"server": "Server", "netz": "Client-Netze"}
 KNOWN_FILTERS = {"ja": "Bereich bekannt", "nein": "Bereich unbekannt"}
 """Seit 3.37.0: Server oder Client-Netz, und ob der Bereich eines Netzes bekannt ist."""
-RULE_FILTERS = {"": "mit Regeln", "ohne": "ohne Regeln", "alle": "mit und ohne Regeln"}
-"""Seit 3.70.0: Vorgabe sind Einträge mit mindestens einer Regel;
-Server/Systeme legt jeden Server auch hier an, ob er Regeln hat oder nicht."""
 
 
-def _matches_rules(server: ServerRecord, wanted: str) -> bool:
-    if wanted == "alle":
-        return True
-    return (server.rule_count > 0) == (wanted != "ohne")
+def _belongs_here(server: ServerRecord) -> bool:
+    """Client-Netze und Server mit Regeln. Jeder Server aus Server / Systeme hat hier einen
+    Eintrag; ohne Regeln gehört er nur dorthin."""
+    return server.is_client_net or server.rule_count > 0
 
 
 def _matches_filters(server: ServerRecord, filters: dict[str, str]) -> bool:
@@ -121,24 +118,17 @@ LIST_FILTERS = (
     "vlan",
     "kind",
     "known",
-    "regeln",
 )
 """Filter der Übersicht; die Sammelbearbeitung schickt sie mit (seit 3.46.0)."""
 
 
 def search(
-    repository: Repository, query: str, filters: dict[str, str]
+    repository: Repository, query: str, filters: dict[str, str], *, every_server: bool
 ) -> tuple[list[ServerRecord], list[RuleMatch] | None, list[ServerRecord]]:
     """Treffer der Übersicht: Server (nach Name), Regeln der Netzsuche (oder None) und alle
-    Server für die Auswahl der Filter. Dieselbe Logik für Liste und Sammelbearbeitung."""
-    servers, matches, everything, _ = search_counted(repository, query, filters)
-    return servers, matches, everything
+    Server für die Auswahl der Filter. Dieselbe Logik für Liste und Sammelbearbeitung.
 
-
-def search_counted(
-    repository: Repository, query: str, filters: dict[str, str]
-) -> tuple[list[ServerRecord], list[RuleMatch] | None, list[ServerRecord], tuple[int, int]]:
-    """Wie :func:`search`, dazu (mit Regeln, ohne Regeln) unter den übrigen Filtern."""
+    ``every_server``: auch Server ohne Regeln, wenn diese Anwendung sie selbst verwaltet."""
     network = parse_search_network(query)
     matches: list[RuleMatch] | None = None
     if network is not None:
@@ -146,21 +136,21 @@ def search_counted(
     else:
         servers = repository.list_servers(search=query)
     everything = servers if not query else repository.list_servers()
+    if not every_server:
+        servers = [server for server in servers if _belongs_here(server)]
+        everything = [server for server in everything if _belongs_here(server)]
     servers = [server for server in servers if _matches_filters(server, filters)]
-    with_rules = sum(1 for server in servers if server.rule_count > 0)
-    counts = (with_rules, len(servers) - with_rules)
-    servers = [server for server in servers if _matches_rules(server, filters["regeln"])]
     if matches is not None and filters["tenant"]:
         # Netzsuche: auch die Regeln selbst nach Mandant filtern.
         wanted = filters["tenant"].casefold()
         matches = [m for m in matches if wanted in {x.casefold() for x in m.rule.tenant_list}]
     servers.sort(key=lambda server: server.name.casefold())
-    return servers, matches, everything, counts
+    return servers, matches, everything
 
 
 def clean_filters(raw: dict[str, str]) -> dict[str, str]:
     """Filter aus der Adresse bzw. dem Formular, gekürzt und nur bekannte Werte."""
-    kind, known, rules = raw.get("kind", ""), raw.get("known", ""), raw.get("regeln", "")
+    kind, known = raw.get("kind", ""), raw.get("known", "")
     return {
         "team": raw.get("team", "")[:200],
         "product": raw.get("product", "")[:200],
@@ -169,7 +159,6 @@ def clean_filters(raw: dict[str, str]) -> dict[str, str]:
         "vlan": raw.get("vlan", "").strip()[:4],
         "kind": kind if kind in KIND_FILTERS else "",
         "known": known if known in KNOWN_FILTERS else "",
-        "regeln": rules if rules in RULE_FILTERS else "",
     }
 
 
@@ -200,7 +189,6 @@ def create_router(ctx: WebContext) -> APIRouter:
         vlan: str = "",
         kind: str = "",
         known: str = "",
-        regeln: str = "",
         sort: str = _DEFAULT_SORT,
         direction: Annotated[str, Query(alias="dir")] = "asc",
         page: str = "1",
@@ -221,10 +209,11 @@ def create_router(ctx: WebContext) -> APIRouter:
                 "vlan": vlan,
                 "kind": kind,
                 "known": known,
-                "regeln": regeln,
             }
         )
-        servers, matches, everything, counts = search_counted(repository, query, filters)
+        servers, matches, everything = search(
+            repository, query, filters, every_server=not ctx.server_form
+        )
         if sort not in _SORT_KEYS:
             sort = _DEFAULT_SORT
         descending = direction == "desc"
@@ -263,9 +252,6 @@ def create_router(ctx: WebContext) -> APIRouter:
             filter_options=_filter_options(everything),
             kind_filters=KIND_FILTERS,
             known_filters=KNOWN_FILTERS,
-            rule_filters=RULE_FILTERS,
-            rule_counts=counts,
-            all_url="?" + urlencode({**base_query, **sort_query, "regeln": "alle"}),
             has_nets=any(server.is_client_net for server in everything),
             sort=sort,
             default_sort=_DEFAULT_SORT,

@@ -17,6 +17,7 @@ from ... import followups
 from ...devopstickets import TicketNotCreated, failed_query, personal_client, request_log
 from ...fielderrors import FormError
 from ...repository import Session
+from ...systems.web.server_form_return import DNS_HINTS
 from ...ui.kit import SessionDep, recorded, require_write
 from ..models import PendingTicket, RuleEdit, RuleRecord, RuleRowError, SavedRule, ServerRecord
 from ..tickets import RuleTicketService, ticket_payload, ticket_row
@@ -135,6 +136,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             server=server,
             editor=rows,
             editor_ticket=editor_ticket,
+            dns_hint=DNS_HINTS.get(request.query_params.get("dns", "")),
             pat_refused=pat_refused,
             editor_errors=any(row.error for row in rows),
             single=single,
