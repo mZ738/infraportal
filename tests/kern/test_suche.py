@@ -251,7 +251,7 @@ def test_one_word_finds_hits_in_every_app(client: TestClient) -> None:
     assert "Kundenportal Altlast" not in page
     assert 'target="_blank" rel="noopener noreferrer"' in page
     assert "Webserver Kundenportal · Betrieb" in page
-    assert "gültig bis 2027-03-01" in page
+    assert "gültig bis 01.03.2027" in page
     # Je Anwendung ein Abschnitt mit ihrem Symbol.
     assert '<span class="tile-icon tone-certmanager">' in page
     assert page.count('<h2 class="search-app">') == 7

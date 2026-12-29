@@ -1,5 +1,6 @@
 {#- Dokumentation: gemeinsame Bausteine der Seiten. -#}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
+{% from "_form.html" import day_input %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 
 {% macro kind(entry) -%}
@@ -120,7 +121,7 @@
         {% endfor %}
       </select>
       <label for="field-until"><span>Geprüft bis</span></label>
-      <input type="date" id="field-until" name="until" value="{{ (doc.review_until if doc.review_until and not doc.overdue(today) else proposal).isoformat() }}" min="{{ today.isoformat() }}" required>
+      {{ day_input("field-until", "until", (doc.review_until if doc.review_until and not doc.overdue(today) else proposal)|day, required=True) }}
       <span class="hint">{% if with_tasks %}14 Tage vorher bekommt die zuständige Person eine Aufgabe, fällig an diesem Tag.{% else %}Die Anwendung Aufgaben ist aus: Fällige Dokumente stehen nur in der Pflegeliste.{% endif %} Vorschlag: {{ proposal|day }}.</span>
       <label for="field-status"><span>Status</span></label>
       <select id="field-status" name="status">

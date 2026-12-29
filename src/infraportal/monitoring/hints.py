@@ -157,6 +157,15 @@ def message(note: AlertNote, alert: Alert, now: datetime, settings: Settings) ->
     )
 
 
+def alert_line(alert: Alert, extra: str = "") -> Line:
+    """Ein Alarm als Zeile einer Sammelnachricht: Text, Server (falls nicht genannt), Link."""
+    text = alert.summary
+    server = alert.labels.get("server", "")
+    if server and server.casefold() not in text.casefold():
+        text += f" ({server})"
+    return Line(text + extra, alert.annotations.get("url", ""), alert.severity)
+
+
 def collective(
     items: Sequence[tuple[AlertNote, Alert]], now: datetime, settings: Settings
 ) -> Digest:
@@ -193,16 +202,10 @@ def collective(
             " niemand darum."
         )
 
-    def line(item: AlertNote, alert: Alert) -> Line:
-        text = alert.summary
-        server = alert.labels.get("server", "")
-        if server and server.casefold() not in text.casefold():
-            text += f" ({server})"
-        if item.previous:
-            text += f", übernommen von {item.previous}"
-        return Line(text, alert.annotations.get("url", ""), alert.severity)
-
-    lines = tuple(line(item, alert) for item, alert in items[:MAX_LINES])
+    lines = tuple(
+        alert_line(alert, f", übernommen von {item.previous}" if item.previous else "")
+        for item, alert in items[:MAX_LINES]
+    )
     base = (settings.base_url or "").rstrip("/")
     return Digest(
         title=title,

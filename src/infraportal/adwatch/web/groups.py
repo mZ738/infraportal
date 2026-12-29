@@ -57,7 +57,7 @@ def create_router(ctx: AdwatchContext) -> APIRouter:
             request,
             session,
             "AD-Gruppe: Änderungen als geklärt markieren",
-            f"{group.label}, bis {until:%Y-%m-%d %H:%M} UTC",
+            f"{group.label}, bis {until:%d.%m.%Y %H:%M} UTC",
         )
         return AlertNote(
             CLEARED,

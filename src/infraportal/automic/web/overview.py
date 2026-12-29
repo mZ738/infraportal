@@ -42,7 +42,7 @@ def create_router(ctx: AutomicContext) -> APIRouter:
             raise NotClearableError("Es gibt keinen beendeten Fehllauf mehr zu klären")
         until, reason = max(moments), clean_reason(raw)
         repository.mark_cleared(name, until, by=session.user.username, now=now, reason=reason)
-        target = f"{name}, bis {until:%Y-%m-%d %H:%M} UTC"
+        target = f"{name}, bis {until:%d.%m.%Y %H:%M} UTC"
         note(request, session, "Automic-Fehllauf als geklärt markieren", target, "geklärt")
         return AlertNote(
             CLEARED,

@@ -103,6 +103,9 @@ class FakeAlertmanager:
         self.created.append((matchers, tuple(regex)))
         return f"s{len(self.created)}"
 
+    def silences(self) -> list[Silence]:
+        return []
+
     def expire_silence(self, silence_id: str) -> None:
         self.expired.append(silence_id)
 

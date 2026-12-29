@@ -62,6 +62,8 @@ Eigene Ziele und Wochenübersicht. Jeder Reiter hat eine Adresse, etwa
 - **Art:** „sofort“ (jeder Alarm einzeln, über den Alertmanager) oder „wöchentlich“
   (Wochenübersicht, siehe unten).
 - Bündeln, Erinnern, Entwarnung, Wartung und Quittieren gelten wie bei den Zielen der Verwaltung.
+- **Nach einer Wartung** kommt eine Nachricht mit den Alarmen, die schon vorher gemeldet waren und
+  noch offen sind; neue meldet der Alertmanager selbst ([monitoring.md](monitoring.md#nach-der-wartung)).
 - Höchstens 200 Abonnements je Benutzer bzw. Ziel und 200 Einträge je Abonnement.
 - **Nur, wer den Bereich sehen darf** (mindestens „Nur-Lesen“ in der Anwendung oder Admin). Fehlt
   das Recht später, bleibt das Abonnement stehen, wird aber nicht mehr ausgeliefert; die Übersicht
@@ -134,7 +136,8 @@ Systeme sehen dürfen.
 - Ohne eingeschaltetes Standardziel geht nichts raus. Gesperrte Konten und Personen, die den
   Server nicht mehr sehen dürfen (Anwendung entzogen, auf ein anderes Team eingeschränkt),
   bekommen nichts; der Eintrag am Server bleibt.
-- Ein Wartungsfenster oder eine Stummschaltung schweigt auch diese Alarme.
+- Ein Wartungsfenster oder eine Stummschaltung schweigt auch diese Alarme. Was nach einer Wartung
+  noch offen ist, meldet das Portal auch hier ([monitoring.md](monitoring.md#nach-der-wartung)).
 - Änderungen an Verantwortlichen wirken ab dem nächsten Abgleich des Monitorings (Verwaltung →
   Monitoring, „alle … Minuten“), die Einstellung hier sofort.
 

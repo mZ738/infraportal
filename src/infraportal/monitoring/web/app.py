@@ -40,6 +40,7 @@ from ...ui.kit import (
 from ..alertmanager import Alert, AlertmanagerClient, BundleError
 from ..alertmemory import AlertMemory
 from ..hints import HintService
+from ..maintenance_end import MaintenanceEnd
 from ..receivers import KIND_TITLES, SEVERITY_TITLES, ReceiverStore
 from ..rules import TEST_ALERT, WATCHDOG
 from ..service import MonitoringService
@@ -179,6 +180,8 @@ def create_app(
     )
     notes.connect(hints.sink)
     app.state.hints = hints
+    # Nach einer Wartung: eine Nachricht je Ziel mit den Alarmen, die noch offen sind.
+    app.state.maintenance_end = MaintenanceEnd(database, settings, client, hints.targets)
 
     ctx = MonitoringContext(
         settings=settings,

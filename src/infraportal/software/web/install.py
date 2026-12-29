@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import fielderrors
+from ...dates import field_moment
 from ...repository import Session
 from ...security import tokens_equal
 from ...ui.kit import SessionDep, can_write, client_ip, posted, require_write
@@ -49,7 +50,7 @@ class InstallForm:
     password: str = field(repr=False)
     when: str = SCHEDULE_WINDOW
     at: str = ""
-    """Datum und Uhrzeit wie aus ``<input type="datetime-local">``: 2026-12-07T18:30."""
+    """Datum und Uhrzeit in der Zeitzone der Anzeige: TT.MM.JJJJ HH:MM (``dates``)."""
     restart: bool = False
     """Neustart nach einem Update, wenn der Client ihn verlangt (seit 3.59.0, ``patches``)."""
 
@@ -75,7 +76,7 @@ async def install_fields(request: Request, session: Session) -> InstallForm:
         account=account.strip(),
         password=password,
         when=when if when in SCHEDULE_TITLES else SCHEDULE_WINDOW,
-        at=at.strip(),
+        at=field_moment(at.strip()),
         restart=restart,
     )
 

@@ -342,8 +342,8 @@ def test_news_are_found_as_far_as_the_reader_may_see_them(world) -> None:
     assert '<a href="/news">Neuigkeiten</a>' in page
     assert f'href="/news?thema=portal#beitrag-{ids[general]}"' in page
     assert f'href="/news?thema=monitoring#beitrag-{ids[monitoring]}"' in page
-    assert "Portal allgemein · veröffentlicht 2026-12-01" in page
-    assert "Monitoring · veröffentlicht 2026-12-01" in page
+    assert "Portal allgemein · veröffentlicht 01.12.2026" in page
+    assert "Monitoring · veröffentlicht 01.12.2026" in page
     assert watch not in page
     assert draft not in page
     # Auch der Text wird durchsucht, mit denselben Grenzen.

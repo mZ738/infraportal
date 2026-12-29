@@ -573,11 +573,6 @@ form:has(> .save-card.form-bar) { margin-bottom: 16px; }
 
 .audit-filter label.grow { flex: 1 1 220px; max-width: 420px; }
 
-.audit-filter input[type="date"] {
-  padding: 7px 8px; border: 1px solid var(--field-border); border-radius: var(--radius-sm);
-  background: var(--bg); color: var(--text); font: inherit;
-}
-
 .user-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 
 .user-list > li { border-bottom: 1px solid var(--border); }

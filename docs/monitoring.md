@@ -158,7 +158,7 @@ vorhandenes Grafana außerhalb bindet die Dashboards wie oben beschrieben ein.
 | Gemeldete Prüfungen | von Skripten per API gemeldete Prüfungen mit Stand, Text, Team, letzter Meldung und „veraltet“; löschen; Seite je Prüfung mit Team |
 | Verfügbarkeit | `/monitoring/availability`: Anteil erfolgreicher Heartbeats je Server und Monat, mit Ausfall und Wartung, als CSV (siehe „Verfügbarkeit“ unten) |
 | Runbooks | Anleitung je Alarmart, je Server abweichend (siehe unten) |
-| Wartung | Wartung für einen Server einplanen (Beginn, Dauer, Grund), Stummschaltungen ansehen und aufheben; dazu **Wartungsfenster**, die sich wiederholen; beides auch für **alle Server** oder **ein Team** (siehe unten) |
+| Wartung | Wartung für einen Server einplanen (Beginn als TT.MM.JJJJ HH:MM, leer = sofort; Dauer, Grund), Stummschaltungen ansehen und aufheben; dazu **Wartungsfenster**, die sich wiederholen; beides auch für **alle Server** oder **ein Team** (siehe unten) |
 | Ziele | E-Mail, Teams (Workflow) und Webhook anlegen, ändern, löschen (mit Bestätigung), **Testnachricht senden** |
 | Zustand | letzter Abgleich, Fehler, Prometheus (Version, Konfiguration geladen, Abfrage des Portals), Alertmanager (Version, Startzeit); „Jetzt abgleichen“ |
 
@@ -442,16 +442,52 @@ Ohne JavaScript stehen beide Bereiche untereinander.
   Wartung: Er steht unter „Aktive und geplante Stummschaltungen“, die Alarme des Servers
   schweigen, und die Minuten zählen im Verfügbarkeitsbericht nicht als Ausfall. Eine
   Stummschaltung, die jemand dort aufhebt, legt das Portal nicht wieder an.
+- **Nach dem Termin** meldet das Portal, welche Alarme noch offen sind: siehe
+  [Nach der Wartung](#nach-der-wartung).
 - **Einen Termin aussetzen:** In der Liste der nächsten Termine steht je Termin „Aussetzen“; die
   Stummschaltung des Termins wird aufgehoben, auch wenn er gerade läuft. „Wieder aufnehmen“
   plant ihn wieder ein.
 - **Ändern und löschen:** Das Portal hebt die künftigen Stummschaltungen des Fensters auf und
-  plant nach dem Ändern neu. Ein Termin, der gerade läuft, endet wie geplant. Wird der Server
-  gelöscht, gehen seine Wartungsfenster mit.
-- **Alertmanager nicht erreichbar:** Dann holt der nächste Abgleich das Anlegen nach. Steht das
+  plant nach dem Ändern neu. Ein Termin, der gerade läuft, bekommt nach dem Ändern sofort das neue
+  Ende. Gilt er mit den neuen Angaben nicht mehr (anderer Tag, späterer Beginn, Dauer schon
+  vorbei), endet er gleich; bei späterem Beginn plant das Portal ihn neu ein. Nach dem Löschen
+  läuft er noch bis zum geplanten Ende. Wird der Server gelöscht, gehen seine Wartungsfenster mit.
+- **Führend ist das Wartungsfenster:** Ändert jemand Beginn oder Ende eines Termins direkt im
+  Alertmanager, stellt der nächste Abgleich die Zeiten des Fensters wieder her. Was von Hand
+  aufgehoben ist, bleibt aufgehoben.
+- **Alertmanager nicht erreichbar:** Dann holt der nächste Abgleich nach, was offen blieb: Anlegen,
+  Ändern, Aussetzen und das Aufheben nach dem Löschen. Steht das
   Bündel länger als sieben Tage, fehlen Stummschaltungen für die Zeit, in der es stand.
 - **Rechte:** wie die Wartung: Ansehen mit Zugang zum Monitoring, Anlegen und Ändern mit der
   Rolle „Benutzer“, nur für Server der eigenen Teams.
+
+## Nach der Wartung
+
+Endet eine Wartung, einmalig oder als Termin eines Wartungsfensters, planmäßig oder weil jemand sie
+aufhebt, erfährt jedes Ziel, welche Alarme der betroffenen Server **noch offen** sind. Ist nichts
+offen, kommt nichts.
+
+| Alarm nach dem Ende | Wer meldet ihn |
+|---|---|
+| war schon vor der Wartung gemeldet und besteht weiter | das Portal, alle zusammen in **einer Nachricht je Ziel** („Nach der Wartung noch offen: …“), spätestens nach etwa einer Minute |
+| kam erst während der Wartung dazu | der Alertmanager, wie jeden neuen Alarm, innerhalb von `MONITORING_GROUP_INTERVAL_MINUTES` (5 Minuten) |
+| schon vorher gemeldet, aber die Wartung dauerte mindestens so lange wie der Abstand der Wiederholung (kritisch 60 Minuten, Warnung 24 Stunden) | der Alertmanager, weil die Wiederholung fällig ist, in derselben Frist |
+| weiter quittiert, in einer anderen Wartung oder unterdrückt (Server darüber ausgefallen) | niemand; er zählt auch nicht mit |
+
+- **Warum geteilt:** So kommt derselbe Alarm nicht zweimal. Die Nachricht des Portals nennt die
+  Zahl der offenen Alarme, die der Alertmanager selbst meldet („2 weitere offene Alarme kommen als
+  eigene Nachrichten“). Kommen alle vom Alertmanager, entfällt sie. Mehrere Laufwerke eines Servers
+  zählen dabei zusammen: Ist eines neu, meldet der Alertmanager alle.
+- **Empfänger und Kanäle** sind die der Alarme selbst (Ziele der Verwaltung, Abonnements „sofort“,
+  Verantwortliche des Servers); jedes Ziel sieht nur, was es auch einzeln bekäme. Einzustellen gibt
+  es nichts. Ein Webhook bekommt `type` `portal.alert.maintenance_end`.
+- **Mehrere Wartungen**, die zur selben Minute enden, ergeben eine Nachricht. Überlappen sich zwei,
+  zählt das Ende der letzten.
+- **Genau einmal je Ende**, auch nach einem Neustart des Portals. Ist der Alertmanager oder ein Ziel
+  nicht erreichbar, holt das Portal die Nachricht bis zu einer Stunde nach dem Ende nach, danach
+  nicht mehr. Der letzte Lauf steht unter Info („Meldung nach einer Wartung“).
+- **Eben erst behoben:** Ein Alarm gilt meist erst 30 Minuten nach der letzten Störung als beendet.
+  Was kurz vor dem Ende der Wartung behoben wurde, kann deshalb noch in der Nachricht stehen.
 
 ## Wartung für alle Server oder ein Team
 
