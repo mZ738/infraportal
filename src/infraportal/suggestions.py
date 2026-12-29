@@ -491,15 +491,48 @@ class SuggestionStore:
                     _rename_team_requests(conn, old, new)
                     _rename_in_subscriptions(conn, old, new)
                     _rename_in_reports(conn, old, new)
+                    _rename_in_task_templates(conn, old, new)
         return changed
 
 
 def _rename_in_subscriptions(conn: sqlite3.Connection, old: str, new: str) -> None:
-    """Der Teamfilter der Abonnements (Meldungen und Berichte) folgt dem Namen."""
-    for table in ("user_subscriptions", "report_subscriptions"):
+    """Der Teamfilter der Abonnements (Meldungen und Berichte), Zertifikatsanfragen,
+    Git-Repositories und der Verlauf der Alarme folgen dem Namen."""
+    for table in (
+        "user_subscriptions",
+        "report_subscriptions",
+        "certificate_requests",
+        "alert_history",
+        "git_repos",
+    ):
         for row in conn.execute(f"SELECT id, team FROM {table}").fetchall():  # noqa: S608 - feste Namen
             if row["team"].casefold() == old.casefold():
                 conn.execute(f"UPDATE {table} SET team = ? WHERE id = ?", (new, row["id"]))  # noqa: S608 - feste Namen
+
+
+def _rename_in_task_templates(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Vorlagen der Aufgaben folgen dem Namen. Hat das Zielteam schon eine Vorlage gleichen Namens,
+    trägt die hinzugekommene ihr bisheriges Team im Namen."""
+    for table in ("task_templates", "task_checklist_templates"):
+        rows = conn.execute(f"SELECT id, team, name FROM {table}").fetchall()  # noqa: S608 - feste Namen
+        moving = [row for row in rows if row["team"].casefold() == old.casefold()]
+        ids = {row["id"] for row in moving}
+        taken = {
+            row["name"].casefold()
+            for row in rows
+            if row["team"].casefold() == new.casefold() and row["id"] not in ids
+        }
+        for row in moving:
+            base = name = row["name"]
+            number = 1
+            while name.casefold() in taken:
+                number += 1
+                name = f"{base} ({old})" if number == 2 else f"{base} ({old} {number})"
+            taken.add(name.casefold())
+            conn.execute(
+                f"UPDATE {table} SET team = ?, name = ? WHERE id = ?",  # noqa: S608 - feste Namen
+                (new, name, row["id"]),
+            )
 
 
 def _rename_in_reports(conn: sqlite3.Connection, old: str, new: str) -> None:
