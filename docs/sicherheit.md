@@ -136,6 +136,23 @@ Meldeweg für Lücken: [SECURITY.md](../SECURITY.md).
 - Sicherheits-Header auf allen Seiten; bei `COOKIE_SECURE=true` zusätzlich
   `Strict-Transport-Security`.
 
+## Automatisches Update
+
+Nur unter Windows und nur, wenn der Installer es eingerichtet hat. Installiert wird von einer Aufgabe
+der Aufgabenplanung als `SYSTEM`; das Portal läuft mit einem Konto ohne diese Rechte. Beide tauschen
+nur zwei Dateien aus, jede hat genau einen Schreiber:
+
+- **`status.json`** schreibt die Aufgabe. Das Portal liest sie wie jede fremde Eingabe: Größe
+  begrenzt, jedes Feld geprüft; eine kaputte Datei ist ein angezeigter Zustand, kein Fehler.
+- **`plan.json`** schreibt das Portal: ob, wann und welche Prüfsumme. Den Ordner der Pakete nennt sie
+  nie. Wer das Portal übernimmt, kann damit den Zeitpunkt eines Updates bestimmen, der Aufgabe aber
+  kein eigenes Paket unterschieben.
+
+Entscheidend ist deshalb, **wer in den Ordner der Pakete schreiben darf**: Diese Personen bestimmen,
+was als `SYSTEM` läuft. Die Prüfsumme daneben erkennt eine beschädigte Datei, nicht eine böswillige.
+Aussetzen, Fortsetzen, sofort starten und wiederholen dürfen nur Admins, mit CSRF-Token und Eintrag im
+Änderungsprotokoll. Die Anmeldeseite nennt den Termin, aber keine Version.
+
 ## Änderungsprotokoll
 
 Hält fest, wer wann von welcher Adresse was getan hat, siehe [betrieb.md](betrieb.md#benutzer-und-rollen).

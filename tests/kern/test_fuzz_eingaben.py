@@ -10,6 +10,7 @@ Braucht ``hypothesis`` (in ``.[dev]``); ohne das Paket wird die Datei übersprun
 from __future__ import annotations
 
 import contextlib
+import json
 from collections.abc import Callable
 
 import pytest
@@ -20,6 +21,7 @@ from hypothesis import HealthCheck, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from infraportal import (  # noqa: E402
+    autoupdate,
     changelog,
     config,
     dnslookup,
@@ -94,6 +96,8 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "azuredevops._parse_fixed_fields": azuredevops._parse_fixed_fields,
     "tickets._story_tasks": tickets_config._story_tasks,
     "tasks.TicketDigits.number": TicketDigits(1, 9).number,
+    "autoupdate.parse_status": autoupdate.parse_status,
+    "autoupdate.parse_days": autoupdate.parse_days,
     "env.parse_base_url": env.parse_base_url,
     "dnslookup.parse_suffixes": dnslookup.parse_suffixes,
     "config.parse_app_order": config.parse_app_order,
@@ -156,6 +160,33 @@ def test_certificate_file_is_parsed_or_rejected(data: bytes) -> None:
 def test_system_report_is_parsed_or_rejected(payload: object) -> None:
     with contextlib.suppress(ValueError):
         systems.parse_report(payload)
+
+
+STATUS_KEYS = (
+    "checked_at",
+    "directory",
+    "directory_problem",
+    "installed",
+    "package",
+    "running",
+    "last",
+)
+STATUS_PARTS = st.dictionaries(
+    st.sampled_from(["version", "file", "sha256", "state", "id", "result", "started_at", "to"]),
+    st.one_of(
+        JSON,
+        st.sampled_from(["6.1.0", "a" * 64, "bereit", "ok", "2026-12-29T19:00:00Z", "9999-12-31Z"]),
+        st.datetimes().map(lambda value: value.isoformat() + "-14:00"),
+    ),
+)
+
+
+@FAST
+@given(st.dictionaries(st.sampled_from(STATUS_KEYS), st.one_of(JSON, STATUS_PARTS, TEXT)))
+def test_status_of_the_update_task_is_parsed_or_rejected(payload: dict[str, object]) -> None:
+    data = {"format": 1, "checked_at": "2026-12-29T19:00:00Z"} | payload
+    with contextlib.suppress(ValueError):
+        autoupdate.parse_status(json.dumps(data))
 
 
 @FAST

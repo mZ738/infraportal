@@ -58,6 +58,7 @@ from . import (
     admin_users,
     api_tokens,
     auth,
+    auto_update,
     backgrounds_web,
     calendar_feed,
     home_page,
@@ -300,6 +301,7 @@ def create_app(
             environment=settings.environment_label,
             news_unread=news_unread(session.user),
             team_requests_open=team_pages.count(session.user),
+            update_notice=update_notice(),
         )
 
     def set_cookie(response: Response, name: str, value: str, max_age: int) -> None:
@@ -555,6 +557,7 @@ def create_app(
     app.include_router(suggestions.create_router(ctx))
     news_unread = news.install(app, ctx)
     team_pages = team_requests.install(app, ctx)
+    update_notice = auto_update.install(app, ctx)
     include_notifications(app, ctx, apps)
 
     # --- API für Skripte und Anwendungen ------------------------------------------------------

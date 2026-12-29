@@ -84,6 +84,7 @@ class SettingDefinition:
 # Seiten des Portals (seit 3.19.0, bis dahin eine Seite „Portal“): siehe PORTAL_PAGES unten.
 _GENERAL = "Allgemein"
 _LOGIN_PAGE = "Anmeldeseite"
+_AUTO_UPDATE = "Automatisches Update"
 _SESSIONS = "Sitzungen und Konten"
 _RETENTION = "Aufbewahrung"
 _UPLOAD = "Hochladen"
@@ -1054,6 +1055,39 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "Zum Beispiel „Nur für berechtigte Personen. Anmeldungen werden protokolliert.“, "
         "höchstens 1000 Zeichen. Steht auf der Seite „Hinweise“, die jeder ohne Anmeldung "
         "lesen kann. Leer = nichts.",
+    ),
+    SettingDefinition(
+        "AUTO_UPDATE_ENABLED",
+        "Neue Pakete automatisch installieren",
+        _AUTO_UPDATE,
+        "true",
+        "An: Liegt im Ordner der Pakete eine neuere Version mit gültiger Prüfsumme, plant das "
+        "Portal das Update und kündigt es allen Benutzern an.",
+        kind="bool",
+    ),
+    SettingDefinition(
+        "AUTO_UPDATE_TIME",
+        "Uhrzeit des Updates",
+        _AUTO_UPDATE,
+        "20:00",
+        "HH:MM in der Zeitzone des Portals.",
+    ),
+    SettingDefinition(
+        "AUTO_UPDATE_NOTICE_HOURS",
+        "Ankündigung mindestens (Stunden vorher)",
+        _AUTO_UPDATE,
+        "24",
+        "So lange vor dem Update steht die Meldung auf der Anmeldeseite und auf allen Seiten. "
+        "1 bis 336.",
+        kind="int",
+    ),
+    SettingDefinition(
+        "AUTO_UPDATE_DAYS",
+        "Erlaubte Wochentage",
+        _AUTO_UPDATE,
+        "Mo,Di,Mi,Do,Fr,Sa,So",
+        "Ein Tag pro Zeile: Mo, Di, Mi, Do, Fr, Sa, So. Leer = alle.",
+        kind="list",
     ),
     SettingDefinition(
         "AUTH_AD_ENABLED",
@@ -2530,6 +2564,8 @@ START_KEYS = frozenset(
         "BOOTSTRAP_ADMIN_PASSWORD",
         "PORTAL_ENV_FILE",
         "SECRET_KEY_FILE",
+        # Austauschordner mit der Aufgabe für das automatische Update, vom Installer gesetzt.
+        "AUTO_UPDATE_DIR",
         # Seit 3.0.0: Lage des Monitoring-Bündels, von der Installation gesetzt.
         *MONITORING_DEPLOYMENT_KEYS,
     }
@@ -2612,7 +2648,7 @@ PAGE_SECURITY = "sicherheit"
 PAGE_CONNECTIONS = "anbindungen"
 PAGE_OPERATIONS = "betrieb"
 PORTAL_PAGES: dict[str, tuple[str, tuple[str, ...]]] = {
-    PAGE_GENERAL: ("Allgemein", (_GENERAL, _LOGIN_PAGE)),
+    PAGE_GENERAL: ("Allgemein", (_GENERAL, _LOGIN_PAGE, _AUTO_UPDATE)),
     PAGE_SECURITY: ("Anmeldung und Sicherheit", (_SESSIONS, _LOGIN)),
     PAGE_CONNECTIONS: (
         "Anbindungen",
@@ -2651,6 +2687,8 @@ GROUP_AD_LOGIN, GROUP_CERT_TICKETS, GROUP_FIREWALL_TICKETS = (
     _FIREWALL_TICKETS,
 )
 GROUP_ADCOMPARE_TICKETS = _ADCOMPARE_TICKETS
+GROUP_AUTO_UPDATE = _AUTO_UPDATE
+"""Nur mit ``AUTO_UPDATE_DIR`` sichtbar (``shown_definitions``)."""
 GROUP_TICKETS, GROUP_TICKETS_TASK, GROUP_NOTIFY, GROUP_AD = _TICKETS, _TICKETS_TASK, _NOTIFY, _AD
 GROUP_FORECAST, GROUP_MON_THRESHOLDS = _FORECAST, _MON_THRESHOLDS
 GROUP_VULN_CONN, GROUP_VULN_FETCH = _VULN_CONN, _VULN

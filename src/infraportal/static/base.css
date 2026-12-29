@@ -496,6 +496,7 @@ details.create-fold > summary:focus-visible { outline: 2px solid var(--accent); 
    wären es alle Versionen (über hundert Seiten). */
 @media print {
   .page-tabs, .portalbar, .topbar, .fold-all, .skip-link { display: none; }
+  .update-notice { display: none; }
   .form-bar { display: none !important; }
   .tab-panel[hidden] { display: block !important; }
   .tab-panel > .tab-title { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
@@ -620,6 +621,12 @@ button.link.danger { color: var(--danger); }
 /* Roter Textlink zur Bestätigungsseite (Mandant, Applikation). */
 a.danger { color: var(--danger); }
 
+/* Ankündigung des automatischen Updates: Streifen unter der Leiste (_portalbar.html). */
+.update-notice {
+  margin: 0; padding: 8px 16px; text-align: center; overflow-wrap: anywhere;
+  background: var(--warn-bg); color: var(--warn-fg); border-bottom: 1px solid var(--border);
+}
+
 /* Löschen mit Pflicht-Checkbox, ohne JavaScript: <details> klappt die Bestätigung auf. */
 details.confirm-delete { display: inline-block; vertical-align: top; }
 details.confirm-delete > summary { list-style: none; cursor: pointer; color: var(--danger); }
@@ -636,6 +643,7 @@ form.inline { display: inline; margin: 0; }
 
 /* Aktionsleiste unter dem Titel einer Detailseite; Löschen rechts abgesetzt. */
 .action-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 16px; }
+#automatisches-update .action-bar { margin: 16px 0 0; }
 .action-bar .push-right { margin-left: auto; }
 
 /* Meldungen: Bedeutung auch im Text ("Gespeichert:", "Achtung:"), nicht nur über die Farbe. */

@@ -30,6 +30,7 @@ from ..runtime_settings import (
     CERT_TEMPLATE_KEY,
     DEFINITIONS,
     FIREWALL_TEMPLATE_KEY,
+    GROUP_AUTO_UPDATE,
     PAGE_CONNECTIONS,
     PAGE_GENERAL,
     PORTAL_PAGES,
@@ -50,6 +51,7 @@ from ..runtime_settings import (
 )
 from ..secretstore import SecretError
 from ..security import tokens_equal
+from . import auto_update
 from .common import _SETTINGS_PART_BYTES, _client_ip, logger
 from .context import PortalContext
 from .settings_notes import ad_tls_warning, group_notes, setting_url
@@ -217,6 +219,8 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
                 logger.warning("SSH-Schlüssel der Inventarisierung nicht lesbar")
         groups: dict[str, list[object]] = {}
         for state in states:
+            if state.definition.group == GROUP_AUTO_UPDATE and not settings.auto_update.available:
+                continue  # hier nicht eingerichtet (Docker)
             if tab_of(state.definition) == tab:
                 groups.setdefault(state.definition.group, []).append(state)
         # Seiten des Portals nennen ihre Gruppen in fester Reihenfolge.
@@ -252,6 +256,7 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
             ssh_public_key=ssh_public,
             ssh_fingerprint=ssh_fingerprint,
             backgrounds=background_views() if tab == PAGE_GENERAL else [],
+            auto_update=auto_update.view(ctx) if tab == PAGE_GENERAL else None,
             background_sources=SOURCES,
             max_background_mb=MAX_BACKGROUND_BYTES // (1024 * 1024),
             tab=tab,
