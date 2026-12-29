@@ -1,5 +1,5 @@
 import RopeSequence from './rope-sequence-1.3.4.js';
-import { Mapping, AddMarkStep, RemoveMarkStep } from './prosemirror-transform-1.13.1.js';
+import { Mapping, AddMarkStep, RemoveMarkStep } from './prosemirror-transform-1.14.0.js';
 import { PluginKey, Plugin, Selection } from './prosemirror-state-1.4.4.js';
 
 // ProseMirror's history isn't simply a way to roll back to a previous

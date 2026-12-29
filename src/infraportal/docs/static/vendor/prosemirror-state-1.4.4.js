@@ -1,5 +1,5 @@
 import { Slice, Fragment, Mark, Node } from './prosemirror-model-1.26.0.js';
-import { ReplaceStep, ReplaceAroundStep, Transform } from './prosemirror-transform-1.13.1.js';
+import { ReplaceStep, ReplaceAroundStep, Transform } from './prosemirror-transform-1.14.0.js';
 
 const classesById = Object.create(null);
 /**

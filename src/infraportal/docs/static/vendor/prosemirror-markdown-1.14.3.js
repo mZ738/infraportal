@@ -1,5 +1,5 @@
 import { Schema, Mark } from './prosemirror-model-1.26.0.js';
-import MarkdownIt from './markdown-it-15.2.1.js';
+import MarkdownIt from './markdown-it-15.2.2.js';
 
 /**
 Document schema for the data model used by CommonMark.

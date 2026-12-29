@@ -1,5 +1,5 @@
 import { Plugin } from './prosemirror-state-1.4.4.js';
-import { dropPoint } from './prosemirror-transform-1.13.1.js';
+import { dropPoint } from './prosemirror-transform-1.14.0.js';
 
 /**
 Create a plugin that, when added to a ProseMirror instance,
