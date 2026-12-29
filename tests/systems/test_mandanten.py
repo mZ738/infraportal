@@ -49,7 +49,7 @@ def test_tenants_are_entered_shown_filtered_and_exported(client: TestClient) -> 
     assert '<th class="hide-lt-1450">Mandanten</th>' in page
     assert '<td data-label="Mandanten" class="hide-lt-1450">Mandant A, Mandant B</td>' in page
     assert '<option value="Mandant A">Mandant A</option>' in page
-    assert 'data-filter-fields="q tenant mine"' in page
+    assert 'data-filter-fields="q tenant mine band"' in page
 
     only_a = client.get("/systems/", params={"tenant": "mandant a"}).text
     assert FQDN in only_a
@@ -63,10 +63,11 @@ def test_tenants_are_entered_shown_filtered_and_exported(client: TestClient) -> 
 
     export = client.get("/systems/systems.csv", params={"tenant": "Mandant B"})
     header, *rows = export.content.decode("utf-8-sig").splitlines()
-    assert header.endswith(";Hinweise;Mandanten;Verantwortlich;Vertretung")
+    ending = ";Hinweise;Mandanten;Verantwortlich;Vertretung;Reifegrad (%);Stufe"
+    assert header.endswith(ending)
     assert len(rows) == 1
     assert rows[0].startswith(FQDN)
-    assert rows[0].endswith(";Mandant A, Mandant B;;")
+    assert ";Mandant A, Mandant B;;;" in rows[0]
 
     # Dieselbe Spalte wie bei Client-Netzen: Das Firewall-Management filtert damit ebenfalls.
     add_firewall_rules(client)

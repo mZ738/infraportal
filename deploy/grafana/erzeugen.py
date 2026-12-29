@@ -167,6 +167,7 @@ def mapping(values: dict[str, tuple[str, str]]) -> list[dict]:
 
 COLOR_CELL = {"type": "color-text"}
 YES_NO = mapping({"0": ("nein", GREEN), "1": ("ja", ORANGE)})
+MATURITY_LEVEL = mapping({"1": ("schwach", RED), "2": ("mittel", ORANGE), "3": ("gut", GREEN)})
 SERVER_LINK = [
     {
         "title": "Im Portal öffnen",
@@ -1735,6 +1736,7 @@ def tickets() -> dict:
 
 def maturity() -> dict:
     score = f"portal_system_maturity_percent{{{SERVERS}}}"
+    level = f"portal_system_maturity_level{{{SERVERS}}}"
     panels = [
         row("Jetzt", 0),
         stat(
@@ -1750,14 +1752,15 @@ def maturity() -> dict:
             total('portal_maturity_servers{band="gut"}'),
             (6, 1, 6, 4),
             PLAIN,
-            "Server mit mindestens 90 % erfüllten Prüfungen.",
+            "Server mit mindestens 90 % erfüllten Prüfungen, bei denen kein Deckel greift.",
         ),
         stat(
-            "Mittel (70 bis 89 %)",
+            "Mittel (ab 70 %)",
             total('portal_maturity_servers{band="mittel"}'),
             (12, 1, 6, 4),
             ZERO_GOOD_WARN,
-            "Server zwischen 70 und 89 %.",
+            "Server zwischen 70 und 89 %, dazu Server ab 90 % mit offener kritischer oder hoher"
+            " Schwachstelle, abgelaufenem Support des Betriebssystems oder fehlendem Patchday.",
         ),
         stat(
             "Schwach (unter 70 %)",
@@ -1793,9 +1796,18 @@ def maturity() -> dict:
         table(
             "Server",
             (12, 6, 12, 10),
-            [instant(f"max by (server, server_id) ({score})")],
-            [("server", "Server"), ("Value", "Reifegrad"), ("server_id", "server_id")],
-            "Die schwächsten zuerst. Der Name führt auf die Seite des Servers im Portal.",
+            [
+                instant(f"max by (server, server_id) ({score})", "A"),
+                instant(f"max by (server, server_id) ({level})", "B"),
+            ],
+            [
+                ("server", "Server"),
+                ("Value #A", "Reifegrad"),
+                ("Value #B", "Stufe"),
+                ("server_id", "server_id"),
+            ],
+            "Die schwächsten zuerst. Der Name führt auf die Seite des Servers im Portal; warum eine"
+            " Stufe trotz des Prozentwerts nur mittel ist, steht dort.",
             overrides=[
                 override("Server", links=SERVER_LINK),
                 override("server_id", custom={"hidden": True}),
@@ -1803,7 +1815,12 @@ def maturity() -> dict:
                     "Reifegrad",
                     unit="percent",
                     thresholds=steps(MATURITY),
-                    custom={"cellOptions": COLOR_CELL},
+                    custom={"width": 120},
+                ),
+                override(
+                    "Stufe",
+                    mappings=MATURITY_LEVEL,
+                    custom={"cellOptions": COLOR_CELL, "width": 110},
                 ),
             ],
             sort=("Reifegrad", False),

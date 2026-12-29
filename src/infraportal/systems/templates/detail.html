@@ -38,6 +38,7 @@
     <h1>{{ system.name }}{% if not system.name_complete %} <span class="pill">Name unvollständig</span>{% endif %}</h1>
     {{ bell("server", "server", system.id, system.name) }}
   </div>
+  {% if maturity %}{% include "_maturity_card.html" %}{% endif %}
   <div class="actions action-bar">
     {% if can_write %}
     <a class="button" href="{{ prefix }}/systems/{{ system.id }}/edit">Bearbeiten</a>
@@ -54,7 +55,7 @@
     <dt>Inventarisierung</dt>
     <dd>{{ system.inventory_title }}<br><span class="muted small">{% if system.inventory == 'auto' %}Das Portal fragt den Server selbst ab.{% elif system.inventory == 'extern' %}Die Daten kommen über die API.{% else %}Der Server wird nicht abgefragt.{% endif %}{% if can_write %} Ändern unter „Bearbeiten“.{% endif %}</span></dd>
     <dt>Letzte Abfrage durch das Portal</dt>
-    <dd>
+    <dd id="abfrage">
       {%- if checking %}<p role="status"><strong>Abfrage läuft …</strong> <span class="muted">Die Seite lädt alle 3 Sekunden neu.</span></p>{% endif %}
       {%- if state and state.last_check_at %}
         {%- if state.failed %}<strong>fehlgeschlagen: {{ state.reason_title }}</strong>{% if state.error %} <span class="muted">({{ state.error }})</span>{% endif %}
@@ -184,7 +185,7 @@
     <dt>Letztes Update</dt><dd>{{ system.last_update if reported and system.last_update else '—' }}</dd>
     <dt>Letzter Neustart</dt><dd>{% if reported and system.last_boot %}{{ system.last_boot|localdt }}{% else %}—{% endif %}{% if health and health.patch.long_uptime %} <span class="pill">läuft seit {{ health.patch.uptime_days }} {{ "Tag" if health.patch.uptime_days == 1 else "Tagen" }}</span>{% endif %}</dd>
     <dt>Patch-Stand</dt>
-    <dd>{% if health %}{% if health.patch.state in ("missing", "reboot", "pending") %}<span class="pill">{{ health.patch.title }}</span>{% else %}{{ health.patch.title }}{% endif %}{% for reason in health.patch.reasons %}<br><span class="muted small">{{ reason }}</span>{% endfor %}{% else %}—{% endif %}</dd>
+    <dd id="patch-stand">{% if health %}{% if health.patch.state in ("missing", "reboot", "pending") %}<span class="pill">{{ health.patch.title }}</span>{% else %}{{ health.patch.title }}{% endif %}{% for reason in health.patch.reasons %}<br><span class="muted small">{{ reason }}</span>{% endfor %}{% else %}—{% endif %}</dd>
     <dt>Gemeldete Adressen</dt>
     <dd>{% if reported and system.addresses %}<ul class="plain mono">{% for a in system.addresses %}<li>{{ a.label }}{% if a.network %} <span class="muted">Netz {{ a.network }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}—{% endif %}</dd>
     <dt>Letzte Meldung</dt><dd>{% if reported %}{{ system.last_report_at|localdt }}{% if age >= stale_days %} <span class="pill">vor {{ age }} Tagen</span>{% endif %}{% else %}noch keine{% endif %}</dd>
@@ -215,7 +216,7 @@
     <dd>{% if not system.events_reported %}<span class="muted">nicht gemeldet</span>{% elif findings.restarts %}<span class="pill">{{ findings.restarts|length }} in {{ restart_days }} Tagen</span>{% for e in findings.restarts %}<br><span class="small">{{ e.occurred_at|localdt }}: {{ e.title }}</span>{% endfor %}<br>{{ clear_form("restart", "", "Unerwartete Neustarts", reason=true) }}{% elif findings.cleared_restarts %}keine offenen in {{ restart_days }} Tagen{% else %}keine in {{ restart_days }} Tagen{% endif %}{% if findings.cleared_restarts %}<br><span class="muted small">{{ findings.cleared_restarts|length }} geklärt: {% for e in findings.cleared_restarts %}{{ e.occurred_at|localdt }}{% if not loop.last %}, {% endif %}{% endfor %}</span><br>{{ cleared_note(cleared.restart) }} {{ clear_form("restart", "", "Unerwartete Neustarts", reopen=true) }}{% endif %}{% if findings.restarts or findings.cleared_restarts %}<br><span class="muted small">„Geklärt“ gilt bis zum jüngsten Neustart beim Markieren; ein späterer zählt wieder und meldet sich.</span>{% endif %}</dd>
     {% endif %}
     <dt>Zertifikate</dt>
-    <dd>{% if findings.expiring_certificates or findings.unknown_certificates %}{% if findings.expiring_certificates %}<span class="pill">{{ findings.expiring_certificates|length }} läuft ab</span> {% endif %}{% if findings.unknown_certificates %}<span class="pill">{{ findings.unknown_certificates|length }} nicht im Inventar</span> {% endif %}<a href="#certificates">Zu den Zertifikaten</a>{% else %}keine Auffälligkeit{% endif %}<br><span class="muted small">Nur mit privatem Schlüssel und nicht selbstsigniert. „Läuft ab“: in höchstens 30 Tagen, abgelaufen nur, wenn IIS es noch bindet.</span></dd>
+    <dd>{% if findings.expiring_certificates or findings.unknown_certificates or findings.weak_certificates %}{% if findings.expiring_certificates %}<span class="pill">{{ findings.expiring_certificates|length }} läuft ab</span> {% endif %}{% if findings.unknown_certificates %}<span class="pill">{{ findings.unknown_certificates|length }} nicht im Inventar</span> {% endif %}{% if findings.weak_certificates %}<span class="pill">{{ findings.weak_certificates|length }} schwach</span> {% endif %}<a href="#certificates">Zu den Zertifikaten</a>{% else %}keine Auffälligkeit{% endif %}<br><span class="muted small">Nur mit privatem Schlüssel und nicht selbstsigniert. „Läuft ab“: in höchstens 30 Tagen, abgelaufen nur, wenn IIS es noch bindet. „Schwach“: kurzer Schlüssel, Signatur mit SHA-1 oder MD5; zählt nur im Reifegrad.</span></dd>
     <dt>Laufzeiten</dt>
     <dd>{% set open_runtimes = findings.runtime_findings %}{% if open_runtimes %}<span class="pill">{{ open_runtimes|length }} ohne Support oder kurz davor</span> {% for entry in open_runtimes %}{{ entry.runtime.title }}{% if not loop.last %}, {% endif %}{% endfor %} <a href="#laufzeiten">Zu den Laufzeiten</a>{% elif findings.runtimes %}keine ohne Support{% elif runtime_scan %}keine gefunden{% else %}<span class="muted">nicht gemeldet</span>{% endif %}<br><span class="muted small">PHP, Java, .NET und .NET Framework; ohne Ausnahmen und als geklärt Markiertes.</span></dd>
     {% if system.missing %}<dt>Nicht gelesen</dt><dd><span class="pill">{{ system.missing|join(', ') }}</span><br><span class="muted small">Das abfragende Konto durfte diese Teile nicht lesen. Geplante Aufgaben, Systemprotokoll und IIS brauchen Administratorrechte auf dem Server; ohne sie gibt es dafür kein Kennzeichen.</span></dd>{% endif %}
@@ -502,7 +503,7 @@
     {% for cert in server_certificates %}
       <tr>
         {% if can_import_certificates %}<td data-label="Auswahl">{% if cert.der and not cert.inventory_id %}<input type="checkbox" name="fingerprint" value="{{ cert.fingerprint_sha256 }}" form="cert-import" id="cert-{{ loop.index }}" aria-label="{{ cert.label }} übernehmen"{% if not cert.self_signed and cert.private_key %} checked{% endif %}>{% endif %}</td>{% endif %}
-        <td data-label="Zertifikat">{{ cert.label }}{% if cert.dns_names|length > 1 %} <span class="muted small">+{{ cert.dns_names|length - 1 }}</span>{% endif %}{% if cert.self_signed %} <span class="muted small">selbstsigniert</span>{% endif %}{% if findings and cert.thumbprint and cert.thumbprint in findings.bound_thumbprints %} <span class="muted small">an IIS gebunden</span>{% endif %}<br><span class="muted small">{{ cert.issuer }}</span></td>
+        <td data-label="Zertifikat">{{ cert.label }}{% if cert.dns_names|length > 1 %} <span class="muted small">+{{ cert.dns_names|length - 1 }}</span>{% endif %}{% if cert.self_signed %} <span class="muted small">selbstsigniert</span>{% endif %}{% if findings and cert.thumbprint and cert.thumbprint in findings.bound_thumbprints %} <span class="muted small">an IIS gebunden</span>{% endif %}{% if findings and cert.fingerprint_sha256 in findings.weak_certificates %} <span class="pill">schwach: {{ findings.weak_certificates[cert.fingerprint_sha256]|join(", ") }}</span>{% endif %}<br><span class="muted small">{{ cert.issuer }}</span></td>
         <td data-label="Gültig bis">{% if cert.not_after %}{% if cert.not_after < now %}<span class="pill">abgelaufen {{ cert.not_after|localdt }}</span>{% elif cert.not_after < cert_warn_until %}<span class="pill">{{ cert.not_after|localdt }}</span>{% else %}{{ cert.not_after|localdt }}{% endif %}{% else %}—{% endif %}</td>
         <td data-label="Speicher" class="hide-lt-1050">{{ cert.store }}</td>
         <td data-label="Privater Schlüssel" class="hide-lt-1050">{{ 'ja' if cert.private_key else 'nein' }}</td>

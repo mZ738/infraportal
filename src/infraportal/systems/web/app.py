@@ -173,6 +173,7 @@ def create_app(
         cleared_store.everything,
         runtime_cleared.everything,
         zone=settings.display_timezone,
+        weaknesses=akte.maturity.weaknesses if akte is not None else None,
     )
     app.state.checks = checks
 

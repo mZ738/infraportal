@@ -2,6 +2,7 @@
 
 Eine Kennzahl je Server aus dem, was das Portal ohnehin prüft
 (Patch-Stand, Support, Speicher, Dienste, Zertifikate, Virenschutz, Schwachstellen, Team).
+Deckel der Stufe, neue Prüfungen, Serverliste und Seite des Servers: ``test_reifegrad_ampel.py``.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from infraportal.config import GROUP_SECURITY, KNOWN_APPS, Settings
 from infraportal.db import Database
-from infraportal.systems.checks import Findings
+from infraportal.systems.checks import SUPPORT_ENDED, Findings
 from infraportal.systems.maturity import (
     BAND_FAIR,
     BAND_GOOD,
@@ -25,9 +26,11 @@ from infraportal.systems.maturity import (
     CHECK_TITLES,
     DEFENDER,
     DISK,
+    DOCUMENTATION,
     INVENTORY,
     OWNER,
     PATCH,
+    RUNTIMES,
     SERVICES,
     SUPPORT,
     VULNERABILITIES,
@@ -41,6 +44,9 @@ from infraportal.systems.maturity import (
 from infraportal.systems.maturity_store import MaturityStore
 from infraportal.systems.patchstate import STATE_CURRENT, STATE_MISSING, STATE_UNKNOWN
 from infraportal.systems.repositories import SystemRepository
+from infraportal.systems.runtime_checks import RuntimeEntry
+from infraportal.systems.runtime_support import Support
+from infraportal.systems.runtimes import PRODUCT_PHP, Runtime
 
 from ..conftest import login
 from .conftest import AUTH, REPORT, report
@@ -57,6 +63,7 @@ def system(number: int, name: str = "", **changes: object) -> SimpleNamespace:
         "name": name or f"srv{number:02d}",
         "inventory": "auto",
         "last_report_at": NOW,
+        "has_report": True,
         "os_family": "windows",
     }
     values.update(changes)
@@ -65,6 +72,11 @@ def system(number: int, name: str = "", **changes: object) -> SimpleNamespace:
 
 def health(state: str) -> SimpleNamespace:
     return SimpleNamespace(patch=SimpleNamespace(state=state))
+
+
+def php(version: str, state: str, **changes: object) -> RuntimeEntry:
+    runtime = Runtime(PRODUCT_PHP, version, version.rpartition(".")[0])
+    return RuntimeEntry(runtime, Support(state), **changes)  # type: ignore[arg-type]
 
 
 def inputs(**changes: object) -> Inputs:
@@ -88,11 +100,13 @@ def test_a_healthy_server_passes_what_applies() -> None:
         INVENTORY: True,
         PATCH: True,
         SUPPORT: None,
+        RUNTIMES: None,
         DISK: True,
         SERVICES: True,
         CERTIFICATES: True,
         DEFENDER: True,
         VULNERABILITIES: None,
+        DOCUMENTATION: None,
         OWNER: None,
     }
     assert (rating.passed, rating.applicable, rating.score, rating.band) == (6, 6, 100, BAND_GOOD)
@@ -107,6 +121,7 @@ def test_every_check_can_fail_on_its_own() -> None:
         defender_problems=("Signaturen alt",),
         support=SimpleNamespace(),  # type: ignore[arg-type]
         support_state="ended",
+        runtimes=(php("8.1.30", SUPPORT_ENDED),),
     )
     rating = rate(
         system(1),  # type: ignore[arg-type]
@@ -117,6 +132,7 @@ def test_every_check_can_fail_on_its_own() -> None:
             full_ids={1},
             vulnerabilities={1: {4: 2, 1: 9}},
             details={1: Details(address=True, team="  ", environment="Produktion")},
+            documented=frozenset(),
         ),
     )
     assert rating.failed == list(CHECK_TITLES)
@@ -242,8 +258,9 @@ def test_the_page_and_the_export_name_missing_details(
     text = client.get("/systems/reifegrad").text
     assert "Angaben zum Server vollständig: Adresse, Umgebung, Verantwortlich fehlt</span>" in text
     csv = client.get("/systems/reifegrad.csv").content.decode("utf-8")[1:].strip().split("\r\n")
-    assert csv[0].endswith(";Angaben zum Server vollständig;Fehlende Angaben")
-    assert csv[1].endswith(";nein;Adresse, Umgebung, Verantwortlich")
+    ending = ";Angaben zum Server vollständig;Fehlende Angaben;Stufe;Deckel der Stufe"
+    assert csv[0].endswith(ending)
+    assert ";nein;Adresse, Umgebung, Verantwortlich;" in csv[1]
     with Database(settings.database_path).transaction() as conn:
         conn.execute(
             "INSERT INTO server_addresses (server_id, position, ip_address) VALUES (?, 0, ?)",
@@ -260,7 +277,7 @@ def test_the_page_and_the_export_name_missing_details(
     text = client.get("/systems/reifegrad").text
     assert '<span class="pill mt-fail">Angaben zum Server vollständig' not in text
     csv = client.get("/systems/reifegrad.csv").content.decode("utf-8")[1:].strip().split("\r\n")
-    assert csv[1].endswith(";ja;")
+    assert ";ja;;" in csv[1]
 
 
 def test_the_page_lists_servers_weakest_first(client: TestClient, settings: Settings) -> None:

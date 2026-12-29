@@ -39,6 +39,7 @@ from ..runtime_support import SOURCE as RUNTIME_SOURCE
 from ..watch import Unwatched, watchable
 from .common import DISK_FULL_PERCENT
 from .context import SystemsContext
+from .rating import server_rating
 from .server_form_return import DNS_HINTS
 
 AKTE_LIMIT = 25
@@ -171,11 +172,24 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             (binding, by_thumbprint.get(binding.thumbprint))
             for binding in repository.iis_bindings(system.id).get(system.id, [])
         ]
+        condition = health.assess_one(system, now)
         return render(
             request,
             "detail.html",
             session,
             system=system,
+            maturity=(
+                server_rating(
+                    ctx,
+                    request,
+                    system,
+                    findings,
+                    condition,
+                    has_vulnerability_tab=bool(vuln_findings),
+                )
+                if findings is not None
+                else None
+            ),
             software_updates=updates,
             vulnerabilities=vulnerabilities,
             reachability=reachability,
@@ -292,7 +306,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             defender_signature_days=settings.systems_checks.defender_signature_days,
             service_query=service_query,
             disk_samples=repository.disk_samples(system.id),
-            health=health.assess_one(system, utc_now()),
+            health=condition,
             forecast_warn_days=settings.systems_forecast_warn_days,
             disk_full_percent=DISK_FULL_PERCENT,
             inventory_enabled=settings.inventory.enabled,

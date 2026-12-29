@@ -281,8 +281,9 @@ Dokument enthält gleich den Verweis auf den Server und schließt die Lücke. Be
 führt der Knopf auf dessen Seite unter „Produkte“ mit „Seite anlegen“. Er fehlt, wenn es zum Team
 der Server keinen Ordner gibt, den man sieht.
 
-Der Reiter ist nur eine Anzeige: keine Aufgabe, keine Nachricht, kein Einfluss auf den Reifegrad
-der Server.
+Der Reiter ist nur eine Anzeige: keine Aufgabe, keine Nachricht. Nach denselben Regeln prüft der
+[Reifegrad](reifegrad.md) der Server „Dokumentation vorhanden“; dort genügt ein Dokument zum Server
+oder zu einem seiner Produkte.
 
 ## PDF anzeigen
 

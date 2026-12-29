@@ -71,6 +71,12 @@ class MaturityRows:
     """(Schlüssel, Titel, erfüllt, nicht erfüllt) je Prüfung."""
     servers: Sequence[tuple[str, int, int]] = ()
     """(Server, Nummer, Reifegrad in Prozent) für bewertete Server."""
+    levels: Sequence[tuple[str, int, str]] = ()
+    """(Server, Nummer, Stufe) für bewertete Server. Die Stufe folgt nicht allein aus dem
+    Prozentwert, sie kann gedeckelt sein."""
+
+
+MATURITY_LEVELS = {"schwach": 1, "mittel": 2, "gut": 3}
 
 
 @dataclass(frozen=True)
@@ -182,4 +188,9 @@ def maturity_families(rows: MaturityRows) -> list[Family]:
         checks.add(failed, check=key, title=title, result="failed")
     for name, number, score in rows.servers:
         servers.add(score, server=name, server_id=number)
-    return [average, bands, checks, servers]
+    levels = Family(
+        "portal_system_maturity_level", "Stufe des Reifegrads: 1 schwach, 2 mittel, 3 gut"
+    )
+    for name, number, band in rows.levels:
+        levels.add(MATURITY_LEVELS[band], server=name, server_id=number)
+    return [average, bands, checks, servers, levels]

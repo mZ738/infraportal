@@ -455,10 +455,11 @@ def test_list_detail_export_and_api_show_the_checks(client: TestClient) -> None:
     assert "an IIS gebunden" in detail
     assert "14.10.2031" in detail
     export = client.get("/systems/systems.csv").content.decode("utf-8-sig").splitlines()
-    assert export[0].endswith(";Hinweise;Mandanten;Verantwortlich;Vertretung")
-    assert export[1].endswith(
+    ending = ";Hinweise;Mandanten;Verantwortlich;Vertretung;Reifegrad (%);Stufe"
+    assert export[0].endswith(ending)
+    assert (
         ";Dienst steht, Zertifikat läuft ab, Geplante Aufgabe fehlgeschlagen,"
-        " Unerwarteter Neustart, Defender;;;"
+        " Unerwarteter Neustart, Defender;;;;" in export[1]
     )
     health = client.get("/api/v1/systems/health", headers=READ_AUTH).json()[0]
     assert health["service_stopped"]

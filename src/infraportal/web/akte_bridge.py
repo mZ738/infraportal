@@ -19,6 +19,7 @@ from ..firewall.repository import Repository as FirewallRepository
 from ..systems.repositories import SystemRepository
 from ..systems.web.context import AkteSources
 from ..vulnerabilities.repository import STATE_OPEN, Finding, HostRow, VulnerabilityRepository
+from .maturity_bridge import maturity_sources
 
 
 def server_akte(
@@ -71,4 +72,5 @@ def server_akte(
         vulnerabilities=findings if settings.is_enabled(VULNERABILITIES_APP) else None,
         firewall=rules if firewall_on else None,
         firewall_referencing=referencing if firewall_on else None,
+        maturity=maturity_sources(settings, database),
     )

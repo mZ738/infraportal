@@ -41,7 +41,7 @@ PAGES = [
     "/",
 ]
 with TestClient(
-    create_app(settings, channels=[], start_scheduler=False), base_url="https://portal.example.test"
+    create_app(settings, start_scheduler=False), base_url="https://portal.example.test"
 ) as client:
     page = client.get("/login").text
     token = page.split('name="csrf_token" value="')[1].split('"')[0]

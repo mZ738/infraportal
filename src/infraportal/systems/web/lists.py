@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from ... import csvexport
-from ...paging import page_url, paginate
+from ...paging import page_url, paginate, sort_url
 from ...ui.kit import SessionDep, can_write, posted, require_write
 from ..models import INVENTORY_AUTO, INVENTORY_TITLES, SystemRecord
 from ..owners import OwnerStore
@@ -27,6 +28,15 @@ from .common import (
     logger,
 )
 from .context import SystemsContext
+from .rating import (
+    BAND_OPTIONS,
+    SORT_NAME,
+    SORTS,
+    in_band,
+    ratings_of,
+    sorted_systems,
+    valid_band,
+)
 
 
 def _tenant_options(tenants: dict[int, tuple[str, ...]]) -> list[str]:
@@ -104,6 +114,9 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         status: str = "",
         tenant: str = "",
         mine: str = "",
+        band: str = "",
+        sort: str = "",
+        direction: Annotated[str, Query(alias="dir")] = "",
     ) -> Response:
         query = q.strip()[:200]
         tenant = tenant.strip()[:200]
@@ -111,15 +124,33 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         view = filtered(query, status)
         tenants = repository.tenants()
         owned = OwnerStore(repository.database).owned()
+        # Reifegrad: Spalte, Filter nach Stufe und Reihenfolge, wie auf der Seite „Reifegrad“.
+        ratings = ratings_of(ctx, view)
+        band = valid_band(band)
+        sort = sort if sort in SORTS else SORT_NAME
+        descending = direction == "desc"
         systems = only_mine(
             with_tenant(view.systems, tenants, tenant), mine_ids(ctx, session.user.id, mine)
         )
+        systems = sorted_systems(in_band(systems, ratings, band), ratings, sort, descending)
         shown = paginate(len(systems), page, SERVER_PAGE_SIZE)
         base_query = {
             key: value
-            for key, value in (("q", query), ("status", status), ("tenant", tenant), ("mine", mine))
+            for key, value in (
+                ("q", query),
+                ("status", status),
+                ("tenant", tenant),
+                ("mine", mine),
+                ("band", band),
+            )
             if value
         }
+        sort_query = (
+            {"sort": sort, "dir": "desc" if descending else "asc"}
+            if sort != SORT_NAME or descending
+            else {}
+        )
+        full_query = {**base_query, **sort_query}
         return render(
             request,
             "list.html",
@@ -138,10 +169,19 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             entered=repository.entered_addresses(),
             total=view.total,
             incomplete=view.incomplete if can_write(request) else 0,
-            export_url="systems.csv" + ("?" + urlencode(base_query) if base_query else ""),
+            export_url="systems.csv" + ("?" + urlencode(full_query) if full_query else ""),
+            ratings=ratings,
+            band=band,
+            band_options=BAND_OPTIONS,
+            sort=sort,
+            descending=descending,
+            sort_query=sort_query,
+            sort_url=lambda column: sort_url(
+                base_query, column, current=sort, descending=descending, default=SORT_NAME
+            ),
             status=status if status in FILTERS else "",
             page=shown,
-            page_url=lambda number: page_url(base_query, number),
+            page_url=lambda number: page_url(full_query, number),
             query=query,
             states=view.states,
             failed_count=len(view.failed_ids),
@@ -258,7 +298,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
 
     @router.get("/systems.csv")
     def system_export(
-        session: SessionDep, q: str = "", status: str = "", tenant: str = "", mine: str = ""
+        session: SessionDep,
+        q: str = "",
+        status: str = "",
+        tenant: str = "",
+        mine: str = "",
+        band: str = "",
+        sort: str = "",
+        direction: Annotated[str, Query(alias="dir")] = "",
     ) -> Response:
         """Die Serverliste mit Suche und Statusfilter der Übersicht als CSV (seit 1.43.0; der
         Statusfilter seit 1.45.0, der Mandant seit 3.42.0)."""
@@ -268,12 +315,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         environments = repository.environments()
         tenants = repository.tenants()
         owners = OwnerStore(repository.database).all()
+        ratings = ratings_of(ctx, view)
 
         def row(system: SystemRecord) -> tuple[object, ...]:
             disk = system.fullest_disk
             state = states.get(system.id)
             condition = view.health.get(system.id)
             soonest = condition.soonest if condition else None
+            rating = ratings[system.id]
             return (
                 system.name,
                 system.os_label,
@@ -299,6 +348,8 @@ def create_router(ctx: SystemsContext) -> APIRouter:
                 ", ".join(tenants.get(system.id, ())),
                 owners[system.id].owner if system.id in owners else "",
                 owners[system.id].deputy if system.id in owners else "",
+                "" if rating.score is None else rating.score,
+                rating.band,
             )
 
         return csvexport.response(
@@ -328,12 +379,23 @@ def create_router(ctx: SystemsContext) -> APIRouter:
                 # Seit 3.66.0.
                 "Verantwortlich",
                 "Vertretung",
+                "Reifegrad (%)",
+                "Stufe",
             ),
             (
                 row(system)
-                for system in only_mine(
-                    with_tenant(view.systems, tenants, tenant[:200]),
-                    mine_ids(ctx, session.user.id, mine),
+                for system in sorted_systems(
+                    in_band(
+                        only_mine(
+                            with_tenant(view.systems, tenants, tenant[:200]),
+                            mine_ids(ctx, session.user.id, mine),
+                        ),
+                        ratings,
+                        valid_band(band),
+                    ),
+                    ratings,
+                    sort,
+                    direction == "desc",
                 )
             ),
         )
