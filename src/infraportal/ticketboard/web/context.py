@@ -11,6 +11,7 @@ from fastapi import Request
 from fastapi.responses import Response
 
 from ...repository import Session
+from ..leadtime import LeadRepository
 from ..people import Person
 from ..sync import BoardSync
 from ..tickets import Rated
@@ -23,6 +24,7 @@ class BoardContext:
     zone: ZoneInfo
     sync: BoardSync | None
     """None ohne Anbindung an Azure DevOps."""
+    leads: LeadRepository
     render: Callable[..., Response]
     """(Anfrage, Sitzung, Filter, Reiter, people=…, rows=…, note=…, everything=…) → die Seite
     mit einem Reiter; gerechnet wird nur, was er zeigt. ``everything`` reicht einen schon

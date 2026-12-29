@@ -13,9 +13,11 @@ from ..db import Database, utc_now
 from ..integrations.azuredevops.client import AzureDevOpsError
 from ..jobs import JOB_TICKETBOARD, last_runs, record_job, run_if_due, run_periodic
 from ..shared import keep
+from .collect import collect
 from .config import BoardSettings
+from .leadtime import LeadRepository
 from .repository import BoardRepository, DayCount
-from .states import StateRepository, collect
+from .states import StateRepository
 from .tickets import BASE_FIELDS, Ticket, build_wiql, parse_ticket, rate
 
 logger = logging.getLogger("infraportal.ticketboard")
@@ -164,11 +166,13 @@ class BoardSync:
         self._repository.record_counts(
             today, [DayCount(today, name, *numbers) for name, numbers in per_project.items()]
         )
-        # Seit 3.28.0: Bestand je Status und Projekt, die Zustände aus Azure DevOps gelesen.
+        # Bestand je Status und Projekt, Durchlaufzeit und Alter; die Zustände liest es aus
+        # Azure DevOps.
         # Ohne eingestellte Projekte zählen alle, die das Zugriffstoken sieht.
         collect(
             self._client,
             StateRepository(self._database),
+            LeadRepository(self._database),
             projects or self._client.project_names(),
             settings,
             known,

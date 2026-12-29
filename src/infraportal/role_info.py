@@ -120,8 +120,8 @@ ROLE_INFO: dict[str, RoleInfo] = {
     ),
     TICKETBOARD_APP: RoleInfo(
         viewer=(
-            "Sieht Kennzahlen, Tickets, Projekte, Status und Verlauf und exportiert die Liste "
-            "ohne Personen. Wer ein {TERM.one} leitet, ruft auch Personen ab."
+            "Sieht Kennzahlen, Tickets, Projekte, Status, Verlauf und Durchlaufzeit und exportiert "
+            "die Liste ohne Personen. Wer ein {TERM.one} leitet, ruft auch Personen ab."
         ),
         user=(
             "„Jetzt abrufen“; Personen abrufen (Reiter Personen, Filter nach Person) und die "

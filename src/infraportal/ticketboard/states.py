@@ -10,13 +10,11 @@ Gespeichert werden nur Zahlen je Tag, Projekt und Status.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 from typing import Protocol
 
 from ..db import Database
-from ..integrations.azuredevops.client import AzureDevOpsError
 from .config import BoardSettings
 from .tickets import FIELD_ID, FIELD_PROJECT, FIELD_STATE, FIELD_TYPE, wiql_string
 
@@ -45,7 +43,17 @@ DONE_DAYS = 7
 kürzer aus, entsteht keine Lücke."""
 STATE_CHANGE_FIELD = "Microsoft.VSTS.Common.StateChangeDate"
 CHANGED_FIELD = "System.ChangedDate"
+CREATED_FIELD = "System.CreatedDate"
 KEEP_DAYS = 400
+AGE_LIMITS = (30, 90, 180, 365)
+AGE_TITLES = (
+    "bis 30 Tage",
+    "31 bis 90 Tage",
+    "91 bis 180 Tage",
+    "181 bis 365 Tage",
+    "über 365 Tage",
+)
+"""Altersstufen der offenen Tickets, gezählt ab der Anlage."""
 
 
 def category_order(category: str) -> int:
@@ -125,46 +133,92 @@ def count_states(
     return counts
 
 
-def count_done(
+@dataclass(frozen=True)
+class ClosedTicket:
+    """Ein Ticket in einem abgeschlossenen Zustand; ohne Titel und ohne Person."""
+
+    id: int
+    closed_on: date
+    lead_days: float | None
+    """Von der Anlage bis zum Abschluss; None ohne brauchbares Anlagedatum."""
+
+
+def _moment(fields: object, name: str) -> datetime | None:
+    value = fields.get(name) if isinstance(fields, dict) else None
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else None
+
+
+def closed_tickets(
     client: StateClient,
     project: str,
     states: dict[str, str],
     settings: BoardSettings,
     date_field: str,
-    today: date,
     zone: tzinfo,
-) -> dict[date, int]:
-    """Je Tag der letzten Tage: Tickets in einem abgeschlossenen Zustand, deren Zustand an diesem
-    Tag zuletzt wechselte. Tage ohne Abschluss stehen mit 0 da, damit ein früherer Zähler nicht
-    stehen bleibt."""
+    *,
+    back: int = DONE_DAYS,
+    until: int | None = None,
+) -> list[ClosedTicket]:
+    """Tickets in einem abgeschlossenen Zustand, deren Zustand in den letzten ``back`` Tagen
+    zuletzt wechselte; mit ``until`` nur vor dem Tag, der so viele Tage zurückliegt."""
     done = [state for state, category in states.items() if category == COMPLETED]
-    days = {today - timedelta(days=back): 0 for back in range(DONE_DAYS + 1)}
     if not done:
-        return days
+        return []
     names = ", ".join(wiql_string(state) for state in done)
-    ids = client.query_ids(
-        _wiql(
-            project,
-            f"[{FIELD_STATE}] IN ({names}) AND [{date_field}] >= @Today - {DONE_DAYS}",
-            _types_clause(settings),
-        ),
-        QUERY_LIMIT,
-    )
-    for item in client.work_item_fields(ids, [FIELD_ID, date_field]) if ids else []:
-        fields = item.get("fields")
-        value = fields.get(date_field) if isinstance(fields, dict) else None
-        if not isinstance(value, str):
+    condition = f"[{FIELD_STATE}] IN ({names}) AND [{date_field}] >= @Today - {back}"
+    if until is not None:
+        condition += f" AND [{date_field}] < @Today - {until}"
+    ids = client.query_ids(_wiql(project, condition, _types_clause(settings)), QUERY_LIMIT)
+    found: list[ClosedTicket] = []
+    fields = [FIELD_ID, CREATED_FIELD, date_field]
+    for item in client.work_item_fields(ids, fields) if ids else []:
+        number, closed = item.get("id"), _moment(item.get("fields"), date_field)
+        if not isinstance(number, int) or closed is None:
             continue
-        try:
-            moment = datetime.fromisoformat(value)
-        except ValueError:
-            continue
-        if moment.tzinfo is None:
-            continue
-        day = moment.astimezone(zone).date()
-        if day in days:
-            days[day] += 1
+        created = _moment(item.get("fields"), CREATED_FIELD)
+        days = (closed - created).total_seconds() / 86400 if created is not None else -1.0
+        found.append(
+            ClosedTicket(number, closed.astimezone(zone).date(), days if days >= 0 else None)
+        )
+    return found
+
+
+def done_per_day(closed: list[ClosedTicket], today: date, back: int = DONE_DAYS) -> dict[date, int]:
+    """Abgeschlossen je Tag. Tage ohne Abschluss stehen mit 0 da, damit ein früherer Zähler nicht
+    stehen bleibt."""
+    days = {today - timedelta(days=n): 0 for n in range(back + 1)}
+    for ticket in closed:
+        if ticket.closed_on in days:
+            days[ticket.closed_on] += 1
     return days
+
+
+def open_ages(
+    client: StateClient, project: str, states: dict[str, str], settings: BoardSettings
+) -> list[tuple[int, bool]]:
+    """Offene Tickets je Altersstufe (``AGE_TITLES``) seit der Anlage, dazu ob der Zähler an der
+    Grenze der Abfrage steht. Je Stufe eine Abfrage, die nur die Nummern zählt."""
+    names = ", ".join(
+        wiql_string(s) for s, category in states.items() if category in OPEN_CATEGORIES
+    )
+    if not names:
+        return [(0, False)] * len(AGE_TITLES)
+    counts: list[tuple[int, bool]] = []
+    for younger, older in zip((None, *AGE_LIMITS), (*AGE_LIMITS, None), strict=True):
+        condition = f"[{FIELD_STATE}] IN ({names})"
+        if older is not None:
+            condition += f" AND [{CREATED_FIELD}] >= @Today - {older}"
+        if younger is not None:
+            condition += f" AND [{CREATED_FIELD}] < @Today - {younger}"
+        ids = client.query_ids(_wiql(project, condition, _types_clause(settings)), QUERY_LIMIT)
+        counts.append((len(ids), len(ids) >= QUERY_LIMIT))
+    return counts
 
 
 class StateRepository:
@@ -265,34 +319,3 @@ class StateRepository:
                 (since.isoformat(), until.isoformat()),
             ).fetchall()
         return {row["project"]: (row["n"] or 0, bool(row["exact"])) for row in rows}
-
-
-def collect(
-    client: StateClient,
-    repository: StateRepository,
-    projects: list[str],
-    settings: BoardSettings,
-    known_fields: set[str],
-    today: date,
-    zone: tzinfo,
-    note: Callable[[str], None],
-) -> int:
-    """Zählt je Projekt und hält den Tag fest; liefert die Zahl der gezählten Projekte. Scheitert
-    ein Projekt, bleibt sein alter Stand, und ``note`` bekommt den Grund."""
-    exact = STATE_CHANGE_FIELD in known_fields
-    date_field = STATE_CHANGE_FIELD if exact else CHANGED_FIELD
-    counts: list[StateCount] = []
-    counted: list[str] = []
-    for project in projects:
-        try:
-            states = project_states(client, project, settings)
-            found = count_states(client, project, states, settings)
-            done = count_done(client, project, states, settings, date_field, today, zone)
-        except AzureDevOpsError as exc:
-            note(f"Status von {project} nicht lesbar ({exc})")
-            continue
-        counts.extend(found)
-        counted.append(project)
-        repository.record_done(project, done, exact)
-    repository.record(today, counts, counted)
-    return len(counted)
