@@ -1,4 +1,4 @@
--- 144: Rueckmeldung zu AD-Auftraegen und Angaben zu Konten beobachteter Gruppen.
+-- 147: Rueckmeldung zu AD-Auftraegen und Angaben zu Konten beobachteter Gruppen.
 -- ad_order_checks (adperm/verify.py): Domaene des Auftrags und ob das AD ihn schon zeigt. Eigene
 -- Tabelle statt Spalten an ad_orders, damit die Migration wiederholbar bleibt. Ueber den
 -- Fremdschluessel folgt sie dem Team des Auftrags (teamscope.py).
