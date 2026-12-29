@@ -125,8 +125,8 @@ def validated_with_fqdn(
     try:
         valid = candidate.validated(require_team=True)
     except FormError as exc:
-        for field, message in exc.errors.items():
-            errors.errors.setdefault(field, message)
+        for key, message in exc.errors.items():
+            errors.errors.setdefault(key, message)
         errors.raise_if_any()
         raise
     errors.raise_if_any()
