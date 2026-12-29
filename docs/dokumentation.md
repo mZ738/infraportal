@@ -59,7 +59,7 @@ Umbenennen und Löschen geschehen weiter auf der Freigabe. Jede hochgeladene Dat
 | Verlauf | `/docs/history/<Pfad>` | Versionen mit Vergleich; einen früheren Stand zurückholen |
 | Suche | `/docs/search` | Suche im Text mit Filtern |
 | Schlagwörter und Archiv | `/docs/list` | Dokumente zu einem Schlagwort; archivierte Dokumente |
-| Pflegeliste | `/docs/care` | Reiter mit Zähler: Zuordnen, Prüfung, Anträge, Fehler, Dateien und Verweise, Notfall-Export, Maschinenlesbar |
+| Pflegeliste | `/docs/care` | Reiter mit Zähler: Zuordnen, Prüfung, Anträge, Fehler, Dateien und Verweise, Doku-Lücken, Notfall-Export, Maschinenlesbar |
 | Änderungsantrag | `/docs/change/<Nummer>` | Vergleich mit dem heutigen Stand, annehmen, ablehnen, zurückziehen |
 | Notfall-Export | `/docs/export/<Ordner>` | ZIP des Ordners zum Herunterladen |
 | Produkte | `/docs/produkte` | eine Seite je Produkt der Server, siehe „Produkte“ |
@@ -253,6 +253,7 @@ steht der erste Reiter mit Einträgen; einen leeren erkennt man am Zähler 0.
 | Anträge | `#antraege` | offene Änderungsanträge | – |
 | Fehler | `#meldungen` | gemeldete Fehler | – |
 | Dateien und Verweise | `#dateien` | Datei fehlt; Verweise ins Leere | `#fehlend`, `#verweise` |
+| Doku-Lücken | `#luecken` | Server und Produkte ohne Dokument, siehe „Doku-Lücken“. Nur, wer auch „Server / Systeme“ oder das Firewall-Management öffnen darf | `#server-ohne-dokument`, `#produkte-ohne-dokument` |
 | Notfall-Export | `#export` | Stand je Team; der Zähler nennt, was fehlt oder zu alt ist. Nur mit eingerichtetem Export | – |
 | Maschinenlesbar | `#maschinenlesbar` | Stufe „nicht lesbar“ oder „mit Hinweisen“, mit Gründen | – |
 
@@ -260,6 +261,28 @@ Kein Dokument steht aus demselben Grund in zwei Reitern: Wem die zuständige Per
 steht unter „Zuordnen“, eine überfällige Prüfung unter „Prüfung“, ein Verweis ins Leere unter
 „Dateien und Verweise“. Die Prüfung „Maschinenlesbar“ zählt nichts davon. Die Übersicht führt
 mit jeder ihrer Zahlen in den passenden Reiter.
+
+## Doku-Lücken
+
+Der Reiter „Doku-Lücken“ der Pflegeliste nennt, wozu es kein Dokument gibt:
+
+- **Server ohne Dokument:** Kein Dokument verweist mit `#systems/<Nummer>` oder
+  `#firewall/servers/<Nummer>` auf ihn. Client-Netze zählen nicht.
+- **Produkte ohne Dokument:** Produkte der Server, für die es keine Seite
+  `<Team>/Produkte/<Produkt>.md` gibt, auf deren gleichnamiges Software-Produkt kein Dokument
+  verweist (`#software/products/<Nummer>`) und auf keinen deren Server.
+
+Es zählen die Verweise aus Markdown-Dokumenten aller Teams, auch wenn man sie selbst nicht sieht;
+archivierte und fehlende Dokumente zählen nicht. Gezeigt werden nur Server der eigenen Teams.
+Filtern lässt sich nach Team (Wahl oben auf der Seite), Umgebung und Produkt.
+
+„Dokument anlegen“ (Rolle „Benutzer“) öffnet bei einem Server das Formular mit Name und Ordner; das neue
+Dokument enthält gleich den Verweis auf den Server und schließt die Lücke. Bei einem Produkt
+führt der Knopf auf dessen Seite unter „Produkte“ mit „Seite anlegen“. Er fehlt, wenn es zum Team
+der Server keinen Ordner gibt, den man sieht.
+
+Der Reiter ist nur eine Anzeige: keine Aufgabe, keine Nachricht, kein Einfluss auf den Reifegrad
+der Server.
 
 ## PDF anzeigen
 
@@ -497,6 +520,9 @@ Notfall-Exports.
 - Gescannte PDF: Grenzen und nicht gelesene Formen stehen unter „Gescannte PDF“. Gemessen ist
   nur an sauberen, selbst erzeugten Seiten; unter Linux ist nicht gemessen, ob die Bibliothek
   JPEG 2000 und die Fax-Kodierung öffnet (sonst liest sie das Programm Tesseract).
+- Doku-Lücken: Verweise aus Word-, Excel- und PDF-Dateien zählen nicht, denn dort erkennt das Portal
+  keine. Ein Dokument, das einen Server nur beim Namen nennt, zählt ebenso nicht. Ob das Dokument
+  den Server wirklich beschreibt, prüft niemand. Je Liste stehen höchstens 500 Zeilen.
 - Bilder hochladen: PNG, JPEG, GIF und WebP bis 10 MiB, nur in das Team des Dokuments.
   Hochgeladene Bilder umbenennen oder löschen: nur auf der Freigabe.
 - Dateien hochladen: bis 20 Dateien je Mal, je höchstens 20 MiB (unter der Grenze, die IIS

@@ -11,6 +11,7 @@ from starlette.background import BackgroundTask
 from ...db import Database
 from ...repository import Session
 from ...ui.kit import Note, Render
+from ..gaps import InventorySource
 from ..notify import Notice
 from ..ocr import ImageRepository
 from ..repository import Doc, DocRepository, Person
@@ -74,3 +75,5 @@ class DocsContext:
     """Wer in diesem Sachgebiet zuständig sein kann."""
     announce: Callable[[Sequence[int], Notice], BackgroundTask | None]
     """Nachricht an diese Benutzer, nach der Antwort; None, wenn nichts zu verschicken ist."""
+    inventory: InventorySource | None = None
+    """Server mit ihren Angaben für die Doku-Lücken der Pflegeliste."""

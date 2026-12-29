@@ -80,6 +80,7 @@ from .automic_bridge import automic_links
 from .connection_accounts import connection_accounts, home_domains
 from .devops_reminder import reminder_sender
 from .doc_bridge import DocTaskBridge, doc_sender
+from .doc_inventory import doc_inventory
 from .followups import DeletionFollowups
 from .git_bridge import account_check, git_sender
 from .own_tickets import own_reader
@@ -509,6 +510,7 @@ def create_apps(
             # Produkte der Server für die Seiten je Produkt; die Tabelle gibt es auch, wenn das
             # Firewall-Management ausgeschaltet ist.
             server_products=lambda: products_by_team(database),
+            inventory=doc_inventory(database),
             audit=audit,
             task_backlinks=task_backlinks,
             # Seit 3.52.0: Aufgabe zur fälligen Prüfung; nur mit der Anwendung Aufgaben.

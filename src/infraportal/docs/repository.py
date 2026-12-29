@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
+from .. import teamscope
 from ..db import Database, from_db_timestamp, inserted_id, to_db_timestamp
 from ..repository import ROLE_ADMIN
 from ..tasklinks import parse
@@ -309,6 +310,34 @@ class DocRepository:
             for doc in self.referring(kind, target_id):
                 found.setdefault(doc.id, doc)
         return sorted(found.values(), key=lambda doc: doc.title.casefold())
+
+    @teamscope.unrestricted()
+    def referenced(self, kinds: Sequence[str]) -> frozenset[tuple[str, int]]:
+        """Einträge dieser Arten, auf die ein Dokument verweist; aus allen Teams, denn genannt
+        wird kein Dokument."""
+        marks = ", ".join("?" for _ in kinds)
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT l.kind, l.target_id FROM doc_links l"  # noqa: S608 - nur Platzhalter
+                " JOIN docs d ON d.id = l.doc_id WHERE d.missing_since IS NULL"
+                f" AND d.archived_at IS NULL AND l.kind IN ({marks})",
+                tuple(kinds),
+            ).fetchall()
+        return frozenset((row["kind"], row["target_id"]) for row in rows)
+
+    @teamscope.unrestricted()
+    def pages_in(self, folder: str) -> frozenset[str]:
+        """Namen (klein, ohne Endung) der Dokumente ``<Team>/<folder>/<Name>.md`` aller Teams."""
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT path FROM docs WHERE missing_since IS NULL AND archived_at IS NULL"
+            ).fetchall()
+        found = set()
+        for row in rows:
+            parts = row["path"].casefold().split("/")
+            if len(parts) == 3 and parts[1] == folder.casefold() and parts[2].endswith(".md"):
+                found.add(parts[2].removesuffix(".md"))
+        return frozenset(found)
 
     def tagged(self, tag: str) -> list[Doc]:
         """Dokumente mit diesem Schlagwort, quer über die Ordner."""
