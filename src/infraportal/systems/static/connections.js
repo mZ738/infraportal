@@ -14,6 +14,17 @@
   let chosen = graph.querySelector(".conn-node.chosen");
   let request = 0;
 
+  // Passt der Graph nicht in seinen Rahmen (Handy), beginnt er bei der Auswahl oder beim ersten
+  // Server des Filters statt am leeren Rand; ein Stück der ankommenden Pfeile bleibt sichtbar.
+  const frame = graph.closest(".conn-frame");
+  const first = chosen || graph.querySelector(".conn-node:not(.outer)");
+  if (frame && first && frame.scrollWidth > frame.clientWidth) {
+    const box = first.getBoundingClientRect();
+    const rim = frame.getBoundingClientRect();
+    frame.scrollLeft += box.left - rim.left - Math.max(12, (frame.clientWidth - box.width) / 2);
+    if (chosen) frame.scrollTop += box.top - rim.top - frame.clientHeight / 2;
+  }
+
   function mark(node) {
     graph.classList.toggle("has-selection", Boolean(node));
     const number = node ? node.dataset.node : "";
