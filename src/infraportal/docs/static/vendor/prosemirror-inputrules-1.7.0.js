@@ -1,5 +1,5 @@
 import { Plugin } from './prosemirror-state-1.4.4.js';
-import { findWrapping, canJoin } from './prosemirror-transform-1.13.1.js';
+import { findWrapping, canJoin } from './prosemirror-transform-1.14.0.js';
 import { NodeType } from './prosemirror-model-1.26.0.js';
 
 /**

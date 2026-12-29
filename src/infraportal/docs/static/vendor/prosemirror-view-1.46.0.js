@@ -1,6 +1,6 @@
 import { TextSelection, NodeSelection, AllSelection, Selection } from './prosemirror-state-1.4.4.js';
 import { DOMSerializer, Fragment, Mark, Slice, DOMParser } from './prosemirror-model-1.26.0.js';
-import { dropPoint, StepMap } from './prosemirror-transform-1.13.1.js';
+import { dropPoint, StepMap } from './prosemirror-transform-1.14.0.js';
 
 const domIndex = function (node) {
     for (var index = 0;; index++) {
@@ -157,10 +157,10 @@ function deepActiveElement(doc) {
         elt = elt.shadowRoot.activeElement;
     return elt;
 }
-function caretFromPoint(doc, x, y) {
+function caretFromPoint(doc, root, x, y) {
     if (doc.caretPositionFromPoint) {
         try { // Firefox throws for this call in hard-to-predict circumstances (#994)
-            let pos = doc.caretPositionFromPoint(x, y);
+            let pos = doc.caretPositionFromPoint(x, y, root.nodeType == 11 ? { shadowRoots: [root] } : undefined);
             // Clip the offset, because Chrome will return a text offset
             // into <input> nodes, which can't be treated as a regular DOM
             // offset
@@ -174,6 +174,28 @@ function caretFromPoint(doc, x, y) {
         if (range)
             return { node: range.startContainer, offset: Math.min(nodeSize(range.startContainer), range.startOffset) };
     }
+}
+function scrollableParents(dom) {
+    let doc = dom.ownerDocument, x = null, y = null;
+    for (let cur = dom; cur;) {
+        if (cur == doc.body || x && y) {
+            break;
+        }
+        else if (isElt(cur)) {
+            if (!y && cur.scrollHeight > cur.clientHeight && /scroll|auto/.test(getComputedStyle(cur).overflowY))
+                y = cur;
+            if (!x && cur.scrollWidth > cur.clientWidth && /scroll|auto/.test(getComputedStyle(cur).overflowX))
+                x = cur;
+            cur = cur.assignedSlot || cur.parentNode;
+        }
+        else if (cur.nodeType == 11) {
+            cur = cur.host;
+        }
+        else {
+            break;
+        }
+    }
+    return { x, y };
 }
 
 const nav = typeof navigator != "undefined" ? navigator : null;
@@ -357,12 +379,18 @@ function findOffsetInNode(node, coords) {
     let firstBelow;
     for (let child = node.firstChild, childIndex = 0; child; child = child.nextSibling, childIndex++) {
         let rects;
-        if (isElt(child) && child.contentEditable !== "false")
+        if (isElt(child) && child.contentEditable !== "false") {
             rects = child.getClientRects();
-        else if (isText(child))
+            // display: contents elements return no rectangles, for some reason
+            if (!rects.length && getComputedStyle(child).display == "contents")
+                rects = collectRectsFromChildren(child);
+        }
+        else if (isText(child)) {
             rects = textRange(child).getClientRects();
-        else
+        }
+        else {
             continue;
+        }
         for (let i = 0; i < rects.length; i++) {
             let rect = rects[i];
             if (rect.top <= rowBot && rect.bottom >= rowTop) {
@@ -404,6 +432,24 @@ function findOffsetInNode(node, coords) {
     if (!closest || dxClosest)
         return { node, offset };
     return findOffsetInNode(closest, coordsClosest);
+}
+function collectRectsFromChildren(elt) {
+    let rects = [];
+    for (let ch = elt.firstChild; ch; ch = ch.nextSibling) {
+        let found;
+        if (isElt(ch)) {
+            found = ch.getClientRects();
+            if (!found.length)
+                found = collectRectsFromChildren(ch);
+        }
+        else if (isText(ch)) {
+            found = textRange(ch).getClientRects();
+        }
+        if (found)
+            for (let i = 0; i < found.length; i++)
+                rects.push(found[i]);
+    }
+    return rects;
 }
 function findOffsetInText(node, coords) {
     let len = node.nodeValue.length;
@@ -515,7 +561,7 @@ function elementFromPoint(element, coords, box) {
 // Given an x,y position on the editor, get the position in the document.
 function posAtCoords(view, coords) {
     let doc = view.dom.ownerDocument, node, offset = 0;
-    let caret = caretFromPoint(doc, coords.left, coords.top);
+    let caret = caretFromPoint(doc, view.root, coords.left, coords.top);
     if (caret)
         ({ node, offset } = caret);
     let elt = (view.root.elementFromPoint ? view.root : doc)
@@ -530,7 +576,7 @@ function posAtCoords(view, coords) {
             return null;
     }
     // Safari's caretRangeFromPoint returns nonsense when on a draggable element
-    if (safari) {
+    if (safari && safari_version < 17) {
         for (let p = elt; node && p; p = parentNode(p))
             if (p.draggable)
                 node = undefined;
@@ -1675,7 +1721,7 @@ function patchAttributes(dom, prev, cur) {
     }
     if (prev.style != cur.style) {
         if (prev.style) {
-            let prop = /\s*([\w\-\xa1-\uffff]+)\s*:(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\(.*?\)|[^;])*/g, m;
+            let prop = /\s*([\w\-\xa1-\uffff]+)\s*:(?:"(?:\\.|[^\\"])*"|'(?:\\.|[^\\'])*'|\(.*?\)|[^'"\(;])*/g, m;
             while (m = prop.exec(prev.style))
                 dom.style.removeProperty(m[1]);
         }
@@ -2475,11 +2521,11 @@ function captureKeyDown(view, event) {
     else if (code == 13 || code == 27) { // Enter, Esc
         return true;
     }
-    else if (code == 37 || (mac && code == 66 && mods == "c")) { // Left arrow, Ctrl-b on Mac
+    else if (code == 37 && !event.metaKey || (mac && code == 66 && mods == "c")) { // Left arrow, Ctrl-b on Mac
         let dir = code == 37 ? (findDirection(view, view.state.selection.from) == "ltr" ? -1 : 1) : -1;
         return selectHorizontally(view, dir, mods) || skipIgnoredNodes(view, dir);
     }
-    else if (code == 39 || (mac && code == 70 && mods == "c")) { // Right arrow, Ctrl-f on Mac
+    else if (code == 39 && !event.metaKey || (mac && code == 70 && mods == "c")) { // Right arrow, Ctrl-f on Mac
         let dir = code == 39 ? (findDirection(view, view.state.selection.from) == "ltr" ? 1 : -1) : 1;
         return selectHorizontally(view, dir, mods) || skipIgnoredNodes(view, dir);
     }
@@ -3402,7 +3448,7 @@ editHandlers.keypress = (view, _event) => {
     let sel = view.state.selection;
     if (!(sel instanceof TextSelection) || !sel.$from.sameParent(sel.$to)) {
         let text = String.fromCharCode(event.charCode);
-        let deflt = () => view.state.tr.insertText(text).scrollIntoView();
+        let deflt = () => view.state.tr.insertText(text).scrollIntoView().setMeta("uiEvent", "input");
         if (!/[\r\n]/.test(text) && !view.someProp("handleTextInput", f => f(view, sel.$from.pos, sel.$to.pos, text, deflt)))
             view.dispatch(deflt());
         event.preventDefault();
@@ -3638,6 +3684,9 @@ class MouseDown {
         this.startPos = startPos;
         this.event = event;
         this.type = type;
+        this.scrollSpeedX = 0;
+        this.scrollSpeedY = 0;
+        this.scrolling = -1;
         this.didMove = false;
         this.lastPos = -1;
         // Anchor for the selection. With shift held, this will be the
@@ -3647,6 +3696,8 @@ class MouseDown {
         this.startDoc = view.state.doc;
         this.selectNode = !!event[selectNodeModifier];
         this.extend = event.shiftKey;
+        this.scrollParents = scrollableParents(view.dom);
+        this.lastEvent = event;
         this.anchorDoc = this.startDoc;
         let startBase = docBase(view);
         if (this.extend) {
@@ -3697,19 +3748,22 @@ class MouseDown {
         else {
             this.mightDrag = false;
         }
-        view.root.addEventListener("mouseup", this.up = this.up.bind(this));
-        view.root.addEventListener("mousemove", this.move = this.move.bind(this));
+        let doc = view.dom.ownerDocument;
+        doc.addEventListener("mouseup", this.up = this.up.bind(this));
+        doc.addEventListener("mousemove", this.move = this.move.bind(this));
         if (!this.mightDrag)
             this.select(this.startPos);
     }
     done() {
-        this.view.root.removeEventListener("mouseup", this.up);
-        this.view.root.removeEventListener("mousemove", this.move);
+        let doc = this.view.dom.ownerDocument;
+        doc.removeEventListener("mouseup", this.up);
+        doc.removeEventListener("mousemove", this.move);
         if (this.view.input.mouseDown == this)
             this.view.input.mouseDown = null;
         if (typeof this.mightDrag == "object" && this.mightDrag.addAttr) {
             this.view.domObserver.stopped(() => this.mightDrag.elt.removeAttribute("draggable"));
         }
+        this.setScrollSpeed(0, 0);
     }
     maybeRunHandler(pos, event) {
         let handler = this.type == "singleClick" ? handleSingleClick
@@ -3722,9 +3776,7 @@ class MouseDown {
             return;
         let pos = this.startPos;
         if (this.view.state.doc != this.startDoc)
-            pos = this.view.posAtCoords(eventCoords(event));
-        if (!pos)
-            return;
+            pos = eventPos(this.view, event);
         let handled = false;
         if (!this.didMove)
             handled = this.maybeRunHandler(pos, event);
@@ -3742,12 +3794,26 @@ class MouseDown {
             this.didMove = true;
             this.mightDrag = false;
         }
-        if (!this.mightDrag) {
-            let pos = this.view.posAtCoords(eventCoords(event));
-            if (pos)
-                this.select(pos);
-        }
+        if (!this.mightDrag)
+            this.select(eventPos(this.view, event));
         event.preventDefault();
+        this.lastEvent = event;
+        let sx = 0, sy = 0;
+        let win = this.view.dom.ownerDocument.defaultView || window;
+        let left = 0, top = 0, right = win.innerWidth, bottom = win.innerHeight;
+        if (this.scrollParents.x)
+            ({ left, right } = this.scrollParents.x.getBoundingClientRect());
+        if (this.scrollParents.y)
+            ({ top, bottom } = this.scrollParents.y.getBoundingClientRect());
+        if (event.clientX <= left + dragScrollMargin)
+            sx = -dragScrollSpeed(left - event.clientX);
+        else if (event.clientX >= right - dragScrollMargin)
+            sx = dragScrollSpeed(event.clientX - right);
+        if (event.clientY <= top + dragScrollMargin)
+            sy = -dragScrollSpeed(top - event.clientY);
+        else if (event.clientY >= bottom - dragScrollMargin)
+            sy = dragScrollSpeed(event.clientY - bottom);
+        this.setScrollSpeed(sx, sy);
     }
     select(pos) {
         if (pos.pos == this.lastPos)
@@ -3775,7 +3841,7 @@ class MouseDown {
         }
         if (first || !selection.eq(view.state.selection)) {
             view.input.mouseSelecting = pos;
-            view.dispatch(view.state.tr.setSelection(selection).setMeta("pointer", true).scrollIntoView());
+            view.dispatch(view.state.tr.setSelection(selection).setMeta("pointer", true));
             view.input.mouseSelecting = null;
         }
     }
@@ -3806,6 +3872,49 @@ class MouseDown {
         }
         this.anchorDoc = newDoc;
     }
+    setScrollSpeed(sx, sy) {
+        this.scrollSpeedX = sx;
+        this.scrollSpeedY = sy;
+        if (sx || sy) {
+            if (this.scrolling < 0)
+                this.scrolling = setInterval(() => this.scroll(), 50);
+        }
+        else if (this.scrolling > -1) {
+            clearInterval(this.scrolling);
+            this.scrolling = -1;
+        }
+    }
+    scroll() {
+        var _a, _b;
+        let { scrollSpeedX: x, scrollSpeedY: y } = this;
+        if (x) {
+            if (this.scrollParents.x)
+                this.scrollParents.x.scrollLeft += x;
+            (_a = this.view.dom.ownerDocument.defaultView) === null || _a === void 0 ? void 0 : _a.scrollBy(x, 0);
+        }
+        if (y) {
+            if (this.scrollParents.y)
+                this.scrollParents.y.scrollTop += y;
+            (_b = this.view.dom.ownerDocument.defaultView) === null || _b === void 0 ? void 0 : _b.scrollBy(0, y);
+        }
+        if (!this.mightDrag)
+            this.select(eventPos(this.view, this.lastEvent));
+    }
+}
+function eventPos(view, event) {
+    let rect = view.dom.getBoundingClientRect();
+    let pos = view.posAtCoords({ left: Math.max(rect.left + 3, Math.min(rect.right - 3, event.clientX)),
+        top: Math.max(rect.top + 3, Math.min(rect.bottom - 3, event.clientY)) });
+    if (pos)
+        return pos;
+    return event.clientY < rect.top ||
+        (window.getComputedStyle(view.dom).direction == "ltr" ? event.clientX < rect.left : event.clientX > rect.right)
+        ? { pos: 0, inside: -1, affinity: 0 }
+        : { pos: view.state.doc.content.size, inside: -1, affinity: 0 };
+}
+const dragScrollMargin = 6;
+function dragScrollSpeed(dist) {
+    return Math.max(0, dist) * 0.7 + 8;
 }
 function docBase(view) {
     let rect = view.dom.getBoundingClientRect();
@@ -4156,7 +4265,7 @@ function handleDrop(view, event, dragging) {
         slice = parseFromClipboard(view, getText(event.dataTransfer), brokenClipboardAPI ? null : event.dataTransfer.getData("text/html"), false, $mouse);
     }
     let move = !!(dragging && dragMoves(view, event));
-    if (view.someProp("handleDrop", f => f(view, event, slice || Slice.empty, move))) {
+    if (view.someProp("handleDrop", f => f(view, event, slice || Slice.empty, move && ((dragging === null || dragging === void 0 ? void 0 : dragging.node) || true)))) {
         event.preventDefault();
         return;
     }
@@ -4241,7 +4350,7 @@ handlers.beforeinput = (view, _event) => {
             let { $cursor } = view.state.selection;
             // Crude approximation of backspace behavior when no command handled it
             if ($cursor && $cursor.pos > 0)
-                view.dispatch(view.state.tr.delete($cursor.pos - 1, $cursor.pos).scrollIntoView());
+                view.dispatch(view.state.tr.delete($cursor.pos - 1, $cursor.pos).scrollIntoView().setMeta("uiEvent", "input"));
         }, 50);
     }
 };
@@ -5109,7 +5218,7 @@ function readDOMChange(view, from, to, selChange, typeOver, addedNodes) {
             if (parse.sel) {
                 let sel = resolveSelection(view, view.state.doc, parse.sel);
                 if (sel && !sel.eq(view.state.selection)) {
-                    let tr = view.state.tr.setSelection(sel);
+                    let tr = view.state.tr.setSelection(sel).setMeta("uiEvent", "input");
                     if (compositionID)
                         tr.setMeta("composition", compositionID);
                     view.dispatch(tr);
@@ -5190,6 +5299,7 @@ function readDOMChange(view, from, to, selChange, typeOver, addedNodes) {
         }
         if (compositionID)
             tr.setMeta("composition", compositionID);
+        tr.setMeta("uiEvent", "input");
         return tr.scrollIntoView();
     };
     let markChange;

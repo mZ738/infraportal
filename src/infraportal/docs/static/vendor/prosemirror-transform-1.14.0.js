@@ -434,6 +434,15 @@ class Step {
     */
     getMap() { return StepMap.empty; }
     /**
+    Get a map that describes which ranges of the document this step
+    affects. This includes non-destructively affected ranges (such
+    as those with marks or attributes changes), which will not be
+    included by [`getMap`](https://prosemirror.net/docs/ref/#transform.Step.getMap). Note that maps
+    returned by this method should not be used for position mapping,
+    only for inspecting affected regions.
+    */
+    touchedMap() { return this.getMap(); }
+    /**
     Try to merge this step with another one, to be applied directly
     after it. Returns the merged step when possible, null if the
     steps can't be merged.
@@ -557,6 +566,10 @@ class AddMarkStep extends Step {
         }, parent), oldSlice.openStart, oldSlice.openEnd);
         return StepResult.fromReplace(doc, this.from, this.to, slice);
     }
+    touchedMap() {
+        let size = this.to - this.from;
+        return new StepMap([this.from, size, size]);
+    }
     invert(doc) {
         let steps = [];
         doc.nodesBetween(this.from, this.to, (node, pos) => {
@@ -632,6 +645,10 @@ class RemoveMarkStep extends Step {
         }, doc), oldSlice.openStart, oldSlice.openEnd);
         return StepResult.fromReplace(doc, this.from, this.to, slice);
     }
+    touchedMap() {
+        let size = this.to - this.from;
+        return new StepMap([this.from, size, size]);
+    }
     invert(doc) {
         let steps = [];
         doc.nodesBetween(this.from, this.to, (node, pos) => {
@@ -690,6 +707,9 @@ class MarkSetStep extends Step {
         }
         return new StepResult(doc, null);
     }
+    touchedMap() {
+        return this.steps.reduce((m, s) => m.compose(s.touchedMap()), StepMap.empty);
+    }
     invert(doc) {
         let steps = [];
         for (let step of this.steps) {
@@ -747,6 +767,9 @@ class AddNodeMarkStep extends Step {
         let updated = node.type.create(node.attrs, null, this.mark.addToSet(node.marks));
         return StepResult.fromReplace(doc, this.pos, this.pos + 1, new Slice(Fragment.from(updated), 0, updated.isLeaf ? 0 : 1));
     }
+    touchedMap() {
+        return new StepMap([this.pos, 1, 1]);
+    }
     invert(doc) {
         let node = doc.nodeAt(this.pos);
         if (node) {
@@ -803,6 +826,9 @@ class RemoveNodeMarkStep extends Step {
             return StepResult.fail("No node at mark step's position");
         let updated = node.type.create(node.attrs, null, this.mark.removeFromSet(node.marks));
         return StepResult.fromReplace(doc, this.pos, this.pos + 1, new Slice(Fragment.from(updated), 0, updated.isLeaf ? 0 : 1));
+    }
+    touchedMap() {
+        return new StepMap([this.pos, 1, 1]);
     }
     invert(doc) {
         let node = doc.nodeAt(this.pos);
@@ -1623,8 +1649,8 @@ class Fitter {
                     else if (pass == 2 && first && (wrap = match.findWrapping(first.type)))
                         return { sliceDepth, frontierDepth, parent, wrap };
                     // Don't continue looking further up if the parent node
-                    // would fit here.
-                    if (parent && match.matchType(parent.type))
+                    // would fit here or this is an isolating node.
+                    if (parent && match.matchType(parent.type) || type.spec.isolating)
                         break;
                 }
             }
@@ -2007,8 +2033,8 @@ class AttrStep extends Step {
         }
         return StepResult.fromReplace(doc, this.pos, this.pos + 1, new Slice(Fragment.from(node), 0, node.isLeaf ? 0 : 1));
     }
-    getMap() {
-        return StepMap.empty;
+    touchedMap() {
+        return new StepMap([this.pos, 1, 1]);
     }
     invert(doc) {
         return new AttrStep(this.pos, this.attr, doc.nodeAt(this.pos).attrs[this.attr]);
@@ -2059,9 +2085,6 @@ class DocAttrStep extends Step {
             return StepResult.fail(e.message);
         }
         return StepResult.ok(doc);
-    }
-    getMap() {
-        return StepMap.empty;
     }
     invert(doc) {
         return new DocAttrStep(this.attr, doc.attrs[this.attr]);
@@ -2159,7 +2182,8 @@ class Transform {
     Return a single range, in post-transform document positions,
     that covers all content changed by this transform. Returns null
     if no replacements are made. Note that this will ignore changes
-    that add/remove marks without replacing the underlying content.
+    that add/remove marks or change attributes without replacing the
+    underlying content.
     */
     changedRange() {
         let from = 1e9, to = -1e9;

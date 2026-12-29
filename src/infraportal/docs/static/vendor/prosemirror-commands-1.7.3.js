@@ -1,4 +1,4 @@
-import { liftTarget, replaceStep, ReplaceStep, canJoin, joinPoint, canSplit, ReplaceAroundStep, findWrapping } from './prosemirror-transform-1.13.1.js';
+import { liftTarget, replaceStep, ReplaceStep, canJoin, joinPoint, canSplit, ReplaceAroundStep, findWrapping } from './prosemirror-transform-1.14.0.js';
 import { Slice, Fragment } from './prosemirror-model-1.26.0.js';
 import { NodeSelection, Selection, TextSelection, AllSelection, SelectionRange } from './prosemirror-state-1.4.4.js';
 

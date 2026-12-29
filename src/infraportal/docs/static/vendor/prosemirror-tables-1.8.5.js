@@ -1,8 +1,8 @@
 import { NodeSelection, Plugin, PluginKey, Selection, SelectionRange, TextSelection } from "./prosemirror-state-1.4.4.js";
 import { Fragment, Slice } from "./prosemirror-model-1.26.0.js";
-import { Decoration, DecorationSet } from "./prosemirror-view-1.45.0.js";
+import { Decoration, DecorationSet } from "./prosemirror-view-1.46.0.js";
 import { keydownHandler } from "./prosemirror-keymap-1.2.3.js";
-import { Transform } from "./prosemirror-transform-1.13.1.js";
+import { Transform } from "./prosemirror-transform-1.14.0.js";
 
 //#region src/tablemap.ts
 let readFromCache;
