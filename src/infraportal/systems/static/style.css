@@ -21,11 +21,11 @@ table.data td.mt-num, table.data th.mt-num { text-align: right; font-variant-num
 .mt-percent { display: inline-block; min-width: 3.2rem; font-variant-numeric: tabular-nums; }
 table.data tr.mt-current th, table.data tr.mt-current td { background: var(--accent-soft); }
 .mt-checks progress { width: 9rem; height: 0.7rem; vertical-align: middle; accent-color: var(--accent); }
-/* Balken je Server: Länge = Prozent, Farbe = Stufe. Die Töne sind die Schriftfarben der Pillen
-   und stehen damit in jedem Design mit mindestens 3:1 auf Spur und Karte. */
-.mt-bar { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; --mt-tone: var(--ok-fg); }
-.mt-bar-mittel { --mt-tone: var(--warn-fg); }
-.mt-bar-schwach { --mt-tone: var(--exp-fg); }
+/* Balken je Server: Länge = Prozent, Farbe = Stufe (Ampel). Die Zahl steht immer daneben, die
+   Stufe im Tooltip; die Farbe trägt nie allein. */
+.mt-bar { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; --mt-tone: #2f9e5c; }
+.mt-bar-mittel { --mt-tone: #d99a00; }
+.mt-bar-schwach { --mt-tone: #cf3a2c; }
 .mt-bar progress { appearance: none; width: 4.5rem; height: 0.55rem; border: 0; border-radius: 99px; overflow: hidden; background: var(--border); }
 .mt-bar progress::-webkit-progress-bar { background: var(--border); border-radius: 99px; }
 .mt-bar progress::-webkit-progress-value { background: var(--mt-tone); border-radius: 99px; }

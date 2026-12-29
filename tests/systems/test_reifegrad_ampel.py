@@ -511,3 +511,18 @@ def test_without_a_rating_the_server_stays_last() -> None:
     assert order == ["halb", "voll", "ohne"]
     order = [name for name, _ in by_score(rows, lambda row: row[1], descending=True)]
     assert order == ["voll", "halb", "ohne"]
+
+
+def test_status_buttons_keep_the_other_filters(portal) -> None:
+    client, _ = portal
+    send(client, "a.example.org")
+    send(client, "b.example.org")
+    login(client)
+    page = client.get("/systems/", params={"mine": "none"}).text
+    assert "/systems/?status=inv_extern&amp;mine=none" in page
+    # Eine Auswahl ohne Treffer zählt null, der Knopf verschwindet; ohne Auswahl steht er da.
+    assert "status=inv_extern" not in client.get("/systems/", params={"mine": "1"}).text
+    assert "status=inv_extern" in client.get("/systems/").text
+    # „Alle zeigen“ hebt nur den Status auf.
+    page = client.get("/systems/", params={"mine": "none", "status": "inv_extern"}).text
+    assert 'href="/systems/?mine=none">Alle zeigen</a>' in page

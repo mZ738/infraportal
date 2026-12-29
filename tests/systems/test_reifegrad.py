@@ -42,6 +42,7 @@ from infraportal.systems.maturity import (
     weakest_first,
 )
 from infraportal.systems.maturity_store import MaturityStore
+from infraportal.systems.models import DEFENDER_ABSENT, DEFENDER_PRESENT, Defender
 from infraportal.systems.patchstate import STATE_CURRENT, STATE_MISSING, STATE_UNKNOWN
 from infraportal.systems.repositories import SystemRepository
 from infraportal.systems.runtime_checks import RuntimeEntry
@@ -65,6 +66,7 @@ def system(number: int, name: str = "", **changes: object) -> SimpleNamespace:
         "last_report_at": NOW,
         "has_report": True,
         "os_family": "windows",
+        "defender": Defender(DEFENDER_PRESENT),
     }
     values.update(changes)
     return SimpleNamespace(**values)
@@ -159,8 +161,11 @@ def test_missing_data_counts_neither_for_nor_against() -> None:
     nothing = rate(system(1, inventory="none"), inputs(health={}, findings={}))  # type: ignore[arg-type]
     assert (nothing.applicable, nothing.score, nothing.band) == (0, None, BAND_NONE)
     # Linux hat keinen Defender; ein Host, den das Security Center nicht kennt, keine Wertung.
-    linux = rate(system(1, os_family="linux"), inputs(vulnerabilities={2: {4: 1}}))  # type: ignore[arg-type]
+    linux = rate(system(1, os_family="linux", defender=None), inputs(vulnerabilities={2: {4: 1}}))  # type: ignore[arg-type]
     assert linux.results[DEFENDER] is None
+    # Windows ohne gemeldeten oder mit entferntem Defender: unbekannt, nicht erfüllt.
+    for missing in (None, Defender(DEFENDER_ABSENT)):
+        assert rate(system(1, defender=missing), inputs()).results[DEFENDER] is None  # type: ignore[arg-type]
     assert linux.results[VULNERABILITIES] is None
     # Die Prognose „läuft bald voll“ zählt wie „voll“.
     assert rate(system(1), inputs(filling_ids={1})).results[DISK] is False  # type: ignore[arg-type]

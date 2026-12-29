@@ -38,7 +38,7 @@ SKIPPED = {
     DISK: "der Server meldet nicht",
     SERVICES: "der Server meldet nicht",
     CERTIFICATES: "der Server meldet nicht",
-    DEFENDER: "kein Windows oder keine Meldung",
+    DEFENDER: "der Server meldet keinen Defender",
     VULNERABILITIES: "Anwendung Schwachstellen aus oder Server dort nicht zugeordnet",
     DOCUMENTATION: "Anwendung Dokumentation aus",
     OWNER: "Angaben nicht lesbar",

@@ -19,7 +19,7 @@ Prüfung ohne Daten zählt nicht mit, weder dafür noch dagegen.
 | Speicherplatz reicht | kein Laufwerk voll, keines laut Prognose bald voll | der Server meldet nicht |
 | Dienste und Aufgaben laufen | kein automatischer Dienst steht, keine Aufgabe gescheitert | der Server meldet nicht |
 | Zertifikate gültig und nicht schwach | kein Zertifikat des Servers läuft bald ab, ist abgelaufen oder schwach | der Server meldet nicht |
-| Virenschutz in Ordnung | Defender aktiv, Signaturen aktuell | kein Windows |
+| Virenschutz in Ordnung | Defender aktiv, Signaturen aktuell | der Server meldet keinen Defender (kein Windows oder ein anderer Virenschutz) |
 | Keine kritischen oder hohen Schwachstellen | kein offener Fund der Stufen Kritisch oder Hoch | Anwendung Schwachstellen aus oder der Server gehört dort zu keinem gescannten Rechner |
 | Dokumentation vorhanden | ein Dokument beschreibt den Server oder eines seiner Produkte | Anwendung Dokumentation aus |
 | Angaben zum Server vollständig | am Server sind eine Adresse, das Team, die Umgebung, ein Produkt und eine verantwortliche Person eingetragen | nie; ohne Angaben gilt die Prüfung als nicht erfüllt |

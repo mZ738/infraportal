@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from ..team_term import Titles, fill
 from .checks import SUPPORT_ENDED, Findings
 from .health import Health
-from .models import INVENTORY_NONE, SystemRecord
+from .models import DEFENDER_PRESENT, INVENTORY_NONE, SystemRecord
 from .patchstate import STATE_CURRENT, STATE_MISSING, STATE_PENDING, STATE_UNKNOWN
 from .runtime_support import SUPPORT_UNKNOWN
 
@@ -217,7 +217,9 @@ def rate(system: SystemRecord, inputs: Inputs) -> Rating:
     if reports and findings is not None:
         results[SERVICES] = not findings.stopped_services and not findings.failed_tasks
         results[CERTIFICATES] = not (findings.expiring_certificates or findings.weak_certificates)
-        if (system.os_family or "").casefold() == "windows":
+        # Ohne gemeldeten Defender keine Aussage: Anderen Virenschutz erfasst das Portal nicht.
+        defender = system.defender
+        if defender is not None and defender.state == DEFENDER_PRESENT:
             results[DEFENDER] = not findings.defender_problems
     if inputs.vulnerabilities is not None and sid in inputs.vulnerabilities:
         counts = inputs.vulnerabilities[sid]

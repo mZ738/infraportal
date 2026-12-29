@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Annotated
 from urllib.parse import urlencode
 
@@ -151,6 +152,24 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             else {}
         )
         full_query = {**base_query, **sort_query}
+        # Die Statusknöpfe behalten die übrigen Filter; ihre Zahlen gelten für diese Auswahl.
+        chosen: set[int] | None = None
+        if tenant or mine or band:
+            every = filtered(query, "") if status else view
+            rated = ratings_of(ctx, every) if status and band else ratings
+            mine_set = mine_ids(ctx, session.user.id, mine)
+            picked = only_mine(with_tenant(every.systems, tenants, tenant), mine_set)
+            chosen = {system.id for system in in_band(picked, rated, band)}
+
+        def count(ids: Iterable[int]) -> int:
+            return len(set(ids) if chosen is None else chosen & set(ids))
+
+        kept = {key: value for key, value in full_query.items() if key != "status"}
+
+        def status_url(key: str) -> str:
+            query_text = urlencode({"status": key, **kept} if key else kept)
+            return f"{PREFIX}/" + (f"?{query_text}" if query_text else "")
+
         return render(
             request,
             "list.html",
@@ -184,27 +203,28 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             page_url=lambda number: page_url(full_query, number),
             query=query,
             states=view.states,
-            failed_count=len(view.failed_ids),
+            status_url=status_url,
+            failed_count=count(view.failed_ids),
             only_failed=status == FILTER_FAILED,
-            full_count=len(view.full_ids),
-            unknown_certs=view.unknown,
+            full_count=count(view.full_ids),
+            unknown_count=count(view.unknown),
             only_unknown=status == FILTER_UNKNOWN_CERT,
             only_full=status == FILTER_DISK_FULL,
             health=view.health,
-            missing_count=len(view.missing_ids),
-            reboot_count=len(view.reboot_ids),
-            filling_count=len(view.filling_ids),
+            missing_count=count(view.missing_ids),
+            reboot_count=count(view.reboot_ids),
+            filling_count=count(view.filling_ids),
             # Seit 2.15.0: je Prüfung Schlüssel, Titel und Zahl der Server.
             check_buttons=[
-                (key, title, len(view.check_ids.get(key, ())))
+                (key, title, count(view.check_ids.get(key, ())))
                 for key, title in FILTER_TITLES.items()
             ],
             # Seit 3.1.0: je Art der Inventarisierung Schlüssel, Titel und Zahl der Server.
             inventory_buttons=[
-                (key, INVENTORY_TITLES[mode], len(view.inventory_ids.get(key, ())))
+                (key, INVENTORY_TITLES[mode], count(view.inventory_ids.get(key, ())))
                 for key, mode in INVENTORY_FILTERS.items()
             ],
-            external_count=len(view.external_ids),
+            external_count=count(view.external_ids),
             check_flags=view.check_flags,
             forecast_warn_days=settings.systems_forecast_warn_days,
             disk_full_percent=DISK_FULL_PERCENT,
