@@ -149,8 +149,8 @@ da. Jede Änderung gilt sofort und steht je Benutzer im Änderungsprotokoll. Ein
 sich weiter unter **Benutzer** setzen.
 
 Das **„i“** an jeder Spalte zeigt, was die Rollen in dieser Anwendung bedeuten: was
-„Nur-Lesen“ sieht, was „Benutzer“ zusätzlich darf und was dort Admins vorbehalten bleibt. In
-AD-Vergleich und Berichte unterscheiden sich „Nur-Lesen“ und „Benutzer“ nicht. Die Texte stehen
+„Nur-Lesen“ sieht, was „Benutzer“ zusätzlich darf und was dort Admins vorbehalten bleibt. Im
+AD-Vergleich unterscheiden sich „Nur-Lesen“ und „Benutzer“ nicht. Die Texte stehen
 in `src/infraportal/role_info.py`.
 
 Die **Reiter über der Tabelle** zeigen nur die Anwendungen einer Gruppe: „Alle“ und

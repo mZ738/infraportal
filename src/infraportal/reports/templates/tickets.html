@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import app_icon %}
+{% from "_note.html" import note_box with context %}
 {% from "_head.html" import head, team_filter, notes with context %}
 {% macro count(value) -%}{% if value is none %}–{% else %}{{ value }}{% endif %}{%- endmacro %}
 {% macro delta(value) -%}
@@ -9,6 +10,7 @@
 {% block content %}
 {{ head("Ticketbericht", "Tickets je Status und Projekt, so wie der Abruf der Ticket-Übersicht sie je Tag gezählt hat. Die Status stammen je Projekt aus Azure DevOps. Personen kommen nicht vor.") }}
 {{ team_filter() }}
+{{ note_box() }}
 
 {% if projects %}
 <p class="muted small report-foot">Beginn: Stand vom {{ start_day.strftime("%d.%m.%Y") }} · Ende: Stand vom {{ end_day.strftime("%d.%m.%Y") }}. „Offen“ sind alle Status außer abgeschlossenen und entfernten. „Abgeschlossen“ zählt Tickets, die heute in einem abgeschlossenen Status stehen und deren Status im Zeitraum zuletzt wechselte. Ein Zähler an der Grenze der Abfrage (20000) steht als „oder mehr“.</p>

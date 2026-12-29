@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import app_icon %}
+{% from "_note.html" import note_box with context %}
 {% from "_head.html" import head, team_filter, spark_line, trend_line, notes with context %}
 {% macro count(value) -%}{% if value is none %}–{% else %}{{ value }}{% endif %}{%- endmacro %}
 {% macro delta(value) -%}
@@ -9,6 +10,7 @@
 {% block content %}
 {{ head("Schwachstellenbericht", "Stand der Anwendung Schwachstellen, so wie die Abrufe aus dem Security Center ihn gebracht haben. Akzeptierte Funde fehlen in den Ranglisten.") }}
 {{ team_filter() }}
+{{ note_box() }}
 
 <section class="card report-section">
   <h2><span class="report-icon tone-vulnerabilities">{{ app_icon("vulnerabilities") }}</span>Offene Funde je Schweregrad</h2>

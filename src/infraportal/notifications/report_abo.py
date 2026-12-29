@@ -34,6 +34,7 @@ from ..monitoring.receivers import KIND_EMAIL, KIND_TEAMS, KIND_TITLES
 from ..reports import keyfigures, pdf
 from ..reports.keyfigures import KeyFigures
 from ..reports.kinds import KINDS, SUMMARY
+from ..reports.notes import NoteStore
 from ..reports.period import MONTH, Period, month_period, week_period
 from ..reports.summary import Summary, build
 from ..repository import ROLE_ADMIN
@@ -336,6 +337,17 @@ class ReportAboRunner:
             return build(self._db, period, owner.allowed, team)
         return keyfigures.build(self._db, report, period, owner.allowed, team)
 
+    def note(self, abo: ReportAbo, owner: Owner, found: Content) -> tuple[str, str] | None:
+        """Die Anmerkung zum Bericht für das PDF, wenn der Besitzer sie sehen darf."""
+        store = NoteStore(self._db)
+        kind = KINDS[abo.report]
+        if owner.teams is None:
+            note = store.get(kind, found.period, found.team)
+        else:
+            with teamscope.restricted(owner.teams):
+                note = store.get(kind, found.period, found.team)
+        return note.printed(self._db, self.settings.display_timezone) if note else None
+
     def link(self, abo: ReportAbo, found: Content) -> str:
         base = (self.settings.base_url or "").rstrip("/")
         return base + KINDS[abo.report].href(found.period, found.team)
@@ -395,7 +407,11 @@ class ReportAboRunner:
         if isinstance(found, Summary):
             created = self._local(now).strftime("%d.%m.%Y %H:%M")
             document = pdf.render(
-                found, portal_title=self.settings.title, link=link, created=created
+                found,
+                portal_title=self.settings.title,
+                link=link,
+                created=created,
+                note=self.note(abo, owner, found),
             )
         try:
             (self._send or self._deliver)(abo, found, link, document)

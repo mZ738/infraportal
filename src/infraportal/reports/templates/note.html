@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary %}
+{% from "_note.html" import note_form, note_text_block with context %}
+{% block title %}Fehler: Anmerkung {{ period.title }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Anmerkung <span class="report-when">{{ kind.title }} {{ period.title }}{% if team %}, {{ TERM.one }} {{ team }}{% endif %}</span></h1>
+  {{ error_summary(note_error) }}
+  {% if note %}<h2>Gespeichert</h2>{{ note_text_block() }}{% endif %}
+  {{ note_form(note_text, note_error) }}
+  <p><a href="{{ report_path }}?{{ period.query }}{{ report_extra }}">Zurück zum Bericht</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,51 @@
+{#- Anmerkung zum Zeitraum: Text mit Name und Zeitpunkt, für „Benutzer“ dazu das Formular. Gedruckt
+    wird nur der Text. Braucht note, note_writable, kind, period, team, max_note. -#}
+{% from "_form.html" import field_error, invalid %}
+{% macro note_form(text, error=none) %}
+<form method="post" action="{{ prefix }}/anmerkung" class="stack" novalidate>
+  {{ note_fields() }}
+  <label for="field-text">Anmerkung <span class="hint">Reiner Text, höchstens {{ max_note }} Zeichen. Jeder, der diesen Bericht öffnen darf, sieht sie.</span> {{ field_error(error, "text") }}</label>
+  <textarea id="field-text" name="text" rows="5" maxlength="{{ max_note }}"{{ invalid(error, "text") }}>
+{{ text }}</textarea>
+  <div class="actions"><button type="submit" class="button primary">Speichern</button></div>
+</form>
+{% endmacro %}
+{% macro note_fields() %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="report" value="{{ kind.key }}">
+  <input type="hidden" name="period" value="{{ period.key }}">
+  <input type="hidden" name="team" value="{{ team }}">
+  <input type="hidden" name="seen" value="{{ note.stamp if note else "" }}">
+{% endmacro %}
+{% macro note_text_block() %}
+<p class="report-note-text">{{ note.text }}</p>
+<p class="muted small">{{ note.updated_by | person }}, {{ note.updated_at | localdt }}</p>
+{% endmacro %}
+{% macro note_box() %}
+{% if note or note_writable or note_needs_team %}
+<section class="card report-remark{% if not note %} without-text{% endif %}" aria-labelledby="anmerkung">
+  <h2 id="anmerkung">Anmerkung</h2>
+  {% if note %}{{ note_text_block() }}{% endif %}
+  {% if note_writable %}
+  <div class="report-remark-edit">
+    <details class="create-fold">
+      <summary class="button">{{ "Bearbeiten" if note else "Anmerkung schreiben" }}</summary>
+      <div class="create-fold-body">{{ note_form(note.text if note else "") }}</div>
+    </details>
+    {% if note %}
+    <details class="confirm-delete">
+      <summary class="button danger">Löschen</summary>
+      <form method="post" action="{{ prefix }}/anmerkung/delete">
+        {{ note_fields() }}
+        <label class="checkbox"><input type="checkbox" name="confirm" value="1" required> Anmerkung endgültig löschen</label>
+        <button type="submit" class="button danger">Löschen</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% elif note_needs_team %}
+  <p class="muted small report-remark-edit">Eine Anmerkung schreiben Sie zu einem Ihrer {{ TERM.many }}: oben eines wählen.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endmacro %}

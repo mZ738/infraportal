@@ -9,6 +9,8 @@
 -- Migration laeuft trotzdem ohne Fremdschluessel (db._WITHOUT_FOREIGN_KEYS), wie jeder Umbau mit
 -- DROP TABLE. Mit IF NOT EXISTS, weil Tests aelterer
 -- Migrationen sie auf einer fertigen Datenbank erneut abspielen.
+-- report_notes: Anmerkung je Bericht, Zeitraum und Team (reports/notes.py). team leer: gilt dem
+-- Bericht ueber alle Teams.
 CREATE TABLE IF NOT EXISTS report_daily (
     day   TEXT    NOT NULL,
     team  TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
@@ -38,3 +40,14 @@ INSERT INTO report_subscriptions_new (id, user_id, user_receiver_id, cadence, te
 DROP TABLE report_subscriptions;
 ALTER TABLE report_subscriptions_new RENAME TO report_subscriptions;
 CREATE INDEX idx_report_subscriptions_user ON report_subscriptions(user_id);
+CREATE TABLE IF NOT EXISTS report_notes (
+    id         INTEGER PRIMARY KEY,
+    report     TEXT NOT NULL
+               CHECK (report IN ('zusammenfassung', 'uebersicht', 'schwachstellen', 'tickets')),
+    period     TEXT NOT NULL,
+    team       TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
+    text       TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 1000),
+    updated_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    UNIQUE (report, period, team)
+);

@@ -50,8 +50,13 @@ def create_router(ctx: ReportsContext) -> APIRouter:
         if settings.base_url:
             href = KINDS[KIND_SUMMARY].href(found.period, found.team)
             link = settings.base_url.rstrip("/") + href
+        note = ctx.notes.get(KINDS[KIND_SUMMARY], found.period, found.team)
         body = pdf.render(
-            found, portal_title=settings.title, link=link, created=now.strftime("%d.%m.%Y %H:%M")
+            found,
+            portal_title=settings.title,
+            link=link,
+            created=now.strftime("%d.%m.%Y %H:%M"),
+            note=note.printed(database, settings.display_timezone) if note else None,
         )
         name = f"management-summary-{found.period.key}.pdf"
         return Response(

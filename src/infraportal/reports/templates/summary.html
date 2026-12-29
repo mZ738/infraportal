@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% from "_icons.html" import app_icon %}
+{% from "_note.html" import note_box with context %}
 {% from "_head.html" import head, team_filter with context %}
 {% block title %}Management-Summary {{ period.title }}{% endblock %}
 {% block content %}
 {{ head("Management-Summary", "Je Bereich eine Ampel nach festen Regeln, dazu Trend und Sätze aus den gespeicherten Zahlen. Nur Anwendungen, die Sie öffnen dürfen; Personen kommen nicht vor.") }}
 
 {% call team_filter() %}<a class="button" href="{{ pdf_href }}">PDF-Datei</a>{% endcall %}
+{{ note_box() }}
 
 <section class="card summary-total light-{{ report.light }}">
   <p class="summary-light"><span class="light-dot" aria-hidden="true">{{ report.symbol }}</span><span><span class="muted">Gesamt</span> {{ report.light_title }}</span></p>

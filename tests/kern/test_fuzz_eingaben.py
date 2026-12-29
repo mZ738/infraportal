@@ -44,6 +44,7 @@ from infraportal.integrations.winrm.powershell import PS_QUOTES, ps_literal  # n
 from infraportal.licenses import forms as license_forms  # noqa: E402
 from infraportal.monitoring.alertfilter import AlertFilter  # noqa: E402
 from infraportal.monitoring.web.alerts_bulk import parse_choice  # noqa: E402
+from infraportal.reports.notes import clean_text  # noqa: E402
 from infraportal.software import config as software_config  # noqa: E402
 from infraportal.software import installer, versions  # noqa: E402
 from infraportal.systems import report_parse as systems  # noqa: E402
@@ -88,6 +89,7 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "hostnames.is_ip_address": hostnames.is_ip_address,
     "hostnames.is_fqdn": hostnames.is_fqdn,
     "lists.split_list": lists.split_list,
+    "reports.notes.clean_text": clean_text,
     "repository.validate_username": repository.validate_username,
     "security.validate_password": security.validate_password,
     "setup_code.normalize_code": setup_code.normalize_code,

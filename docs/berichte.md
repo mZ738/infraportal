@@ -2,7 +2,8 @@
 
 Anwendung unter `/reports/`: die Kennzahlen aller Anwendungen für einen Monat oder eine
 Kalenderwoche, dazu ein Schwachstellenbericht und ein Ticketbericht. Jeder Bericht lässt sich als
-PDF speichern. Die Anwendung liest nur.
+PDF speichern. Die Anwendung liest die Zahlen der anderen Anwendungen; schreiben lässt sich nur
+die [Anmerkung](#anmerkung) zu einem Bericht.
 
 | Reiter | Adresse | Wer ihn sieht |
 |---|---|---|
@@ -14,12 +15,13 @@ PDF speichern. Die Anwendung liest nur.
 ## Wer was sieht
 
 - **Zugriff auf Berichte** vergibt ein Admin je Benutzer wie bei jeder Anwendung (Verwaltung →
-  Benutzer oder Berechtigungen). „Nur-Lesen“ und „Benutzer“ unterscheiden sich hier nicht.
+  Benutzer oder Berechtigungen). „Nur-Lesen“ sieht die Berichte mit ihren Anmerkungen und lädt
+  sie als PDF; „Benutzer“ schreibt, ändert und löscht dazu Anmerkungen.
 - **Was ein Bericht zeigt, folgt den Rechten an den Anwendungen:** Jeder sieht nur die
   Anwendungen, die eingeschaltet sind und die er öffnen darf. Wer nur Monitoring und die
   Ticket-Übersicht hat, sieht Verfügbarkeit und Tickets, sonst nichts. Admins sehen alles. Eine
   eigene Einstellung dafür gibt es nicht.
-- Personen kommen in keinem Bericht vor.
+- Personen kommen in keinem Bericht vor; nur unter einer Anmerkung steht, wer sie geschrieben hat.
 
 ## Zeitraum
 
@@ -41,6 +43,29 @@ PDF speichern. Die Anwendung liest nur.
 - **Abonnieren** führt zu Mein Konto → Benachrichtigungen, Abschnitt „Berichte“
   ([benachrichtigungen.md](benachrichtigungen.md)): jeder Bericht wöchentlich oder monatlich als
   Nachricht. Das geht nur mit eingeschaltetem Monitoring, weil die eigenen Ziele dort liegen.
+
+## Anmerkung
+
+Zu jedem Bericht gehört je Zeitraum und Teamfilter eine Anmerkung: ein von Hand geschriebener Text,
+etwa warum eine Zahl gestiegen ist. Sie steht oben im Bericht, mit Name und Zeitpunkt der letzten
+Änderung.
+
+- **Schreiben, ändern, löschen** darf, wer in der Anwendung Berichte „Benutzer“ ist. Alle mit
+  dieser Rolle bearbeiten dieselbe Anmerkung. Hat sie inzwischen jemand anderes geändert, weist das
+  Portal das Speichern ab und zeigt beide Fassungen.
+- **Reiner Text**, höchstens 1000 Zeichen; Zeilenumbrüche bleiben.
+- **Lesen** kann sie jeder, der den Bericht öffnen darf. In der Übersicht und der
+  Management-Summary sind das auch Personen ohne Zugriff auf alle Anwendungen: Der Text gehört zum
+  Bericht, nicht zu einer Anwendung.
+- **Eingeschränkte** sehen und schreiben nur Anmerkungen zu ihren eigenen Teams. Die Anmerkung zum
+  Bericht über alle Teams sehen sie nicht; der Ticketbericht kennt nur diese.
+- **PDF:** Die Anmerkung steht in der Druckansicht jedes Berichts und in der PDF-Datei der
+  Management-Summary, auch in der am Abo. Die Nachricht eines Abos enthält sie nicht.
+- Monat und Woche, die einzelnen Berichte und jeder Teamfilter haben je eine eigene Anmerkung.
+  Gelöscht wird sie nur von Hand; in der Oberfläche erreichbar sind die letzten zwölf Monate und
+  Wochen. Wird ein Team umbenannt, folgt sie dem neuen Namen, sofern der dort noch keine hat.
+- Das Änderungsprotokoll nennt „Anmerkung zum Bericht speichern“ und „Anmerkung zum Bericht
+  löschen“ mit Bericht, Zeitraum und Team, nicht den Text.
 
 ## Übersicht
 

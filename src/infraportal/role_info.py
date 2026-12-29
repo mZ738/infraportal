@@ -137,10 +137,8 @@ ROLE_INFO: dict[str, RoleInfo] = {
         ),
     ),
     REPORTS_APP: RoleInfo(
-        viewer=(
-            "Kein Unterschied zwischen „Nur-Lesen“ und „Benutzer“: Beide sehen die Berichte "
-            "und laden sie als PDF."
-        ),
+        viewer="Sieht die Berichte mit ihren Anmerkungen und lädt sie als PDF.",
+        user="Anmerkungen zu einem Bericht schreiben, ändern und löschen.",
     ),
     AUTOMIC_APP: RoleInfo(
         viewer="Sieht Läufe, Fehler, Hänger, ausbleibende Jobs und die Abrufe.",

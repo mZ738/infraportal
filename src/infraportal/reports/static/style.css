@@ -128,6 +128,14 @@ table.data.report-table tfoot th, table.data.report-table tfoot td { border-top:
 .summary-rules dt { font-weight: 600; }
 .summary-rules dd { margin: 0; }
 
+/* --- Anmerkung zum Zeitraum: reiner Text, die Zeilenumbrüche bleiben. --- */
+.report-remark { margin-top: 16px; }
+.report-remark h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.report-note-text { margin: 0 0 6px; max-width: 90ch; white-space: pre-line; overflow-wrap: anywhere; }
+.report-remark-edit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 12px 0 0; }
+.report-remark-edit > details.create-fold { margin: 0; }
+.report-remark-edit > details.create-fold[open] { flex: 1 0 100%; }
+
 /* --- Drucken und „Als PDF speichern“: A4, hell, ohne Leiste und Knöpfe, Karten bleiben ganz. --- */
 @page { size: A4; margin: 14mm 12mm 16mm; @bottom-right { content: "Seite " counter(page) " von " counter(pages); font-size: 8pt; color: #4b5563; } }
 @media print {
@@ -139,7 +147,7 @@ table.data.report-table tfoot th, table.data.report-table tfoot td { border-top:
     color-scheme: light;
   }
   html, body { background: #ffffff; color: #111827; font-size: 10.5pt; }
-  .portalbar, .topbar, .portal-footer, .skip-link, .report-tools, .report-more, .report-notes, .report-title .button, .summary-tools, .flash { display: none !important; }
+  .portalbar, .topbar, .portal-footer, .skip-link, .report-tools, .report-more, .report-notes, .report-title .button, .summary-tools, .report-remark-edit, .report-remark.without-text, .flash { display: none !important; }
   main, main.wide { max-width: none; margin: 0; padding: 0; }
   .card { box-shadow: none; border: 1px solid #d1d5db; break-inside: avoid; page-break-inside: avoid; }
   .report-head { border: 0; border-bottom: 2px solid #111827; border-radius: 0; padding: 0 0 8px; }

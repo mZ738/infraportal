@@ -10,7 +10,9 @@ from fastapi.responses import Response
 
 from ...config import Settings
 from ...db import Database
+from ...repository import Session
 from ...ticketboard.states import StateRepository
+from ..notes import NoteStore
 from ..period import Period
 
 
@@ -30,5 +32,12 @@ class ReportsContext:
     chosen_team: Callable[[Request], str]
     """Der Teamfilter aus der Adresse; leer, wenn es das Team nicht gibt oder der Benutzer es
     nicht sehen darf."""
+    teams: Callable[[], list[str]]
+    """Die Teams, nach denen der Benutzer filtern darf."""
+    period_of: Callable[[str], Period | None]
+    """Ein wählbarer Zeitraum zu seinem Schlüssel."""
+    notes: NoteStore
+    note: Callable[[Request, Session, str, str], None]
+    """Eintrag im Änderungsprotokoll: (request, Sitzung, Aktion, Ziel)."""
     allowed_apps: Callable[[Request], dict[str, tuple[str, str]]]
     """Anwendungen, die der Benutzer öffnen darf: Kennung → (Titel, Adresse)."""
