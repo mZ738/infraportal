@@ -47,6 +47,7 @@ from ..weakness import find_weaknesses, signed_by_itself
 from . import bulk, certificates, scan, server_requests, uploads
 from . import calendar as calendar_pages
 from . import csr as csr_pages
+from . import lifetimes as lifetime_pages
 from . import monitoring as monitoring_pages
 from . import tickets as ticket_pages
 from .common import (
@@ -288,6 +289,7 @@ def create_app(
     app.include_router(scan.create_router(ctx))
     app.include_router(calendar_pages.create_router(ctx))
     app.include_router(csr_pages.create_router(ctx))
+    app.include_router(lifetime_pages.create_router(ctx))
     app.include_router(server_requests.create_router(ctx, server_csr))
     app.include_router(monitoring_pages.create_router(ctx))
     app.include_router(bulk.create_router(ctx))

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager, range_text %}
+{% block title %}Laufzeiten öffentlicher Zertifikate{% endblock %}
+{% block content %}
+<section class="card" aria-labelledby="lifetimes-title">
+  <h1 id="lifetimes-title">Kürzere Laufzeiten öffentlicher Zertifikate</h1>
+  <p class="muted">Öffentliche TLS-Zertifikate gelten in Stufen immer kürzer und müssen deshalb öfter erneuert werden. Interne CAs betrifft das nicht.</p>
+  {% if certificates %}
+  {% if manual.certificates %}
+  <p><strong>Von Hand: {{ number(manual.per_year[0]) }} Erneuerungen im Jahr mit den heutigen Laufzeiten, {{ number(manual.per_year[-1]) }} mit höchstens {{ stages[-1].max_days }} Tagen (Ausstellung ab {{ stages[-1].issued_from.strftime("%d.%m.%Y") }}).</strong></p>
+  {% else %}
+  <p><strong>Von Hand: kein öffentliches Zertifikat mit Erneuerung „manuell“.</strong></p>
+  {% endif %}
+  {% if rows[1].certificates %}
+  <p>Bei {{ rows[1].certificates }} Zertifikat(en) ist keine Erneuerung angegeben; auch dort kann Arbeit von Hand anfallen.</p>
+  {% endif %}
+  <h2>Erneuerungen pro Jahr</h2>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Erneuerungen pro Jahr</caption>
+    <thead><tr>
+      <th scope="col">Erneuerung</th>
+      <th scope="col" class="num">Zertifikate</th>
+      <th scope="col" class="num">heutige Laufzeit</th>
+      {% for stage in stages %}<th scope="col" class="num">höchstens {{ stage.max_days }} Tage<br>ab {{ stage.issued_from.strftime("%d.%m.%Y") }}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for row in rows + [total] %}
+      <tr>
+        <td data-label="Erneuerung">{% if loop.first or loop.last %}<strong>{{ row.title }}</strong>{% else %}{{ row.title }}{% endif %}</td>
+        <td data-label="Zertifikate" class="num">{{ row.certificates }}</td>
+        <td data-label="heutige Laufzeit" class="num">{{ number(row.per_year[0]) }}</td>
+        {% for stage in stages %}<td data-label="höchstens {{ stage.max_days }} Tage, ab {{ stage.issued_from.strftime('%d.%m.%Y') }}" class="num">{{ number(row.per_year[loop.index]) }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <p class="muted small">Rechenweg: je Zertifikat 365 geteilt durch die Laufzeit abzüglich {{ lead_days }} Tage Vorlauf (bei Laufzeiten unter {{ lead_days * 3 }} Tagen ein Drittel der Laufzeit); für die Stufen zählt die heutige Laufzeit, höchstens aber die Höchstlaufzeit.</p>
+  <p class="muted small">Als öffentlich gilt ein Zertifikat mit eingebetteten SCTs, dem Nachweis der Certificate-Transparency-Logs. Öffentliche Zertifikate ohne eingebettete SCTs werden nicht erkannt. Archivierte, ersetzte und CA-Zertifikate zählen nicht.</p>
+</section>
+
+{% if certificates %}
+<section class="card" aria-labelledby="lifetimes-list">
+  <h2 id="lifetimes-list">Betroffene Zertifikate</h2>
+  <p class="muted small">Die Stufe gilt, wenn das nächste Zertifikat am Ablauftag ausgestellt wird, bei abgelaufenen heute.</p>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Öffentliche Zertifikate, von Hand erneuerte zuerst</caption>
+    <thead><tr>
+      <th scope="col">Name</th>
+      <th scope="col">Erneuerung</th>
+      <th scope="col">{{ TERM.one }}</th>
+      <th scope="col" class="num">Laufzeit in Tagen</th>
+      <th scope="col">Gültig bis</th>
+      <th scope="col">Nächste Erneuerung</th>
+    </tr></thead>
+    <tbody>
+    {% for item in certificates %}{% set cert = item.record %}
+      <tr>
+        <td data-label="Name"><a href="{{ prefix }}/certificates/{{ cert.id }}">{{ cert.display_name }}</a></td>
+        <td data-label="Erneuerung">{{ cert.metadata.renewal or 'nicht angegeben' }}</td>
+        <td data-label="{{ TERM.one }}">{{ cert.metadata.team or '—' }}</td>
+        <td data-label="Laufzeit in Tagen" class="num">{{ item.lifetime_days }}</td>
+        <td data-label="Gültig bis" class="nowrap">{{ cert.not_after|localdt }}</td>
+        <td data-label="Nächste Erneuerung">{% if item.next_stage %}höchstens {{ item.next_stage.max_days }} Tage{% else %}noch keine Stufe{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">{{ range_text(page, "Zertifikat(e)") }} · Zeiten in {{ timezone_name }}</p>
+  {{ pager(page, page_url, "Seiten der öffentlichen Zertifikate", prefix ~ "/laufzeiten") }}
+</section>
+{% else %}
+<p class="empty">Kein aktives öffentliches Zertifikat im Inventar erkannt.</p>
+{% endif %}
+{% endblock %}

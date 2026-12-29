@@ -3,6 +3,7 @@
 {% block title %}Zertifikate{% endblock %}
 {% block app_nav %}
       <a class="button view" href="{{ prefix }}/kalender"{% if request.url.path == prefix ~ "/kalender" %} aria-current="page"{% endif %}>Kalender</a>
+      <a class="button view" href="{{ prefix }}/laufzeiten"{% if request.url.path == prefix ~ "/laufzeiten" %} aria-current="page"{% endif %}>Laufzeiten</a>
       <a class="button view" href="{{ prefix }}/csr"{% if request.url.path == prefix ~ "/csr" %} aria-current="page"{% endif %}>CSR-Vorlage</a>
       {% if monitoring_enabled %}<a class="button view" href="{{ prefix }}/monitoring"{% if request.url.path == prefix ~ "/monitoring" %} aria-current="page"{% endif %}>Überwachung</a>{% endif %}
       {% if tickets_enabled %}<a class="button" href="{{ prefix }}/tickets"{% if request.url.path == prefix ~ "/tickets" %} aria-current="page"{% endif %}>Tickets</a>{% endif %}

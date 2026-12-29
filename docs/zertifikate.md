@@ -172,6 +172,36 @@ des Portals, nicht dieses.
 - Der Schlüssel steht in der Adresse und damit in Zugriffslogs eines Proxys. Für einen Link nach
   außen `BASE_URL` mit `https` setzen; ohne HTTPS weist die Seite darauf hin.
 
+## Kürzere Laufzeiten
+
+Die Seite **Laufzeiten** (`/certmanager/laufzeiten`, Knopf in der Leiste) zeigt, wie viele
+Erneuerungen pro Jahr die sinkende Höchstlaufzeit öffentlicher TLS-Zertifikate bringt. Das
+CA/Browser Forum hat sie mit dem
+[Ballot SC-081v3](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)
+beschlossen; die Tage stehen in den
+[Baseline Requirements](https://github.com/cabforum/servercert/blob/main/docs/BR.md), Abschnitt 6.3.2:
+
+| Ausstellung ab | Höchstlaufzeit |
+|---|---|
+| 15.03.2026 | 200 Tage |
+| 15.03.2027 | 100 Tage |
+| 15.03.2029 | 47 Tage |
+
+- **Tabelle:** Erneuerungen pro Jahr mit der heutigen Laufzeit und je Stufe, getrennt nach
+  Erneuerung. „manuell“ steht vorn, danach „nicht angegeben“, ACME und ADCS.
+- **Rechenweg:** je Zertifikat 365 geteilt durch die Laufzeit abzüglich 14 Tage Vorlauf. Unter 42
+  Tagen Laufzeit ist der Vorlauf ein Drittel davon. „Heute“ zählt die tatsächliche Laufzeit des
+  Zertifikats, je Stufe höchstens die Höchstlaufzeit. Das ist eine Schätzung, kein Plan.
+- **Betroffene Zertifikate**, von Hand erneuerte zuerst, mit Laufzeit, Ablauf und der Stufe, die
+  bei der nächsten Erneuerung gilt. Angenommen ist die Ausstellung am Ablauftag, bei einem
+  abgelaufenen Zertifikat heute.
+- **Öffentlich** ist ein Zertifikat, das eingebettete SCTs trägt (Certificate Transparency,
+  Erweiterung 1.3.6.1.4.1.11129.2.4.2). Der Name des Ausstellers zählt nicht. Ein öffentliches
+  Zertifikat ohne eingebettete SCTs wird nicht erkannt.
+- Interne CAs betrifft die Regel nicht. Archivierte, ersetzte und CA-Zertifikate zählen nicht.
+- Die Seite zeigt dieselben Zertifikate wie die Übersicht: Wer auf Teams eingeschränkt ist, sieht
+  nur ihre. Es gibt dazu keinen Alarm und keine Einstellung.
+
 ## CSR-Vorlage
 
 Die Seite **CSR-Vorlage** (`/certmanager/csr`, Knopf in der Leiste) erzeugt die Konfiguration, mit

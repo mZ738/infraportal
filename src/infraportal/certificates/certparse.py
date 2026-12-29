@@ -119,6 +119,18 @@ def sha1_thumbprint(pem: str) -> str:
     return cert.fingerprint(hashes.SHA1()).hex().upper()  # noqa: S303
 
 
+def has_embedded_scts(pem: str) -> bool:
+    """Trägt das Zertifikat SCTs (Certificate Transparency)? Das tun nur öffentliche CAs.
+
+    Ist die Erweiterung oder eine andere im Zertifikat nicht lesbar, gilt es als nicht erkannt.
+    """
+    cert = x509.load_pem_x509_certificate(pem.encode("ascii"))
+    try:
+        return _extension(cert, x509.PrecertificateSignedCertificateTimestamps) is not None
+    except ValueError:
+        return False
+
+
 def _looks_like_pkcs12(data: bytes) -> bool:
     head = data[:40]
     return head[:1] == b"\x30" and _PKCS12_VERSION in head[:8] and _PKCS7_DATA_OID in head

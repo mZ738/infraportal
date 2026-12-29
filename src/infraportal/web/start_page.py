@@ -64,7 +64,11 @@ class SubPage:
 
 
 SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
-    CERTIFICATES_APP: (SubPage("/kalender", "Kalender"), SubPage("/csr", "CSR-Vorlage")),
+    CERTIFICATES_APP: (
+        SubPage("/kalender", "Kalender"),
+        SubPage("/laufzeiten", "Laufzeiten"),
+        SubPage("/csr", "CSR-Vorlage"),
+    ),
     FIREWALL_APP: (SubPage("/matrix", "Matrix"),),
     AD_APP: (SubPage("/orders", "Aufträge"),),
     SYSTEMS_APP: (
