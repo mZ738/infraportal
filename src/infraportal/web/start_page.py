@@ -89,6 +89,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
         SubPage("/probes", "Erreichbarkeit"),
         SubPage("/push", "Gemeldete Prüfungen"),
         SubPage("/availability", "Verfügbarkeit"),
+        SubPage("/statistics", "Alarmstatistik"),
         SubPage("/silences", "Wartung"),
         SubPage("/runbooks", "Runbooks"),
         SubPage("/receivers", "Ziele"),

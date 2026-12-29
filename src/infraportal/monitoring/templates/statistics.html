@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Alarmstatistik{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% macro head(key, title) %}<th{% if sort == key %} aria-sort="descending"{% endif %}><a class="sort{% if sort == key %} active{% endif %}" href="{{ prefix }}/statistics?{{ query(sort=key) }}" title="Nach {{ title }} ordnen">{{ title }}{% if sort == key %}<span class="sort-dir" aria-hidden="true"> ▼</span>{% endif %}</a></th>{% endmacro %}
+{% macro table(rows, by, mine, others, main) %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">{{ mine }}, das Meiste zuerst</caption>
+  <thead><tr><th>{{ mine }}</th>{{ head("count", "Alarme") }}{{ head("total", "Dauer gesamt") }}{{ head("typical", "Dauer typisch") }}<th>Offen</th><th>{{ others }}</th><th>{{ main }}</th></tr></thead>
+  <tbody>
+  {% for r in rows[:shown] %}
+    <tr>
+      <td class="break" data-label="{{ mine }}">{% if r.kind == server_kind and r.name in server_ids %}<a href="{{ systems_prefix }}/systems/{{ server_ids[r.name] }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+      <td data-label="Alarme">{{ r.count }}</td>
+      <td data-label="Dauer gesamt">{{ span(r.total) }}</td>
+      <td data-label="Dauer typisch">{{ span(r.typical) }}</td>
+      <td data-label="Offen">{{ r.open or "—" }}</td>
+      <td data-label="{{ others }}">{{ r.others or "—" }}</td>
+      <td class="break" data-label="{{ main }}">{{ r.main or "—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{% if rows|length > shown %}{{ shown }} von {{ rows|length }} Zeilen. {% endif %}<a href="{{ prefix }}/statistics.csv?{{ query(by=by) }}">{% if rows|length > shown %}Alle als CSV exportieren{% else %}CSV exportieren{% endif %}</a></p>
+{% endmacro %}
+{% block content %}
+<h1>Was meldet am meisten?</h1>
+<p class="muted">Alarme der letzten {{ days }} Tage. Ein Alarm, der endet und wiederkommt, zählt jedes Mal. Nicht dabei sind Alarme, die ganz in eine Wartung fielen oder nur als Folge einer Ursache unterdrückt waren; quittierte zählen mit.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/statistics">
+  <label for="days">Zeitraum</label>
+  <select id="days" name="days">{% for p in periods %}<option value="{{ p }}"{% if p == days %} selected{% endif %}>{{ p }} Tage</option>{% endfor %}</select>
+  <label for="severity">Stufe</label>
+  <select id="severity" name="severity"><option value="">alle</option>{% for s in severities %}<option value="{{ s }}"{% if s == severity %} selected{% endif %}>{{ severity_labels[s] }}</option>{% endfor %}</select>
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <button type="submit" class="button primary">Anzeigen</button>
+</form>
+{% if recorded %}<p class="flash info" role="status">Der Verlauf beginnt am {{ recorded|localdt }}; frühere Alarme fehlen.</p>{% endif %}
+{% if total %}
+<h2>Alarmarten</h2>
+{{ table(alerts, "alert", "Alarmart", "Ziele", "Häufigstes Ziel") }}
+{% if targets %}
+<h2>Server und andere Ziele</h2>
+{{ table(targets, "target", "Server oder Ziel", "Alarmarten", "Häufigste Alarmart") }}
+{% endif %}
+<p class="muted small">„Dauer gesamt“ zählt nur den Teil im Zeitraum, mehrere Alarme zusammen. „Dauer typisch“ ist der Median der ganzen Dauer: Die Hälfte der Alarme dauerte höchstens so lange. Die meisten Alarme gelten erst 30 Minuten nach der letzten Störung als beendet; so lange zählt die Dauer weiter.</p>
+{% else %}
+<section class="empty"><p>In diesem Zeitraum gab es keinen Alarm{% if severity %} dieser Stufe{% endif %}.</p></section>
+{% endif %}
+{% endblock %}

@@ -157,6 +157,7 @@ vorhandenes Grafana außerhalb bindet die Dashboards wie oben beschrieben ein.
 | Erreichbarkeit | `/monitoring/probes`: jede Prüfung des Blackbox Exporters mit letztem Ergebnis und Dauer (siehe „Erreichbarkeit“ unten) |
 | Gemeldete Prüfungen | von Skripten per API gemeldete Prüfungen mit Stand, Text, Team, letzter Meldung und „veraltet“; löschen; Seite je Prüfung mit Team |
 | Verfügbarkeit | `/monitoring/availability`: Anteil erfolgreicher Heartbeats je Server und Monat, mit Ausfall und Wartung, als CSV (siehe „Verfügbarkeit“ unten) |
+| Alarmstatistik | `/monitoring/statistics`: welche Alarmarten und welche Server am meisten melden, für 7, 30 oder 90 Tage, als CSV (siehe „Alarmstatistik“ unten) |
 | Runbooks | Anleitung je Alarmart, je Server abweichend (siehe unten) |
 | Wartung | Wartung für einen Server einplanen (Beginn als TT.MM.JJJJ HH:MM, leer = sofort; Dauer, Grund), Stummschaltungen ansehen und aufheben; dazu **Wartungsfenster**, die sich wiederholen; beides auch für **alle Server** oder **ein Team** (siehe unten) |
 | Ziele | E-Mail, Teams (Workflow) und Webhook anlegen, ändern, löschen (mit Bestätigung), **Testnachricht senden** |
@@ -412,6 +413,29 @@ exportierbar. Sie gilt für Server auf „automatisch“ und auf „extern“.
 - **Grafana:** Das Dashboard „Portal: Verfügbarkeit“ rechnet dasselbe für einen frei gewählten
   Zeitraum direkt aus Prometheus, mit einem Wert alle 5 Minuten. Kleine Unterschiede zur Seite
   im Portal sind deshalb normal. Wartung kennt es über `portal_maintenance`.
+
+## Alarmstatistik
+
+Die Seite **Alarmstatistik** beantwortet „Was meldet am meisten?“ für die letzten 7, 30 oder 90
+Tage: eine Rangliste der Alarmarten und eine der Server und anderen Ziele (Zertifikat, Adresse,
+SAP-System), nach Stufe filterbar und nach Anzahl, gesamter oder typischer Dauer geordnet. Die Seite
+zeigt je 20 Zeilen, der CSV-Export alle.
+
+- **Dauer gesamt** zählt alle Alarme zusammen, aber nur den Teil im Zeitraum. **Dauer typisch** ist
+  der Median der ganzen Dauer; ein einzelner langer Alarm verschiebt ihn nicht. Die meisten Regeln
+  halten einen Alarm nach der letzten Störung noch 30 Minuten; so lange zählt die Dauer weiter.
+- **Jedes Wiederkommen zählt.** Endet ein Alarm und beginnt neu, sind das zwei. Nur eine Lücke bis
+  5 Minuten und ein Neustart des Portals oder des Bündels trennen ihn nicht.
+- **Wartung zählt nicht:** Ein Alarm, der von Anfang bis Ende in eine Wartung fiel, war erwartet und
+  fehlt. Begann er früher oder dauerte er länger als die Wartung, zählt er ganz. Ebenso fehlt, was
+  nur als Folge einer Ursache unterdrückt war. Quittierte Alarme zählen mit.
+- **Keine Auswertung je Person:** Festgehalten werden Alarmart, Stufe, Ziel, Team, Beginn und Ende,
+  nicht, wer quittiert oder angenommen hat.
+- **Aufbewahrung:** 95 Tage nach dem Ende verschwindet ein Alarm. Das Portal liest die Alarme je
+  Minute; aufgezeichnet wird, solange es läuft. Reicht der Verlauf nicht so weit zurück wie der
+  Zeitraum, sagt die Seite es.
+- **Einschränkung auf Teams:** Es zählt das Team, das der Alarm trug, auch wenn es später umbenannt
+  wurde oder der Server gewechselt hat. Wie in der Alarmliste fehlen Alarme ohne Team.
 
 ## Wartungsfenster
 

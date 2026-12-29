@@ -6,6 +6,7 @@
       <a class="button" href="{{ prefix }}/probes"{% if request.url.path == prefix ~ "/probes" %} aria-current="page"{% endif %}>Erreichbarkeit</a>
       <a class="button" href="{{ prefix }}/push"{% if request.url.path.startswith(prefix ~ "/push") %} aria-current="page"{% endif %}>Gemeldete Prüfungen</a>
       <a class="button" href="{{ prefix }}/availability"{% if request.url.path == prefix ~ "/availability" %} aria-current="page"{% endif %}>Verfügbarkeit</a>
+      <a class="button" href="{{ prefix }}/statistics"{% if request.url.path == prefix ~ "/statistics" %} aria-current="page"{% endif %}>Alarmstatistik</a>
       <a class="button" href="{{ prefix }}/silences"{% if request.url.path == prefix ~ "/silences" %} aria-current="page"{% endif %}>Wartung</a>
       <a class="button" href="{{ prefix }}/runbooks"{% if request.url.path == prefix ~ "/runbooks" %} aria-current="page"{% endif %}>Runbooks</a>
       <a class="button" href="{{ prefix }}/receivers"{% if request.url.path.startswith(prefix ~ "/receivers") %} aria-current="page"{% endif %}>Ziele</a>

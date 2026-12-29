@@ -24,6 +24,7 @@ from ..docs.review import run_review_scheduler
 from ..firewall.portcheck import run_portcheck_scheduler
 from ..jobs import JOB_MATURITY, run_periodic
 from ..licenses.sync import run_license_scheduler
+from ..monitoring.alerthistory import AlertHistory
 from ..monitoring.alertmanager import AlertmanagerClient
 from ..monitoring.alertmemory import AlertMemory, run_alert_memory
 from ..monitoring.availability import (
@@ -189,12 +190,14 @@ def make_lifespan(
             )
             tasks.append(asyncio.create_task(run_sync_scheduler(apps.monitoring.state.service)))
             # Seit 3.63.0: den ersten Beginn der Alarme merken (Spalte „Seit“).
+            bundle = AlertmanagerClient(settings.monitoring.alertmanager_url)
             tasks.append(
                 asyncio.create_task(
                     run_alert_memory(
                         AlertMemory(database),
-                        AlertmanagerClient(settings.monitoring.alertmanager_url).alerts,
+                        bundle.alerts,
                         database,
+                        AlertHistory(database, bundle.silences),
                     )
                 )
             )
