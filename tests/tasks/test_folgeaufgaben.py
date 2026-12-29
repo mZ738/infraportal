@@ -131,24 +131,27 @@ def test_zertifikat_loeschen_zeigt_verweise_und_legt_aufgaben_an(world) -> None:
     assert w.tasks.comments(done_task) == []
 
 
-def test_firewall_server_nimmt_seine_regeln_mit(world) -> None:  # noqa: F811
+def test_server_nimmt_stammdaten_und_firewall_regeln_mit(world) -> None:  # noqa: F811
     client, w, ids = world
-    server, rule = ids["fw-srv-app01"], ids["rule"]
+    rule = ids["rule"]
+    with w.database.connect() as conn:
+        query = "SELECT system_id FROM servers WHERE id = ?"
+        system = conn.execute(query, (ids["fw-srv-app01"],)).fetchone()[0]
     _logged_in(w, "dora")
     doc = _doc(w, "Freigaben", owner="dora", firewall_rules=rule)
     _docs_for(w, "anna")
     token = as_user(client, "anna")
-    page = client.get(f"/firewall/servers/{server}/delete").text
+    page = client.get(f"/systems/systems/{system}/delete").text
     assert "1 Eintrag verweist hierauf." in page
     assert f'href="/docs/{doc}">Freigaben</a>' in page
 
     answer = client.post(
-        f"/firewall/servers/{server}/delete", data={"csrf_token": token}, follow_redirects=False
+        f"/systems/systems/{system}/delete", data={"csrf_token": token}, follow_redirects=False
     )
     assert answer.status_code == 303
-    (task,) = _made(w, "Firewall-Server srv-app01 gelöscht: Verweise prüfen")
+    (task,) = _made(w, "Server srv-app01 gelöscht: Verweise prüfen")
     assert task.assignee_id == w.ids["dora"]
-    assert "Mit gelöscht: 1 weitere Einträge." in task.description
+    assert "Mit gelöscht: 2 weitere Einträge." in task.description
     assert _items(w, task) == [
         f"Dokument „Freigaben“ (#docs/{doc}): Verweis auf Firewall-Regel"
         " srv-app01 ↔ 10.0.20.7 (TCP 443) anpassen"

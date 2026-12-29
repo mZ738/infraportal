@@ -57,8 +57,9 @@ ROLE_INFO: dict[str, RoleInfo] = {
     FIREWALL_APP: RoleInfo(
         viewer="Sieht alle Server, Regeln und Tickets.",
         user=(
-            "Server anlegen, bearbeiten und löschen; Regeln bearbeiten und löschen; Tickets "
-            "erneut senden oder verwerfen."
+            "Regeln anlegen, bearbeiten und löschen; Client-Netze anlegen, bearbeiten und "
+            "löschen; Tickets erneut senden oder verwerfen. Die Stammdaten der Server pflegt "
+            "die Rolle „Benutzer“ in Server / Systeme (ohne diese Anwendung: hier)."
         ),
     ),
     AD_APP: RoleInfo(
@@ -72,7 +73,8 @@ ROLE_INFO: dict[str, RoleInfo] = {
     SYSTEMS_APP: RoleInfo(
         viewer="Sieht alle Server mit Betriebssystem, Software und Inventar.",
         user=(
-            "Server anlegen, bearbeiten, umbenennen und löschen; Inventarisierung starten und je "
+            "Server anlegen, bearbeiten, umbenennen und löschen (samt ihren Firewall-Regeln), "
+            "auch mehrere auf einmal bearbeiten; Inventarisierung starten und je "
             "Server einstellen; „extern erreichbar“ setzen; SSH-Hostschlüssel annehmen; Namen "
             "bereinigen."
         ),

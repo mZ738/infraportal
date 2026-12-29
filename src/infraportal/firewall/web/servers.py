@@ -1,4 +1,7 @@
-"""Übersicht, Export, Server und ihre Firewall-Regeln, Existenzprüfung."""
+"""Seite eines Servers mit seinen Regeln, Client-Netze, Löschen, Existenzprüfung.
+
+Server legt man in Server / Systeme an, bearbeitet und löscht sie dort. Nur ohne jene Anwendung
+(``ctx.server_form`` leer) gibt es das hier."""
 
 from __future__ import annotations
 
@@ -247,9 +250,16 @@ def create_router(ctx: WebContext) -> APIRouter:
                 )
             return _to_form(request, f"{form}/servers/{server_id}/edit")
 
+    def deletable(server_id: int) -> ServerRecord:
+        """Client-Netze löscht man hier; einen Server nur, wenn Server / Systeme aus ist."""
+        server = unlocked(load_server(server_id))
+        if form and not server.is_client_net:
+            raise StarletteHTTPException(status_code=404)
+        return server
+
     @router.get("/servers/{server_id}/delete", response_class=HTMLResponse)
     def server_delete_confirm(request: Request, server_id: int, session: SessionDep) -> Response:
-        server = unlocked(load_server(server_id))
+        server = deletable(server_id)
         gone = server_gone(server, repository.list_rules(server.id))
         return render(
             request,
@@ -265,7 +275,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             pass
 
         def handle() -> Response:
-            server = unlocked(load_server(server_id))
+            server = deletable(server_id)
             # Namen vorher lesen: Mit dem Server verschwinden auch seine Regeln.
             gone = server_gone(server, repository.list_rules(server.id))
             # Seit 3.71.0: der Eintrag in der Transaktion der Löschung.

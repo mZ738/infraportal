@@ -36,7 +36,7 @@ SERVER_PAGE_SIZE = 50
 
 _FLASH = {
     "bulk_saved": ("success", "Sammeländerung gespeichert."),
-    "deleted": ("success", "Der Server und sein Verlauf wurden gelöscht."),
+    "deleted": ("success", "Der Server, seine Stammdaten und sein Verlauf wurden gelöscht."),
     "renamed": ("success", "Der Server wurde umbenannt."),
     "inventory": ("success", "Die Inventarisierung wurde geändert."),
     "external": ("success", "Das Kennzeichen „extern erreichbar“ wurde geändert."),

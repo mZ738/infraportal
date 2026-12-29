@@ -408,6 +408,20 @@ class _Plan:
         # Namen aus dem Schema, Werte als SQL-Literal (_quote): nichts aus einer Eingabe.
         return f"SELECT {alias}.{column} FROM main.{table} AS {alias} WHERE {where}"  # noqa: S608
 
+    def cascading(self, table: str) -> str:
+        """Bedingung für ``OLD``: Der Eintrag, an dem die Zeile hängt, ist schon weg.
+
+        Mit eingeschalteten Fremdschlüsseln gibt es das nur mitten in einer Kaskade (ON DELETE
+        CASCADE oder SET NULL): Die Löschung darüber hat ihr eigener Trigger schon geprüft, und
+        an der gelöschten Zeile lässt sich das Sachgebiet nicht mehr ablesen."""
+        parts = [
+            f"(OLD.{fk.column} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.{fk.parent} AS o"  # noqa: S608
+            f" WHERE o.{fk.parent_column} = OLD.{fk.column}))"
+            for fk in self.schema.fks.get(table, ())
+            if fk.parent in self.conditions
+        ]
+        return " OR ".join(parts) or "0"
+
     def depends(self, table: str) -> set[str]:
         parents = {fk.parent for fk in self.schema.fks.get(table, ()) if fk.parent != table}
         extra = {
@@ -450,14 +464,16 @@ def _statements(key: tuple[str, str], scope: TeamScope, write: bool) -> tuple[st
         if table in NO_TRIGGERS:
             continue
         cond = plan.strict.get(table, plan.conditions[table])
+        cascade = plan.cascading(table)
         name = f"portal_team_{table}"
         statements += [
             f"CREATE TEMP TRIGGER {name}_i BEFORE INSERT ON main.{table}"
             f" WHEN NOT ({cond('NEW.')}) BEGIN {abort} END",
             f"CREATE TEMP TRIGGER {name}_u BEFORE UPDATE ON main.{table}"
-            f" WHEN NOT ({cond('OLD.')}) OR NOT ({cond('NEW.')}) BEGIN {abort} END",
+            f" WHEN (NOT ({cond('OLD.')}) OR NOT ({cond('NEW.')})) AND NOT ({cascade})"
+            f" BEGIN {abort} END",
             f"CREATE TEMP TRIGGER {name}_d BEFORE DELETE ON main.{table}"
-            f" WHEN NOT ({cond('OLD.')}) BEGIN {abort} END",
+            f" WHEN NOT ({cond('OLD.')}) AND NOT ({cascade}) BEGIN {abort} END",
         ]
     return tuple(statements)
 

@@ -4,7 +4,8 @@
 {% from "_macros.html" import address, chips, ticket %}
 {% from "_pager.html" import pager, range_text %}
 {% from "_table.html" import sortable with context %}
-{% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% from "_bulk.html" import bulk_bar, select_head, select_cell, no_select, bulk_scripts with context %}
+{% from "_server_rights.html" import server_rights %}
 {% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="visually-hidden">Server</h1>
@@ -103,12 +104,14 @@
 {% endif %}
 
 {% if servers %}
-{% if can_write %}{{ bulk_bar(prefix ~ "/servers/bulk", bulk_fields.servers, bulk_modes, dict(filters, q=query), server_total, title="Server bearbeiten" if network else "Auswahl bearbeiten") }}{% endif %}
+{#- Stammdaten der Server bearbeitet die Übersicht in Server / Systeme, hier nur Client-Netze. -#}
+{% set select = can_write and (servers_here or (net_total and not nets_locked())) %}
+{% if select %}{{ bulk_bar(prefix ~ "/servers/bulk", bulk_fields.servers, bulk_modes, dict(filters, q=query), server_total if servers_here else net_total, title="Client-Netze bearbeiten" if not servers_here else "Server bearbeiten" if network else "Auswahl bearbeiten") }}{% endif %}
 <div class="table-wrap">
 <table class="data"><caption class="visually-hidden">Server</caption>
   <thead>
     <tr>
-      {% if can_write %}{{ select_head() }}{% endif %}
+      {% if select %}{{ select_head() }}{% endif %}
       {{ sortable("Server / System", "name") }}
       {{ sortable("IP-Adresse", "ip_address") }}
       {{ sortable("Netz", "network", "hide-lt-1050") }}
@@ -123,7 +126,7 @@
   <tbody>
   {% for server in servers %}
     <tr>
-      {% if can_write %}{{ select_cell(server.id, server.name) }}{% endif %}
+      {% if select %}{% if servers_here or server.is_client_net %}{{ select_cell(server.id, server.name) }}{% else %}{{ no_select() }}{% endif %}{% endif %}
       <td data-label="Server / System"><a href="{{ prefix }}/servers/{{ server.id }}">{{ server.name }}</a>{% if server.is_client_net %} <span class="chip net-chip">Client-Netz</span>{% endif %}</td>
       {#- Seit 1.27.0 alle Adressen, je eine Zeile, Netz und VLAN daneben in derselben Reihenfolge.
           Seit 3.37.0 beim Client-Netz sein Bereich, oder „unbekannt“. -#}
@@ -159,9 +162,8 @@
 {% elif not query %}
 <section class="empty">
   <p>Noch keine Server erfasst.</p>
-  
-  <a class="button primary" href="{{ prefix }}/servers/new">Ersten Server anlegen</a>
-  
+  {% if may_edit_servers %}<a class="button primary" href="{{ prefix }}/servers/new">Ersten Server anlegen</a>
+  {% else %}<p>{{ server_rights(servers_app_title) }}</p>{% endif %}
 </section>
 {% endif %}
 </div>

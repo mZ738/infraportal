@@ -12,7 +12,7 @@ from fastapi.responses import Response
 
 from ...bulkedit import BulkField, Change, Item, Row
 from ...config import Settings
-from ...followups import Followups
+from ...followups import Followups, Gone
 from ...saphosts import SapHost
 from ...suggestions import SuggestionStore
 from ...ui.kit import Note, ReadForm, Render
@@ -142,6 +142,8 @@ class SystemsContext:
     die Vorlage liest die Felder von ``monitoring.reachability.Reachability``."""
     server_of: Callable[[int], object | None] | None = None
     """Angaben des Servers (Formular) zu einem System, ServerRecord oder None (seit 2.6.3)."""
+    server_parts: Callable[[int], Sequence[Gone]] = lambda system_id: ()
+    """Was mit dem System gelöscht wird: seine Stammdaten zuerst, dann ihre Firewall-Regeln."""
     checks: CheckService | None = None
     """Prüfungen je Server (seit 2.15.0)."""
     autostart: AutoStarter | None = None

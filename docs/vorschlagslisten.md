@@ -7,11 +7,11 @@ außerhalb der Liste bleiben möglich.
 | Liste | Genutzt von | Mehrere Werte je Eintrag |
 |---|---|---|
 | Mandant | beide, dazu die AD-Berechtigungen für die Namen ihrer Mandanten (ein Name je Mandant) | ja |
-| Team | Zertifikatsinventar, Firewall-Management (Server), Lizenzen und Zugänge (Lizenz, Pool, Zugang), Software (Produkt), AD-Überwachung (Gruppe), AD-Berechtigungen (Applikation), SAP (System), Monitoring (gemeldete Prüfung) und Tickets (Epic). Umbenennen wirkt in allen | nein |
-| Umgebung | Firewall-Management, am Server; vorbelegt mit Test, Entwicklung, Qualitätssicherung, Produktion | nein |
+| Team | Zertifikatsinventar, Server / Systeme (Stammdaten der Server), Lizenzen und Zugänge (Lizenz, Pool, Zugang), Software (Produkt), AD-Überwachung (Gruppe), AD-Berechtigungen (Applikation), SAP (System), Monitoring (gemeldete Prüfung) und Tickets (Epic). Umbenennen wirkt in allen | nein |
+| Umgebung | Server / Systeme (Stammdaten der Server); vorbelegt mit Test, Entwicklung, Qualitätssicherung, Produktion | nein |
 | Produkte | beide | ja |
 | Anwendungen | beide | ja |
-| Server / System | beide; im Firewall-Management als Vorschlag für den Servernamen. Die Liste ist die Liste der Systeme in „Server / Systeme“. Die Seite zeigt sie nur an: Angelegt und umbenannt wird in Server / Systeme (ohne diese im Firewall-Management); der Import über die API legt ebenfalls Server an, mit Inventarisierung „automatisch“ (von Hand angelegte: „keine“) | ja |
+| Server / System | beide; im Firewall-Management beim Anlegen von Regeln. Die Liste ist die Liste der Systeme in „Server / Systeme“. Die Seite zeigt sie nur an: Angelegt und umbenannt wird in Server / Systeme (ohne diese im Firewall-Management); der Import über die API legt ebenfalls Server an, mit Inventarisierung „automatisch“ (von Hand angelegte: „keine“) | ja |
 | SAP-System | SAP Package Bereitstellung, auch die Zuordnung zur Checkliste; dazu die SIDs aus der Anwendung SAP. Umbenennen ändert die Punkte der Checklisten, nicht die SID in der Anwendung SAP | nein |
 | Art, Status, Verantwortlich, Zweck | Zertifikatsinventar | nein |
 

@@ -33,6 +33,7 @@ from ...ui.kit import (
     install_error_page,
     install_security,
     make_templates,
+    may_write_in,
     page_context,
     sees,
 )
@@ -153,6 +154,10 @@ def create_app(
     env.globals["suggestion_lists"] = suggestion_store.for_forms
     env.globals["renewal_choices"] = [(value, RENEWAL_LABELS[value]) for value in RENEWALS]
     # Seit 2.5.0: Server legt man in Server / Systeme an (sonst im Firewall-Management).
+    servers_app_title = (
+        "Firewall-Management" if server_form == f"/{FIREWALL_APP}" else "Server / Systeme"
+    )
+    env.globals["servers_app_title"] = servers_app_title
     env.globals["server_form_url"] = (
         f"{server_form}/servers/new?back={BACK_CERTIFICATES}" if server_form else ""
     )
@@ -228,6 +233,7 @@ def create_app(
                 **page_context(request, session, _FLASH_MESSAGES),
                 # Querverweise nur, wenn der Benutzer die andere Anwendung sieht (seit 1.42.0).
                 "sees_firewall": sees(request, FIREWALL_APP),
+                "may_edit_servers": may_write_in(request, server_form.strip("/")),
                 # Rollout auf Server läuft in „Software“ (seit 3.62.0).
                 "rollout_link": sees(request, SOFTWARE_APP),
                 **context,
@@ -270,6 +276,7 @@ def create_app(
         known_system=(
             (lambda name: systems.find_by_name(name) is not None) if server_form else None
         ),
+        servers_app_title=servers_app_title,
         followups=followups,
         server_csr=server_csr,
     )

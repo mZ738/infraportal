@@ -113,7 +113,7 @@
 {% else %}
 <section class="empty">
   <p>Noch keine Server erfasst.</p>
-  <p>Server erscheinen hier, sobald sie im Firewall-Management angelegt werden oder ihre Daten an die API des Portals senden: Betriebssystem, Adressen und installierte Anwendungen. Die Skripte <span class="mono">system-abfrage.ps1</span> (Windows) und <span class="mono">linux-abfrage.py</span> (Debian, Red-Hat-Familie) aus dem Ordner <span class="mono">skripte</span> des Pakets fragen die Server einer Liste ab und senden die Ergebnisse; das Portal kann sie auch selbst abfragen (Verwaltung → Server / Systeme). Voraussetzung ist ein API-Token mit Schreibrecht für „Server / Systeme“; ein Admin legt es auf der Seite API im Reiter „Tokens“ an.</p>
+  <p>Server erscheinen hier, sobald sie mit „Server anlegen“ entstehen oder ihre Daten an die API des Portals senden: Betriebssystem, Adressen und installierte Anwendungen. Die Skripte <span class="mono">system-abfrage.ps1</span> (Windows) und <span class="mono">linux-abfrage.py</span> (Debian, Red-Hat-Familie) aus dem Ordner <span class="mono">skripte</span> des Pakets fragen die Server einer Liste ab und senden die Ergebnisse; das Portal kann sie auch selbst abfragen (Verwaltung → Server / Systeme). Voraussetzung ist ein API-Token mit Schreibrecht für „Server / Systeme“; ein Admin legt es auf der Seite API im Reiter „Tokens“ an.</p>
   {% if portal_nav %}<p><a href="{{ portal_nav.api }}">Zur Beschreibung der API</a></p>{% endif %}
 </section>
 {% endif %}

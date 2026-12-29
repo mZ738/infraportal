@@ -3,7 +3,9 @@
 {% block title %}Server{% endblock %}
 {% block app_nav %}
       {# Die Hauptaktion nicht auf ihrer eigenen Seite anbieten. #}
-      {% if request.url.path != prefix ~ "/servers/new" %}<a class="button primary" href="{{ prefix }}/servers/new">Server anlegen</a>{% endif %}
+      {% if request.url.path != prefix ~ "/rules/new" %}<a class="button primary" href="{{ prefix }}/rules/new">Regeln anlegen</a>{% endif %}
+      {#- Nur ohne Server / Systeme; sonst legt man Server dort an. -#}
+      {% if servers_here and request.url.path != prefix ~ "/servers/new" %}<a class="button" href="{{ prefix }}/servers/new">Server anlegen</a>{% endif %}
       {#- Seit 3.37.0. -#}
       {% if request.url.path != prefix ~ "/networks/new" and not nets_locked() %}<a class="button" href="{{ prefix }}/networks/new">Client-Netz anlegen</a>{% endif %}
       {#- Seit 3.68.0. -#}

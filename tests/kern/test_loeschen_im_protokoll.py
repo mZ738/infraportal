@@ -38,7 +38,7 @@ from infraportal.web import create_app
 
 from ..certificates.conftest import make_bundle
 from ..conftest import base_env, csrf_from, load_settings_api, login
-from ..firewall.conftest import valid_server
+from ..firewall.conftest import valid_rule, valid_server
 from ..sap.test_sap import report as sap_report
 from ..systems.conftest import report as system_report
 
@@ -173,15 +173,23 @@ def test_ueberwachungsziel_nur_wenn_es_das_ziel_gibt(
     assert_recorded_once(settings, "Überwachungsziel löschen", "Ziel 1", path)
 
 
-def test_firewall_server(portal: tuple[TestClient, str], settings: Settings) -> None:
+def test_firewall_regeln_und_server(portal: tuple[TestClient, str], settings: Settings) -> None:
     client, token = portal
-    server_id = FirewallRepository(_database(settings)).create_server(
-        valid_server(), _admin(settings)
-    )
-    path = f"/firewall/servers/{server_id}/delete"
+    firewall = FirewallRepository(_database(settings))
+    server_id = firewall.create_server(valid_server(), _admin(settings))
+    firewall.add_rule(server_id, valid_rule(), _admin(settings))
+    path = f"/firewall/servers/{server_id}/rules/delete"
+    assert _post(client, path, token).status_code == 303
+    assert _count(settings, "firewall_rules") == 0
+    assert _count(settings, "servers") == 1
+    assert_recorded_once(settings, "Firewall-Regeln löschen", "db01: alle 1 Regel(n)", path)
+    firewall.add_rule(server_id, valid_rule(), _admin(settings))
+    path = "/systems/systems/1/delete"
     assert _post(client, path, token).status_code == 303
     assert _count(settings, "servers") == 0
-    assert_recorded_once(settings, "Server löschen", "db01 mit 0 Regel(n)", path)
+    assert_recorded_once(
+        settings, "Server löschen (Inventar)", "db01 mit 1 Firewall-Regel(n)", path
+    )
 
 
 def test_git_repository(portal: tuple[TestClient, str], settings: Settings) -> None:

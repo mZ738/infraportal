@@ -20,7 +20,7 @@ from ...audit import note as audit_note
 from ...config import FIREWALL_APP, SAP_APP, Settings
 from ...db import Database, utc_now
 from ...dnslookup import Lookup
-from ...followups import Followups
+from ...followups import Followups, Gone
 from ...repository import Session
 from ...security import tokens_equal
 from ...suggestions import SuggestionStore
@@ -92,6 +92,7 @@ def create_app(
     server_of: Callable[[int], object | None],
     server_bulk: ServerBulk[Any],
     server_form: ServerForm,
+    server_parts: Callable[[int], Sequence[Gone]],
     firewall_server_id: Callable[[str], int | None] | None = None,
     certificate_count: Callable[[str], int] | None = None,
     monitor_views: Callable[[], Sequence[MonitorView]] | None = None,
@@ -111,7 +112,8 @@ def create_app(
     Immer da, auch ohne die Anwendung Firewall-Management, sind die Stammdaten der Server
     (``web/server_bridge.py``): ``server_of`` liefert die Angaben zu einem System,
     ``server_bulk`` die Sammelbearbeitung, ``server_form`` baut den Router des
-    Serverformulars (``firewall/web/serverform.py``, die Repositories sind schon gesetzt).
+    Serverformulars (``firewall/web/serverform.py``, die Repositories sind schon gesetzt),
+    ``server_parts`` nennt, was beim Löschen mitgeht.
     ``firewall_server_id``: Nummer des gleichnamigen Servers im Firewall-Management.
     ``certificate_count``: Zertifikate, bei denen das System unter Server / System steht.
     ``monitor_views``: Überwachungsziele des Zertifikatsinventars.
@@ -336,6 +338,7 @@ def create_app(
         licenses_for_system=licenses_for_system,
         reachability=reachability,
         server_of=server_of,
+        server_parts=server_parts,
         checks=checks,
         autostart=autostart,
         watch=watch,

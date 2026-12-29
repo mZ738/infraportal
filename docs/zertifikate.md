@@ -62,7 +62,8 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   mit dem Firewall-Management verknüpft, und der Filter findet ein Zertifikat über jeden davon.
   Jeder Eintrag ist ein vollständiger Name (FQDN) und ein System in [„Server /
   Systeme“](systeme.md), und zwar ein **vorhandener** Server: Ein unbekannter Name wird abgelehnt,
-  „Server anlegen“ neben dem Feld öffnet das Formular in Server / Systeme in einem neuen Tab. Ein
+  „Server anlegen“ neben dem Feld öffnet das Formular in Server / Systeme in einem neuen Tab; wer
+  dort nicht die Rolle „Benutzer“ hat, liest an der Stelle, wer Server anlegen darf. Ein
   Kurzname wird über die DNS-Suffixe ergänzt, ein schon gespeicherter älterer Eintrag bleibt
   erlaubt. Läuft weder Server / Systeme noch das Firewall-Management, entsteht ein fehlender Server
   beim Speichern.

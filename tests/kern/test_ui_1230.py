@@ -72,7 +72,8 @@ def test_topbar_names_the_area(logged_in: TestClient) -> None:
 
 
 def test_main_action_hidden_on_its_own_page(logged_in: TestClient) -> None:
-    assert ">Server anlegen</a>" in logged_in.get("/firewall/").text
+    assert ">Regeln anlegen</a>" in logged_in.get("/firewall/").text
+    assert ">Regeln anlegen</a>" not in logged_in.get("/firewall/rules/new").text
     assert ">Server anlegen</a>" not in logged_in.get("/systems/servers/new?back=firewall").text
     assert ">Hochladen</a>" not in logged_in.get("/certmanager/certificates/new").text
 

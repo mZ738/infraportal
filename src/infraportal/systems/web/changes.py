@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
@@ -18,10 +20,16 @@ from .common import PREFIX, logger
 from .context import SystemsContext
 
 
-def gone(system: SystemRecord) -> followups.Gone:
-    """Ohne Sachgebiet: Das erbt ein System von seinem Firewall-Server, und mit einem solchen
-    lässt es sich nicht löschen (``SystemInUseError``)."""
-    return followups.Gone("systems", system.id, system.name)
+def gone(system: SystemRecord, parts: Sequence[followups.Gone]) -> list[followups.Gone]:
+    """Das System zuerst, dann seine Stammdaten und deren Firewall-Regeln (``parts``); das
+    Sachgebiet erbt es von den Stammdaten."""
+    team = parts[0].team if parts else ""
+    return [followups.Gone("systems", system.id, system.name, team), *parts]
+
+
+def rule_count(parts: Sequence[followups.Gone]) -> int:
+    """Firewall-Regeln, die mit den Stammdaten gelöscht werden."""
+    return max(0, len(parts) - 1)
 
 
 def create_router(ctx: SystemsContext) -> APIRouter:
@@ -256,12 +264,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
     def system_delete_confirm(request: Request, system_id: int, session: SessionDep) -> Response:
         require_write(request)
         system = load(system_id)
+        parts = ctx.server_parts(system.id)
         return render(
             request,
             "confirm_delete.html",
             session,
             system=system,
-            followup=followups.preview(ctx.followups, request, [gone(system)]),
+            rules=rule_count(parts),
+            followup=followups.preview(ctx.followups, request, gone(system, parts)),
         )
 
     @router.post("/systems/{system_id}/delete")
@@ -274,10 +284,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
 
         def handle() -> Response:
             system = load(system_id)
+            # Namen vorher lesen: Mit dem System verschwinden Stammdaten und Regeln.
+            parts = ctx.server_parts(system.id)
+            rules = rule_count(parts)
+            target = f"{system.name} mit {rules} Firewall-Regel(n)" if rules else system.name
             try:
                 # Seit 3.71.0: der Eintrag in der Transaktion der Löschung; wird der
                 # Server noch verwendet, rollt beides zurück.
-                with recorded(note, request, session, "Server löschen (Inventar)", system.name):
+                with recorded(note, request, session, "Server löschen (Inventar)", target):
                     repository.delete_system(system.id)
             except SystemInUseError as exc:
                 return render(
@@ -286,18 +300,15 @@ def create_router(ctx: SystemsContext) -> APIRouter:
                     session,
                     system=system,
                     error=str(exc),
-                    followup=followups.preview(
-                        ctx.followups,
-                        request,
-                        [gone(system)],
-                    ),
+                    rules=rules,
+                    followup=followups.preview(ctx.followups, request, gone(system, parts)),
                     status_code=400,
                 )
-            logger.info("System %s von %s gelöscht", system.name, session.user.username)
+            logger.info("System %s von %s gelöscht", target, session.user.username)
             return RedirectResponse(
                 f"{PREFIX}/?msg=deleted",
                 status_code=303,
-                background=followups.after_delete(ctx.followups, request, [gone(system)]),
+                background=followups.after_delete(ctx.followups, request, gone(system, parts)),
             )
 
         return await run_in_threadpool(handle)

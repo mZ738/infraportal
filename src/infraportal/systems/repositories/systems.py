@@ -160,7 +160,7 @@ def rename_system_row(conn: sqlite3.Connection, system_id: int, new_name: str) -
 
     Gibt es den Namen schon, werden beide Systeme eines (seit 1.34.0 auch, wenn beide gemeldete
     Daten haben): Es bleiben die Daten der jüngeren Meldung, der Verlauf beider Systeme und alle
-    Zertifikate. Sind beide Server im Firewall-Management, ist das ein Konflikt. Servername und
+    Zertifikate. Haben beide Stammdaten (``servers``), ist das ein Konflikt. Servername und
     das Feld „Server / System“ der Zertifikate ziehen mit.
     """
     target = find_system_id(conn, new_name)
@@ -178,8 +178,8 @@ def rename_system_row(conn: sqlite3.Connection, system_id: int, new_name: str) -
         source_row, target_row = rows[system_id], rows[target]
         if source_row["server_id"] is not None and target_row["server_id"] is not None:
             raise SystemConflictError(
-                f"„{new_name}“ gibt es bereits, und beide sind Server im"
-                " Firewall-Management. Bitte dort einen der beiden Server löschen."
+                f"„{new_name}“ gibt es bereits, und beide Server haben Stammdaten."
+                " Bitte einen der beiden Server löschen."
             )
         if source_row["report_count"] and target_row["report_count"]:
             # Beide haben Daten: Es gilt die jüngere Meldung (Zeitstempel in UTC, ISO 8601).
@@ -213,8 +213,8 @@ class SystemsMixin(RepositoryBase):
     """Bereich von ``SystemRepository``: Systemzeilen ändern und lesen."""
 
     def delete_system(self, system_id: int) -> bool:
-        """Löscht das System samt Daten. Ein Server im Firewall-Management oder ein Zertifikat,
-        das es unter „Server / System“ nennt, hält es fest."""
+        """Löscht das System samt Daten, seine Stammdaten (``servers``) und deren Firewall-Regeln.
+        Ein Zertifikat, das es unter „Server / System“ nennt, hält es fest."""
         with self._db.transaction() as conn:
             uses = self._uses(conn, system_id)
             if uses:
@@ -222,13 +222,17 @@ class SystemsMixin(RepositoryBase):
                     "Der Server wird noch verwendet: " + "; ".join(uses) + ". Bitte zuerst dort"
                     " löschen oder ändern."
                 )
-            return conn.execute("DELETE FROM systems WHERE id = ?", (system_id,)).rowcount > 0
+            # Erst das System, dann seine Stammdaten: Ob ein Eingeschränkter das System löschen
+            # darf, entscheidet das Sachgebiet der Stammdaten (teamscope). Der Fremdschlüssel
+            # von servers auf systems gilt deshalb erst beim COMMIT.
+            conn.execute("PRAGMA defer_foreign_keys = ON")
+            deleted = conn.execute("DELETE FROM systems WHERE id = ?", (system_id,)).rowcount > 0
+            conn.execute("DELETE FROM servers WHERE system_id = ?", (system_id,))
+            return deleted
 
     @staticmethod
     def _uses(conn: sqlite3.Connection, system_id: int) -> list[str]:
         uses: list[str] = []
-        if conn.execute("SELECT 1 FROM servers WHERE system_id = ?", (system_id,)).fetchone():
-            uses.append("als Server im Firewall-Management")
         count = conn.execute(
             "SELECT COUNT(*) FROM certificate_systems WHERE system_id = ?", (system_id,)
         ).fetchone()[0]

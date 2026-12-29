@@ -22,7 +22,6 @@ from infraportal.systems.models import (
     INVENTORY_NONE,
     ORIGIN_FIREWALL,
     SystemConflictError,
-    SystemInUseError,
 )
 from infraportal.systems.report_parse import parse_report
 from infraportal.systems.repositories import SystemRepository
@@ -230,7 +229,7 @@ def test_two_servers_do_not_become_one(client: TestClient, settings: Settings) -
     with pytest.raises(DuplicateServerError):
         firewall.update_server(one, server("b.firma.example"))
     # ... und über die Systeme lassen sich zwei Server ebenso wenig zu einem machen.
-    with pytest.raises(SystemConflictError, match="Firewall-Management"):
+    with pytest.raises(SystemConflictError, match="beide Server haben Stammdaten"):
         systems.rename_system(systems.find_by_name("a.firma.example").id, "b.firma.example")
     # Nichts wurde verändert.
     assert firewall.get_server(one).name == "a.firma.example"
@@ -238,7 +237,7 @@ def test_two_servers_do_not_become_one(client: TestClient, settings: Settings) -
     assert systems.count_systems() == 3
 
 
-def test_a_system_with_a_server_is_not_deleted_and_inventory_is_checked(
+def test_a_system_is_deleted_with_its_server_and_inventory_is_checked(
     client: TestClient, settings: Settings
 ) -> None:
     database = Database(settings.database_path)
@@ -246,8 +245,6 @@ def test_a_system_with_a_server_is_not_deleted_and_inventory_is_checked(
     server_id = firewall.create_server(server(FQDN), actor(settings))
     system = systems.find_by_name(FQDN)
     assert system is not None
-    with pytest.raises(SystemInUseError, match="Firewall-Management"):
-        systems.delete_system(system.id)
     assert systems.set_inventory(system.id, INVENTORY_NONE)
     assert systems.get_system(system.id).inventory == INVENTORY_NONE
     with pytest.raises(ValueError, match="unbekannter Wert"):
@@ -255,7 +252,10 @@ def test_a_system_with_a_server_is_not_deleted_and_inventory_is_checked(
     # Der gelöschte Server lässt das System stehen: Es ist die Quelle, nicht der Server.
     assert firewall.delete_server(server_id)
     assert systems.get_system(system.id) is not None
+    # Umgekehrt nimmt das System die Stammdaten mit.
+    again = firewall.create_server(server(FQDN), actor(settings))
     assert systems.delete_system(system.id)
+    assert firewall.get_server(again) is None
 
 
 # --- API ---------------------------------------------------------------------------------
@@ -445,18 +445,18 @@ def test_detail_shows_and_changes_the_inventory_and_read_only_users_may_not(
         assert client.post(path, data={"csrf_token": token, **data}).status_code == 403
 
 
-def test_delete_page_says_why_a_system_with_a_server_stays(
+def test_delete_page_deletes_the_server_with_its_master_data(
     client: TestClient, settings: Settings
 ) -> None:
     database = Database(settings.database_path)
-    FirewallRepository(database).create_server(server(FQDN), actor(settings))
+    server_id = FirewallRepository(database).create_server(server(FQDN), actor(settings))
     login(client)
     confirm = client.get("/systems/systems/1/delete").text
-    refused = client.post("/systems/systems/1/delete", data={"csrf_token": csrf_from(confirm)})
-    assert refused.status_code == 400
-    assert "als Server im Firewall-Management" in refused.text
-    assert "Bitte zuerst dort löschen oder ändern." in refused.text
-    assert SystemRepository(database).count_systems() == 1
+    assert "Firewall-Regel" not in confirm  # Er hat keine.
+    done = client.post("/systems/systems/1/delete", data={"csrf_token": csrf_from(confirm)})
+    assert "Der Server, seine Stammdaten und sein Verlauf wurden gelöscht." in done.text
+    assert SystemRepository(database).count_systems() == 0
+    assert FirewallRepository(database).get_server(server_id) is None
 
 
 # --- Vorschlagsliste ---------------------------------------------------------------------

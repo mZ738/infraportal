@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, replace
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
@@ -16,7 +17,7 @@ from ... import followups
 from ...devopstickets import TicketNotCreated, failed_query, personal_client, request_log
 from ...fielderrors import FormError
 from ...repository import Session
-from ...ui.kit import SessionDep, recorded
+from ...ui.kit import SessionDep, recorded, require_write
 from ..models import PendingTicket, RuleEdit, RuleRecord, RuleRowError, SavedRule, ServerRecord
 from ..tickets import RuleTicketService, ticket_payload, ticket_row
 from ..validation import RuleInput
@@ -145,6 +146,9 @@ def create_router(ctx: WebContext) -> APIRouter:
     @router.get("/servers/{server_id}/rules/edit", response_class=HTMLResponse)
     def rules_edit_form(request: Request, server_id: int, session: SessionDep) -> Response:
         server = load_server(server_id)
+        if not server.is_client_net and not server.ip_address:
+            # Ohne Adresse lässt sich keine Regel speichern; die Auswahl sagt, was fehlt.
+            return redirect("/rules/new?" + urlencode({"name": server.name}))
         rules = repository.list_rules(server.id)
         rows = [EditorRow.of_rule(i, rule) for i, rule in enumerate(rules)]
         return rules_edit_page(request, session, server, editor_rows(rows), editor_ticket=True)
@@ -321,6 +325,52 @@ def create_router(ctx: WebContext) -> APIRouter:
                 "Offenes Ticket an Server %s von %s verworfen", server.id, session.user.username
             )
             return redirect(f"/servers/{server.id}?msg=rules_ticket_discarded#rules")
+
+        return await run_in_threadpool(handle)
+
+    def with_rules(server_id: int) -> tuple[ServerRecord, list[RuleRecord]]:
+        """Server mit seinen Regeln; 404 für ein Client-Netz (dort löscht man das Netz) und,
+        wenn es nichts zu löschen gibt."""
+        server = load_server(server_id)
+        rules = [] if server.is_client_net else repository.list_rules(server.id)
+        if not rules:
+            raise StarletteHTTPException(status_code=404)
+        return server, rules
+
+    @router.get("/servers/{server_id}/rules/delete", response_class=HTMLResponse)
+    def rules_delete_confirm(request: Request, server_id: int, session: SessionDep) -> Response:
+        require_write(request)
+        server, rules = with_rules(server_id)
+        return render(
+            request,
+            "confirm_delete.html",
+            session,
+            server=server,
+            all_rules=rules,
+            followup=followups.preview(
+                ctx.followups, request, [rule_gone(server, rule) for rule in rules]
+            ),
+        )
+
+    @router.post("/servers/{server_id}/rules/delete")
+    async def rules_delete(request: Request, server_id: int, session: SessionDep) -> Response:
+        """„Alle Regeln löschen“: Die Stammdaten des Servers bleiben."""
+        async with read_form(request, session.csrf_token):
+            pass
+
+        def handle() -> Response:
+            server, rules = with_rules(server_id)
+            target = f"{server.name}: alle {len(rules)} Regel(n)"
+            with recorded(ctx.note, request, session, "Firewall-Regeln löschen", target):
+                repository.delete_rules(server.id)
+            logger.info(
+                "Alle Regeln an Server %s von %s gelöscht", server.id, session.user.username
+            )
+            response = redirect(f"/servers/{server.id}?msg=all_rules_deleted#rules")
+            response.background = followups.after_delete(
+                ctx.followups, request, [rule_gone(server, rule) for rule in rules]
+            )
+            return response
 
         return await run_in_threadpool(handle)
 
