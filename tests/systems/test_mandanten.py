@@ -12,7 +12,7 @@ from contextlib import closing
 from fastapi.testclient import TestClient
 
 from ..conftest import csrf_from, login
-from .conftest import AUTH, READ_AUTH, REPORT, report
+from .conftest import AUTH, READ_AUTH, REPORT, add_firewall_rules, report
 
 FQDN = "web01.firma.example"
 OTHER = "db01.firma.example"
@@ -69,7 +69,8 @@ def test_tenants_are_entered_shown_filtered_and_exported(client: TestClient) -> 
     assert rows[0].endswith(";Mandant A, Mandant B;;")
 
     # Dieselbe Spalte wie bei Client-Netzen: Das Firewall-Management filtert damit ebenfalls.
-    firewall = client.get("/firewall/", params={"tenant": "Mandant A", "regeln": "alle"}).text
+    add_firewall_rules(client)
+    firewall = client.get("/firewall/", params={"tenant": "Mandant A"}).text
     assert FQDN in firewall
     assert OTHER not in firewall
 

@@ -1,7 +1,7 @@
-"""Übersicht: Vorgabe „mit Regeln“ (3.70.0).
+"""Übersicht: Server mit Regeln und alle Client-Netze.
 
-Server/Systeme legt jeden Server auch im Firewall-Management an; die Übersicht zeigt deshalb
-zuerst nur Einträge mit mindestens einer Regel und sagt, wie viele ohne Regeln ausgeblendet sind.
+Ein Server ohne Regeln steht nur in Server / Systeme; verwaltet das Firewall-Management die Server
+selbst, zeigt es alle.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 from infraportal.firewall.repository import Repository
 
 from .conftest import PrefixedClient, valid_rule, valid_server
+from .test_client_netze import new_net
 
 ROW = '<td data-label="Server / System"><a href='
 
@@ -30,44 +31,32 @@ def fill(repository: Repository, user) -> None:
     repository.create_server(valid_server(name="app03.example.org", ip_address="10.0.10.7"), user)
 
 
-def test_vorgabe_zeigt_nur_server_mit_regeln(
-    logged_in: PrefixedClient, repository: Repository, user
-) -> None:
+def test_server_ohne_regeln_fehlen(logged_in: PrefixedClient, repository: Repository, user) -> None:
     fill(repository, user)
+    assert new_net(logged_in).status_code == 303
     page = logged_in.get("/").text
-    assert page.count(ROW) == 1
-    assert "1 mit Regeln, 2 ohne Regeln" in page
-    assert "ohne Regeln ausgeblendet" in page
-    assert f'href="{logged_in.url_prefix}/?regeln=alle"' in page
-    assert names(logged_in) == ["app01.example.org"]
-    assert names(logged_in, "?regeln=ohne") == ["app02.example.org", "app03.example.org"]
-    assert names(logged_in, "?regeln=alle") == [
-        "app01.example.org",
-        "app02.example.org",
-        "app03.example.org",
-    ]
-    # Unbekannter Wert: Vorgabe.
-    assert names(logged_in, "?regeln=quatsch") == ["app01.example.org"]
-    # Die Suche nach Namen hält sich an den Filter und sagt, was fehlt.
+    assert names(logged_in) == ["app01.example.org", "Clients Standort Nord"]
+    assert "ohne Regeln" not in page
+    assert 'name="regeln"' not in page
+    assert names(logged_in, "?regeln=alle") == names(logged_in)
     searched = logged_in.get("/?q=app02").text
     assert searched.count(ROW) == 0
-    assert "0 mit Regeln, 1 ohne Regeln" in searched
+    assert "Server ohne Regeln stehen nur in Server / Systeme." in searched
+    # Zur Auswahl für neue Regeln steht er weiter.
+    assert '<option value="app02.example.org">' in logged_in.get("/rules/new").text
 
 
-def test_ohne_jede_regel_heisst_es_nicht_noch_keine_server(
+def test_ohne_server_systeme_stehen_alle_da(
+    without_systems: PrefixedClient, repository: Repository, user
+) -> None:
+    fill(repository, user)
+    assert len(names(without_systems)) == 3
+
+
+def test_ohne_jede_regel_fuehrt_die_seite_zum_anlegen(
     logged_in: PrefixedClient, repository: Repository, user
 ) -> None:
     repository.create_server(valid_server(name="app02.example.org", ip_address="10.0.10.6"), user)
     page = logged_in.get("/").text
-    assert "Noch keine Server erfasst" not in page
-    assert "Noch hat kein Server Regeln" in page
-    assert "Alle 1 Server zeigen" in page
-
-
-def test_querverweis_sucht_auch_server_ohne_regeln(
-    logged_in: PrefixedClient, repository: Repository, user
-) -> None:
-    fill(repository, user)
-    response = logged_in.get("/servers/lookup?name=app0", follow_redirects=False)
-    page = logged_in.get(response.headers["location"]).text
-    assert page.count(ROW) == 3
+    assert "Noch keine Regeln erfasst." in page
+    assert ">Erste Regeln anlegen</a>" in page

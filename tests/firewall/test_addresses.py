@@ -143,25 +143,27 @@ def test_duplicate_address_is_a_field_error() -> None:
     assert "addr-0-ip_address" in caught.value.errors
 
 
-def test_form_creates_more_addresses_and_editor_offers_them(logged_in: PrefixedClient) -> None:
-    form = logged_in.get("/servers/new").text
+def test_form_creates_more_addresses_and_editor_offers_them(
+    without_systems: PrefixedClient,
+) -> None:
+    form = without_systems.get("/servers/new").text
     assert 'name="addr-0-ip_address"' in form
     assert 'name="addr-1-ip_address"' in form
     response = create_server(
-        logged_in,
+        without_systems,
         **{"addr-0-ip_address": "10.0.30.5", "addr-0-network": "10.0.30.0/24", "addr-0-vlan": "30"},
     )
     assert response.status_code == 303
     server_id = server_id_from(response)
-    detail = logged_in.get(f"/servers/{server_id}").text
+    detail = without_systems.get(f"/servers/{server_id}").text
     assert "10.0.30.5 · 10.0.30.0/24 · VLAN 30" in detail
-    listing = logged_in.get("/?regeln=alle&vlan=30").text
+    listing = without_systems.get("/?vlan=30").text
     assert "web01" in listing
-    editor = logged_in.get(f"/servers/{server_id}/rules/edit").text
+    editor = without_systems.get(f"/servers/{server_id}/rules/edit").text
     assert 'name="rule-0-address"' in editor
     assert "Adresse des Servers" in editor
     # Regel für die zweite Adresse über das Formular.
-    page = logged_in.get(f"/servers/{server_id}/rules/edit")
+    page = without_systems.get(f"/servers/{server_id}/rules/edit")
     second_id = page.text.split('<option value="', 3)[2].split('"', 1)[0]
     data = {
         "csrf_token": csrf_from(page.text),
@@ -171,9 +173,11 @@ def test_form_creates_more_addresses_and_editor_offers_them(logged_in: PrefixedC
         "rule-0-protocol": "tcp",
         "rule-0-ports": "443",
     }
-    saved = logged_in.post(f"/servers/{server_id}/rules/edit", data=data, follow_redirects=False)
+    saved = without_systems.post(
+        f"/servers/{server_id}/rules/edit", data=data, follow_redirects=False
+    )
     assert saved.status_code == 303
-    detail = logged_in.get(f"/servers/{server_id}").text
+    detail = without_systems.get(f"/servers/{server_id}").text
     assert "10.0.30.5" in detail.split('id="rules"', 1)[1]
 
 

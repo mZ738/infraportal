@@ -77,11 +77,11 @@ def test_input_is_normalized() -> None:
 
 
 def test_a_net_is_created_shown_and_kept_out_of_systems(
-    logged_in: PrefixedClient, repository: Repository
+    without_systems: PrefixedClient, repository: Repository
 ) -> None:
-    server = server_id_from(create_server(logged_in))  # ein Server: bekommt ein System
+    server = server_id_from(create_server(without_systems))  # ein Server: bekommt ein System
     created = new_net(
-        logged_in,
+        without_systems,
         net_type="VPN",
         owner="Dienstleister A",
         tenants="Mandant A",
@@ -101,7 +101,7 @@ def test_a_net_is_created_shown_and_kept_out_of_systems(
         names = {row[0] for row in conn.execute("SELECT name FROM systems")}
     assert "Clients Standort Nord" not in names
 
-    detail = logged_in.get(f"/servers/{net}").text
+    detail = without_systems.get(f"/servers/{net}").text
     assert '<span class="chip net-chip">Client-Netz</span>' in detail
     assert "<dt>Art des Netzes</dt><dd>VPN</dd>" in detail
     assert "<dt>Verantwortlich</dt><dd>Dienstleister A</dd>" in detail
@@ -109,32 +109,28 @@ def test_a_net_is_created_shown_and_kept_out_of_systems(
     assert "Im Inventar anzeigen" not in detail
     assert "<dt>Sachgebiet</dt>" not in detail
 
-    page = logged_in.get("/?regeln=alle").text
+    page = without_systems.get("/").text
     assert page.count('<span class="chip net-chip">Client-Netz</span>') == 1
     assert '<span class="tag warn">unbekannt</span>' in page
     # Seit 3.39.0 mit Vorsilbe: Die Spalten heißen nach den Feldern eines Servers.
     assert '<td data-label="Mandant"><span class="cell-key">Mandant:</span> Mandant A</td>' in page
     assert '<span class="cell-key">Verantwortlich:</span> Dienstleister A' in page
     assert '<span class="cell-key">Art:</span> VPN' in page
-    only_nets = logged_in.get("/", params={"kind": "netz", "regeln": "alle"}).text
+    only_nets = without_systems.get("/", params={"kind": "netz"}).text
     assert "Clients Standort Nord" in only_nets
     assert "web01.example.org" not in only_nets
-    only_servers = logged_in.get("/", params={**{"kind": "server"}, "regeln": "alle"}).text
+    only_servers = without_systems.get("/", params={"kind": "server"}).text
     assert "Clients Standort Nord" not in only_servers
-    unknown = logged_in.get("/", params={**{"known": "nein"}, "regeln": "alle"}).text
+    unknown = without_systems.get("/", params={"known": "nein"}).text
     assert "Clients Standort Nord" in unknown
-    assert "Keine Treffer" in logged_in.get("/", params={**{"known": "ja"}, "regeln": "alle"}).text
-    assert (
-        "Clients Standort Nord"
-        in logged_in.get("/", params={**{"tenant": "Mandant A"}, "regeln": "alle"}).text
-    )
+    assert "Keine Treffer" in without_systems.get("/", params={"known": "ja"}).text
+    assert "Clients Standort Nord" in without_systems.get("/", params={"tenant": "Mandant A"}).text
 
-    # Das Formular von Server / Systeme kennt keine Client-Netze; das Firewall-Management leitet
-    # das Bearbeiten an das eigene Formular.
-    assert logged_in.get(f"http://testserver/systems/servers/{net}/edit").status_code == 404
-    moved = logged_in.get(f"/servers/{net}/edit", follow_redirects=False)
-    assert moved.headers["location"] == f"/networks/{net}/edit"
-    assert logged_in.get(f"/networks/{server}/edit").status_code == 404
+    # Das Formular von Server / Systeme kennt keine Client-Netze; sie haben ein
+    # eigenes.
+    assert without_systems.get(f"http://testserver/systems/servers/{net}/edit").status_code == 404
+    assert without_systems.get(f"/servers/{net}/edit").status_code == 404
+    assert without_systems.get(f"/networks/{server}/edit").status_code == 404
 
 
 def test_rules_of_a_net_without_range(logged_in: PrefixedClient, repository: Repository) -> None:
@@ -261,17 +257,17 @@ def test_the_update_turns_zero_address_servers_into_nets(tmp_path: Path) -> None
 
 
 def test_old_values_of_a_converted_net_stay_out_of_the_filters(
-    logged_in: PrefixedClient, repository: Repository
+    without_systems: PrefixedClient, repository: Repository
 ) -> None:
     """Seit 3.37.1: Das alte Sachgebiet eines umgestellten Eintrags
     stand in der Auswahl des Filters, obwohl das Netz es nicht zeigt."""
-    server_id_from(create_server(logged_in, team="Team A"))
-    net = net_id(new_net(logged_in))
+    server_id_from(create_server(without_systems, team="Team A"))
+    net = net_id(new_net(without_systems))
     with repository._db.transaction() as conn:
         conn.execute("UPDATE servers SET team = 'Altwert', products = 'Alt' WHERE id = ?", (net,))
-    page = logged_in.get("/?regeln=alle").text
+    page = without_systems.get("/").text
     assert '<option value="Team A">Team A</option>' in page
     assert '<option value="Altwert">Altwert</option>' not in page
     assert '<option value="Alt">Alt</option>' not in page
-    filtered = logged_in.get("/", params={"team": "Altwert"}).text
+    filtered = without_systems.get("/", params={"team": "Altwert"}).text
     assert "Clients Standort Nord" not in filtered

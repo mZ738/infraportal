@@ -148,11 +148,12 @@
 {% block title %}{% if error %}Fehler: {% endif %}{% if editing %}{{ server.name if server else values.name }} bearbeiten{% else %}Server anlegen{% endif %}{% endblock %}
 {% block content %}
 {#- Seit 2.5.0 gemeinsam: Server / Systeme und, wenn diese aus ist, Firewall-Management (firewall/web/serverform.py). -#}
-<p><a href="{{ cancel_url }}">← {% if server or system_id %}Zurück zum Server{% else %}Zurück{% endif %}</a></p>
+<p><a href="{{ cancel_url }}">← {% if (server or system_id) and not hint %}Zurück zum Server{% else %}Zurück{% endif %}</a></p>
 <section class="card">
   <h1>{% if editing %}Server bearbeiten{% else %}Server anlegen{% endif %}</h1>
   {{ error_summary(error) }}
   {% if back == "certificates" %}<p class="muted">Nach dem Anlegen steht der Server im Zertifikat zur Auswahl. Das Zertifikat ist im anderen Tab noch offen.</p>{% endif %}
+  {% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
   <form method="post" action="{{ form_action }}" class="stack server-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}

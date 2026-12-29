@@ -10,10 +10,13 @@ from fastapi.testclient import TestClient
 
 from infraportal.config import Settings
 from infraportal.db import Database
+from infraportal.firewall.repository import Repository as FirewallRepository
+from infraportal.firewall.validation import RuleInput
+from infraportal.repository import Repository as UserRepository
 from infraportal.systems.repositories import SystemRepository
 from infraportal.web import create_app
 
-from ..conftest import base_env, load_settings_api
+from ..conftest import TEST_PASSWORD, base_env, load_settings_api
 
 TOKEN = "t" * 40
 READ_TOKEN = "r" * 40
@@ -67,3 +70,14 @@ def repository(settings: Settings) -> SystemRepository:
     database = Database(settings.database_path)
     database.migrate()
     return SystemRepository(database)
+
+
+def add_firewall_rules(client: TestClient) -> None:
+    """Je Server eine Regel: Nur damit steht er in der Übersicht des Firewall-Managements."""
+    database = Database(client.app.state.systems.state.repository._db.path)
+    user = UserRepository(database).authenticate("admin", TEST_PASSWORD)
+    assert user is not None
+    firewall = FirewallRepository(database)
+    for server in firewall.list_servers():
+        rule = RuleInput(server_role="destination", peer="198.51.100.0/24", ports="443")
+        firewall.add_rule(server.id, rule.validated(server.ip_address), user)

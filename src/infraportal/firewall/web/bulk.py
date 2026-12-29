@@ -32,7 +32,10 @@ def create_router(ctx: WebContext) -> APIRouter:
 
     def found(f: dict[str, str]) -> tuple[list[ServerRecord], list[RuleMatch] | None]:
         servers, matches, _ = search(
-            repository, f.get("q", "")[:MAX_SEARCH_LENGTH], clean_filters(f)
+            repository,
+            f.get("q", "")[:MAX_SEARCH_LENGTH],
+            clean_filters(f),
+            every_server=not ctx.server_form,
         )
         return servers, matches
 
