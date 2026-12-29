@@ -1,7 +1,7 @@
 import { keydownHandler } from './prosemirror-keymap-1.2.3.js';
 import { Selection, NodeSelection, TextSelection, Plugin } from './prosemirror-state-1.4.4.js';
 import { Slice, Fragment } from './prosemirror-model-1.26.0.js';
-import { DecorationSet, Decoration } from './prosemirror-view-1.45.0.js';
+import { DecorationSet, Decoration } from './prosemirror-view-1.46.0.js';
 
 /**
 Gap cursor selections are represented using this class. Its
