@@ -1,9 +1,9 @@
 # Persönliche Benachrichtigungen
 
-Seit 3.44.0. Jeder Benutzer hinterlegt **eigene Ziele** (E-Mail, Teams, Webhook) und
-**abonniert**, was ihn betrifft: einen Bereich ganz oder einzelne Einträge, auf Wunsch nur ein
-Team oder bestimmte Mandanten. Die Alarme kommen aus dem [Monitoring](monitoring.md); ohne
-die Anwendung Monitoring gibt es diese Seiten nicht.
+Jeder Benutzer hinterlegt **eigene Ziele** (E-Mail, Teams, Webhook) und **abonniert**, was ihn
+betrifft: einen Bereich ganz oder einzelne Einträge, auf Wunsch nur ein Team oder bestimmte
+Mandanten. Die Alarme kommen aus dem [Monitoring](monitoring.md); ohne die Anwendung Monitoring gibt
+es diese Seiten nicht.
 
 ## Wo
 
@@ -12,7 +12,7 @@ die Anwendung Monitoring gibt es diese Seiten nicht.
 | Glocke in der Kopfzeile → **Mein Konto → Benachrichtigungen** (`/account/notifications`) | jeder angemeldete Benutzer | eigene Ziele und Abonnements |
 | **Glocke am Eintrag** (Listen und Detailseiten) | jeder, der den Bereich sehen darf | einen Eintrag mit einem Klick abonnieren oder abmelden |
 | **Verwaltung → Benachrichtigungen** (`/admin/notifications`) | Admins | alle Benutzer, Ziele und Abonnements; von dort Ziele und Abonnements eines Benutzers bzw. eines Ziels der Verwaltung pflegen |
-| **Monitoring → Ziele** | wie bisher die Rollen des Monitorings; den Link sehen nur Admins | Hinweis „nur Abonniertes“ an Zielen der Verwaltung mit Abonnements, Link zu deren Abonnements |
+| **Monitoring → Ziele** | die Rollen des Monitorings; den Link sehen nur Admins | Hinweis „nur Abonniertes“ an Zielen der Verwaltung mit Abonnements, Link zu deren Abonnements |
 
 Die Zahl an der Glocke oben zählt die eingeschalteten eigenen Abonnements.
 
@@ -43,18 +43,18 @@ Eigene Ziele und Wochenübersicht. Jeder Reiter hat eine Adresse, etwa
 |---|---|---|---|---|
 | Lizenzen und Zugänge | Lizenzen, Pools, Zugänge | – | ja | Lizenzen und Zugänge |
 | Zertifikate | Zertifikate, Server | ja | ja | Zertifikate |
-| Automic | Jobs | – | ja (seit 3.45.0) | Automic |
-| Monitoring (gemeldete Prüfungen) | Prüfungen, Meldender Rechner | – | ja (seit 3.45.0) | Monitoring |
+| Automic | Jobs | – | ja | Automic |
+| Monitoring (gemeldete Prüfungen) | Prüfungen, Meldender Rechner | – | ja | Monitoring |
 | Server | Server | ja | ja | Server / Systeme |
 | Sicherheit | Server | ja | ja | Server / Systeme |
-| AD-Gruppen | Gruppen | – | ja (seit 3.45.0) | AD-Gruppen-Wächter |
-| SAP (seit 3.45.0) | Systeme (SID) | – | ja | SAP |
-| Schwachstellen (seit 3.72.0) | – | – | ja | Schwachstellen |
+| AD-Gruppen | Gruppen | – | ja | AD-Gruppen-Wächter |
+| SAP | Systeme (SID) | – | ja | SAP |
+| Schwachstellen | – | – | ja | Schwachstellen |
 
 - Ohne Auswahl gilt das Abonnement für den ganzen Bereich. Filter sind optional; leer heißt
   „alle“. Mehrere Filter gelten zusammen (Team **und** Mandant **und** Auswahl).
 - **Bekommt:** „Warnung und kritisch“ oder „nur kritisch“.
-- **Was kommt (seit 3.63.0):** Das Formular zeigt unter „Das kommt als Benachrichtigung“ die
+- **Was kommt:** Das Formular zeigt unter „Das kommt als Benachrichtigung“ die
   Meldungen des Bereichs mit ihrer Stufe, schon bei der Wahl des Bereichs aufklappbar je Bereich.
   Die Liste stammt aus den Regeln, die das Portal gerade an Prometheus gibt: Sie zeigt nur, was
   in dieser Installation eingeschaltet ist. Beim Ändern eines Abonnements mit „nur kritisch“
@@ -70,7 +70,7 @@ Eigene Ziele und Wochenübersicht. Jeder Reiter hat eine Adresse, etwa
   übergeordneter Server nicht erreichbar, Lebenszeichen) sind nicht abonnierbar; sie bleiben bei
   den Zielen der Verwaltung.
 
-## Schwachstellen: neuer kritischer Fund (seit 3.72.0)
+## Schwachstellen: neuer kritischer Fund
 
 Der Bereich „Schwachstellen“ meldet keinen Alarm aus Prometheus, sondern ein Ereignis: Bringt ein
 Abruf aus dem Security Center neue kritische Funde, verschickt das Portal selbst **eine
@@ -100,12 +100,12 @@ neu und als kritisch gilt und was die Meldung nennt: [schwachstellen.md](schwach
 
 ## Aufgaben
 
-Seit 3.47.0 schickt die Anwendung [Aufgaben](aufgaben.md) eine Tagesübersicht an Werktagen und
+Die Anwendung [Aufgaben](aufgaben.md) schickt eine Tagesübersicht an Werktagen und
 eine Sofortnachricht, wenn jemand anderes einem eine Aufgabe zuweist oder einen als
 Mitwirkenden einträgt. Beides geht an das
 **Standardziel**, ohne Abonnement. Unter Mein Konto → Benachrichtigungen steht dafür der
 Abschnitt **„Aufgaben“** mit zwei Schaltern (vorgegeben an), nur für Benutzer, die die Anwendung
-nutzen dürfen. Seit 4.9.0 steht dort mit angebundenem Azure DevOps ein dritter Schalter
+nutzen dürfen. Mit angebundenem Azure DevOps steht dort ein dritter Schalter
 (vorgegeben aus): die eigenen Tickets aus Azure DevOps in der Tagesübersicht, soweit überfällig,
 heute fällig oder liegengeblieben. Die Uhrzeit stellt ein Admin unter Verwaltung → Aufgaben
 ein. Dargestellt wird
@@ -113,7 +113,7 @@ wie die Wochenübersicht (E-Mail mit Text und HTML, Adaptive Card für Teams); a
 `type` `portal.tasks.daily`, `portal.tasks.assigned` bzw. `portal.tasks.contributor` (Mitwirkung)
 mit `day` statt `week` und dazu `links`.
 
-## Alarme meiner Server (seit 3.66.0)
+## Alarme meiner Server
 
 Wer an einem Server als verantwortliche Person oder Vertretung eingetragen ist
 ([systeme.md](systeme.md), „Verantwortliche“), bekommt dessen Alarme an das **Standardziel**,
@@ -127,7 +127,7 @@ Systeme sehen dürfen.
   (Abfrage, Patch-Stand, Neustart, Laufwerke, Dienste, Aufgaben, Zertifikate auf dem Server,
   Defender, Support-Ende), Auslastung und Erreichbarkeit. Ein Umbenennen des Servers ändert
   daran nichts. Alarme des Zertifikatsinventars gehören nicht dazu.
-- Seit 4.13.0 dazu die Alarme aus Automic, deren Lauf auf diesem Server lief (Fehler, zu lange,
+- Dazu kommen die Alarme aus Automic, deren Lauf auf diesem Server lief (Fehler, zu lange,
   ungewöhnliche Laufzeit, Job bleibt aus): Der Name des Agenten nennt den Server
   ([automic.md](automic.md), „Agent und Server“). Person und Vertretung bekommen sie auch ohne
   die Anwendung Automic.
@@ -140,29 +140,27 @@ Systeme sehen dürfen.
 
 ## Dokumentation
 
-Seit 3.52.0 schickt die Anwendung [Dokumentation](dokumentation.md) Nachrichten an das
-**Standardziel** der Person, ohne Abonnement: an Beobachter, wenn ein beobachtetes Dokument im
-Portal gespeichert wurde; an die zuständige Person, wenn jemand einen Fehler meldet; an die
-Leitung des Teams bei einem neuen Änderungsantrag und an den Antragsteller bei der
-Entscheidung. Wer kein Standardziel hat, bekommt nichts. Dargestellt wird wie die
-Wochenübersicht; an einen Webhook geht `type` `portal.docs.changed`, `portal.docs.report` bzw.
-`portal.docs.change`. Die Aufgabe „Dokument prüfen“ 14 Tage vor „geprüft bis“ läuft über die
-Anwendung Aufgaben und deren Nachrichten.
+Die Anwendung [Dokumentation](dokumentation.md) schickt Nachrichten an das **Standardziel** der
+Person, ohne Abonnement: an Beobachter, wenn ein beobachtetes Dokument im Portal gespeichert wurde;
+an die zuständige Person, wenn jemand einen Fehler meldet; an die Leitung des Teams bei einem neuen
+Änderungsantrag und an den Antragsteller bei der Entscheidung. Wer kein Standardziel hat, bekommt
+nichts. Dargestellt wird wie die Wochenübersicht; an einen Webhook geht `type`
+`portal.docs.changed`, `portal.docs.report` bzw. `portal.docs.change`. Die Aufgabe „Dokument prüfen“
+14 Tage vor „geprüft bis“ läuft über die Anwendung Aufgaben und deren Nachrichten.
 
 ## Git
 
-Seit 3.53.0 schickt die Anwendung [Git](git.md) eine Nachricht an das **Standardziel** aller,
+Die Anwendung [Git](git.md) schickt eine Nachricht an das **Standardziel** aller,
 die ein Repository beobachten, wenn es auf `main` einen neuen Stand gibt, ob über das Portal
 oder per `git push`. Wer den Stand selbst angelegt hat, bekommt nichts. An einen Webhook geht
 `type` `portal.git.changed`.
 
-Seit 3.56.0 bekommen sie außerdem eine Nachricht, wenn ein Merge Request angelegt,
-kommentiert, gemergt oder geschlossen wird (`type` `portal.git.merge_request`); auch hier
-nicht die Person, die es getan hat.
+Sie bekommen außerdem eine Nachricht, wenn ein Merge Request angelegt, kommentiert, gemergt oder
+geschlossen wird (`type` `portal.git.merge_request`); auch hier nicht die Person, die es getan hat.
 
 ## Eigenes Zugriffstoken für Azure DevOps
 
-Seit 4.3.0: Wer unter „Konto“ ein Zugriffstoken mit Ablaufdatum hinterlegt, bekommt 14 und 3 Tage
+Wer unter „Konto“ ein Zugriffstoken mit Ablaufdatum hinterlegt, bekommt 14 und 3 Tage
 vorher und am Ablauftag eine Nachricht an das **Standardziel**, ohne Abonnement
 ([azure-devops.md](azure-devops.md)). An einen Webhook geht `type` `portal.devops.token` mit `day`.
 Der letzte Lauf mit Versand steht unter Info.
@@ -181,7 +179,7 @@ Abonnements „wöchentlich“ bekommen einmal je Woche eine Zusammenfassung sta
 - **Versand durch das Portal selbst**, nicht über den Alertmanager (der kennt keine
   Zusammenfassung über Zeit): E-Mail über den Mailserver der Einstellungen, Teams als Adaptive
   Card an den Workflow, Webhook als JSON (`"type": "portal.weekly"`, Woche, Besitzer, Abschnitte
-  mit Einträgen, seit 3.63.1 der einleitende Text in `text`; Bearer-Token wie hinterlegt).
+  mit Einträgen, der einleitende Text in `text`; Bearer-Token wie hinterlegt).
 - **Vorschau:** Mein Konto → Benachrichtigungen → „Vorschau ansehen“ zeigt die eigene Übersicht,
   wie sie jetzt aussähe (ohne zu versenden).
 - **Verwaltung → Benachrichtigungen:** Zeitpunkt, nächster Versand, „Jetzt an alle senden“
@@ -201,7 +199,7 @@ kritische, quittierte stehen mit „(quittiert)“ da. Die Vorschau filtert nach
 Mandant, nicht nach Schweregrad. Ist der Alertmanager nicht erreichbar, nennt die Übersicht das im
 Abschnitt statt Alarme zu zeigen. Je Abschnitt höchstens 50 Zeilen, der Rest als Zahl.
 
-## Management-Summary (seit 3.68.0)
+## Management-Summary
 
 Mein Konto → Benachrichtigungen, Abschnitt „Management-Summary“: die Seite Berichte →
 Management-Summary ([berichte.md](berichte.md)) als Nachricht. Den Abschnitt sieht, wer die
@@ -224,7 +222,7 @@ Berichte öffnen darf.
   Benutzer. Wird das Ziel gelöscht, entfallen seine Abos. Jede Änderung steht im
   Änderungsprotokoll.
 
-## `#`-Verweise in Nachrichten (seit 3.64.0)
+## `#`-Verweise in Nachrichten
 
 Steht in einem Text ein Verweis wie `#docs/12` oder `#tasks/7`, zeigt eine Nachricht den Namen
 des Ziels statt der Schreibweise:
@@ -242,8 +240,8 @@ des Ziels statt der Schreibweise:
   Name in einen Kanal gelangt, dessen Leser das Portal nicht kennt.
 - **Ohne `BASE_URL`** gibt es keinen Link, nur den Namen.
 - **Welche Nachrichten:** alle, die das Portal selbst verschickt (Wochenübersicht, Aufgaben,
-  Dokumentation, Git, Hinweise zu einem Alarm, seit 3.72.0 „neuer kritischer Fund“). Die Alarme selbst verschickt der Alertmanager;
-  ihre Texte kommen aus den Regeln und enthalten keine Verweise.
+  Dokumentation, Git, Hinweise zu einem Alarm, „neuer kritischer Fund“). Die Alarme selbst
+  verschickt der Alertmanager; ihre Texte kommen aus den Regeln und enthalten keine Verweise.
 
 ## Glocke am Eintrag
 
@@ -265,7 +263,7 @@ Die Glocke steht an Lizenzen, Pools und Zugängen (Liste und Seite), Zertifikate
   gelten dieselben Grenzen wie für den Benutzer selbst (nur Bereiche, die er sehen darf). Das
   Änderungsprotokoll nennt den Admin und „für &lt;Benutzer&gt;“.
 - **Ziele der Verwaltung** (Funktionspostfach, Teams-Kanal): Abonnements mit denselben Filtern.
-  Ein Ziel **ohne** Abonnement bekommt wie bisher alle Alarme (nach Schweregrad). Hat es
+  Ein Ziel **ohne** Abonnement bekommt alle Alarme (nach Schweregrad). Hat es
   mindestens ein eingeschaltetes Abonnement „sofort“, bekommt es **nur noch**, was seine
   Abonnements treffen. Lebenszeichen und Testnachricht bleiben unverändert.
 
@@ -279,16 +277,16 @@ und die Kennung des Eintrags (`objekt`, `pool`, `certificate_id`, `server_id`, `
 `collector`, `domain` und `group`). Werte kommen nur aus den Tabellen des Portals, Zeichen mit
 Bedeutung im regulären Ausdruck sind maskiert.
 
-Seit 3.66.0 dazu je verantwortlicher Person, Server und Schweregrad eine Route an das
-Standardziel mit den Matchern `source="portal"`, `server_id="<Nummer>"` und `severity`, ebenfalls
-mit `continue: true` und vor den Abonnements.
+Dazu je verantwortlicher Person, Server und Schweregrad eine Route an das Standardziel mit den
+Matchern `source="portal"`, `server_id="<Nummer>"` und `severity`, ebenfalls mit `continue: true`
+und vor den Abonnements.
 
 ## Änderungsprotokoll
 
 „Benachrichtigung: Ziel anlegen/ändern/löschen“, „Standardziel wählen“, „Testnachricht senden“,
 „abonnieren“, „Abonnement ändern“, „Abonnement einschalten/ausschalten“, „abmelden“,
-„Wochenübersicht jetzt senden“, seit 3.66.0 „Alarme meiner Server einstellen“; bei
-Änderungen für andere mit „(für &lt;Name&gt;)“. Adressen und Tokens stehen nie darin.
+„Wochenübersicht jetzt senden“, „Alarme meiner Server einstellen“; bei Änderungen für andere mit
+„(für &lt;Name&gt;)“. Adressen und Tokens stehen nie darin.
 
 ## Grenzen
 
@@ -296,11 +294,11 @@ mit `continue: true` und vor den Abonnements.
   dessen Alarme dorthin leiten. Ausgehende Verbindungen gelten wie bei den Zielen der Verwaltung.
 - Ein Abonnement mit Filter auf Mandant oder Team trifft nur Alarme, die das Label tragen.
   Einträge ohne Team bzw. ohne Mandant fallen dann heraus.
-- **Auf Teams eingeschränkte Benutzer** (seit 3.45.0, [betrieb.md](betrieb.md)): Ihre
-  Abonnements, sofort wie wöchentlich, treffen zusätzlich nur Alarme und Einträge ihrer
-  Teams; im Feld „Team“ ist nur ein eigenes erlaubt. Alarme ohne Team, etwa
-  „Automic nicht erreichbar“ oder ein veralteter Abruf der Schwachstellen, erreichen sie nie. Die
-  Liste der Abonnements zeigt die Einschränkung in der Spalte „Team“.
+- **Auf Teams eingeschränkte Benutzer** ([betrieb.md](betrieb.md)): Ihre Abonnements, sofort wie
+  wöchentlich, treffen zusätzlich nur Alarme und Einträge ihrer Teams; im Feld „Team“ ist nur ein
+  eigenes erlaubt. Alarme ohne Team, etwa „Automic nicht erreichbar“ oder ein veralteter Abruf der
+  Schwachstellen, erreichen sie nie. Die Liste der Abonnements zeigt die Einschränkung in der Spalte
+  „Team“.
 - Alarme ohne `bereich` (Betrieb des Portals) laufen nie über Abonnements.
 - Der Bereich „Schwachstellen“ kennt nur das Ereignis „neuer kritischer Fund“. Der Alarm
   „SchwachstellenAbrufScheitert“ gehört zum Betrieb und bleibt bei den Zielen der Verwaltung.

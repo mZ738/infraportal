@@ -1,10 +1,9 @@
 # Dokumentation
 
-Seit 3.52.0. Anleitungen, Betriebshandbücher und Notfallpläne je Team, als Ordnerbaum
-auf einer Freigabe. Neue Dokumente schreibt man im Portal als Markdown; vorhandene Word-,
-PDF- und Bilddateien bleiben, wo sie sind, und werden gezeigt und durchsucht. Jedes Dokument
-hat eine zuständige Person und ein Datum „geprüft bis“; läuft es ab, bekommt die Person eine
-Aufgabe.
+Anleitungen, Betriebshandbücher und Notfallpläne je Team, als Ordnerbaum auf einer Freigabe. Neue
+Dokumente schreibt man im Portal als Markdown; vorhandene Word-, PDF- und Bilddateien bleiben, wo
+sie sind, und werden gezeigt und durchsucht. Jedes Dokument hat eine zuständige Person und ein Datum
+„geprüft bis“; läuft es ab, bekommt die Person eine Aufgabe.
 
 Die Anwendung liegt unter `/docs/`. Ein- und ausgeschaltet wird sie unter Verwaltung →
 Anwendungen; ausgeschaltet bleiben Dateien und Daten erhalten.
@@ -14,7 +13,7 @@ Anwendungen; ausgeschaltet bleiben Dateien und Daten erhalten.
 - **Ordner der Dokumente** (`DOCS_ROOT`): ein UNC-Pfad oder absoluter Pfad, z. B.
   `\\server\doku`. Ohne eigenes Konto liest und schreibt das Portal mit dem Konto, unter dem
   es läuft.
-- **Konto für die Freigabe** (seit 3.54.0, `DOCS_SHARE_USER`, `DOCS_SHARE_PASSWORD`): Ist eins
+- **Konto für die Freigabe** (`DOCS_SHARE_USER`, `DOCS_SHARE_PASSWORD`): Ist eins
   eingetragen, greift das Portal auf UNC-Pfade über SMB mit diesem Konto zu, unter Windows wie
   im Container; das gilt für den Ordner der Dokumente und den des Notfall-Exports. Das Konto
   braucht dort Lese- und Schreibrechte. Signieren ist Pflicht, wie bei der Anwendung Software.
@@ -63,19 +62,19 @@ Umbenennen und Löschen geschehen weiter auf der Freigabe. Jede hochgeladene Dat
 | Pflegeliste | `/docs/care` | Reiter mit Zähler: Zuordnen, Prüfung, Anträge, Fehler, Dateien und Verweise, Notfall-Export, Maschinenlesbar |
 | Änderungsantrag | `/docs/change/<Nummer>` | Vergleich mit dem heutigen Stand, annehmen, ablehnen, zurückziehen |
 | Notfall-Export | `/docs/export/<Ordner>` | ZIP des Ordners zum Herunterladen |
-| Produkte | `/docs/produkte` | seit 3.70.0: eine Seite je Produkt der Server, siehe „Produkte“ |
+| Produkte | `/docs/produkte` | eine Seite je Produkt der Server, siehe „Produkte“ |
 
-Links steht der Ordnerbaum des geöffneten Teams. Seit 3.61.0 klappen Ordner mit Inhalt
-über das Dreieck auf und zu; offen ist zu Beginn nur der Weg zur gezeigten Seite. Der Name
-eines Ordners führt zu seiner Seite.
+Links steht der Ordnerbaum des geöffneten Teams. Ordner mit Inhalt klappen über das Dreieck auf und
+zu; offen ist zu Beginn nur der Weg zur gezeigten Seite. Der Name eines Ordners führt zu seiner
+Seite.
 
 ## Produkte
 
-Seit 3.70.0. Unter „Produkte“ wählt man ein Produkt; die Liste
-kommt **nur aus den Produkten der Server** (Feld „Produkte“ am Server). Je Team, in dem ein
-Server das Produkt hat, gibt es eine Seite `<Team>/Produkte/<Produkt>.md`, ein gewöhnliches
-Markdown-Dokument im Ordnerbaum. Das Team des Servers muss so heißen wie der oberste Ordner
-der Ablage (Groß-/Kleinschreibung egal); Server anderer Teams zählen nicht.
+Unter „Produkte“ wählt man ein Produkt; die Liste kommt **nur aus den Produkten der Server** (Feld
+„Produkte“ am Server). Je Team, in dem ein Server das Produkt hat, gibt es eine Seite
+`<Team>/Produkte/<Produkt>.md`, ein gewöhnliches Markdown-Dokument im Ordnerbaum. Das Team des
+Servers muss so heißen wie der oberste Ordner der Ablage (Groß-/Kleinschreibung egal); Server
+anderer Teams zählen nicht.
 
 - Gibt es die Seite, zeigt „Produkte“ sie direkt an, mit „Seite öffnen“ und „Bearbeiten“.
 - Fehlt sie, legt „Seite anlegen“ sie an (Rolle „Benutzer“, wie jedes Dokument), samt Ordner
@@ -100,7 +99,7 @@ mit Ausrichtung (`:--`, `:-:`, `--:`). Ein Dateiname mit Leerzeichen steht im Li
 Klammern: `[Plan](<Mein Plan.md>)`. Ein Link auf etwas, das es im Ordnerbaum nicht gibt, bleibt
 als Text stehen; nach außen führen nur Adressen mit `http://`, `https://` und `mailto:`.
 
-**Formatiert schreiben (seit 3.61.0):** Über dem Text stehen zwei Knöpfe, „Formatiert“ und
+**Formatiert schreiben:** Über dem Text stehen zwei Knöpfe, „Formatiert“ und
 „Quelltext“. „Formatiert“ ist die Vorgabe: Man schreibt wie in einer Textverarbeitung und
 sieht Überschriften, Listen, Tabellen und Hinweisboxen so, wie das Dokument sie zeigt.
 
@@ -114,12 +113,11 @@ sieht Überschriften, Listen, Tabellen und Hinweisboxen so, wie das Dokument sie
   Der Editor schreibt nur die Blöcke neu, die sich geändert haben (einen Absatz, eine Liste,
   eine Tabelle). Ein geänderter Block bekommt die einheitliche Schreibweise des Editors, zum
   Beispiel `-` als Listenzeichen und Tabellen ohne aufgefüllte Spalten.
-- **„Quelltext“** zeigt das Markdown im Textfeld wie bisher. Das Portal merkt sich die Wahl
-  im Browser. Bilder hochladen gibt es bisher nur dort.
-- **Verweise mit `#` (seit 3.62.0 auch formatiert):** `#` öffnet in beiden Ansichten die
-  Auswahl, worauf verwiesen wird; nach der Art sucht die Eingabe in den Einträgen. Pfeiltasten
-  wählen, Eingabe oder Tab übernimmt, Escape schließt. In Code kommt keine Auswahl. Bilder über
-  `#Bilder/` gibt es nur unter „Quelltext“.
+- **„Quelltext“** zeigt das Markdown im Textfeld. Das Portal merkt sich die Wahl im Browser. Bilder
+  hochladen gibt es nur dort.
+- **Verweise mit `#`:** `#` öffnet in beiden Ansichten die Auswahl, worauf verwiesen wird; nach der
+  Art sucht die Eingabe in den Einträgen. Pfeiltasten wählen, Eingabe oder Tab übernimmt, Escape
+  schließt. In Code kommt keine Auswahl. Bilder über `#Bilder/` gibt es nur unter „Quelltext“.
 - Ohne JavaScript bleibt das Textfeld; die Knöpfe erscheinen dann nicht.
 
 Die Rechtschreibprüfung ist die des Browsers. Der Editor lädt nichts aus dem Internet; seine
@@ -220,9 +218,8 @@ gescannten PDF liest die Texterkennung im stündlichen Lauf (siehe „Gescannte 
 mit Kennwort, das alte Word-Format (`.doc`) und ein gescanntes PDF, das nicht erkannt wurde
 (keine Texterkennung eingerichtet, Sonderform, noch nicht gelesen), findet die Suche nur
 über Name und Schlagwort; die Pflegeliste nennt solche Dateien im Reiter „Maschinenlesbar“
-mit der Stufe „nicht lesbar“ (bis 4.11.1 ein eigener Abschnitt „Inhalt für die Suche nicht
-lesbar“). Neuer Text ist spätestens nach dem stündlichen Lauf auffindbar, bei kleinen Dateien
-sofort.
+mit der Stufe „nicht lesbar“. Neuer Text ist spätestens nach dem stündlichen Lauf auffindbar, bei
+kleinen Dateien sofort.
 
 Dokumente stehen auch in der Suche des Portals ([suche.md](suche.md)), dort nach Titel, Pfad,
 Schlagwort und Nummer.
@@ -249,7 +246,7 @@ oder eine andere Datei, die kein Dokument ist, hat keine Reiter.
 **Pflegeliste:** Kopf und Wahl des Teams stehen oben und gelten für alle Reiter. Vorn
 steht der erste Reiter mit Einträgen; einen leeren erkennt man am Zähler 0.
 
-| Reiter | Adresse | Inhalt | Frühere Sprungmarken darin |
+| Reiter | Adresse | Inhalt | Weitere Sprungmarken darin |
 |---|---|---|---|
 | Zuordnen | `#zuzuordnen` | ohne zuständige Person oder ohne „geprüft bis“ | – |
 | Prüfung | `#pruefung` | überfällig, darunter fällig in den nächsten 30 Tagen | `#ueberfaellig`, `#bald` |
@@ -299,8 +296,7 @@ Dokumente damit noch keinem Programm bereit.
   schlecht lesbar“). Archivierte Dokumente zählen nicht.
 - **Geprüft wird** beim Lesen des Textes für die Suche: nach dem Speichern oder Hochladen bei
   kleinen Dateien sofort, sonst im stündlichen Lauf. Das Ergebnis zum Inhalt wird je Stand der
-  Datei gespeichert. Bis dahin steht am Dokument „noch nicht geprüft“; nach dem Update auf
-  Schema 135 gilt das einmal für alle vorhandenen Dokumente. Der Titel wird beim Anzeigen
+  Datei gespeichert. Bis dahin steht am Dokument „noch nicht geprüft“. Der Titel wird beim Anzeigen
   gelesen: Ein umbenanntes Dokument verliert den Hinweis sofort.
 - **Bewertet wird nur, was keine andere Stelle zeigt:** Text, Gliederung, Bilder, Titel.
   Schlagwörter, zuständige Person, „geprüft bis“ und Verweise ins Leere stehen am Dokument
@@ -359,8 +355,7 @@ entsteht keine neue Datei.
   kommt nur der Text der gescannten Seiten dazu.
 - **Wann:** nur im stündlichen Lauf, nie beim Öffnen einer Seite, und je Stand der Datei
   einmal. Erneut gelesen wird ein PDF erst, wenn sich die Datei ändert; ein Grund wie
-  „Zeitgrenze erreicht“ bleibt bis dahin stehen. Nach dem Update auf Schema 136 sieht der Lauf
-  alle vorhandenen PDF einmal durch.
+  „Zeitgrenze erreicht“ bleibt bis dahin stehen.
 - **Kennzeichnung:** Über dem Text in der Ansicht „Text“ steht, wie viele Seiten aus der
   Texterkennung stammen und welche unerkannt blieben. Die Prüfung „Für Maschinen“ nennt
   dasselbe als Hinweis.
@@ -433,9 +428,9 @@ und Notfall-Export. Die Datei bleibt an ihrem Ort; über Adresse und Nummer blei
 Dokument erreichbar. „Aus dem Archiv holen“ macht es rückgängig. Gelöscht wird im Portal
 nichts.
 
-Fehlt die Datei eines Dokuments seit sieben Tagen auf der Freigabe, bekommen seit 3.65.0 die
-Zuständigen der Dokumente und Notizen, die darauf verweisen, eine Aufgabe; ohne zuständige
-Person die des fehlenden Dokuments ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)).
+Fehlt die Datei eines Dokuments seit sieben Tagen auf der Freigabe, bekommen die Zuständigen der
+Dokumente und Notizen, die darauf verweisen, eine Aufgabe; ohne zuständige Person die des fehlenden
+Dokuments ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 
 ## Notfall-Export
 
@@ -468,9 +463,9 @@ Nummer eines Dokuments aus einem fremden Team gibt es für ihn nicht (404).
 |---|---|---|---|
 | Ordner der Dokumente (`DOCS_ROOT`) | Verwaltung → Dokumentation, Gruppe „Ablage“ | leer | UNC-Pfad oder absoluter Pfad; leer zeigt die Anwendung nur den Hinweis, dass der Ordner fehlt. Nur im Portal, nicht in portal.env |
 | Ordner für den täglichen Notfall-Export (`DOCS_EXPORT_DIR`) | ebenda | leer | UNC-Pfad oder absoluter Pfad außerhalb des Ordners der Dokumente; leer: kein täglicher Export. Nur im Portal, nicht in portal.env |
-| Konto für die Freigabe (`DOCS_SHARE_USER`) | Verwaltung → Anbindungen, Gruppe „Konto der Dokumentations-Freigabe“ | leer | `DOMÄNE\benutzer` oder `benutzer@domäne`; gesetzt: UNC-Pfade über SMB mit diesem Konto. Leer: das Konto des Portal-Prozesses. Seit 3.54.0, nur im Portal |
+| Konto für die Freigabe (`DOCS_SHARE_USER`) | Verwaltung → Anbindungen, Gruppe „Konto der Dokumentations-Freigabe“ | leer | `DOMÄNE\benutzer` oder `benutzer@domäne`; gesetzt: UNC-Pfade über SMB mit diesem Konto. Leer: das Konto des Portal-Prozesses. Nur im Portal |
 | Passwort (`DOCS_SHARE_PASSWORD`) | ebenda | leer | Verschlüsselt gespeichert. Gebunden an beide Ordner und das Konto: Ändert sich eins davon, muss es neu eingegeben oder vorher entfernt werden |
-| Pfad des Programms Tesseract (`DOCS_TESSERACT`) | ebenda, Gruppe „Texterkennung aus Fotos“ | leer | Nur gebraucht, wenn die mitgelieferte Bibliothek fehlt (siehe „Womit erkannt wird“). Voller Pfad von `tesseract` bzw. `tesseract.exe`; leer: Das Portal sucht im Suchpfad des Servers, unter Windows auch unter `Programme\Tesseract-OCR` (seit 3.55.0). Wirkt nach einem Neustart. Nur im Portal, nicht in portal.env |
+| Pfad des Programms Tesseract (`DOCS_TESSERACT`) | ebenda, Gruppe „Texterkennung aus Fotos“ | leer | Nur gebraucht, wenn die mitgelieferte Bibliothek fehlt (siehe „Womit erkannt wird“). Voller Pfad von `tesseract` bzw. `tesseract.exe`; leer: Das Portal sucht im Suchpfad des Servers, unter Windows auch unter `Programme\Tesseract-OCR`. Wirkt nach einem Neustart. Nur im Portal, nicht in portal.env |
 | Sprachen der Texterkennung (`DOCS_OCR_LANGUAGES`) | ebenda | `deu` | Wie Tesseract sie nennt, mehrere mit `+` verbunden, z. B. `deu+eng`. Mitgeliefert sind die Sprachdaten für `deu`. Nur im Portal, nicht in portal.env |
 
 Je Ordner, auf der Seite des Ordners (Admins und Leitung des Teams): Standardvorlage,
@@ -510,5 +505,5 @@ Notfall-Exports.
 - Teams anlegen, Ordner und Dokumente umbenennen, verschieben und löschen: nur auf der
   Freigabe.
 - Unter Windows/IIS läuft das Portal mit einem Konto, das im Netz anonym ist. Für eine
-  Freigabe auf einem anderen Rechner gibt es seit 3.54.0 das Konto für die Freigabe (siehe
+  Freigabe auf einem anderen Rechner gibt es das Konto für die Freigabe (siehe
   „Ablage“); ohne es braucht der Dienst selbst ein Konto mit Rechten dort.

@@ -1,17 +1,16 @@
 # SAP Package Bereitstellung
 
-Seit 4.1.0. Die Anwendung (`/sappackages/`) führt Checklisten für die Bereitstellung von
+Die Anwendung (`/sappackages/`) führt Checklisten für die Bereitstellung von
 Support Packages. Dieselben Punkte gelten bei jeder Bereitstellung wieder; ein Knopf setzt die
-Liste dafür zurück. Bis 4.5 waren es fest zwei, seit 4.6.0 sind es beliebig viele mit eigenen
-Namen (siehe [Listen](#listen)).
+Liste dafür zurück. Es gibt beliebig viele mit eigenen Namen (siehe [Listen](#listen)).
 
 ## Checklisten
 
 Eine neue Installation beginnt mit der Liste **SAP Support Packages** und sechs Beispielpunkten.
 Sie gehören noch zu keinem System („ohne System“): über „Bearbeiten“ einem System zuordnen und
-anpassen, oder löschen. Vorhandene Listen und Punkte ändert das Update auf 5.0.0 nicht.
+anpassen, oder löschen.
 
-Oben wählt man die Checkliste und danach das **System** (seit 4.4.0). Erst dann erscheint die
+Oben wählt man die Checkliste und danach das **System**. Erst dann erscheint die
 Liste: die Punkte dieser Checkliste für dieses System. „Punkt anlegen“ übernimmt beides ins
 Formular. Die Punkte stehen sortiert nach dem finalen Datum. Ein Klick auf „Fällig am“ kehrt die
 Reihenfolge um; Punkte ohne Datum stehen immer am Ende. Ein Punkt, dessen Datum vorbei ist und der
@@ -19,9 +18,9 @@ nicht erledigt ist, ist als „überfällig“ gekennzeichnet.
 
 | Feld | Bedeutung |
 |---|---|
-| System | das SAP-System, Pflicht (seit 4.4.0) |
+| System | das SAP-System, Pflicht |
 | Punkt | kurzer Name, Pflicht |
-| Beschreibung | freier Text; klappt in der Liste mit einem Klick auf den Punkt auf (seit 4.13.0) |
+| Beschreibung | freier Text; klappt in der Liste mit einem Klick auf den Punkt auf |
 | Verantwortlich | ein Benutzer des Portals mit Zugriff auf diese Anwendung |
 | Finales Datum | Eingabe als TT.MM.JJJJ |
 | Mandant | einer oder mehrere, mit Komma getrennt, aus der gemeinsamen [Vorschlagsliste](vorschlagslisten.md) |
@@ -41,7 +40,7 @@ viele Aufgaben den Punkt. „Alle auf Offen setzen“ ändert nur den Status, di
 
 ## Listen
 
-Seit 4.6.0 pflegt man die Checklisten unter **Listen** (Knopf oben rechts, neben „Systeme“):
+Die Checklisten pflegt man unter **Listen** (Knopf oben rechts, neben „Systeme“):
 
 - **Name** ändern: Die Punkte bleiben in ihrer Liste; nur die Anzeige ändert sich. Zwei Namen
   dürfen sich nicht gleichen (Groß- und Kleinschreibung zählt nicht).
@@ -63,11 +62,10 @@ Zur Auswahl stehen, in dieser Reihenfolge:
 2. die SIDs aus der Anwendung [SAP](sap.md), sofern sie eingeschaltet ist, und Namen, die schon an
    einem Punkt stehen.
 
-Seit 4.5.0 gehört ein System zu **einer** Checkliste und steht dann nur dort zur Wahl. Das legt
-man unter **Systeme** fest (seit 4.6.0 Knopf oben rechts, vorher neben „Anzeigen“): je System
-eine Checkliste oder „alle“ (bis 4.5: „beide“). Ohne Zuordnung, also auch bei neuen SIDs aus der
-Anwendung SAP, steht ein System in allen. Die Seite zeigt je System die Zahl seiner Punkte in
-jeder Checkliste. Seit 4.6.0 gibt es weiterhin genau eine Checkliste je System.
+Ein System gehört zu **einer** Checkliste und steht dann nur dort zur Wahl. Das legt
+man unter **Systeme** fest (Knopf oben rechts): je System eine Checkliste oder „alle“. Ohne
+Zuordnung, also auch bei neuen SIDs aus der Anwendung SAP, steht ein System in allen. Die Seite
+zeigt je System die Zahl seiner Punkte in jeder Checkliste.
 
 - Hat ein System schon Punkte in einer anderen Checkliste, bleibt es dort wählbar, damit sie
   erreichbar bleiben. Neue Punkte nimmt diese Checkliste für das System nicht mehr an.
@@ -76,8 +74,8 @@ jeder Checkliste. Seit 4.6.0 gibt es weiterhin genau eine Checkliste je System.
   Zuordnung mit. Gibt es den neuen Namen schon mit einer eigenen Zuordnung, lehnt die Liste das
   Umbenennen ab.
 
-Die Beispielpunkte und Punkte aus der Zeit vor 4.4.0 haben noch kein System. Solange es welche
-gibt, bietet die Auswahl **ohne System** an; über „Bearbeiten“ bekommt ein Punkt sein System.
+Die Beispielpunkte haben noch kein System. Solange es welche gibt, bietet die Auswahl **ohne
+System** an; über „Bearbeiten“ bekommt ein Punkt sein System.
 
 ## Alle auf Offen setzen
 
@@ -100,7 +98,7 @@ Verwaltung → Anwendungen.
 
 - **Nur-Lesen** sieht alle Checklisten, auch die Seiten „Listen“ und „Systeme“.
 - **Benutzer** legt Punkte an, bearbeitet und löscht sie, setzt den Status und setzt eine
-  Checkliste zurück; seit 4.6.0 pflegt er auch die Listen.
+  Checkliste zurück; er pflegt auch die Listen.
 
 Den Titel einer verknüpften Aufgabe sieht nur, wer die Aufgabe selbst sehen darf; sonst steht dort
 nur ihre Nummer.
@@ -108,17 +106,15 @@ nur ihre Nummer.
 Ein Punkt hat kein eigenes Team. Wer auf Teams eingeschränkt ist, sieht alle
 Punkte außer denen, die an einer Aufgabe eines fremden Teams hängen; so auch in der
 Suche und in Verweisen ([suche.md](suche.md)). „Alle auf Offen setzen“ setzt für ihn die
-Punkte zurück, die er sieht; ein verborgener Punkt bleibt, wie er ist. Bis 4.11.0 brach das
-Zurücksetzen mit „Nicht gefunden“ ab, sobald die Liste einen solchen Punkt enthielt.
+Punkte zurück, die er sieht; ein verborgener Punkt bleibt, wie er ist.
 
 ## Änderungsprotokoll
 
 „SAP-Package-Punkt anlegen“, „SAP-Package-Punkt ändern“, „SAP-Package-Punkt löschen“,
 „SAP-Package-Status ändern“ und „SAP Packages: alle auf Offen setzen“, jeweils mit der Checkliste,
-dem System und dem Punkt bzw. den gewählten Mandanten. Seit 4.5.0 dazu „SAP-Package-Systeme
-zuordnen“ mit jedem geänderten System und seiner neuen Checkliste, seit 4.6.0
-„SAP-Package-Listen ändern“ mit jeder Umbenennung, neuen und gelöschten Liste und gegebenenfalls
-der neuen Reihenfolge.
+dem System und dem Punkt bzw. den gewählten Mandanten. Dazu „SAP-Package-Systeme
+zuordnen“ mit jedem geänderten System und seiner neuen Checkliste und „SAP-Package-Listen ändern“
+mit jeder Umbenennung, neuen und gelöschten Liste und gegebenenfalls der neuen Reihenfolge.
 
 ## API
 

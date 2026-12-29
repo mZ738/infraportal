@@ -1,6 +1,6 @@
 # Ticket-Übersicht
 
-Anwendung unter `/ticketboard/` (seit 3.23.0): Tickets in Azure DevOps, die zu lange unverändert
+Anwendung unter `/ticketboard/`: Tickets in Azure DevOps, die zu lange unverändert
 sind oder deren Termin vorbei ist. Nur lesend gegenüber Azure DevOps; sie verschickt nichts.
 
 ## Was die Seite zeigt
@@ -14,11 +14,11 @@ Oben stehen auf jedem Reiter dieselben zwei Blöcke:
   Auf Status und Verlauf steht nur das Projekt, weil nur es dort wirkt.
 - **CSV exportieren:** die gefilterte Liste, Semikolon und UTF-8 mit BOM für Excel.
 
-Darunter der gewählte Reiter (seit 3.31.1, vorher alles untereinander auf einer Seite):
+Darunter der gewählte Reiter:
 
 | Reiter | Adresse | Inhalt |
 |---|---|---|
-| Tickets | `/ticketboard/` | die längsten unveränderten zuerst. **Die Nummer öffnet das Ticket** in Azure DevOps in einem neuen Tab. Seiten zu je 100 Tickets (seit 3.23.1), der Export enthält alle. Nach dem Blättern steht die Liste oben im Fenster. |
+| Tickets | `/ticketboard/` | die längsten unveränderten zuerst. **Die Nummer öffnet das Ticket** in Azure DevOps in einem neuen Tab. Seiten zu je 100 Tickets, der Export enthält alle. Nach dem Blättern steht die Liste oben im Fenster. |
 | Projekte | `?tab=projekte` | die Kennzahlen je Projekt; der Name zeigt die Tickets des Projekts |
 | Status | `?tab=status` | Bestand aller Tickets je Status, siehe „Tickets je Status“ unten |
 | Verlauf | `?tab=verlauf` | liegengebliebene Tickets je Tag als Linie, höchstens 90 Tage, darunter die Werte als Tabelle |
@@ -43,7 +43,7 @@ Ein Ticket steht da, wenn es offen ist und eines davon zutrifft:
 - **Nicht enthalten:** Tickets in einem ausgenommenen Zustand oder Typ und Tickets mit dem
   ausgenommenen Tag.
 
-## Tickets je Status (seit 3.28.0)
+## Tickets je Status
 
 Der Reiter „Status“ zeigt den **Bestand aller Tickets**, nicht nur der
 liegengebliebenen.
@@ -84,7 +84,7 @@ zeigt bis zum Ende „Gerade läuft ein Abruf.“ und das Ergebnis beim nächste
 | Nummer, Titel, Projekt, Typ, Zustand, Priorität, Datumswerte | Name, Konto, Mailadresse der zugewiesenen Person |
 | ob ein Ticket zugewiesen ist (ja/nein) | wem es zugewiesen ist |
 | je Tag und Projekt drei Zahlen für den Verlauf (400 Tage) | |
-| je Tag, Projekt und Status eine Zahl, je Tag und Projekt die Zahl der abgeschlossenen (400 Tage, seit 3.28.0) | |
+| je Tag, Projekt und Status eine Zahl, je Tag und Projekt die Zahl der abgeschlossenen (400 Tage) | |
 
 Jeder Abruf ersetzt den Stand ganz. Scheitert er, bleibt der alte Stand, und die Seite nennt
 den Grund.
@@ -95,15 +95,15 @@ Name, Konto und Mailadresse der Zugewiesenen liest die Anwendung erst über **�
 anzeigen“**, live aus Azure DevOps und nur für die gerade gefilterten Tickets (höchstens 2000
 je Abruf). Die Angaben stehen in dieser einen Antwort und werden nicht gespeichert.
 
-- **Wer darf das:** die Rolle „Benutzer“ in dieser Anwendung (Verwaltung → Berechtigungen), seit
-  4.4.0 auch, wer ein Team leitet. „Nur-Lesen“ sieht sonst Zahlen und Tickets, aber weder
-  den Knopf noch eine Person.
+- **Wer darf das:** die Rolle „Benutzer“ in dieser Anwendung (Verwaltung → Berechtigungen) und
+  wer ein Team leitet. „Nur-Lesen“ sieht sonst Zahlen und Tickets, aber weder den Knopf noch eine
+  Person.
 - **Danach möglich:** Filter „Nur Person“ (Teil von Name, Konto oder Mailadresse), Kennzahlen
   je Person, „CSV mit Personen exportieren“.
-- **„Nur ohne E-Mail-Adresse“** (seit 4.4.0) zeigt nur Personen, bei denen Azure DevOps keine
+- **„Nur ohne E-Mail-Adresse“** zeigt nur Personen, bei denen Azure DevOps keine
   Adresse nennt, und ihre Tickets. Nicht zugewiesene Tickets gehören nicht dazu. Lassen sich die
   Adressen gar nicht lesen, wirkt der Filter nicht, und die Seite sagt es.
-- **„Alle Personen abfragen“** (seit 4.4.0) liest die Personen aller Tickets der Übersicht, egal
+- **„Alle Personen abfragen“** liest die Personen aller Tickets der Übersicht, egal
   was oben gefiltert ist, höchstens 20000 Tickets. Den Knopf haben Admins und wer ein Team
   leitet (Verwaltung → Benutzer, Haken „Leitung“). Gemeint sind die Zugewiesenen dieser Tickets,
   nicht alle Konten in Azure DevOps. Bei vielen Tickets dauert der Abruf entsprechend länger.

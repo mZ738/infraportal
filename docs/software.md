@@ -1,8 +1,8 @@
 # Software
 
-Anwendung unter `/software/` (seit 1.39.0): Ordner mit Installern (MSI oder EXE), die jeweils
-höchste Version darin und welche inventarisierten Server eine ältere Version installiert haben.
-Seit 2.2.0 installiert das Portal ein Produkt auch auf einem Server (Stufe 2).
+Anwendung unter `/software/`: Ordner mit Installern (MSI oder EXE), die jeweils
+höchste Version darin und welche inventarisierten Server eine ältere Version installiert haben. Das
+Portal installiert ein Produkt auch auf einem Server.
 
 ## Produkte und Ordner
 
@@ -10,16 +10,15 @@ Seit 2.2.0 installiert das Portal ein Produkt auch auf einem Server (Stufe 2).
   und `.exe`-Dateien direkt darin, nicht in Unterordnern, höchstens 100.
 - **Einzeln angelegt (Vorgabe):** Ein Admin legt jedes Produkt mit Name, Ordner und
   **Team** an („Produkt anlegen“). Es wird sofort eingelesen.
-- **Team** (seit 3.45.0; seit 3.46.0 frei): Wert aus der gemeinsamen Vorschlagsliste
-  „Team“ ([vorschlagslisten.md](vorschlagslisten.md)); es bestimmt, wer das Produkt sieht,
-  wenn Benutzer auf Teams eingeschränkt sind. **Ohne
-  Team ist es Standard-Software:** Alle sehen das Produkt und installieren es, aber nur auf
-  den Servern, die sie sehen, bei Eingeschränkten also auf denen ihrer Teams. Ändern,
-  Zuordnung bestätigen, Parameter setzen und löschen dürfen Standard-Software nur Benutzer ohne
-  Einschränkung; einlesen dürfen alle mit Schreibrecht. Eingeschränkte geben beim Bearbeiten ein
-  eigenes Team an. Produkte aus dem Stammordner kommen ohne Team, sind also zunächst
+- **Team** (freiwillig): Wert aus der gemeinsamen Vorschlagsliste „Team“
+  ([vorschlagslisten.md](vorschlagslisten.md)); es bestimmt, wer das Produkt sieht, wenn Benutzer
+  auf Teams eingeschränkt sind. **Ohne Team ist es Standard-Software:** Alle sehen das Produkt und
+  installieren es, aber nur auf den Servern, die sie sehen, bei Eingeschränkten also auf denen ihrer
+  Teams. Ändern, Zuordnung bestätigen, Parameter setzen und löschen dürfen Standard-Software nur
+  Benutzer ohne Einschränkung; einlesen dürfen alle mit Schreibrecht. Eingeschränkte geben beim
+  Bearbeiten ein eigenes Team an. Produkte aus dem Stammordner kommen ohne Team, sind also zunächst
   Standard-Software.
-- **Auswahl bearbeiten** (seit 3.46.0): Wer schreiben darf, kreuzt in der Produktliste Produkte
+- **Auswahl bearbeiten**: Wer schreiben darf, kreuzt in der Produktliste Produkte
   an (oder „alle … Treffer“, hier alle Produkte) und setzt für alle das Team (leer =
   Standard-Software); die Liste zeigt es als Spalte. Eingeschränkte setzen nur ein eigenes, und
   die Vorschau überspringt für sie Standard-Software. Erst eine Vorschau, dann „Bestätigen“; ein Eintrag im
@@ -27,8 +26,9 @@ Seit 2.2.0 installiert das Portal ein Produkt auch auf einem Server (Stufe 2).
 - **Stammordner (wahlweise):** Ist unter Verwaltung → Software ein Stammordner
   gesetzt, wird beim Einlesen jeder seiner Unterordner ein Produkt. Ein entferntes Produkt aus dem
   Stammordner bleibt ausgeblendet; legt ein Admin denselben Ordner von Hand an, kommt es zurück.
-- **Löschen:** Seit 3.65.0 nennt die Bestätigung die Dokumente und Notizen, die auf das Produkt
-  verweisen; danach bekommen die Zuständigen eine Aufgabe ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen-seit-3650)).
+- **Löschen:** Die Bestätigung nennt die Dokumente und Notizen, die auf das Produkt verweisen;
+  danach bekommen die Zuständigen eine Aufgabe
+  ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 - **Pfade:** UNC (`\\server\freigabe\ordner`, gelesen über SMB mit dem Lesekonto) oder ein
   absoluter lokaler Pfad (`/mnt/software` im Container, `D:\Software` unter Windows).
 
@@ -43,7 +43,7 @@ Seit 2.2.0 installiert das Portal ein Produkt auch auf einem Server (Stufe 2).
 - **Verglichen** wird die numerische Version auf vier Stellen, fehlende Stellen zählen als 0; bei
   MSI nur drei, weil Windows Installer die vierte nicht beachtet. Den Text „ProductVersion“ einer
   EXE nutzt das Portal nicht: Notepad++ 8.9.9.1 meldet dort `8.991`.
-  Seit 3.45.0: Nennt die Registry genau drei Stellen und stimmen sie mit dem Paket überein
+  Nennt die Registry genau drei Stellen und stimmen sie mit dem Paket überein
   (`8.9.9` gegen `8.9.9.1`), gilt die Installation als aktuell. Manche EXE tragen die vierte
   Stelle nicht ein. Ist wirklich `8.9.9.0` installiert und `8.9.9.1` verfügbar, fällt das
   deshalb nicht auf.
@@ -71,13 +71,13 @@ Hersteller. „Übernehmen“ bestätigt einen Vorschlag; „Regel von Hand“ e
 Der Hersteller in der Registry weicht oft von der Firma in der Datei ab (Notepad++: „Notepad++
 Team“ installiert, „Don HO …“ in der EXE). Die Regel nutzt deshalb die Angaben aus dem Inventar.
 
-Die Inventarisierung meldet dafür seit 1.39.0 je Anwendung den Namen des Uninstall-Schlüssels und
+Die Inventarisierung meldet dafür je Anwendung den Namen des Uninstall-Schlüssels und
 bei MSI den UpgradeCode. Systeme zeigen beides erst nach ihrer nächsten Abfrage oder Meldung; bis
 dahin passt nur eine Regel über den Namen.
 
 ## Seiten
 
-**CSV-Export** (seit 1.43.0 in allen Anwendungen gleich: UTF-8 mit BOM für Excel, Semikolon,
+**CSV-Export** (in allen Anwendungen gleich: UTF-8 mit BOM für Excel, Semikolon,
 Schutz vor Formeln): „Verfügbare Updates“ (`/software/updates.csv`) und die Produkte
 (`/software/products.csv`).
 
@@ -89,12 +89,12 @@ Schutz vor Formeln): „Verfügbare Updates“ (`/software/updates.csv`) und die
 - **Verfügbare Updates:** alle Server mit älterer Version, je Produkt; darunter die Produkte ohne
   Zuordnung.
 - **Server / Systeme:** Die Seite eines Systems zeigt „Verfügbare Updates“ mit Verweis auf das
-  Produkt, wenn der Benutzer die Anwendung Software sieht. Seit 2.5.0 steht in der Tabelle der
-  installierten Anwendungen neben jeder mit Update „Update auf …“; der Knopf öffnet die
-  Installation mit diesem Server vorgewählt.
-- **Soll/Ist** (seit 3.69.0): siehe unten.
+  Produkt, wenn der Benutzer die Anwendung Software sieht. In der Tabelle der installierten
+  Anwendungen steht neben jeder mit Update „Update auf …“; der Knopf öffnet die Installation mit
+  diesem Server vorgewählt.
+- **Soll/Ist**: siehe unten.
 
-## Soll/Ist (seit 3.69.0)
+## Soll/Ist
 
 Beim Produkt steht im Abschnitt **Soll**, auf welche Server es gehört. Es gibt drei Wege, die
 sich ergänzen:
@@ -120,7 +120,7 @@ Das Soll ändert, wer schreiben darf; bei Standard-Software (ohne Team) nur Benu
 Einschränkung. Jede Änderung steht als „Software-Soll ändern“ im Änderungsprotokoll. Neue Spalten
 `software_products.required_all`, `required_teams`, `required_products` (Migration 107).
 
-## Installation auf Servern (seit 2.2.0, mehrere je Start seit 2.3.0)
+## Installation auf Servern
 
 Auf der Seite eines Produkts, Abschnitt „Installation“, oder über „Aktualisieren“ in der Liste
 „Installiert auf“. Installiert wird immer die Datei mit der höchsten Version im Ordner, auf
@@ -128,7 +128,7 @@ Windows-Servern, die in „Server / Systeme“ eine Meldung haben.
 
 **Mehrere Server:** Die Seite „installieren“ zeigt die Server als Ankreuzliste mit der bisher
 installierten Version (höchstens 100 je Start); „Alle Server mit Update vorwählen“ kreuzt sie
-an. Über der Liste steht seit 2.4.0 das Feld „Server suchen“: Es blendet beim Tippen die Server
+an. Über der Liste steht das Feld „Server suchen“: Es blendet beim Tippen die Server
 aus, die nicht passen (Name und Stand, etwa „Update möglich“). Angekreuzte Server bleiben immer
 sichtbar, damit nichts installiert wird, das gerade nicht zu sehen ist; Enter im Suchfeld
 startet nichts, Esc leert es. Das Feld braucht JavaScript, ohne bleibt die Liste vollständig.
@@ -168,31 +168,31 @@ würde dort ebenso scheitern und nur auf die Kontosperre zählen. Die Übersicht
   neu; `/norestart` gehört zur Vorgabe. (Anders bei Updates über den SCCM-Client, siehe unten.)
 - **Zeitgrenze** (Vorgabe 30 Minuten): Danach beendet das Portal das Programm auf dem Server und
   meldet den Auftrag als fehlgeschlagen. Ein Programm, das auf eine Eingabe wartet, endet so.
-  Seit 3.45.0 endet der ganze Prozessbaum (`taskkill /T`), also auch ein Programm, das das
+  Dabei endet der ganze Prozessbaum (`taskkill /T`), also auch ein Programm, das das
   Setup selbst gestartet hat. Nicht erfasst sind Aktionen, die der Windows-Installer-Dienst
   ausführt (MSI): Sie laufen in dessen Prozess, nicht als Kind des Setups.
 - **Eine Installation je Server** zur selben Zeit; auch ein wartender Auftrag belegt seinen
   Server. Wird das Portal währenddessen neu gestartet, steht der laufende Auftrag danach als
   fehlgeschlagen mit unbekanntem Ergebnis da, wartende als „nicht gestartet“. Das Passwort ist
   dann weg; die übrigen Server brauchen einen neuen Start.
-- **Zeitpunkt** (seit 3.45.0): „Im nächsten Fenster“ (Vorgabe)
-  startet je Server, sobald dessen Fenster offen ist; ist es offen, sofort. „Zum Zeitpunkt“
-  startet alle gewählten Server zu Datum und Uhrzeit, die im Fenster jedes Servers liegen müssen.
-  „Sofort, auch außerhalb des Fensters“ dürfen nur Admins; das Änderungsprotokoll nennt dann die
-  Server, deren Fenster zu war. Ein Start liegt höchstens **72 Stunden** in der Zukunft: Bis
-  dahin lebt das Passwort nur im Speicher des Portals, nie in der Datenbank. Ist das Fenster beim
-  Start eines Servers schon wieder zu (der vorige lief lange), wartet er auf das nächste; liegt
-  das nach den 72 Stunden, steht er als „nicht gestartet“ da. Server mit offenem Fenster kommen
-  zuerst an die Reihe. Wartende Aufträge lassen sich auf ihrer Seite einzeln oder für den ganzen
-  Start **abbrechen** (Änderungsprotokoll „Software-Installation abbrechen“); laufende laufen zu
-  Ende. Eine Änderung der Fenster gilt für neue Aufträge, nicht für schon wartende.
+- **Zeitpunkt**: „Im nächsten Fenster“ (Vorgabe) startet je Server, sobald dessen Fenster offen ist;
+  ist es offen, sofort. „Zum Zeitpunkt“ startet alle gewählten Server zu Datum und Uhrzeit, die im
+  Fenster jedes Servers liegen müssen. „Sofort, auch außerhalb des Fensters“ dürfen nur Admins; das
+  Änderungsprotokoll nennt dann die Server, deren Fenster zu war. Ein Start liegt höchstens **72
+  Stunden** in der Zukunft: Bis dahin lebt das Passwort nur im Speicher des Portals, nie in der
+  Datenbank. Ist das Fenster beim Start eines Servers schon wieder zu (der vorige lief lange),
+  wartet er auf das nächste; liegt das nach den 72 Stunden, steht er als „nicht gestartet“ da.
+  Server mit offenem Fenster kommen zuerst an die Reihe. Wartende Aufträge lassen sich auf ihrer
+  Seite einzeln oder für den ganzen Start **abbrechen** (Änderungsprotokoll „Software-Installation
+  abbrechen“); laufende laufen zu Ende. Eine Änderung der Fenster gilt für neue Aufträge, nicht für
+  schon wartende.
 - **Voraussetzungen im Netz:** vom Portal zum Server SMB (445) und WinRM (Port, TLS und
   Anmeldeverfahren wie unter Verwaltung → Anbindungen, „Zugang zu Windows-Servern“);
   die Freigabe `C$` muss für das Konto erreichbar sein.
 - **Installationen** (`/software/jobs`): die letzten 200 Aufträge mit Ergebnis, auch für
   „Nur-Lesen“.
 
-## Updates über den SCCM-Client installieren (seit 3.59.0)
+## Updates über den SCCM-Client installieren
 
 Einstieg ist die Patch-Suche in „Server / Systeme“: „Installieren, wo bereitgestellt“ öffnet
 `/software/patches/<Artikel>/install`. Das Portal bringt dabei keine Datei auf den Server. Es
@@ -205,11 +205,11 @@ meldet sich per WinRM am Server an und beauftragt dessen Client des Configuratio
   der Patch fehlt, ohne bereitgestellt zu sein, steht nicht in der Liste; dort muss das Update
   erst im Configuration Manager zugewiesen werden. Woher und was installiert wird, bestimmt
   weiter der Configuration Manager.
-- **Eingrenzen nach Produkt und Umgebung** (seit 3.61.0): Über der Liste stehen zwei
-  Auswahlfelder mit den Produkten und Umgebungen, die an diesen Servern eingetragen sind
-  („Server / Systeme“, Formular des Servers). „Eingrenzen“ zeigt nur die passenden Server und
-  wählt sie neu vor. Ein Server ohne Eintrag erscheint nur ohne Filter. Die Felder fehlen,
-  wenn an keinem der Server etwas eingetragen ist.
+- **Eingrenzen nach Produkt und Umgebung**: Über der Liste stehen zwei Auswahlfelder mit den
+  Produkten und Umgebungen, die an diesen Servern eingetragen sind („Server / Systeme“, Formular des
+  Servers). „Eingrenzen“ zeigt nur die passenden Server und wählt sie neu vor. Ein Server ohne
+  Eintrag erscheint nur ohne Filter. Die Felder fehlen, wenn an keinem der Server etwas eingetragen
+  ist.
 - **Vorgewählt** sind die Server, auf denen noch zu installieren ist. Wer nur auf den Neustart
   wartet, steht als „schon installiert“ dabei und ist nicht angekreuzt.
 - **Zeitpunkt, Konto, Aufträge** wie bei der Installation eines Produkts: „im nächsten Fenster“
@@ -246,7 +246,7 @@ steht bis zum neuen Versuch noch auf „Fehler“, weshalb ein Fehler in den ers
 nicht als Ergebnis zählt; ob der Client außerhalb seines eigenen Wartungsfensters sofort
 installiert oder wartet, hängt von der Bereitstellung ab.
 
-## SCCM neu abfragen (seit 3.62.0)
+## SCCM neu abfragen
 
 Fehlt ein Patch an einem Server, oder nennt der Client ihn gar nicht („nicht gefunden“), kann der
 Stand des Clients schlicht alt sein. Das Portal stößt dann im Client des Configuration Manager
@@ -283,12 +283,12 @@ Installiert wird dabei nichts.
 | fehlgeschlagen | WinRM scheitert, oder der Client nimmt eine Aktion nicht an (kein Client auf dem Server, fehlende Rechte); die Meldung nennt die Aktion und den Typ des Fehlers |
 
 **Nicht gemessen:** Der Ablauf ist mit einer Attrappe getestet, an keinem echten Client. An
-einem Server ohne Client (3.62.0, Windows Server 2025) endete der Auftrag nach der Anmeldung
+einem Server ohne Client (Windows Server 2025) endete der Auftrag nach der Anmeldung
 über WinRM mit „Der Client hat ‚Update-Scan‘ nicht angenommen (ManagementException)“.
 Annahmen: Der Aufruf braucht lokale Administratorrechte; es genügt, die Bewertung direkt nach
 dem Scan anzustoßen, ohne dessen Ende abzuwarten; zehn Minuten reichen dem Client in der Regel.
 
-## Zertifikat auf Server ausrollen (seit 3.62.0)
+## Zertifikat auf Server ausrollen
 
 Das Portal bringt ein Zertifikat samt privatem Schlüssel auf Windows-Server und stellt
 IIS-Bindungen darauf um. Einstieg ist das Zertifikatsinventar: Beim Hochladen oder Ersetzen der
@@ -315,7 +315,7 @@ ausrollen“ ([zertifikate.md](zertifikate.md)). Die Seite hier heißt „Zertif
 - **Altes Zertifikat:** Auf Wunsch entfernt der Auftrag es samt privatem Schlüssel, aber nur,
   wenn alle gewählten Bindungen umgestellt sind und keine IIS-Bindung des Servers es mehr nutzt.
   Ohne den Haken bleibt es im Speicher; der Rückweg ist dann, die Bindung zurückzustellen.
-- **Sites danach neu starten** (seit 4.2.0, Vorgabe: aus): Ohne den Haken startet das Portal keine
+- **Sites danach neu starten** (Vorgabe: aus): Ohne den Haken startet das Portal keine
   Site neu, die Bindung wechselt im laufenden Betrieb. Mit dem Haken stoppt und startet der
   Auftrag nach dem Umstellen jede Site einmal, an der er mindestens eine Bindung umgestellt hat.
   Offene Verbindungen brechen dabei kurz ab. Für das Zertifikat ist der Neustart nicht nötig.
@@ -334,7 +334,7 @@ Ablauf je Server, sofort und ohne Installationsfenster:
 3. Jede gewählte Bindung, die noch das abgelöste Zertifikat trägt, wird umgestellt. Trägt sie
    inzwischen ein anderes, bleibt sie unverändert; trägt sie schon das neue, gilt sie als
    erledigt. Die Site läuft dabei weiter.
-4. Nur mit „Sites danach neu starten“ (seit 4.2.0): `Stop-Website` und `Start-Website` je Site.
+4. Nur mit „Sites danach neu starten“: `Stop-Website` und `Start-Website` je Site.
    Scheitert der Start, folgt nach zwei Sekunden ein zweiter Versuch. Das Entfernen des alten
    Zertifikats folgt danach und hängt nicht vom Neustart ab.
 5. Beide Dateien werden gelöscht, im Skript gleich nach dem Import und noch einmal über die
@@ -343,14 +343,14 @@ Ablauf je Server, sofort und ohne Installationsfenster:
 
 | Ergebnis | Bedeutung |
 |---|---|
-| installiert | importiert, alle gewählten Bindungen umgestellt und, wenn gewählt, die Sites neu gestartet (seit 4.2.0) |
-| fehlgeschlagen | Anmeldung, Kopie oder Import gescheitert (dann ist keine Bindung geändert), oder mindestens eine Bindung nicht umgestellt; die Meldung nennt je Bindung den Grund und nur den Typ eines Fehlers. Seit 4.2.0 auch, wenn der gewählte Neustart einer Site scheitert: Die Meldung sagt dann, ob die Site gestoppt ist oder weiterläuft; die umgestellten Bindungen bleiben umgestellt |
+| installiert | importiert, alle gewählten Bindungen umgestellt und, wenn gewählt, die Sites neu gestartet |
+| fehlgeschlagen | Anmeldung, Kopie oder Import gescheitert (dann ist keine Bindung geändert), oder mindestens eine Bindung nicht umgestellt; die Meldung nennt je Bindung den Grund und nur den Typ eines Fehlers. Ebenso, wenn der gewählte Neustart einer Site scheitert: Die Meldung sagt dann, ob die Site gestoppt ist oder weiterläuft; die umgestellten Bindungen bleiben umgestellt |
 
 Mehrere Server laufen nacheinander. Weist ein Server die Anmeldung ab, starten die übrigen
 nicht. Im Änderungsprotokoll stehen „Zertifikat-Rollout starten“ und je Server „Zertifikat-Rollout
 beendet“, ohne Passwörter.
 
-**Gemessen (3.62.0, Windows Server 2025, IIS 10):** Das Skript des Auftrags lief an einer
+**Gemessen (Windows Server 2025, IIS 10):** Das Skript des Auftrags lief an einer
 Testsite mit zwei Bindungen, eine ohne und eine mit SNI, als SYSTEM direkt auf dem Server.
 Import mit Passwortdatei, Umstellen beider Bindungen und Entfernen des alten Zertifikats
 gelangen; ein TLS-Handshake an beiden Ports lieferte danach das neue Zertifikat, ohne Neustart
@@ -365,7 +365,7 @@ Bindungen umgestellt. Das alte Zertifikat ist entfernt.“, die Bindung trug dan
 Zertifikat, eine zweite, nicht gewählte Bindung blieb unverändert.
 
 **Grenzen und nicht gemessen:** Nicht gemessen ist jede ältere Windows-Version, ein
-Domänenkonto und der Neustart der Sites (4.2.0) an einem echten IIS. Fehlt `RebindSslCertificate`,
+Domänenkonto und der Neustart der Sites an einem echten IIS. Fehlt `RebindSslCertificate`,
 nimmt das Skript `RemoveSslCertificate` und `AddSslCertificate` und stellt bei einem Fehler das
 alte Zertifikat wieder ein; dieser Zweig ist ungemessen. Bindungen mit zentralem
 Zertifikatsspeicher und Bindungen in einem anderen Speicher als „Eigene Zertifikate“ stehen
@@ -376,7 +376,7 @@ laufende Aufträge.
 
 ## Einstellungen
 
-Verwaltung → Software; das Lesekonto steht seit 3.36.0 unter Verwaltung → Anbindungen, „Lesekonto der
+Verwaltung → Software; das Lesekonto steht unter Verwaltung → Anbindungen, „Lesekonto der
 Software-Freigaben“:
 
 | Einstellung | Vorgabe | Bedeutung |
@@ -387,8 +387,8 @@ Software-Freigaben“:
 | Größte gelesene Datei (MB) | 2048 | größere Dateien erscheinen ohne Version |
 | Zeitgrenze der Verbindung (Sekunden) | 30 | Aufbau der SMB-Verbindung |
 | Zeitgrenze einer Installation (Minuten) | 30 | 1 bis 240; danach beendet das Portal das Programm samt Kindprozessen auf dem Server |
-| Neuabfrage nach „SCCM neu abfragen“ (Minuten, seit 3.62.0) | 10 | 1 bis 240; so lange nach dem Anstoßen des Clients fragt das Portal den Server voll neu ab |
-| Installationsfenster je Umgebung (seit 3.45.0) | leer = jederzeit | eine Zeile je Umgebung des Servers (Feld „Umgebung“ am Server), siehe unten |
+| Neuabfrage nach „SCCM neu abfragen“ (Minuten) | 10 | 1 bis 240; so lange nach dem Anstoßen des Clients fragt das Portal den Server voll neu ab |
+| Installationsfenster je Umgebung | leer = jederzeit | eine Zeile je Umgebung des Servers (Feld „Umgebung“ am Server), siehe unten |
 
 **Installationsfenster**, Schreibweise:
 
@@ -411,30 +411,32 @@ Test: jederzeit
 ## Rollen
 
 Wer die Anwendung sieht, sieht Produkte, Dateien und Updates. Produkte anlegen, bearbeiten, löschen,
-einlesen, die Zuordnung bestätigen, Parameter ändern und installieren (seit 2.2.0) darf, wer in der Anwendung die Rolle „Benutzer“ hat (seit
-1.41.0, bis 1.40 nur Admins); „Nur-Lesen“ nicht. Lesekonto und Stammordner stehen in der
-Verwaltung und bleiben Admins vorbehalten. Jede dieser Aktionen steht im Änderungsprotokoll.
+einlesen, die Zuordnung bestätigen, Parameter ändern und installieren darf, wer in der Anwendung die
+Rolle „Benutzer“ hat; „Nur-Lesen“ nicht. Lesekonto und Stammordner stehen in der Verwaltung und
+bleiben Admins vorbehalten. Jede dieser Aktionen steht im Änderungsprotokoll.
 
 ## Änderungsprotokoll
 
 Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltung →
 Änderungsprotokoll): „Software-Produkt anlegen“, „… bearbeiten“, „… löschen“, „… einlesen“, „Software
-einlesen“ (alle Ordner), „Software-Zuordnung bestätigen“ und „… zurücksetzen“, seit 2.2.0 „Software-Parameter ändern“, „Software-Installation starten“ (Produkt, Version, Server, Konto) und „Software-Installation beendet“ (mit Ergebnis), seit 3.46.0 „Software: Sammeländerung“. Abgewiesene und gescheiterte Anfragen stehen mit
-Methode und Pfad darin.
+einlesen“ (alle Ordner), „Software-Zuordnung bestätigen“ und „… zurücksetzen“, „Software-Parameter
+ändern“, „Software-Installation starten“ (Produkt, Version, Server, Konto) und
+„Software-Installation beendet“ (mit Ergebnis), „Software: Sammeländerung“. Abgewiesene und
+gescheiterte Anfragen stehen mit Methode und Pfad darin.
 
 ## API
 
 | Endpunkt | Wirkung |
 |---|---|
-| `GET /api/v1/software/products` | Produkte mit verfügbarer Version und Zuordnung lesen (seit 1.44.0) |
-| `GET /api/v1/software/updates` | Server mit älterer Version lesen (seit 1.44.0) |
+| `GET /api/v1/software/products` | Produkte mit verfügbarer Version und Zuordnung lesen |
+| `GET /api/v1/software/updates` | Server mit älterer Version lesen |
 
 Anmeldung, Tokens und Antworten: [api.md](api.md).
 
 ## Grenzen
 
 - Mehrere Server laufen nacheinander, nicht gleichzeitig. Ein laufender Auftrag lässt sich nicht
-  abbrechen; wartende lassen sich seit 3.45.0 einzeln oder für den ganzen Start abbrechen.
+  abbrechen; wartende lassen sich einzeln oder für den ganzen Start abbrechen.
   Deinstallieren kann das Portal nicht.
 - Nur Windows-Installer (`.msi`, `.exe`); MSIX, ZIP-Pakete und Patches (`.msp`) erkennt das Portal
   nicht.

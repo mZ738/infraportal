@@ -33,7 +33,7 @@ python -m venv .venv
 
 ## Tests: gezielt arbeiten, voll nur vor dem Release
 
-- Während der Arbeit `pytest -W error --testmon` (seit 3.40.1): Es laufen nur die Tests, die
+- Während der Arbeit `pytest -W error --testmon`: Es laufen nur die Tests, die
   geänderten Python-Code ausführen (Beispiel: eine Funktion einer Anwendung 15 Tests in 21 s,
   `ui/kit.py` 464 Tests in 190 s). Der erste Lauf zeichnet die Abhängigkeiten auf und dauert so lange
   wie ein voller (`.testmondata`, nicht im Repo). Vorlagen, CSS und YAML erkennt testmon vermutlich
@@ -92,11 +92,11 @@ python -m venv .venv
 - **Beide Vorlagen vollständig:** `deploy/docker/portal.env.example` und
   `deploy/windows-iis/portal.env.example` nennen jeden Start-Wert mit Beschreibung, aktiv steht nur
   das Minimum. Tests prüfen das.
-- **Softwareliste und Betriebshandbuch laufen mit** (seit 3.58.0): Neue, entfallene oder
-  geänderte mitgelieferte Software steht in `deploy/software-liste.json` (Zweck, Lizenz, Quelle),
-  danach `python deploy/software_liste.py`. Eine neue Anwendung bekommt ihr Kapitel in
-  `docs/betriebshandbuch/handbuch.json`. Wege in die Verwaltung nennen die Seite, wie sie heute
-  in der Seitenleiste steht. Tests prüfen alle drei.
+- **Softwareliste und Betriebshandbuch laufen mit**: Neue, entfallene oder geänderte mitgelieferte
+  Software steht in `deploy/software-liste.json` (Zweck, Lizenz, Quelle), danach
+  `python deploy/software_liste.py`. Eine neue Anwendung bekommt ihr Kapitel in
+  `docs/betriebshandbuch/handbuch.json`. Wege in die Verwaltung nennen die Seite, wie sie heute in
+  der Seitenleiste steht. Tests prüfen alle drei.
 - **API zentral:** Neue Endpunkte sind ein Router unter `/api/v1`, eingetragen in
   `web/api_mounts.py` (`api_mounts`) und eingehängt von `infraportal.api.create_api`. Nie an
   die Oberfläche einer Anwendung gebunden; `api.py` selbst importiert keine Anwendung.
