@@ -6,7 +6,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
-## [5.0.0] - 2026-12-28
+## [5.0.0] - 2026-12-29
 
 Erste öffentliche Fassung. Bestehende Installationen behalten ihr Verhalten: Wo sich eine Vorgabe
 ändert, trägt das Update den bisherigen Wert als Einstellung ein.
@@ -50,6 +50,8 @@ Erste öffentliche Fassung. Bestehende Installationen behalten ihr Verhalten: Wo
 
 - **Aufgaben:** Die Auswahl „Status“ war auf breiten Bildschirmen zu schmal und schnitt den Text ab.
 - **Alarme:** Auf schmalen Bildschirmen war „Als geklärt markieren“ abgeschnitten.
+- **Lizenzen und Zugänge:** Nach einem Neustart des Rechners kürzte das Portal den Verlauf der
+  Nutzung erst, wenn der Rechner eine Stunde lief.
 - **AD-Berechtigungen, Verwaltung:** Die Felder „Team“ an den Applikationen waren überbreit und
   standen nicht neben ihrer Beschriftung.
 

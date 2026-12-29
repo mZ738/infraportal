@@ -1,14 +1,14 @@
 name: CI
 
 # Wann die CI läuft:
-#   - Pull Request: Lint & Tests und Docker; reine Doku-Änderungen (*.md) nur Lint & Tests.
-#     Die beiden Windows-Jobs laufen im Pull Request nur mit dem Label „windows“ (sie
-#     brauchen den größten Teil der Laufzeit).
-#   - Vor dem Release: volle Prüfung samt Windows, manuell auf main (Actions → CI → Run
-#     workflow, `gh workflow run ci.yml --ref main`) oder als Aufruf aus release.yml.
+#   - Pull Request: alles; reine Doku-Änderungen (*.md) nur Lint und Tests unter Linux.
+#   - Release: als Aufruf aus release.yml. Dort gehen genau das hier geprüfte Image und das hier
+#     geprüfte Windows-Paket hinaus.
+#   - Von Hand: Actions → CI → Run workflow, `gh workflow run ci.yml --ref main`.
+# Die Tests laufen in Teilen nebeneinander (deploy/testteile.py), unter Windows in mehr, weil sie
+# dort länger brauchen.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
   workflow_call:
   workflow_dispatch:
 
@@ -25,7 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.detect.outputs.code }}
-      windows: ${{ steps.detect.outputs.windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,19 +35,10 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          WINDOWS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'windows') }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "windows=true" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-          if [ "$WINDOWS_LABEL" = "true" ]; then
-            echo "Label windows gesetzt: Windows-Jobs laufen mit."
-            echo "windows=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Ohne Label windows: Windows-Jobs entfallen (laufen vor dem Release auf main)."
-            echo "windows=false" >> "$GITHUB_OUTPUT"
           fi
           changed=$(git diff --name-only "$BASE_SHA" HEAD)
           echo "Geänderte Dateien:"; echo "$changed"
@@ -59,14 +49,10 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-  test:
-    name: Lint & Tests (Python ${{ matrix.python-version }})
+  lint:
+    name: Lint und Typen
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -74,7 +60,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: |
             requirements.txt
@@ -86,7 +72,6 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Workflows prüfen (actionlint)
-        if: matrix.python-version == '3.15'
         run: |
           python -m pip install --disable-pip-version-check actionlint-py==1.7.12.25
           actionlint .github/workflows/*.yml
@@ -103,8 +88,98 @@ jobs:
       - name: Grenzen zwischen den Anwendungen (import-linter)
         run: lint-imports
 
+  test:
+    name: Tests (Teil ${{ matrix.teil }} von 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -e ".[dev]"
+
       - name: Tests
-        run: pytest -W error -n auto
+        env:
+          COVERAGE_FILE: .coverage.teil${{ matrix.teil }}
+        run: |
+          python deploy/testteile.py ${{ matrix.teil }}/4 > teil.txt
+          pytest -W error -n auto --cov --cov-report= @teil.txt
+
+      - name: Messwerte der Testabdeckung bereitstellen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-${{ matrix.teil }}
+          path: .coverage.teil${{ matrix.teil }}
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  coverage:
+    # Nur Auskunft, kein Pflicht-Check: Die Zahl steht in der Zusammenfassung des Laufs, der Bericht
+    # je Zeile liegt als Artefakt dabei. Gemessen wird unter Linux; was nur unter Windows läuft,
+    # zählt als nicht abgedeckt.
+    name: Testabdeckung
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+
+      - name: Messwerte der vier Teile holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: Zusammenfassen
+        run: |
+          python -m pip install --disable-pip-version-check coverage==7.18.1
+          coverage combine
+          coverage html --quiet
+          total=$(coverage report --format=total)
+          {
+            echo "### Testabdeckung: $total %"
+            echo
+            echo "Zeilen und Verzweigungen, gemessen unter Linux."
+            echo
+            echo "<details><summary>Je Datei, niedrigste zuerst</summary>"
+            echo
+            coverage report --format=markdown --sort=cover --skip-covered
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Testabdeckung: $total %"
+
+      - name: Bericht je Zeile bereitstellen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: testabdeckung
+          path: htmlcov
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
 
   docker:
     name: Docker-Build & Smoke-Test
@@ -119,6 +194,12 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
+      - name: Angaben zum Bau
+        id: meta
+        run: |
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -nE 's/^__version__ = "([^"]+)"$/\1/p' src/infraportal/__init__.py)" >> "$GITHUB_OUTPUT"
+
       - name: Image bauen
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -127,6 +208,13 @@ jobs:
           load: true
           push: false
           tags: infraportal:ci
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            BUILD_COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -183,14 +271,30 @@ jobs:
         if: always()
         run: docker logs portal || true
 
-  # Zwei Jobs, die gleichzeitig laufen: Tests (rund 17 Minuten) und Paket mit IIS-Test
-  # (rund 7 Minuten).
+      - name: Image sichern
+        if: github.event_name != 'pull_request'
+        run: docker save infraportal:ci | gzip -1 > image.tar.gz
+
+      - name: Image bereitstellen (für das Release)
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: infraportal-image
+          path: image.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
   windows-tests:
-    name: Tests unter Windows
+    name: Tests unter Windows (Teil ${{ matrix.teil }} von 6)
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 45
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.windows == 'true'
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         shell: pwsh
@@ -203,19 +307,32 @@ jobs:
         with:
           python-version: "3.15"
           architecture: x64
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
 
+      # Aus Windows PowerShell 5.1: Aus PowerShell 7 gestartet, erben die Tests deren Modulpfad, und
+      # powershell.exe findet dann eigene Befehle wie Get-FileHash nicht.
       - name: Tests unter Windows
+        shell: powershell
+        env:   # Arbeitsordner der Tests auf das schnellere Laufwerk
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: |
           python -m pip install --disable-pip-version-check -r requirements.txt
           python -m pip install --disable-pip-version-check -e ".[dev]"
-          pytest -W error -n auto
+          python deploy/testteile.py ${{ matrix.teil }}/6 | Set-Content teil.txt -Encoding Ascii
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pytest -W error -n auto "@teil.txt"
+          exit $LASTEXITCODE
 
   windows:
     name: Windows-Paket & IIS-Test
     runs-on: windows-2025
     timeout-minutes: 30
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.windows == 'true'
+    if: needs.changes.outputs.code == 'true'
     defaults:
       run:
         shell: pwsh
@@ -228,6 +345,10 @@ jobs:
         with:
           python-version: "3.15"
           architecture: x64
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
 
       - name: PowerShell-Skripte auf Syntaxfehler prüfen
         run: |
@@ -390,7 +511,7 @@ jobs:
     # Einziger Pflicht-Check im Branch-Schutz; übersprungene Jobs (nur Doku) gelten als erfolgreich.
     name: CI erfolgreich
     runs-on: ubuntu-latest
-    needs: [changes, test, docker, windows-tests, windows]
+    needs: [changes, lint, test, docker, windows-tests, windows]
     if: always()
     steps:
       - env:

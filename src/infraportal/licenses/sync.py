@@ -303,7 +303,8 @@ class LicenseSync:
 
 async def run_license_scheduler(sync: LicenseSync) -> None:
     """Sieht jede Minute nach, ob der nächste Abruf fällig ist."""
-    pruned_at = 0.0
+    # Negativ statt 0: time.monotonic() zählt auf manchen Systemen ab dem Start des Rechners.
+    pruned_at = -3600.0
 
     def tick() -> None:
         nonlocal pruned_at

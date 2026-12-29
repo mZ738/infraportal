@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,8 +25,10 @@ from infraportal.tasks.repository import TaskRepository
 from .test_dokumente import DOC, World, as_user
 from .test_dokumente import world as world
 
-PAST = date.today() - timedelta(days=3)
-FAR = date.today() + timedelta(days=200)
+# Der Tag des Portals (DISPLAY_TIMEZONE), nicht der des Rechners: Um Mitternacht sind das zwei.
+TODAY = datetime.now(ZoneInfo("Europe/Berlin")).date()
+PAST = TODAY - timedelta(days=3)
+FAR = TODAY + timedelta(days=200)
 PDF_PAGE = "/docs/view/Betrieb/Notfall/Stromlaufplan.pdf"
 CARE_TABS = ["zuzuordnen", "pruefung", "antraege", "meldungen", "dateien", "maschinenlesbar"]
 OLD_ANCHORS = (
@@ -120,7 +123,7 @@ def test_care_list_opens_the_first_tab_that_has_entries(world: tuple[TestClient,
     assert counts(page)["zuzuordnen"] == 0
     assert front(page) == "maschinenlesbar"  # nur das kaputte PDF fällt noch auf
     docs.assign([ids["Netz/Firewall.md"]], anna, PAST, utc_now())
-    docs.assign([ids["Betrieb/Notfall/Wiederanlauf.md"]], anna, date.today(), utc_now())
+    docs.assign([ids["Betrieb/Notfall/Wiederanlauf.md"]], anna, TODAY, utc_now())
     page = client.get("/docs/care").text
     assert counts(page)["pruefung"] == 2  # eine überfällig, eine in den nächsten 30 Tagen
     assert front(page) == "pruefung"
