@@ -503,7 +503,7 @@ def test_migration_131_keeps_users_and_starts_with_the_defaults(tmp_path: Path) 
     repository.set_theme("erika", "grey")
     with closing(sqlite3.connect(path)) as conn, conn:
         # Zurück auf den Stand vor 131; spätere Migrationen müssen hier mit zurück.
-        assert latest_schema_version() == 150
+        assert latest_schema_version() == 151
         for column in ("home_style", "accent", "motion"):
             conn.execute(f"ALTER TABLE users DROP COLUMN {column}")
         undo_ticket_reference(conn)  # 138
@@ -515,7 +515,7 @@ def test_migration_131_keeps_users_and_starts_with_the_defaults(tmp_path: Path) 
     Database(path).migrate()
 
     with closing(sqlite3.connect(path)) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 150
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 151
         after = conn.execute("SELECT id, username, role, theme FROM users ORDER BY id").fetchall()
         assert after == before
         assert conn.execute("SELECT COUNT(*) FROM user_app_roles").fetchone()[0] == roles == 3

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
@@ -19,6 +19,7 @@ from ...ui.kit import Note, ReadForm, Render
 from ..autostart import AutoStarter
 from ..checks import CheckService
 from ..cleared import ClearedStore
+from ..connections import ConnectionSources
 from ..dependencies import DependencyReader
 from ..health import HealthService
 from ..inventory import InventoryService
@@ -111,6 +112,9 @@ class AkteSources:
     """System → Regeln anderer Server, die diesen Server als Gegenstück nennen, je mit der
     Nummer des Systems jenes anderen Servers (None: kein System, oder der Benutzer sieht es
     nicht)."""
+    connections: ConnectionSources = field(default_factory=ConnectionSources)
+    """Server, Client-Netze und Regeln für die Verbindungen der Server; die Stammdaten auch,
+    wenn das Firewall-Management nicht läuft."""
 
 
 @dataclass(frozen=True)

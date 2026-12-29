@@ -72,3 +72,59 @@ form.stack + details.confirm-delete { margin-top: 14px; }
 .compare-options { margin-top: 14px; }
 .compare-servers label { display: block; margin-bottom: 4px; }
 .compare-servers select { width: 100%; }
+
+/* Verbindungen: Filter, Produkte, Netzgraph und Belege (connections.html, _connections.html). */
+.conn-filter { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.conn-filter > label, .conn-server { display: flex; flex-direction: column; gap: 4px; font-weight: 600; min-width: 0; }
+.conn-filter select { min-width: 10rem; max-width: 18rem; }
+.conn-server { flex: 0 1 15rem; }
+.conn-filter label.conn-only { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; min-height: 38px; }
+.conn-products { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 10px; }
+.conn-products a { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.conn-products a:hover { border-color: var(--accent); }
+.conn-scope { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.conn-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; padding: 0; font-size: 0.85rem; }
+.conn-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.conn-swatch { width: 26px; height: 13px; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent-soft); }
+.conn-swatch.outer { border: 1px dashed var(--field-border); background: var(--surface); }
+.conn-swatch.net { border-radius: 7px; }
+.conn-line { width: 26px; border-top: 2px solid var(--field-border); }
+.conn-line.need { border-color: var(--accent); }
+.conn-line.missing { border-top: 2px dashed var(--crit-fg); }
+.conn-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.conn-frame { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.conn-panel { min-width: 0; overflow-wrap: anywhere; }
+.conn-panel h3 { margin: 14px 0 6px; font-size: 1rem; }
+.conn-panel h3:first-child { margin-top: 0; }
+.conn-panel[aria-busy="true"] { opacity: 0.6; }
+/* Ohne Platz daneben steht die Auswahl unter dem Graphen: Er bleibt so niedrig, dass man beides sieht. */
+@media (max-width: 1199px) { .conn-frame { max-height: 65vh; overflow-y: auto; } }
+@media (min-width: 1200px) {
+  .conn-stage { grid-template-columns: minmax(0, 1fr) 20rem; }
+  .conn-panel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+}
+svg.conn-graph { display: block; margin: 0 auto; }
+.conn-edge { stroke: var(--field-border); stroke-width: 1.2; opacity: 0.75; }
+.conn-edge.need { stroke: var(--accent); stroke-width: 1.6; }
+.conn-edge.missing { stroke: var(--crit-fg); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.conn-edge.outer { opacity: 0.45; }
+.conn-node rect { fill: var(--accent-soft); stroke: var(--accent); }
+.conn-node text { fill: var(--text); font-size: 12px; }
+.conn-node.outer rect { fill: var(--surface); stroke: var(--field-border); stroke-dasharray: 4 3; }
+.conn-node.outer text { fill: var(--muted); }
+.conn-graph.has-selection .conn-edge:not(.hit) { opacity: 0.12; }
+.conn-graph.has-selection .conn-edge.hit { opacity: 1; stroke-width: 2; }
+.conn-graph.has-selection .conn-node:not(.near) { opacity: 0.6; }
+.conn-node:hover rect, .conn-node.near rect { stroke-dasharray: none; stroke-width: 1.6; }
+.conn-node.near.outer text { fill: var(--text); }
+.conn-node.chosen rect { fill: var(--accent); stroke: var(--accent); }
+.conn-node.chosen text, .conn-node.chosen.near.outer text { fill: var(--accent-text); }
+.conn-node:focus-visible { outline: none; }
+.conn-node:focus-visible rect { stroke: var(--text); stroke-width: 3; stroke-dasharray: none; }
+.conn-evidence, .conn-links, .conn-known { list-style: none; margin: 0; padding: 0; }
+.conn-evidence li { margin: 2px 0; }
+.conn-links > li { padding: 8px 0; border-top: 1px solid var(--border); }
+.conn-known li { margin: 3px 0; }
+.pill.conn-missing { background: var(--crit-bg); color: var(--crit-fg); white-space: normal; }
+.conn-form label.checkbox { white-space: normal; }
+@media (min-width: 1051px) { .conn-table td:first-child { min-width: 12rem; } }

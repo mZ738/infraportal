@@ -20,6 +20,7 @@
 <span class="muted small">geklärt von {{ mark.by|person }} am {{ mark.at|localdt }}{% if mark.reason %}: {{ mark.reason }}{% endif %}</span>
 {%- endmacro %}
 {% from "_rule_actions.html" import rule_actions %}
+{% from "_connections.html" import connection_table %}
 {% block title %}{{ system.name }}{% endblock %}
 {% block head_extra %}{% if checking %}<meta http-equiv="refresh" content="3; url={{ prefix }}/systems/{{ system.id }}">{% endif %}{% endblock %}
 {% block content %}
@@ -863,9 +864,25 @@
 </section>
 {% endif %}
 {% endfilter %}{% endset %}
-{% set akte = [("uebersicht", "Übersicht", panel_uebersicht), ("betrieb", "Betrieb", panel_betrieb), ("anwendungen", "Anwendungen", panel_anwendungen), ("zertifikate", "Zertifikate", panel_zertifikate), ("ueberwachung", "Überwachung", panel_ueberwachung), ("schwachstellen", "Schwachstellen", panel_schwachstellen), ("firewall", "Firewall", panel_firewall), ("lizenzen", "Lizenzen", panel_lizenzen), ("sap", "SAP", panel_sap), ("verlauf", "Verlauf", panel_verlauf)]|selectattr("2")|list %}
+{% set panel_verbindungen %}{% filter trim %}
+{% if connections_out or connections_in or can_write %}
+<section class="card">
+  <div class="page-head">
+    <h2>Verbindungen</h2>
+    {% if can_write %}<a class="button page-action" href="{{ prefix }}/connections/new?system={{ system.id }}">Verbindung eintragen</a>{% endif %}
+  </div>
+  <p class="muted">Womit dieser Server verbunden ist, soweit das Portal es weiß: aus Abhängigkeiten, von Hand gepflegten Verbindungen{% if cx.rules_app %} und Firewall-Regeln. Eine Regel heißt „erlaubt“, nicht „in Benutzung“{% endif %}.</p>
+  {% if connections_out or connections_in %}<p><a href="{{ prefix }}/connections?server={{ system.name|urlencode }}#netzgraph">Im Netzgraph zeigen</a></p>{% endif %}
+  <h3>Ausgehend <span class="muted">({{ connections_out|length }})</span></h3>
+  {% if connections_out %}{{ connection_table(connections_out, "Ausgehende Verbindungen dieses Servers", cx, can_write, origin=system.id, show_source=false, checked=connections_checked) }}{% else %}<p class="muted">Keine bekannt.</p>{% endif %}
+  <h3>Eingehend <span class="muted">({{ connections_in|length }})</span></h3>
+  {% if connections_in %}{{ connection_table(connections_in, "Eingehende Verbindungen dieses Servers", cx, can_write, origin=system.id, show_target=false, checked=connections_checked) }}{% else %}<p class="muted">Keine bekannt.</p>{% endif %}
+</section>
+{% endif %}
+{% endfilter %}{% endset %}
+{% set akte = [("uebersicht", "Übersicht", panel_uebersicht), ("betrieb", "Betrieb", panel_betrieb), ("anwendungen", "Anwendungen", panel_anwendungen), ("zertifikate", "Zertifikate", panel_zertifikate), ("ueberwachung", "Überwachung", panel_ueberwachung), ("schwachstellen", "Schwachstellen", panel_schwachstellen), ("firewall", "Firewall", panel_firewall), ("verbindungen", "Verbindungen", panel_verbindungen), ("lizenzen", "Lizenzen", panel_lizenzen), ("sap", "SAP", panel_sap), ("verlauf", "Verlauf", panel_verlauf)]|selectattr("2")|list %}
 {#- Zähler nur an den Reitern anderer Anwendungen; ein Reiter ohne Inhalt fehlt ohnehin. -#}
-{% set akte_counts = {"schwachstellen": vulnerabilities.values()|sum if vulnerabilities else 0, "firewall": fw_total, "lizenzen": (licensed[0]|length + licensed[1]|length) if licensed else 0, "sap": sap_databases|map(attribute="sid")|unique|list|length} %}
+{% set akte_counts = {"schwachstellen": vulnerabilities.values()|sum if vulnerabilities else 0, "firewall": fw_total, "verbindungen": connections_out|length + connections_in|length, "lizenzen": (licensed[0]|length + licensed[1]|length) if licensed else 0, "sap": sap_databases|map(attribute="sid")|unique|list|length} %}
 <p class="akte-name">{{ system.name }}</p>
 {#- Der gemeinsame Baustein (_tabs.html). -#}
 {{ tab_nav(akte, "Bereiche des Servers", counts=akte_counts) }}

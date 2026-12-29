@@ -38,6 +38,7 @@ from ..owners import OwnerStore
 from ..runtime_support import SOURCE as RUNTIME_SOURCE
 from ..watch import Unwatched, watchable
 from .common import DISK_FULL_PERCENT
+from .connections import network_for, view_context
 from .context import SystemsContext
 from .server_form_return import DNS_HINTS
 
@@ -135,6 +136,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         sap_databases = []
         if ctx.sap_links is not None and sees(request, SAP_APP):
             sap_databases = [item for item in ctx.sap_links() if item.system_id == system.id]
+        network = network_for(ctx, request, system.id)
         # Verlauf: gemeldete und von Hand eingetragene Änderungen, jüngste zuerst;
         # ?verlauf=eingetragen zeigt nur die eingetragenen.
         reported = repository.changes(system.id)
@@ -192,6 +194,10 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             nets_locked=teamscope.current() is not None,
             sap_databases=sap_databases,
             sap_app=SAP_APP,
+            connections_out=[c for c in network.connections if c.source.system_id == system.id],
+            connections_in=[c for c in network.connections if c.target.system_id == system.id],
+            connections_checked=network.checked,
+            cx=view_context(request),
             # Seit 2.5.0: Knopf „Update“ an der installierten Anwendung (Name und Version).
             update_for={(u.installed_name.lower(), u.installed): u for u in updates or []},
             software_app=SOFTWARE_APP,

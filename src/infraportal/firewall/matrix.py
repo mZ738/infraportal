@@ -85,7 +85,7 @@ class Matrix:
         return sum(cell.count for cell in self.cells.values())
 
 
-class _Index:
+class Index:
     """Erfasste Server und Client-Netze nach Adresse bzw. Netz, dazu alle bekannten Netze."""
 
     def __init__(self, servers: Iterable[ServerRecord]) -> None:
@@ -147,7 +147,7 @@ def _network_sort(value: str) -> str:
     return f"{network.version}{int(network.network_address):040d}{network.prefixlen:03d}"
 
 
-def _peer(value: str, index: _Index, by: str) -> Endpoint:
+def _peer(value: str, index: Index, by: str) -> Endpoint:
     known = index.by_value.get(value)
     if known is not None:
         return _own(known[0], known[1], by)
@@ -175,7 +175,7 @@ def build(
     statuses: Mapping[int, str] | None = None,
 ) -> Matrix:
     """Matrix nach ``by`` (``BY_TEAM``, ``BY_NETWORK``, ``BY_SERVER``)."""
-    index = _Index(servers)
+    index = Index(servers)
     cells: dict[tuple[str, str], Cell] = {}
     sources: dict[str, Endpoint] = {}
     destinations: dict[str, Endpoint] = {}

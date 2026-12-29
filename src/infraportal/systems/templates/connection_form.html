@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_combo.html" import combo %}
+{% set heading = "Verbindung bearbeiten" if entry else "Verbindung eintragen" %}
+{% set action = prefix ~ "/connections/" ~ (entry.id if entry else "new") %}
+{% set suffix = "?system=" ~ origin if origin else "" %}
+{% block title %}{% if error %}Fehler: {% endif %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ heading }}</h1>
+  <p class="muted">Für Verbindungen, die weder als Firewall-Regel noch als Abhängigkeit im Portal stehen. Mindestens ein Ende ist ein Server.</p>
+  {{ error_summary(error, titles={"source": "Von", "target": "Nach", "protocol": "Protokoll", "ports": "Ports", "purpose": "Zweck"}) }}
+  <form method="post" action="{{ action }}{% if entry %}/edit{% endif %}{{ suffix }}" class="stack conn-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ combo("source", "Von", values.source or "", choices, hint="Server oder Client-Netz, das die Verbindung aufbaut", form_error=error, required=True) }}
+    {{ combo("target", "Nach", values.target or "", choices, hint="Server oder Client-Netz", form_error=error, required=True) }}
+    <label class="checkbox"><input type="checkbox" name="foreign" value="1"{% if values.foreign == "1" %} checked{% endif %}> Ein Ende ist ein Fremdsystem, das nicht im Portal steht</label>
+    <label for="field-purpose"><span>Zweck{{ field_error(error, "purpose") }}</span>
+      <input type="text" id="field-purpose" name="purpose" value="{{ values.purpose or '' }}" maxlength="200" required autocomplete="off" placeholder="z. B. Monatlicher Datenabgleich"{{ invalid(error, "purpose") }}>
+    </label>
+    <label for="field-protocol"><span>Protokoll <span class="optional">(optional)</span>{{ field_error(error, "protocol") }}</span>
+      <select id="field-protocol" name="protocol"{{ invalid(error, "protocol") }}>
+        <option value="">keine Angabe</option>
+        {% for key, title in protocols.items() %}<option value="{{ key }}"{% if values.protocol == key %} selected{% endif %}>{{ title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="field-ports"><span>Ports <span class="optional">(optional)</span> <span class="hint">Zahl, Bereich oder Liste mit Komma</span>{{ field_error(error, "ports") }}</span>
+      <input type="text" id="field-ports" name="ports" value="{{ values.ports or '' }}" maxlength="400" class="mono" placeholder="z. B. 443" autocomplete="off"{{ invalid(error, "ports") }}>
+    </label>
+    <div class="actions">
+      <button type="submit" class="button primary">{% if entry %}Speichern{% else %}Eintragen{% endif %}</button>
+      <a class="button" href="{{ back }}">Abbrechen</a>
+    </div>
+  </form>
+  {% if entry %}
+  <details class="confirm-delete">
+    <summary class="button danger">Löschen</summary>
+    <form method="post" action="{{ action }}/delete{{ suffix }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="checkbox"><input type="checkbox" name="confirm" value="1" required> „{{ label }}“ endgültig löschen</label>
+      <button type="submit" class="button danger">Löschen</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

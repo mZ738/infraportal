@@ -1,0 +1,51 @@
+{# Bausteine der Verbindungen (systems/connections.py): Seite „Verbindungen“ und Reiter auf der
+   Seite eines Servers. cx: web/connections.py, view_context. #}
+
+{# Ein Ende: Server mit Link, wenn man ihn sehen darf; sonst Name und Art. #}
+{% macro party_name(party, cx) -%}
+{% if party.system_id and not party.foreign %}<a href="{{ prefix }}/systems/{{ party.system_id }}#verbindungen">{{ party.name }}</a>
+{%- elif party.net_id and cx.rules_app %}<a href="/{{ cx.rules_app }}/servers/{{ party.net_id }}">{{ party.name }}</a>
+{%- else %}<span class="break{% if party.value %} mono{% endif %}">{{ party.name }}</span>{% endif %}
+{%- if party.kind != "server" %} <span class="muted small">{{ party.kind_title }}{% if party.net_id and party.value and cx.rules_app %} {{ party.value }}{% endif %}</span>{% elif party.foreign %} <span class="muted small">ohne Zugriff</span>{% endif %}
+{%- endmacro %}
+
+{# Woher die Verbindung bekannt ist. #}
+{% macro evidence_list(connection, cx, can_write, origin=none) -%}
+<ul class="conn-evidence">
+  {% for item in connection.evidence[:cx.evidence_limit] %}
+  <li><span class="pill">{{ item.title }}</span>
+    {%- if item.service %} <span class="mono">{{ item.service }}</span>{% endif %}
+    {%- if item.text %} <span class="break">{{ item.text }}</span>{% endif %}
+    {%- if item.rule_id and cx.rules_app %} <a class="small" href="/{{ cx.rules_app }}/servers/{{ item.server_id }}#rule-{{ item.rule_id }}">Regel<span class="visually-hidden"> von {{ connection.source.name }} nach {{ connection.target.name }}</span></a>{% endif %}
+    {%- if item.entry_id and can_write %} <a class="small" href="{{ prefix }}/connections/{{ item.entry_id }}/edit{% if origin %}?system={{ origin }}{% endif %}">Bearbeiten<span class="visually-hidden">: {{ connection.source.name }} nach {{ connection.target.name }}</span></a>{% endif %}</li>
+  {% endfor %}
+  {% if connection.evidence|length > cx.evidence_limit %}<li class="muted small">und {{ connection.evidence|length - cx.evidence_limit }} weitere</li>{% endif %}
+</ul>
+{%- endmacro %}
+
+{# Hinweis, wenn zu einem Bedarf keine Regel steht. #}
+{% macro check_note(connection, cx) -%}
+{% if connection.check == "missing" %}<span class="pill conn-missing">{{ connection.check_title }}</span>
+{%- if cx.may_add_rule %}{% set own = connection.source if not connection.source.foreign else connection.target %} <a class="small" href="/{{ cx.rules_app }}/rules/new?name={{ own.name|urlencode }}">Regel anlegen<span class="visually-hidden"> von {{ connection.source.name }} nach {{ connection.target.name }}</span></a>{% endif %}
+{%- elif connection.check == "unknown" %}<span class="muted small" title="Einem der beiden Server fehlt die Adresse oder das Netz.">nicht prüfbar</span>
+{%- elif connection.check == "ok" %}<span class="muted small">Regel dokumentiert</span>
+{%- else %}<span class="muted">—</span>{% endif %}
+{%- endmacro %}
+
+{% macro connection_table(items, caption, cx, can_write, origin=none, show_source=true, show_target=true, checked=false) -%}
+<div class="table-wrap">
+<table class="data conn-table"><caption class="visually-hidden">{{ caption }}</caption>
+  <thead><tr>{% if show_source %}<th>Von</th>{% endif %}{% if show_target %}<th>Nach</th>{% endif %}<th>Grundlage</th>{% if checked %}<th>Abgleich</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for item in items %}
+    <tr>
+      {% if show_source %}<td data-label="Von"><div>{{ party_name(item.source, cx) }}</div></td>{% endif %}
+      {% if show_target %}<td data-label="Nach"><div>{{ party_name(item.target, cx) }}</div></td>{% endif %}
+      <td data-label="Grundlage">{{ evidence_list(item, cx, can_write, origin) }}</td>
+      {% if checked %}<td data-label="Abgleich"><div>{{ check_note(item, cx) }}</div></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{%- endmacro %}

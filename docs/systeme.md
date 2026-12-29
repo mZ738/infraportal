@@ -360,7 +360,8 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
 
 **CSV-Export** (in allen Anwendungen gleich: UTF-8 mit BOM für Excel, Semikolon, Schutz vor
 Formeln): die Serverliste bzw. die Treffer der Suche (`/systems/systems.csv`), die Suche nach einer
-Anwendung (`/systems/software.csv`), die Laufzeiten (`/systems/runtimes.csv`) und der Vergleich zweier
+Anwendung (`/systems/software.csv`), die Laufzeiten (`/systems/runtimes.csv`), die Verbindungen
+(`/systems/connections.csv`) und der Vergleich zweier
 Server (`/systems/vergleich.csv`). In der Oberfläche
 heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
 
@@ -407,6 +408,9 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
     ein Netz, das die Adresse nur enthält, stehen weiter nur im Firewall-Management. Der
     Zähler am Reiter zählt beide Listen zusammen; der Reiter erscheint auch, wenn nur die
     zweite Liste etwas enthält.
+  - **Verbindungen** (`#verbindungen`): womit der Server verbunden ist, ausgehend und
+    eingehend, aus allen Quellen zusammen (siehe „Verbindungen zwischen Servern“). Wer
+    schreiben darf, sieht den Reiter immer und trägt dort Verbindungen ein.
   - **Lizenzen** (`#lizenzen`): Lizenzen und Zugänge, bei denen der Server im Feld
     „Server / Systeme“ steht.
   - **SAP** (`#sap`): SAP-Systeme, deren HANA-Datenbanken diesen Server als Host melden
@@ -453,7 +457,7 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
   entfernt das Portal beim Eingang der nächsten Meldung. Von Hand eingetragene Änderungen sind
   davon ausgenommen: Sie bleiben, bis jemand sie oder den Server löscht.
 - **Löschen** geht mit der Rolle „Benutzer“. Es entfernt den Server samt Stammdaten, Firewall-Regeln
-  und Verlauf mit den eingetragenen Änderungen. Meldet er sich erneut, entsteht er neu. Die Bestätigung zeigt, welche Dokumente und
+  und Verlauf mit den eingetragenen Änderungen und Verbindungen. Meldet er sich erneut, entsteht er neu. Die Bestätigung zeigt, welche Dokumente und
   Notizen auf den Server und seine Regeln verweisen;
   danach bekommen die Zuständigen eine Aufgabe
   ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
@@ -1020,6 +1024,94 @@ WinRM. Geprüft sind die Skripte lokal (Windows PowerShell 5.1 und PowerShell 7:
 unbekannter Dienst, Name mit Anführungszeichen und Platzhaltern) und der Ablauf im Portal mit
 einem nachgestellten Server.
 
+## Verbindungen zwischen Servern
+
+Welcher Server wohin verbunden ist, soweit das Portal es weiß. Zu sehen an zwei Stellen: im Reiter
+**Verbindungen** auf der Seite eines Servers (`#verbindungen`, ausgehend und eingehend) und auf der
+Seite **Verbindungen** in der Kopfzeile, mit Netzgraph und Liste über viele Server.
+
+| Grundlage | Woher | Richtung | Sichtbar mit Zugang zu |
+|---|---|---|---|
+| Firewall-Regel (erlaubt) | Regeln des Firewall-Managements, mit Protokoll und Ports | Quelle → Ziel der Regel | Firewall-Management |
+| Dienst-Abhängigkeit | „Abhängigkeiten zwischen Diensten“ oben | Server des Dienstes → Server, den er braucht | Server / Systeme |
+| Hängt ab von | Angabe an der Erreichbarkeit des Servers ([monitoring.md](monitoring.md)) | Server → sein Vorgänger | Monitoring |
+| HANA-Datenbank | gemeldeter Host einer HANA-Datenbank | SAP-System → Server | SAP |
+| von Hand | hier eingetragen, siehe unten | wie eingetragen | Server / Systeme |
+
+- Eine Regel sagt nur, dass etwas **erlaubt** ist, nicht, dass es benutzt wird.
+- Nennen mehrere Grundlagen dieselben zwei Enden in derselben Richtung, ist das eine Verbindung mit
+  mehreren Belegen. Die Gegenrichtung ist eine eigene.
+- Die Gegenstelle einer Regel wird zugeordnet wie in der Kommunikationsmatrix: gleiche Adresse =
+  dieser Server, gleiches Netz = dieses Client-Netz. Alles andere bleibt, was in der Regel steht.
+- **Ein Netz bleibt ein Netz**, als Client-Netz oder CIDR. Es wird nicht auf die Server darin
+  aufgelöst; wer es im Graphen anwählt, sieht die bekannten Server darin.
+
+### Seite „Verbindungen“
+
+Ohne Filter zeigt sie je Produkt die Zahl der Server und Verbindungen und darunter die Liste aller
+Verbindungen, 200 je Seite. Filter: Produkt, Umgebung, Team, Server (Name oder ein Teil davon) und
+„nur ohne dokumentierte Regel“. **CSV exportieren** (`/systems/connections.csv`) schreibt mit
+demselben Filter je Beleg eine Zeile.
+
+Mit einem Filter erscheint der **Netzgraph**. In der Mitte steht jeder Server des Filters einzeln,
+auch einer ohne Verbindung; links Gegenstellen, die vor allem Quelle sind, rechts solche, die vor
+allem Ziel sind. Gegenstellen außerhalb des Filters sind blasser und gestrichelt. Der Umfang ist
+umschaltbar:
+
+- **nur das Produkt** (bei anderen Filtern „nur die gewählten Server“): Verbindungen innerhalb des
+  Filters,
+- **direkte Gegenstellen** (Vorgabe): dazu alles, was mit einem dieser Server direkt verbunden ist,
+- **zwei Schritte weit**: dazu die Verbindungen dieser Gegenstellen.
+
+Ein Klick auf ein Kästchen hebt seine Nachbarn hervor und nennt daneben die Verbindungen mit ihren
+Belegen. Alle Kästchen sind mit der Tabulatortaste erreichbar und mit der Eingabetaste wählbar;
+ohne JavaScript lädt die Seite dafür neu. Die Liste darunter enthält dasselbe wie der Graph. Bei
+mehr als 150 Knoten oder 800 Verbindungen steht statt des Graphen ein Hinweis; die Liste zeigt alles.
+
+### Verbindungen von Hand pflegen
+
+Für alles, was weder als Regel noch als Abhängigkeit im Portal steht: **Verbindung eintragen** auf
+der Seite oder im Reiter eines Servers, mit der Rolle „Benutzer“.
+
+- **Von** und **Nach**: ein Server (ein eindeutiger Kurzname genügt) oder ein Client-Netz. Für ein
+  System, das nicht im Portal steht, „Fremdsystem“ ankreuzen und den Namen frei eingeben. Mindestens
+  ein Ende ist ein Server; beide Richtungen sind möglich. Client-Netze stehen nur mit Zugang zum
+  Firewall-Management zur Wahl.
+- **Zweck**: Pflicht, höchstens 200 Zeichen.
+- **Protokoll** und **Ports**: freiwillig; Ports wie in einer Regel (`443`, `8000-8100`, Liste mit
+  Komma), nur zusammen mit dem Protokoll.
+
+Dieselbe Verbindung mit gleichem Protokoll und gleichen Ports gibt es nur einmal. „Bearbeiten“ steht
+am Eintrag, „Löschen“ in dessen Formular. Wird ein Server oder ein Client-Netz gelöscht, gehen seine
+eingetragenen Verbindungen mit.
+
+### Abgleich mit den Firewall-Regeln
+
+Zu Dienst-Abhängigkeiten und von Hand gepflegten Verbindungen zwischen zwei Servern prüft das Portal,
+ob eine Regel dokumentiert ist. Das ist ein Hinweis auf eine Lücke in der Dokumentation: kein Alarm
+und keine Prüfung der Firewall.
+
+| Ergebnis | Bedeutung |
+|---|---|
+| Regel dokumentiert | Eine Regel in derselben Richtung trifft beide Adressen, genau oder über ein Netz. Sind Protokoll und Ports angegeben, decken die passenden Regeln sie zusammen ab. |
+| Keine Regel dokumentiert | Die Server stehen in verschiedenen Netzen, und keine Regel passt. Wer im Firewall-Management schreiben darf, bekommt den Link „Regel anlegen“. |
+| nicht prüfbar | Keine Regel passt, und einem der Server fehlt die Adresse oder das Netz. |
+| — | Im selben Netz, oder es gibt nichts abzugleichen. |
+
+Es zählen die eingetragenen Adressen des Servers, ohne solche die gemeldeten. Fehlt an einer
+eingetragenen Adresse das Netz, gilt das gemeldete derselben Adresse. Hat ein Server mehrere
+Adressen, genügt eine passende Regel für eine davon. „Hängt ab von“ und HANA-Hosts werden nicht
+abgeglichen. Ohne Zugang zum Firewall-Management fehlen Regeln und Abgleich.
+
+### Verbindungen mit einer Einschränkung auf Teams
+
+Ausgangspunkt sind nur Server der eigenen Teams. Eine Gegenstelle eines anderen Teams steht mit ihrem
+**Namen** da, ohne Link, ohne den Namen ihrer Dienste und mit dem Zusatz „ohne Zugriff“. Regeln
+erscheinen wie im Firewall-Management, also nur die der eigenen Server und die von Client-Netzen zu
+ihnen; der Abgleich berücksichtigt trotzdem alle Regeln, damit kein falscher Hinweis entsteht.
+Eintragen, ändern und löschen lassen sich nur Verbindungen, deren Server alle zu den eigenen Teams
+gehören.
+
 ## Nutzung in den anderen Anwendungen
 
 Jeweils nur, wenn „Server / Systeme“ läuft und für den Namen eine Meldung vorliegt:
@@ -1209,8 +1301,8 @@ Anwendungen. Alle Einstellungen des Portals: [konfiguration.md](konfiguration.md
 
 Wie in den anderen Anwendungen: Admins sehen alles, andere Benutzer brauchen eine Rolle in der
 Anwendung (Verwaltung → Benutzer). Die Rolle gilt auch fürs Schreiben: „Benutzer“ darf umbenennen,
-die Inventarisierung ändern, Abfragen starten, Namen bereinigen, Änderungen in den Verlauf eintragen
-und löschen, „Nur-Lesen“ nicht. Eine eingetragene Änderung bearbeitet oder löscht nur die Person, die sie
+die Inventarisierung ändern, Abfragen starten, Namen bereinigen, Änderungen in den Verlauf eintragen,
+Verbindungen pflegen und löschen, „Nur-Lesen“ nicht. Eine eingetragene Änderung bearbeitet oder löscht nur die Person, die sie
 eingetragen hat, oder ein Admin.
 „Benutzer“ stellt auch den automatischen Start eines Dienstes ein und schaltet die Überwachung eines
 Dienstes oder einer Aufgabe um. „Dienst starten“ und „Server neu starten“ darf dagegen jeder
@@ -1230,7 +1322,8 @@ Dienst oder Aufgabe, an oder aus), „Befund als geklärt markieren“ und „Be
 (Server, Neustart oder Aufgabe, Grund; auch „Laufzeit PHP 8.1“) und je Versuch „Dienst automatisch
 starten“ (Akteur „Automatischer Start“), „Verantwortliche ändern“ (Server, Person, Vertretung,
 Text), „Änderung eintragen“, „Eingetragene Änderung bearbeiten“ und „Eingetragene Änderung löschen“
-(Server, Zeitpunkt, Text, Ticket-Nr.). Ein Passwort steht nie darin. Meldungen über die API stehen
+(Server, Zeitpunkt, Text, Ticket-Nr.), „Verbindung eintragen“, „Eingetragene Verbindung bearbeiten“
+und „Eingetragene Verbindung löschen“ (Von, Nach, Zweck, Protokoll und Ports). Ein Passwort steht nie darin. Meldungen über die API stehen
 mit Methode und Pfad darin.
 Abgewiesene und gescheiterte Anfragen stehen mit Methode und Pfad darin.
 
@@ -1243,6 +1336,8 @@ kurzer Lauf für einen unbekannten Server antwortet `422`.
 
 ## Grenzen
 
+- **Verbindungen** zeigen, was gepflegt ist. Das Portal liest keine offenen Verbindungen von den
+  Servern und fragt keine Firewall ab.
 - Für Linux gibt es `deploy/skripte/linux-abfrage.sh`/`.py` und die Abfrage per SSH (siehe
   „Linux-Server“).
 - Laufzeiten („Laufzeiten“ oben). **Nicht erfasst:** Laufzeiten in Containern (nur der Hinweis, dass
