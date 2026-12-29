@@ -84,14 +84,32 @@ class JobRun:
     summary: str
 
 
+@dataclass(frozen=True)
+class JobHealth:
+    failures: int
+    """Gescheiterte Läufe in Folge; 0, sobald einer gelang."""
+    last_at: datetime | None
+    last_ok_at: datetime | None
+    since: datetime
+    """Seit wann das Portal den Lauf beobachtet; zählt, solange noch keiner gelang."""
+
+
 def record_job(database: Database, job: str, *, ok: bool, summary: str) -> None:
     """Hält den Lauf fest; ein Fehler dabei darf die eigentliche Aufgabe nie stören."""
+    now = to_db_timestamp(utc_now())
     try:
         with database.transaction() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO job_runs (job, finished_at, ok, summary)"
                 " VALUES (?, ?, ?, ?)",
-                (job, to_db_timestamp(utc_now()), int(ok), summary),
+                (job, now, int(ok), summary),
+            )
+            conn.execute(
+                "INSERT INTO job_health (job, failures, last_at, last_ok_at, since)"
+                " VALUES (:job, :failed, :now, :good, :now) ON CONFLICT (job) DO UPDATE SET"
+                " failures = CASE WHEN :failed THEN failures + 1 ELSE 0 END,"
+                " last_at = :now, last_ok_at = COALESCE(:good, last_ok_at)",
+                {"job": job, "failed": int(not ok), "now": now, "good": now if ok else None},
             )
     except sqlite3.Error as exc:
         logger.warning("Lauf von %s nicht festgehalten: %s", job, type(exc).__name__)
@@ -108,6 +126,36 @@ def last_runs(database: Database) -> dict[str, JobRun]:
             summary=row["summary"],
         )
         for row in rows
+    }
+
+
+def watch_job(database: Database, job: str) -> None:
+    """Ab jetzt beobachten, auch wenn der Lauf noch nie lief; ein bestehender Stand bleibt.
+    Wie ``record_job`` wirft es nicht."""
+    try:
+        with database.transaction() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO job_health (job, since) VALUES (?, ?)",
+                (job, to_db_timestamp(utc_now())),
+            )
+    except sqlite3.Error as exc:
+        logger.warning("Beobachtung von %s nicht begonnen: %s", job, type(exc).__name__)
+
+
+def health(database: Database) -> dict[str, JobHealth]:
+    """Zustand je Lauf für das Monitoring (web/job_watch.py)."""
+    with database.connect() as conn:
+        rows = conn.execute(
+            "SELECT job, failures, last_at, last_ok_at, since FROM job_health"
+        ).fetchall()
+    return {
+        r["job"]: JobHealth(
+            r["failures"],
+            from_db_timestamp(r["last_at"]) if r["last_at"] else None,
+            from_db_timestamp(r["last_ok_at"]) if r["last_ok_at"] else None,
+            from_db_timestamp(r["since"]),
+        )
+        for r in rows
     }
 
 

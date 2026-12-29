@@ -49,6 +49,7 @@ from .api_mounts import api_mounts, open_mounts, overview_sources
 from .api_tokens import TAB_TOKENS, TokenPage, scope_titles, template_values, token_view
 from .apps import Apps
 from .common import _client_ip
+from .job_watch import job_metrics
 
 _ROWS_SECONDS = 300
 """So lange gilt der gelesene Stand der Schwachstellen für die Messwerte: Prometheus fragt jede
@@ -408,6 +409,7 @@ def install_api(
                         if token.expires_at is not None and token.revoked_at is None
                     ]
                 ),
+                job_metrics(settings, apps, Database(settings.database_path)),
             ),
             maintenance=(
                 AvailabilityRepository(systems_app.state.repository.database).in_maintenance_now

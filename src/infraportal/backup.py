@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .db import Database, utc_now
-from .jobs import JOB_BACKUP, log_failure, record_job
+from .jobs import JOB_BACKUP, log_failure, record_job, watch_job
 from .shared import keep
 
 logger = logging.getLogger(__name__)
@@ -338,12 +338,22 @@ async def run_backup_scheduler(
 ) -> None:
     """Sichert im Abstand der Einstellung, auch wenn das Portal zwischendurch neu startet."""
     interval = timedelta(hours=settings.interval_hours)
+
+    def newest() -> datetime | None:
+        try:
+            return newest_backup(settings.directory)
+        except OSError as exc:  # run_backup kommt nicht dran; ohne Eintrag sähe es niemand
+            summary = f"Ordner nicht lesbar: {type(exc).__name__}"
+            record_job(database, JOB_BACKUP, ok=False, summary=summary)
+            raise
+
+    await asyncio.to_thread(watch_job, database, JOB_BACKUP)
     while True:
         try:
             # Im try: Bis 3.70.1 beendete ein nicht lesbarer Ordner
             # (PermissionError) den Zeitplan still, und es gab bis zum Neustart kein Backup mehr.
-            newest = await asyncio.to_thread(newest_backup, settings.directory)
-            wait = 0.0 if newest is None else (newest + interval - utc_now()).total_seconds()
+            last = await asyncio.to_thread(newest)
+            wait = 0.0 if last is None else (last + interval - utc_now()).total_seconds()
             if wait > 0:
                 await asyncio.sleep(wait)
                 continue

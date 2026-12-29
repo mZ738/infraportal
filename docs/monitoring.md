@@ -660,6 +660,9 @@ die Liste zeigt es als „nur Abonniertes“. Pflege unter Verwaltung → Benach
 | Zertifikat des Inventars, sobald es die größte Stufe aus `NOTIFY_THRESHOLDS_DAYS` erreicht | mehr Tage als die kleinste Stufe | bis zur kleinsten Stufe und abgelaufen |
 | Adresse liefert anderes oder unbekanntes Zertifikat (`MONITOR_NOTIFY` „ein“) | ja | – |
 | Prometheus erreicht das Portal 3 Minuten nicht | – | ja |
+| Backup des Portals zuletzt gescheitert (`PortalBackupGescheitert`) | ja | – |
+| seit mehr als zwei Takten und einer Stunde kein gelungenes Backup (`PortalBackupUeberfaellig`) | – | ja |
+| Hintergrundlauf des Portals scheitert dreimal in Folge (`PortalLaufScheitert`), siehe „Eigene Läufe des Portals“ unten | ja | – |
 | Automic: Lauf zu lang, Job bleibt aus | ja | – |
 | Automic: Lauf fehlgeschlagen oder blockiert, Stille im Mandanten, Abruf scheitert dreimal | – | ja |
 | Lizenzen und Zugänge: Ablauf | bis `LICENSES_WARN_DAYS` (60 Tage), je Eintrag änderbar | bis `LICENSES_CRITICAL_DAYS` (14 Tage) und abgelaufen |
@@ -709,6 +712,30 @@ die Liste zeigt es als „nur Abonniertes“. Pflege unter Verwaltung → Benach
   meldet nur „Prometheus erreicht das Portal nicht“; die übrigen Alarme sind solange unterdrückt.
 - Ein Zertifikat des Inventars meldet sich einmal als Warnung und einmal als kritisch, nicht bei
   jeder Stufe neu; dazwischen erinnert der Alertmanager im eingestellten Takt.
+
+### Eigene Läufe des Portals
+
+Scheitert das Backup oder ein anderer Hintergrundlauf, meldet es das Monitoring an die Ziele der
+Verwaltung (die Alarme tragen kein `bereich`, Benutzer können sie nicht abonnieren). Der Link führt
+zur Seite **Info**, Reiter „Letzte Läufe“, mit der Ursache des letzten Versuchs.
+
+- **Backup:** Nach einem Fehlschlag versucht es das Portal stündlich erneut; gelingt es, endet der
+  Alarm. Überfällig ist es nach zwei Takten (`BACKUP_INTERVAL_HOURS`) und einer Stunde, auch wenn
+  der Zeitplan gar nicht läuft. Auf einem Portal ohne jedes Backup zählt die Frist ab dem Start des
+  Zeitplans, eine frische Installation meldet also nichts.
+- **Andere Läufe:** ab drei Fehlschlägen in Folge, die 15 Minuten bestehen. Beobachtet werden Tickets
+  für Zertifikate, Überwachung der Adressen, Abgleich des Monitorings, Verfügbarkeit, Wächter der
+  Dienste (Windows), Ticket-Übersicht, Ticket-Punkte und Aufgaben aus Abläufen, Reifegrad, Einlesen der Software,
+  Dokumentation und das automatische Update.
+- **Abgeschaltet meldet nichts:** Ein Lauf, den die Einstellungen ausschalten, fällt sofort heraus.
+- **Nicht dabei** sind Läufe mit eigenem Alarm (Schwachstellen, Automic, Lizenzen und Zugänge,
+  AD-Gruppen, Inventarisierung je Server) und solche, die an einzelne Personen verschicken: Dort
+  heißt „gescheitert“, dass ein persönliches Ziel nicht antwortet.
+- **Grenze:** Steht das ganze Portal, meldet das `PortalNichtAbfragbar`. Ein Lauf, der hängt statt zu
+  scheitern, fällt nur beim Backup auf.
+
+Reihen: `portal_backup_problem` (`reason` `failed` oder `overdue`) und `portal_job_failures` (Zahl
+der Fehlschläge in Folge, `job_name`, `title`); ohne Störung sind beide leer.
 
 ### Ich kümmere mich und Hinweise an die Ziele
 
