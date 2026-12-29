@@ -35,6 +35,9 @@ MAX_NAME = 100
 MAX_DESCRIPTION = 500
 MAX_GROUPS = 100
 MAX_GROUP_NAME = 256
+MAX_COMBINED = 10
+"""So viele Vorlagen lassen sich zugleich wählen; ihre Gruppen zählen zusammen."""
+MAX_COMBINED_NAME = 120
 DUE_DAYS = 14
 STATE_DIRECT, STATE_INHERITED, STATE_MISSING = "direkt", "geerbt", "fehlt"
 
@@ -104,6 +107,8 @@ class TargetCheck:
 
     target: Target
     rows: tuple[TargetRow, ...]
+    extra: tuple[AdGroup, ...] = ()
+    """Gruppen des Benutzers, die nicht in der Vorlage stehen, direkte zuerst."""
 
     @property
     def missing(self) -> tuple[str, ...]:
@@ -130,8 +135,25 @@ def parse_groups(raw: str) -> tuple[str, ...]:
     return tuple(found)
 
 
+def combine(targets: Sequence[Target]) -> Target:
+    """Mehrere Vorlagen als eine: Ihre Gruppen zählen zusammen, jede einmal. Nummer und
+    Zeitpunkt sind die der ersten, der Name nennt alle oder, wird er zu lang, ihre Zahl."""
+    first, *others = targets
+    if not others:
+        return first
+    groups: dict[str, str] = {}
+    for target in targets:
+        for name in target.groups:
+            groups.setdefault(name.casefold(), name)
+    title = " + ".join(target.name for target in targets)
+    if len(title) > MAX_COMBINED_NAME:
+        title = f"{first.name} + {len(others)} weitere"
+    return Target(first.id, title, "", tuple(groups.values()), first.updated_at)
+
+
 def check(target: Target, found: UserGroups) -> TargetCheck:
-    """Je Gruppe der Vorlage: direkt, geerbt (mit der Gruppe, über die) oder fehlt."""
+    """Je Gruppe der Vorlage: direkt, geerbt (mit der Gruppe, über die) oder fehlt. Dazu die
+    Gruppen des Benutzers, die nicht in der Vorlage stehen."""
     have: dict[str, AdGroup] = {}
     for group in found.groups:
         key = group.name.casefold()
@@ -146,7 +168,12 @@ def check(target: Target, found: UserGroups) -> TargetCheck:
             rows.append(TargetRow(name, STATE_INHERITED, group.via))
         else:
             rows.append(TargetRow(name, STATE_DIRECT))
-    return TargetCheck(target, tuple(rows))
+    wanted = {name.casefold() for name in target.groups}
+    extra = sorted(
+        (group for key, group in have.items() if key not in wanted),
+        key=lambda group: (group.indirect, group.name.casefold()),
+    )
+    return TargetCheck(target, tuple(rows), tuple(extra))
 
 
 def build_draft(
@@ -298,11 +325,7 @@ class TargetStore:
         ]
 
 
-def requested(requests: Iterable[TargetRequest], template_name: str) -> set[str]:
-    """Gruppen, die für diese Vorlage schon in einem Ticket stehen (ohne Groß-/Kleinschreibung)."""
-    return {
-        group.casefold()
-        for request in requests
-        if request.template_name.casefold() == template_name.casefold()
-        for group in request.groups
-    }
+def requested(requests: Iterable[TargetRequest]) -> set[str]:
+    """Gruppen, die für dieses Konto schon in einem Ticket stehen, gleich über welche Vorlage
+    (ohne Groß-/Kleinschreibung)."""
+    return {group.casefold() for request in requests for group in request.groups}

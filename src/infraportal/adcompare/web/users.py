@@ -23,7 +23,9 @@ def create_router(ctx: AdcompareContext) -> APIRouter:
         log(request, session, "AD-Gruppen ansehen", [side.label for side in result.answered])
         # Sollvorlagen (seit 3.69.0): nur für einen einzelnen Benutzer.
         target = (
-            target_view(request.query_params, None if result.both else result.left)
+            target_view(
+                request.query_params.getlist("vorlage"), None if result.both else result.left
+            )
             if target_view is not None
             else None
         )

@@ -75,6 +75,9 @@ CSRF_OTHER = {
 VIEWER_MAY_POST = {
     # Löst Namen im AD auf und zeigt die Vorschau; gesendet wird erst mit /adperm/send.
     "/adperm/resolve",
+    # Lesen viele Personen im AD; die Konten sollen nicht in der Adresse stehen.
+    "/adcompare/personen",
+    "/adcompare/personen/export.csv",
     # Seit 3.51.0: Dienst starten und Server neu starten. Ob jemand darf, entscheidet der Server
     # am eingegebenen Administratorkonto (systems/web/control.py).
     "/systems/systems/{system_id}/control/service",

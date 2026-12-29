@@ -156,6 +156,8 @@ class SearchDirectory(Directory, Protocol):
 
     def user_groups(self, sam: str, domain: str) -> UserGroups | None: ...
 
+    def first_members(self, group: str, domain: str, limit: int) -> list[AdUser]: ...
+
 
 def escape_filter(value: str) -> str:
     """Maskierung für LDAP-Filter nach RFC 4515."""
@@ -525,8 +527,14 @@ class LdapDirectory:
 
     def members(self, group: str, domain: str) -> list[AdUser]:
         """Alle Benutzer, verschachtelt. Direkte Mitgliedschaft geht vor (Breitensuche)."""
+        return self.first_members(group, domain, 0)
+
+    def first_members(self, group: str, domain: str, limit: int) -> list[AdUser]:
+        """Wie :meth:`members`, hört aber nach ``limit`` Benutzern auf (0: ohne Grenze): Jedes
+        Mitglied kostet eine Abfrage, und wer nur wissen will, ob es zu viele sind, braucht
+        nicht alle."""
         found: dict[str, AdUser] = {}
-        for entry, via in self._member_entries(group, domain):
+        for entry, via in self._member_entries(group, domain, limit=limit):
             user = _to_user(entry)
             if user.sam:
                 found.setdefault(user.sam.lower(), replace(user, via=via))
@@ -544,11 +552,12 @@ class LdapDirectory:
         return frozenset(sids | set(unresolved))
 
     def _member_entries(
-        self, group: str, domain: str, unresolved: list[str] | None = None
+        self, group: str, domain: str, unresolved: list[str] | None = None, *, limit: int = 0
     ) -> list[tuple[object, str]]:
         """(Eintrag, Weg) je Benutzer; der Weg nennt die verschachtelten Gruppen, leer = direkt."""
         base = domain_dn(domain)
         found: list[tuple[object, str]] = []
+        names: set[str] = set()
         with self._session(domain, False) as conn, self._session(domain, True) as gc:
             queue: deque[tuple[str, str]] = deque([(group, "")])
             seen: set[str] = set()
@@ -573,6 +582,9 @@ class LdapDirectory:
                         queue.append((dn, f"{path} > {step}" if path else step))
                     elif kind == "user":
                         found.append((entry, path))
+                        names.add(_value(entry, "sAMAccountName").lower())
+                        if limit and len(names) >= limit:
+                            return found
         return found
 
     # -- Intern --

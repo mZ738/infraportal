@@ -36,6 +36,7 @@ from infraportal import (  # noqa: E402
     security,
     setup_code,
 )
+from infraportal.adcompare import people as adcompare_people  # noqa: E402
 from infraportal.certificates import certparse, monitoring  # noqa: E402
 from infraportal.certificates import repository as certificates  # noqa: E402
 from infraportal.firewall import validation as firewall  # noqa: E402
@@ -104,6 +105,7 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "env.parse_base_url": env.parse_base_url,
     "dnslookup.parse_suffixes": dnslookup.parse_suffixes,
     "config.parse_app_order": config.parse_app_order,
+    "adcompare.parse_people": adcompare_people.parse_people,
     "changelog.parse": changelog.parse,
     "changelog.render_text": changelog.render_text,
     "news.clean_title": news.clean_title,
