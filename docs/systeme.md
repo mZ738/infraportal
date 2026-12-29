@@ -346,10 +346,10 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
   jetzt mit dem Link „Vorhandenen Eintrag öffnen“ an der Meldung.
 - **Umbenennen** geht auf der Seite des Servers, mit der Rolle „Benutzer“. Der Name gilt auch für den Server im
   Firewall-Management und an den Zertifikaten. Gibt es den neuen Namen schon, werden beide
-  Systeme eines: Es bleiben die Daten der jüngeren Meldung, der Verlauf beider Systeme, die
-  Zertifikate und der Server. Haben beide Server Stammdaten, lehnt das Portal ab.
+  Systeme eines: Es bleiben die Daten der jüngeren Meldung, der Verlauf beider Systeme samt den
+  eingetragenen Änderungen, die Zertifikate und der Server. Haben beide Server Stammdaten, lehnt das Portal ab.
 - **Namen bereinigen:** Systeme, die nur einen Kurznamen tragen, sind als „Name unvollständig“
-  markiert. Die Seite „Namen bereinigen“ (Knopf in der Übersicht, nur Admins) schlägt den FQDN vor,
+  markiert. Die Seite „Namen bereinigen“ (Knopf in der Übersicht, nur mit Schreibrecht) schlägt den FQDN vor,
   aus der letzten Meldung und auf Wunsch aus dem DNS. Ein FQDN, der nur Großbuchstaben enthält
   (`SRV01.Firma.Example`), braucht das nicht: Das Portal schreibt ihn beim Start selbst klein, mit
   Eintrag „Server umbenennen“ im Änderungsprotokoll.
@@ -425,6 +425,19 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
 - **Verlauf:** Jede Meldung ersetzt den Bestand des Systems. Was gegenüber der vorigen Meldung neu
   ist, entfernt wurde oder die Version gewechselt hat, steht mit Zeitpunkt im Verlauf, ebenso ein
   Wechsel des Betriebssystems. Die erste Meldung eines Systems erzeugt keinen Verlauf.
+- **Änderungen eintragen:** Was an einem Server von Hand geändert wurde, tragen Benutzer mit der
+  Rolle „Benutzer“ selbst ein: Reiter „Verlauf“, Knopf „Änderung eintragen“. So lässt sich nach
+  einem Ausfall nachsehen, was davor geschah.
+  - Felder: Zeitpunkt (`TT.MM.JJJJ HH:MM`, vorbelegt mit jetzt, auch rückwirkend, nicht in der
+    Zukunft), was geändert wurde (Pflicht, höchstens 200 Zeichen), Einzelheiten (optional) und
+    Ticket-Nr. (optional). Eine Ticket-Nr. aus Ziffern führt zum Arbeitselement, wenn Azure DevOps
+    angebunden ist.
+  - Eingetragene und gemeldete Änderungen stehen zeitlich gemischt in einer Liste, die jüngste
+    zuerst. Eingetragene tragen das Kennzeichen „eingetragen“ und den Namen der Person. „Nur
+    eingetragene“ blendet die gemeldeten aus.
+  - Lesen darf sie, wer den Server sieht. Bearbeiten und löschen dürfen einen Eintrag die Person,
+    die ihn eingetragen hat, und Admins. Wird das Konto der Person gelöscht, bleibt der Eintrag
+    mit dem Benutzernamen stehen.
 - **Seit wann still:** Liegt die letzte Meldung sieben Tage oder länger zurück, steht das Alter
   neben dem Zeitpunkt. Eine Benachrichtigung dazu gibt es nicht.
 - **Querverweise:** Die Seite eines Systems verlinkt den Server gleichen Namens im
@@ -437,9 +450,10 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
   Anwendung dorthin.
 - **Aufbewahrung**: Der Verlauf bleibt so viele Tage, wie unter Verwaltung →
   Server / Systeme eingestellt ist (`SYSTEMS_HISTORY_DAYS`, Standard 365, 30 bis 3650). Ältere Einträge
-  entfernt das Portal beim Eingang der nächsten Meldung.
+  entfernt das Portal beim Eingang der nächsten Meldung. Von Hand eingetragene Änderungen sind
+  davon ausgenommen: Sie bleiben, bis jemand sie oder den Server löscht.
 - **Löschen** geht mit der Rolle „Benutzer“. Es entfernt den Server samt Stammdaten, Firewall-Regeln
-  und Verlauf. Meldet er sich erneut, entsteht er neu. Die Bestätigung zeigt, welche Dokumente und
+  und Verlauf mit den eingetragenen Änderungen. Meldet er sich erneut, entsteht er neu. Die Bestätigung zeigt, welche Dokumente und
   Notizen auf den Server und seine Regeln verweisen;
   danach bekommen die Zuständigen eine Aufgabe
   ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
@@ -1152,7 +1166,9 @@ Anwendungen. Alle Einstellungen des Portals: [konfiguration.md](konfiguration.md
 
 Wie in den anderen Anwendungen: Admins sehen alles, andere Benutzer brauchen eine Rolle in der
 Anwendung (Verwaltung → Benutzer). Die Rolle gilt auch fürs Schreiben: „Benutzer“ darf umbenennen,
-die Inventarisierung ändern, Abfragen starten, Namen bereinigen und löschen, „Nur-Lesen“ nicht.
+die Inventarisierung ändern, Abfragen starten, Namen bereinigen, Änderungen in den Verlauf eintragen
+und löschen, „Nur-Lesen“ nicht. Eine eingetragene Änderung bearbeitet oder löscht nur die Person, die sie
+eingetragen hat, oder ein Admin.
 „Benutzer“ stellt auch den automatischen Start eines Dienstes ein und schaltet die Überwachung eines
 Dienstes oder einer Aufgabe um. „Dienst starten“ und „Server neu starten“ darf dagegen jeder
 Benutzer der Anwendung anstoßen, auch „Nur-Lesen“: Beide verlangen ein Konto mit
@@ -1170,7 +1186,9 @@ einem Fehlschlag mit dem Grund, „Automatischen Start einstellen“, „Überwa
 Dienst oder Aufgabe, an oder aus), „Befund als geklärt markieren“ und „Befund wieder öffnen“
 (Server, Neustart oder Aufgabe, Grund; auch „Laufzeit PHP 8.1“) und je Versuch „Dienst automatisch
 starten“ (Akteur „Automatischer Start“), „Verantwortliche ändern“ (Server, Person, Vertretung,
-Text). Ein Passwort steht nie darin. Meldungen über die API stehen mit Methode und Pfad darin.
+Text), „Änderung eintragen“, „Eingetragene Änderung bearbeiten“ und „Eingetragene Änderung löschen“
+(Server, Zeitpunkt, Text, Ticket-Nr.). Ein Passwort steht nie darin. Meldungen über die API stehen
+mit Methode und Pfad darin.
 Abgewiesene und gescheiterte Anfragen stehen mit Methode und Pfad darin.
 
 ## API

@@ -76,6 +76,9 @@ _FLASH = {
         "error",
         "Die Abhängigkeit wurde nicht gespeichert: Sie ergäbe einen Kreis.",
     ),
+    "journal_added": ("success", "Die Änderung wurde eingetragen."),
+    "journal_saved": ("success", "Der Eintrag wurde gespeichert."),
+    "journal_deleted": ("success", "Der Eintrag wurde gelöscht."),
     "queried": ("success", "Der Server wurde abgefragt."),
     # Seit 3.51.0: Dienst starten und Server neu starten (web/control.py).
     "service_started": ("success", "Der Dienst wurde gestartet und läuft."),

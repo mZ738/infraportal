@@ -30,8 +30,9 @@ from ..checks import (
 )
 from ..cleared import Cleared
 from ..inventory import METHOD_SSH, METHOD_TITLES, REASON_TITLES
+from ..journal import JournalEntry, JournalStore
 from ..load import Limits, LoadStore
-from ..models import INVENTORY_AUTO, INVENTORY_TITLES
+from ..models import INVENTORY_AUTO, INVENTORY_TITLES, Change
 from ..owners import OwnerStore
 from ..runtime_support import SOURCE as RUNTIME_SOURCE
 from ..watch import Unwatched, watchable
@@ -133,6 +134,15 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         sap_databases = []
         if ctx.sap_links is not None and sees(request, SAP_APP):
             sap_databases = [item for item in ctx.sap_links() if item.system_id == system.id]
+        # Verlauf: gemeldete und von Hand eingetragene Änderungen, jüngste zuerst;
+        # ?verlauf=eingetragen zeigt nur die eingetragenen.
+        reported = repository.changes(system.id)
+        journal = JournalStore(repository.database).for_system(system.id)
+        only_journal = request.query_params.get("verlauf") == "eingetragen"
+        history: list[Change | JournalEntry] = [*journal]
+        if not only_journal:
+            history += reported
+        history.sort(key=lambda change: change.changed_at, reverse=True)
         # Seit 3.9.0: Prüfungen der Erreichbarkeit, wenn der Benutzer das Monitoring sieht.
         # Der Rückruf fehlt, wenn die Anwendung Monitoring nicht läuft (web/apps.py).
         reachability = None
@@ -185,7 +195,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             software_visible=sees(request, SOFTWARE_APP),
             software=software,
             query=query,
-            changes=repository.changes(system.id),
+            changes=history,
+            only_journal=only_journal,
+            history_mixed=bool(journal and reported),
+            journal_editable=(
+                {entry.id for entry in journal if entry.may_change(session.user)}
+                if can_write(request)
+                else set()
+            ),
             firewall_id=firewall_id,
             firewall_app=FIREWALL_APP if sees(request, FIREWALL_APP) else None,
             certificates=certificates,
