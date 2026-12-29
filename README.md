@@ -1,5 +1,7 @@
 # infraportal
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18979/badge)](https://www.bestpractices.dev/projects/18979)
+
 A self-hosted web portal for IT infrastructure teams: one program with a single sign-in and a
 single database that bundles 19 applications for inventory, security and operations, requests,
 reports and documentation. Each application can be switched on or off individually
