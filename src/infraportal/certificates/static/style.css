@@ -212,3 +212,6 @@ pre.csr-text {
   white-space: pre;
 }
 code.mono { overflow-wrap: anywhere; }
+
+/* Mehrere Gründe an einem Zertifikat brechen um (schmale Ansicht). */
+.tag.security-tag { white-space: normal; }

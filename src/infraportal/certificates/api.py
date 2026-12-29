@@ -15,6 +15,7 @@ from .monitoring import MonitorService
 from .notify import days_remaining
 from .repository import CertificateRecord, Repository
 from .tickets import TicketService
+from .weakness import find_weaknesses
 
 
 class TicketItem(BaseModel):
@@ -64,6 +65,16 @@ class CertificateItem(BaseModel):
     issuer: str = Field(description="Aussteller")
     external_dependency: bool = Field(description="Externe Abhängigkeit")
     renewal: str = Field(default="", description="Erneuerung: ACME, ADCS, manuell oder leer")
+    weaknesses: str = Field(
+        default="",
+        description=(
+            "Schwächen, kommagetrennt, z. B. RSA 1024 Bit, SHA-1-Signatur; leer, wenn keine"
+            " erkannt ist"
+        ),
+    )
+    self_signed: bool = Field(
+        default=False, description="Selbstsigniert; bei einer Root-CA immer false"
+    )
     archived: bool = Field(description="Archiviert")
     ticket_id: int | None = Field(description="Nummer des Tickets")
     ticket_url: str | None = Field(description="Adresse des Tickets in Azure DevOps")
@@ -161,6 +172,7 @@ class CertificateReader:
         else:
             state = "ok"
         meta = cert.metadata
+        findings = find_weaknesses(cert)
         project = self._settings.tickets.project
         return CertificateItem(
             id=cert.id,
@@ -182,6 +194,8 @@ class CertificateReader:
             issuer=cert.issuer_common_name or cert.issuer,
             external_dependency=meta.external_dependency,
             renewal=meta.renewal,
+            weaknesses=", ".join(w.label for w in findings.weaknesses),
+            self_signed=findings.self_signed,
             archived=cert.archived,
             ticket_id=cert.ticket_id,
             ticket_url=(

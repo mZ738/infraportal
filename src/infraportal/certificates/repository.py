@@ -20,6 +20,7 @@ from ..security import hash_token, new_token
 from ..systems.repositories.systems import link_certificate_systems
 from ..team_term import TERM, Titles
 from .certparse import ParsedCertificate
+from .weakness import matches_filter
 
 MAX_NOTES_LENGTH = 20_000
 MAX_FIELD_LENGTH = 200
@@ -95,6 +96,9 @@ _INSERT_CERTIFICATE_SQL = (
 FILTER_COLUMNS: frozenset[str] = frozenset(
     {"kind", "team", "tenants", "status", "system", "applications", "renewal"}
 )
+
+SECURITY_FILTER = "security"
+"""Filter „Sicherheit“: keine Spalte, sondern aus den Angaben berechnet (weakness.py)."""
 
 # Felder der Sammelbearbeitung (seit 3.46.0, certificates/web/bulk.py).
 BULK_COLUMNS: frozenset[str] = frozenset(
@@ -482,6 +486,7 @@ class Repository:
         descending: bool = False,
     ) -> list[CertificateRecord]:
         """filters: exakte Treffer auf kind, team oder status; leere Werte werden ignoriert.
+        SECURITY_FILTER nimmt einen Wert aus weakness.SECURITY_FILTERS.
 
         sort: einer der Schlüssel aus SORT_KEYS (siehe sort_certificates).
         """
@@ -491,7 +496,11 @@ class Repository:
         params: list[object] = []
         if not include_archived:
             clauses.append("c.archived = 0")
+        security = ""
         for column, value in (filters or {}).items():
+            if column == SECURITY_FILTER:
+                security = value
+                continue
             if column not in FILTER_COLUMNS:
                 raise ValueError(f"Unbekannter Filter: {column}")
             if value:
@@ -526,9 +535,10 @@ class Repository:
                 _CERT_SELECT + where + " ORDER BY c.archived ASC, c.not_after ASC, c.id ASC",
                 params,
             ).fetchall()
-        return sort_certificates(
-            [_row_to_certificate(row) for row in rows], sort=sort, descending=descending
-        )
+        certificates = [_row_to_certificate(row) for row in rows]
+        if security:
+            certificates = [c for c in certificates if matches_filter(c, security)]
+        return sort_certificates(certificates, sort=sort, descending=descending)
 
     def update_metadata(self, certificate_id: int, metadata: CertificateMetadata) -> bool:
         now = to_db_timestamp(utc_now())

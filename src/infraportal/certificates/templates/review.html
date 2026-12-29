@@ -12,6 +12,13 @@
   </div>
 
   {{ error_summary(error) }}
+  {% set findings = findings_of(parsed) %}
+  {% if findings.weaknesses %}
+  <p class="flash warning"><strong>Schwaches Zertifikat:</strong> {{ findings.weaknesses|map(attribute="reason")|join(" ") }} Speichern ist trotzdem möglich.</p>
+  {% endif %}
+  {% if findings.self_signed %}
+  <p class="flash info">Das Zertifikat ist selbstsigniert: Keine CA bestätigt den Inhaber. Intern kann das gewollt sein.</p>
+  {% endif %}
   {% if chain_count > 1 %}
   <p class="flash info">Die Datei enthielt {{ chain_count }} Zertifikate; übernommen wird das erste.</p>
   {% endif %}

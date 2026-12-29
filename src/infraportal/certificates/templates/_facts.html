@@ -17,5 +17,13 @@
   <dt>Signaturalgorithmus</dt><dd>{{ c.signature_algorithm }}</dd>
   <dt>Schlüsselverwendung</dt><dd>{{ c.key_usage|join(', ') or '—' }}</dd>
   <dt>Erweiterte Verwendung</dt><dd>{{ c.extended_key_usage|join(', ') or '—' }}</dd>
-  <dt>Typ</dt><dd>{% if c.is_ca %}CA-Zertifikat{% else %}Endzertifikat{% endif %}{% if c.is_self_signed %} · selbstsigniert{% endif %}</dd>
+  <dt>Typ</dt><dd>{% if c.is_ca %}CA-Zertifikat{% else %}Endzertifikat{% endif %}{% if signed_by_itself(c) %} · selbstsigniert{% endif %}</dd>
+  {% set findings = findings_of(c) %}
+  {% if findings.labels %}
+  <dt>Sicherheit</dt>
+  <dd>
+    {% for weakness in findings.weaknesses %}<div><strong>Schwach:</strong> {{ weakness.reason }}</div>{% endfor %}
+    {% if findings.self_signed %}<div>Selbstsigniert: Keine CA bestätigt den Inhaber. Intern kann das gewollt sein.</div>{% endif %}
+  </dd>
+  {% endif %}
 </dl>

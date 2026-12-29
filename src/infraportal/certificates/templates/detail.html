@@ -4,6 +4,7 @@
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% from "_create.html" import create_fold %}
 {% from "_task_backlinks.html" import backlink_count with context %}
+{% from "_security.html" import security_tags %}
 {% block title %}{{ cert.display_name }}{% endblock %}
 {% block content %}
 {% set state = status_of(cert.not_after) %}
@@ -25,6 +26,7 @@
       {%- elif state == 'expired' %}abgelaufen seit {{ days_expired(cert) }} Tag(en)
       {%- else %}noch {{ days_remaining(cert) }} Tag(e){% endif -%}
     </span>
+    {{ security_tags(cert) }}
   </div>
 
   {# Aktionsleiste wie im Firewall-Management: Hauptaktion links, Löschen rechts abgesetzt. #}

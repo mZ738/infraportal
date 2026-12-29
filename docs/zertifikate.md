@@ -40,6 +40,11 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   sobald das neue Zertifikat das alte ersetzt. Die Übersicht filtert nach Erneuerung, die CSV
   hat eine Spalte dafür, die Sammelbearbeitung setzt sie, und die API liefert das Feld
   `renewal`.
+- **Schwache Zertifikate** tragen in der Übersicht und auf der Detailseite das Kennzeichen
+  „schwach“ mit dem Grund, der Prüfdialog weist beim Hochladen darauf hin und lässt das Speichern
+  zu. Der Filter „Sicherheit“ der Übersicht zeigt „schwach“ oder „selbstsigniert“; die CSV hat
+  dafür eine Spalte, die API die Felder `weaknesses` und `self_signed`. Es entsteht kein Alarm und
+  keine Benachrichtigung. Die Regeln: [Schwache Zertifikate](#schwache-zertifikate).
 - **Aufgabe vor dem Ablauf:** Für ein Zertifikat mit Erneuerung „manuell“ legt die Anwendung
   Aufgaben vor dem Ablauf von selbst eine Aufgabe an, bei ACME und ADCS erst, wenn die
   Erneuerung ausgeblieben ist. Die Funktion ist in der Vorgabe aus (Verwaltung → Aufgaben).
@@ -79,7 +84,7 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   vollständige Liste zum Auswählen – auch wenn schon etwas eingetragen ist –, beim Tippen wird
   gefiltert, freie Eingaben bleiben möglich; **Produkte**, **Mandant** und **Server / System** sind
   kommagetrennte Listen (max. 20). Die Übersicht lässt
-  sich nach Art, Team, Mandant und Status filtern. Der manuelle Status ist unabhängig von der Ampel,
+  sich nach Art, Team, Mandant, Anwendung, Status, Erneuerung und Sicherheit filtern. Der manuelle Status ist unabhängig von der Ampel,
   die immer aus dem Ablaufdatum berechnet wird.
 - **Sortierung:** Standardmäßig nach Resttagen (kürzeste Restlaufzeit zuerst). Ein Klick auf einen
   Spaltenkopf (Name, Team, Produkte, Mandant, Status, Extern, Aussteller, Gültig bis, Resttage)
@@ -106,6 +111,25 @@ Schutz vor Formeln): die Übersicht mit den gewählten Filtern (`/certmanager/ce
   plus „abgelaufen“). Fehlgeschlagener Versand wird beim nächsten Lauf wiederholt.
 - Strikte Content-Security-Policy; JavaScript nur als lokale Ergänzung für die Vorschlagslisten
   (ohne JavaScript greift die einfache Browser-Vorschlagsliste).
+
+## Schwache Zertifikate
+
+Bewertet werden die Angaben, die beim Hochladen aus dem Zertifikat gelesen wurden:
+
+| Kennzeichen | Wann |
+|---|---|
+| schwach: kurzer Schlüssel | RSA oder DSA unter 2048 Bit, ECDSA mit einer Kurve unter 256 Bit |
+| schwach: alte Signatur | Signatur mit SHA-1, MD5, MD4 oder MD2 |
+| selbstsigniert | Das Zertifikat hat sich selbst signiert und ist kein CA-Zertifikat |
+
+- „Selbstsigniert“ ist milder als „schwach“, weil es intern oft gewollt ist, und steht deshalb
+  getrennt.
+- Eine Root-CA signiert sich immer selbst, das ist kein Befund. Bei ihr und bei selbstsignierten
+  Zertifikaten zählt auch die alte Signatur nicht, weil niemand sie prüft: Vertraut wird dem
+  Zertifikat selbst. Ein kurzer Schlüssel zählt bei allen.
+- SHA-1- und MD5-Signaturen kann das Portal nicht nachrechnen. Bei ihnen gilt ein Zertifikat als
+  selbstsigniert, wenn Aussteller und Inhaber gleich sind.
+- Was die Angaben nicht hergeben, ergibt keinen Befund, z. B. der Hash einer RSASSA-PSS-Signatur.
 
 ## Kalender
 

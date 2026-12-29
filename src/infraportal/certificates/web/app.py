@@ -43,6 +43,7 @@ from ..notify import days_expired, days_remaining
 from ..repository import RENEWAL_LABELS, RENEWALS, CertificateRecord, Repository
 from ..server_csr import ServerCsr
 from ..tickets import build_service, run_ticket_scheduler
+from ..weakness import find_weaknesses, signed_by_itself
 from . import bulk, certificates, scan, server_requests, uploads
 from . import calendar as calendar_pages
 from . import csr as csr_pages
@@ -150,6 +151,8 @@ def create_app(
     env.globals["days_remaining"] = lambda cert: days_remaining(cert, utc_now())
     env.globals["days_expired"] = lambda cert: days_expired(cert, utc_now())
     env.globals["days_until"] = lambda value: (value - utc_now()).days
+    env.globals["findings_of"] = find_weaknesses
+    env.globals["signed_by_itself"] = signed_by_itself
     env.globals["timezone_name"] = str(settings.display_timezone)
     env.globals["suggestion_lists"] = suggestion_store.for_forms
     env.globals["renewal_choices"] = [(value, RENEWAL_LABELS[value]) for value in RENEWALS]

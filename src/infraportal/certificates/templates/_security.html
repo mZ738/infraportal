@@ -1,0 +1,6 @@
+{# Kennzeichen zu schwachen und selbstsignierten Zertifikaten (weakness.py), der Grund steht im Text. #}
+{% macro security_tags(cert) -%}
+{%- set findings = findings_of(cert) -%}
+{%- if findings.weaknesses %}<span class="tag warn security-tag"><span aria-hidden="true">⚠ </span>schwach: {{ findings.weaknesses|map(attribute="label")|join(", ") }}</span>{% endif %}
+{%- if findings.self_signed %} <span class="tag">selbstsigniert</span>{% endif %}
+{%- endmacro %}
