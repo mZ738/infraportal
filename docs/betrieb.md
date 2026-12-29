@@ -592,7 +592,8 @@ robocopy "C:\ProgramData\infraportal\data\backup" "\\server\freigabe\infraportal
   ```
 
 - **Takt:** einmal täglich nach dem Backup des Portals (Vorgabe alle 24 Stunden; den letzten Lauf
-  zeigt die Seite **Info**, verlinkt in der Fußzeile, unter „Backup“).
+  zeigt die Seite **Info**, verlinkt in der Fußzeile, unter „Backup“). Scheitert es oder bleibt es
+  aus, meldet das [Monitoring](monitoring.md#eigene-läufe-des-portals).
 - **Die Schlüsseldatei** `config\portal.key` gehört nicht in diesen Job: getrennt sichern (siehe oben),
   nach `secret-key --rotate` erneut. Ohne sie sind die Passwörter und Tokens aus der Verwaltung nach einer
   Wiederherstellung nicht lesbar.

@@ -935,8 +935,16 @@ API_TOKEN_WARN_DAYS = 14
 """Wie ``apitokens.WARN_DAYS``; ein Test hält beide gleich."""
 
 
+BACKUP_FAILED = "PortalBackupGescheitert"
+BACKUP_OVERDUE = "PortalBackupUeberfaellig"
+JOB_FAILING = "PortalLaufScheitert"
+JOB_FAILURES = 3
+"""So oft muss ein Hintergrundlauf in Folge scheitern, bis er meldet."""
+
+
 def operation_rules(inputs: RuleInputs) -> list[dict[str, object]]:
     url = f"{inputs.base_url}/{MONITORING_APP}/status" if inputs.base_url else ""
+    runs = f"{inputs.base_url}/info#laeufe" if inputs.base_url else ""
     return [
         _rule(
             "PortalNichtAbfragbar",
@@ -957,6 +965,35 @@ def operation_rules(inputs: RuleInputs) -> list[dict[str, object]]:
             " Skript eintragen und das alte sperren oder löschen. Ein abgelaufenes Token lehnt"
             " die API mit 401 ab.",
             url=f"{inputs.base_url}/api?tab=tokens" if inputs.base_url else "",
+        ),
+        _rule(
+            BACKUP_FAILED,
+            'portal_backup_problem{reason="failed"} == 1',
+            SEVERITY_WARNING,
+            "Das Backup des Portals ist gescheitert",
+            "Das Portal versucht es stündlich erneut. Ursache unter Info, Reiter „Letzte Läufe“:"
+            " Speicherplatz und Schreibrecht im Backup-Ordner prüfen.",
+            url=runs,
+        ),
+        _rule(
+            BACKUP_OVERDUE,
+            'portal_backup_problem{reason="overdue"} == 1',
+            SEVERITY_CRITICAL,
+            "Seit mehr als zwei Takten gibt es kein neues Backup des Portals",
+            "Unter Info, Reiter „Letzte Läufe“, steht der letzte Versuch. Ohne neuen Versuch läuft"
+            " der Zeitplan nicht: Protokoll des Portals prüfen. Bis dahin von Hand sichern.",
+            url=runs,
+            for_="30m",
+        ),
+        _rule(
+            JOB_FAILING,
+            f"portal_job_failures >= {JOB_FAILURES}",
+            SEVERITY_WARNING,
+            "Hintergrundlauf „{{ $labels.title }}“ scheitert, {{ $value }} Mal in Folge",
+            "Unter Info, Reiter „Letzte Läufe“, steht die Ursache des letzten Versuchs,"
+            " Einzelheiten im Protokoll des Portals.",
+            url=runs,
+            for_="15m",
         ),
         _rule(
             WATCHDOG,

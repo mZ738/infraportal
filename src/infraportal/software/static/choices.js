@@ -10,10 +10,28 @@
   const input = box.querySelector("input");
   const status = box.querySelector("[data-choice-status]");
   const choices = Array.prototype.slice.call(list.querySelectorAll("label.choice"));
+  const all = box.querySelector("[data-choice-all]");
+  // Hinweis auf andere Umgebungen: nur die Zeilen, zu denen ein gewählter Server gehört. Ohne
+  // JavaScript stehen alle da.
+  const hints = document.querySelector("[data-environment-hints]");
   if (!input || !status || !choices.length) return;
 
   function words(text) {
     return text.toLocaleLowerCase("de").split(" ").filter(Boolean);
+  }
+
+  function applyHints() {
+    if (!hints) return;
+    const chosen = choices.map(function (choice) {
+      return choice.querySelector("input");
+    }).filter(function (field) { return field.checked; }).map(function (field) { return field.value; });
+    let any = false;
+    hints.querySelectorAll("[data-systems]").forEach(function (item) {
+      const systems = item.getAttribute("data-systems").split(" ");
+      item.hidden = !chosen.some(function (value) { return systems.indexOf(value) !== -1; });
+      if (!item.hidden) any = true;
+    });
+    hints.hidden = !any;
   }
 
   function apply() {
@@ -38,6 +56,7 @@
       text = shown ? "Kein weiterer Server passt zur Suche" : "Kein Server passt zur Suche";
     }
     status.textContent = text + ", " + checked + " gewählt.";
+    applyHints();
   }
 
   input.addEventListener("input", apply);
@@ -50,6 +69,14 @@
       apply();
     }
   });
+  if (all) {
+    all.addEventListener("click", function () {
+      choices.forEach(function (choice) {
+        if (!choice.hidden) choice.querySelector("input").checked = true;
+      });
+      apply();
+    });
+  }
   list.addEventListener("change", function (event) {
     if (event.target && event.target.name === "system") apply();
   });

@@ -34,6 +34,7 @@ from ..certdeploy import KIND_CERT, KIND_CERT_TITLE, CertificateRollout
 from ..clientscan import KIND_SCAN, KIND_SCAN_TITLE, ClientScan
 from ..deploy import DEFAULT_ARGS, MAX_ARGS, Installer
 from ..installer import KIND_TITLES
+from ..maintenance import Maintenance
 from ..patchdeploy import KIND_TITLE, KIND_UPDATE, PatchInstaller
 from ..repository import Product, SoftwareRepository
 from ..scanner import Scanner
@@ -53,6 +54,7 @@ def create_app(
     audit: AuditLog | None = None,
     task_backlinks: Callable[..., object] | None = None,
     followups: Followups | None = None,
+    maintenance: Maintenance | None = None,
 ) -> FastAPI:
     repository = SoftwareRepository(database)
     scanner = Scanner(database, settings.software)
@@ -71,7 +73,12 @@ def create_app(
         return service.check_one(system_id)
 
     installer = Installer(
-        database, settings.software, settings.inventory, audit=audit, requery=requery
+        database,
+        settings.software,
+        settings.inventory,
+        audit=audit,
+        requery=requery,
+        maintenance=maintenance if settings.software.auto_maintenance else None,
     )
     # Was ein Neustart des Portals unterbrochen hat, bleibt nicht als „läuft“ stehen. Nur beim
     # ersten Aufbau im Prozess: Das Speichern einer Einstellung baut die Anwendung neu, der
@@ -116,6 +123,7 @@ def create_app(
     templates.env.globals["kind_cert"] = KIND_CERT
     templates.env.globals["default_install_args"] = DEFAULT_ARGS
     templates.env.globals["max_install_args"] = MAX_ARGS
+    templates.env.globals["auto_maintenance"] = installer.maintenance is not None
     templates.env.globals["systems_prefix"] = f"/{SYSTEMS_APP}"
     # Sammelbearbeitung der Produktliste (seit 3.46.0).
     templates.env.globals["bulk_fields"] = bulk.fields(team_choices)

@@ -61,6 +61,7 @@ TEAM_TABLES = (
     "ad_applications",
     "sap_systems",
     "push_checks",
+    "alert_history",
     "tasks",
     "task_templates",
     "task_checklist_templates",

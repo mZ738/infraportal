@@ -24,6 +24,7 @@ from ..docs.review import run_review_scheduler
 from ..firewall.portcheck import run_portcheck_scheduler
 from ..jobs import JOB_MATURITY, JOB_REPORT_STOCK, run_periodic
 from ..licenses.sync import run_license_scheduler
+from ..monitoring.alerthistory import AlertHistory
 from ..monitoring.alertmanager import AlertmanagerClient
 from ..monitoring.alertmemory import AlertMemory, run_alert_memory
 from ..monitoring.availability import (
@@ -52,6 +53,7 @@ from .apps import Apps
 from .auto_update import background_service
 from .common import _bootstrap_admin, _prepare_setup, logger
 from .expiry_tasks import expiry_job
+from .install_maintenance import install_maintenance, run_install_maintenance
 from .settings_notes import ad_tls_warning
 
 
@@ -178,6 +180,10 @@ def make_lifespan(
                     )
                 )
             )
+            maintenance = install_maintenance(settings, database, None)
+            if maintenance is not None:
+                # Wartung während einer Installation wieder aufheben, auch die von vor dem Neustart.
+                tasks.append(asyncio.create_task(run_install_maintenance(maintenance, database)))
         if (
             apps.ticketboard is not None
             and apps.ticketboard.state.sync is not None
@@ -215,12 +221,14 @@ def make_lifespan(
             )
             tasks.append(asyncio.create_task(run_sync_scheduler(apps.monitoring.state.service)))
             # Seit 3.63.0: den ersten Beginn der Alarme merken (Spalte „Seit“).
+            bundle = AlertmanagerClient(settings.monitoring.alertmanager_url)
             tasks.append(
                 asyncio.create_task(
                     run_alert_memory(
                         AlertMemory(database),
-                        AlertmanagerClient(settings.monitoring.alertmanager_url).alerts,
+                        bundle.alerts,
                         database,
+                        AlertHistory(database, bundle.silences),
                     )
                 )
             )

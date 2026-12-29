@@ -69,7 +69,8 @@ Eigene Ziele und Wochenübersicht. Jeder Reiter hat eine Adresse, etwa
   das Recht später, bleibt das Abonnement stehen, wird aber nicht mehr ausgeliefert; die Übersicht
   zeigt es als „ohne Berechtigung“. Ein deaktiviertes Konto bekommt nichts.
 - Betriebsalarme des Portals (Portal nicht abfragbar, Prüfer oder Zulieferer meldet nicht,
-  übergeordneter Server nicht erreichbar, Lebenszeichen) sind nicht abonnierbar; sie bleiben bei
+  übergeordneter Server nicht erreichbar, Backup oder ein Hintergrundlauf scheitert,
+  Lebenszeichen) sind nicht abonnierbar; sie bleiben bei
   den Zielen der Verwaltung.
 
 ## Schwachstellen: neuer kritischer Fund
