@@ -252,8 +252,8 @@ def test_restricted_users_see_and_change_only_their_team(
     logged_in.cookies.clear()
     assert login(logged_in, "writer", PASSWORD).status_code == 303
     page = logged_in.get("/regelcheck").text
-    assert "own01.example.org" in page
-    assert "foreign01.example.org" not in page
+    assert ">own01.example.org</a>" in page
+    assert ">foreign01.example.org</a>" not in page
     token = csrf_from(logged_in.get("http://testserver/account").text)
     assert (
         logged_in.get(f"/servers/{people['foreign01.example.org']}/rules/confirm").status_code
@@ -277,6 +277,6 @@ def test_readers_only_look(logged_in: PrefixedClient, people: dict[str, int]) ->
     logged_in.cookies.clear()
     assert login(logged_in, "reader", PASSWORD).status_code == 303
     page = logged_in.get("/regelcheck").text
-    assert "own01.example.org" in page
+    assert ">own01.example.org</a>" in page
     assert "Akzeptieren<" not in page
     assert logged_in.get(f"/servers/{people['own01.example.org']}/rules/confirm").status_code == 403
