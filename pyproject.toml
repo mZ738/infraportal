@@ -61,6 +61,8 @@ dev = [
     "hypothesis>=6",
     "pytest-xdist>=3.8",
     "pytest-testmon>=2.4",
+    # Testabdeckung in der CI (pytest --cov); lokal nur auf Wunsch.
+    "pytest-cov>=7.1",
     # Typprüfung, Node kommt als Wheel mit.
     "pyright[nodejs]>=1.1.414",
     # Grenzen zwischen den Anwendungen.
@@ -104,6 +106,15 @@ infraportal = [
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+
+[tool.coverage.run]
+source_pkgs = ["infraportal"]
+branch = true
+# Pfade relativ zum Repository, damit sich die Teile aus der CI zusammenfassen lassen.
+relative_files = true
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:", "@overload"]
 
 [tool.pyright]
 # Modus standard, nur der ausgelieferte Code.

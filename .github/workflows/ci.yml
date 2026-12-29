@@ -115,9 +115,71 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Tests
+        env:
+          COVERAGE_FILE: .coverage.teil${{ matrix.teil }}
         run: |
           python deploy/testteile.py ${{ matrix.teil }}/4 > teil.txt
-          pytest -W error -n auto @teil.txt
+          pytest -W error -n auto --cov --cov-report= @teil.txt
+
+      - name: Messwerte der Testabdeckung bereitstellen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-${{ matrix.teil }}
+          path: .coverage.teil${{ matrix.teil }}
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  coverage:
+    # Nur Auskunft, kein Pflicht-Check: Die Zahl steht in der Zusammenfassung des Laufs, der Bericht
+    # je Zeile liegt als Artefakt dabei. Gemessen wird unter Linux; was nur unter Windows läuft,
+    # zählt als nicht abgedeckt.
+    name: Testabdeckung
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+
+      - name: Messwerte der vier Teile holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: Zusammenfassen
+        run: |
+          python -m pip install --disable-pip-version-check coverage==7.18.1
+          coverage combine
+          coverage html --quiet
+          total=$(coverage report --format=total)
+          {
+            echo "### Testabdeckung: $total %"
+            echo
+            echo "Zeilen und Verzweigungen, gemessen unter Linux."
+            echo
+            echo "<details><summary>Je Datei, niedrigste zuerst</summary>"
+            echo
+            coverage report --format=markdown --sort=cover --skip-covered
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Testabdeckung: $total %"
+
+      - name: Bericht je Zeile bereitstellen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: testabdeckung
+          path: htmlcov
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
 
   docker:
     name: Docker-Build & Smoke-Test
