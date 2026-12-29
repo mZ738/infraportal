@@ -7,6 +7,9 @@ Meldeweg für Lücken: [SECURITY.md](../SECURITY.md).
 - Anmeldung: scrypt, Drosselung je IP+Benutzer (5) und je IP (30) in 15 Minuten, höchstens
   4 Passwortprüfungen gleichzeitig. Sitzungstoken nur als SHA-256-Hash gespeichert, Cookies
   `HttpOnly`, `Secure`, `SameSite=Lax` bzw. `Strict`.
+- Die Zähler der Drosselung (Anmeldung, API, Git) liegen im Speicher des Prozesses. Sie gelten
+  deshalb nur, solange das Portal in einem Prozess läuft, und beginnen nach einem Neustart von vorn.
+  Mehr als ein Prozess ist nicht vorgesehen: [betrieb.md](betrieb.md), „Ein Prozess je Datenbank“.
 - Sitzungen enden serverseitig nach `SESSION_IDLE_MINUTES` ohne Aktivität und spätestens nach
   `SESSION_TTL_HOURS`, standardmäßig 30 Minuten und 8 Stunden. Ein gesperrtes Konto verliert sie
   sofort. Gespeichert werden zu jeder Sitzung Adresse und Browser (für die Übersicht), nie das
