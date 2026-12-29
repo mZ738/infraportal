@@ -27,6 +27,13 @@ und Anleitungen beschreiben nur noch den aktuellen Funktionsumfang.
 - **Grafana:** Meldet sich das Admin-Konto des Portals nicht an, nennt die Seite Zustand das. Ein
   Konto `admin` aus 3.38.0 benennt das Portal nicht mehr um.
 
+### Sicherheit
+
+- **`hana-abfrage.py`:** Die Adresse des Portals muss mit `https://` beginnen, wie bei den anderen
+  Skripten; `http://` geht nur noch zum eigenen Rechner. Vorher ging das API-Token bei einer Adresse
+  mit `http://` unverschlüsselt durchs Netz.
+- **API:** Steuerzeichen im aufgerufenen Pfad stehen im Protokoll nur noch maskiert.
+
 ### Entfernt
 
 - **Info:** die Zeile „Benachrichtigungen (bis 2.17)“ unter den Hintergrundaufgaben.

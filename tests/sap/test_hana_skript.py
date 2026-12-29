@@ -417,6 +417,18 @@ def test_main_sends_the_report(script, tmp_path: Path, fake_hdbsql: Path, capsys
     assert "1 Datenbanken übernommen" in out
 
 
+@pytest.mark.parametrize(
+    "url", ["http://portal.firma.example", "http://localhost.firma.example", "http://127.0.0.10"]
+)
+def test_main_refuses_to_send_the_token_unencrypted(
+    script, tmp_path: Path, fake_hdbsql: Path, capsys, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setattr(script, "send", lambda *_: pytest.fail("darf nicht senden"))
+    path = config(tmp_path, fake_hdbsql, SYSTEM, url=url)
+    assert script.main(["--config", str(path)]) == 1
+    assert "https://" in capsys.readouterr().err
+
+
 def test_main_exit_codes(script, tmp_path: Path, fake_hdbsql: Path, capsys) -> None:
     portal = Portal(status=422)
     try:
