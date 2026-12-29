@@ -99,7 +99,20 @@ class AutomicRepository:
         stamp = to_db_timestamp(now or utc_now())
         count = 0
         with self._db.transaction() as conn:
+            deleted = {
+                row["name"]: row["deleted_until"]
+                for row in conn.execute("SELECT name, deleted_until FROM automic_deleted")
+            }
             for run in runs:
+                activated = to_db_timestamp(run.activation_time)
+                if activated <= deleted.get(run.name, ""):
+                    # Gelöschter Job (jobs.py): Der Lauf bleibt weg, zählt aber für die Stille.
+                    conn.execute(
+                        "UPDATE automic_deleted SET last_activation = MAX(last_activation, ?)"
+                        " WHERE name = ?",
+                        (activated, run.name),
+                    )
+                    continue
                 conn.execute(
                     f"INSERT INTO automic_runs ({_COLUMNS}, updated_at)"  # noqa: S608 - feste Spalten und Platzhalter
                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -119,7 +132,7 @@ class AutomicRepository:
                         run.type,
                         run.status,
                         run.status_text,
-                        to_db_timestamp(run.activation_time),
+                        activated,
                         _stamp(run.start_time),
                         _stamp(run.end_time),
                         run.runtime,
@@ -140,6 +153,9 @@ class AutomicRepository:
         with self._db.transaction() as conn:
             cursor = conn.execute(
                 "DELETE FROM automic_runs WHERE activation_time < ?", (to_db_timestamp(before),)
+            )
+            conn.execute(
+                "DELETE FROM automic_deleted WHERE deleted_until < ?", (to_db_timestamp(before),)
             )
         return cursor.rowcount
 
@@ -253,7 +269,10 @@ class AutomicRepository:
 
     def last_activation(self) -> datetime | None:
         with self._db.connect() as conn:
-            row = conn.execute("SELECT MAX(activation_time) AS m FROM automic_runs").fetchone()
+            row = conn.execute(
+                "SELECT MAX(moment) AS m FROM (SELECT MAX(activation_time) AS moment"
+                " FROM automic_runs UNION ALL SELECT MAX(last_activation) FROM automic_deleted)"
+            ).fetchone()
         return _moment(row["m"]) if row else None
 
     def last_ok(self, names: Iterable[str]) -> dict[str, datetime]:

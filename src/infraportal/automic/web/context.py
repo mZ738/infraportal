@@ -13,6 +13,7 @@ from ...config import AppConfig
 from ...repository import Session
 from ..agents import ServerSource
 from ..config import AutomicSettings
+from ..reported import ReportedChecks
 from ..repository import AutomicRepository
 from ..sync import AutomicSync
 
@@ -35,3 +36,5 @@ class AutomicContext:
     alert_notes: AlertNotes | None = None
     servers: ServerSource | None = None
     """Seit 4.13.0: die Server für die Zuordnung der Agenten; None = keine Zuordnung."""
+    reported: ReportedChecks | None = None
+    """Gemeldete Prüfungen des Monitorings, beim Löschen eines Jobs; None = keine."""

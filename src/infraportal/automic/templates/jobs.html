@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% from "_pager.html" import pager, range_text %}
+{% from "_bell.html" import bell with context %}
+{% block content %}
+<h1>Jobs <span class="muted">({{ total }})</span></h1>
+<p class="muted">Alle Objekte mit gespeicherten Läufen. Ist ein Job in Automic abgeschaltet, löschen Sie ihn hier: Seine Alarme enden, und er zählt nicht mehr als ausbleibend.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/jobs" role="search">
+  <label class="visually-hidden" for="q">Objektname</label>
+  <input type="search" id="q" name="q" value="{{ filters.get("q", "") }}" maxlength="200" placeholder="Objektname">
+  <label class="visually-hidden" for="nur">Befund</label>
+  <select id="nur" name="nur">
+    <option value="">Alle Jobs</option>
+    <option value="befund"{% if filters.get("nur") %} selected{% endif %}>Nur mit Befund</option>
+  </select>
+  <button type="submit" class="button primary">Filtern</button>
+  <a class="button" href="{{ prefix }}/jobs">Filter zurücksetzen</a>
+</form>
+{% if jobs %}
+<form method="post" action="{{ prefix }}/jobs/loeschen">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Jobs, solche mit Befund zuerst</caption>
+  <thead><tr>{% if can_write %}<th class="select"><span hidden><input type="checkbox" data-select-all="jobs" aria-label="Alle angezeigten Jobs auswählen" hidden></span></th>{% endif %}<th>Objekt</th><th>Typ</th><th>Befund</th><th>Zuletzt aktiviert</th><th class="hide-lt-1050">Gespeicherte Läufe</th></tr></thead>
+  <tbody>
+  {% for job in jobs %}
+    <tr>
+      {% if can_write %}<td class="select"><input type="checkbox" name="name" value="{{ job.name }}" data-select="jobs" aria-label="Auswählen: {{ job.name }}"></td>{% endif %}
+      <td data-label="Objekt" class="mono">{{ job.name }}{{ bell("automic", "job", job.name, job.name) }}{% if team_of %}<div class="muted small">{{ team_of(job.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+      <td data-label="Typ">{{ job.type }}</td>
+      <td data-label="Befund">{% for key in findings.get(job.name, ()) %}<span class="pill state-{{ "failed" if key == "failed" else "running" }}">{{ finding_titles[key] }}</span> {% else %}<span class="muted">—</span>{% endfor %}</td>
+      <td data-label="Zuletzt aktiviert">{{ job.last|localdt }}</td>
+      <td data-label="Gespeicherte Läufe" class="hide-lt-1050">{{ job.runs }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if can_write %}
+<div class="actions">
+  <button type="submit" class="button danger">Ausgewählte löschen …</button>
+  <span class="muted small" data-select-count="jobs" aria-live="polite"></span>
+</div>
+{% endif %}
+</form>
+{% if page.pages > 1 %}<p class="muted small">{{ range_text(page, "Jobs") }}</p>{% endif %}
+{{ pager(page, page_url, "Seiten der Jobs", prefix ~ "/jobs") }}
+<script src="/-/static/select-all.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% else %}
+<section class="card"><p>Keine Jobs{% if filters %} für diese Filter{% endif %}.</p></section>
+{% endif %}
+{% endblock %}

@@ -25,3 +25,6 @@ form.describe input[type="text"] { flex: 1 1 16rem; min-width: 0; }
 .clear-form input[type="text"] { flex: 1 1 9rem; min-width: 8rem; max-width: 18rem; }
 details.cleared { margin-top: 12px; }
 details.cleared summary { cursor: pointer; font-weight: 600; }
+
+/* Rückfrage beim Löschen eines Jobs: angebotene Prüfungen. */
+fieldset.offer { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px 12px; }

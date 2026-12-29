@@ -6,6 +6,31 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.2.0] - 2026-12-29
+
+Ist ein Job in Automic abgeschaltet, lässt er sich im Portal löschen; seine Alarme verschwinden
+sofort.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank steigt auf 142 (eine neue, leere Tabelle). Zurück auf 6.1.0 geht es nur
+  mit der Sicherung vor dem Update.
+
+### Neu
+
+- **Automic, Jobs:** Die Seite „Jobs“ zeigt alle Objekte mit gespeicherten Läufen, solche mit Befund
+  zuerst. Einen oder mehrere davon löscht die Rolle „Benutzer“, auch aus der Übersicht und von der
+  Seite eines Laufs. Die Läufe gehen mit, die Alarme sind sofort aus der Alarmliste und von der
+  Startseite verschwunden. In Automic ändert sich nichts; wird ein Job dort später wieder
+  aktiviert, erscheint er von selbst wieder.
+- **Automic, gemeldete Prüfungen:** Die Rückfrage beim Löschen bietet Prüfungen aus dem Monitoring
+  mit ähnlichem Namen zum Mitlöschen an.
+
+### Geändert
+
+- **Monitoring, gemeldete Prüfungen:** Nach dem Löschen einer Prüfung verschwindet ihr Alarm sofort
+  aus der Anzeige, nicht erst mit der nächsten Auswertung.
+
 ## [6.1.0] - 2026-12-29
 
 Server werden nur noch in Server / Systeme gepflegt, jede Änderung an einem Server lässt sich im

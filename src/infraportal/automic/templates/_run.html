@@ -1,4 +1,8 @@
 {# Bausteine einer Zeile: Zustand als Markierung. #}
+{# Link auf die Rückfrage, wenn der Job in Automic abgeschaltet ist. #}
+{% macro delete_job(name) -%}
+<a class="button small" href="{{ prefix }}/jobs/loeschen?name={{ name|urlencode }}">Job löschen …<span class="visually-hidden"> {{ name }}</span></a>
+{%- endmacro %}
 {% macro state_pill(run) -%}
 {%- set s = state_of(run) -%}
 <span class="pill state-{{ s }}">{{ state_titles[s] }}</span>

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set many = jobs|length > 1 %}
+{% block title %}{{ "Jobs" if jobs|length > 1 else "Job" }} löschen{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{% if many %}{{ jobs|length }} Jobs löschen?{% else %}Job löschen?{% endif %}</h1>
+  <div class="table-wrap">
+  <table class="data"><caption class="visually-hidden">Jobs, die gelöscht werden</caption>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Befund</th><th>Zuletzt aktiviert</th><th>Läufe</th></tr></thead>
+    <tbody>
+    {% for job in jobs %}
+      <tr>
+        <td data-label="Objekt" class="mono">{{ job.name }}</td>
+        <td data-label="Typ">{{ job.type }}</td>
+        <td data-label="Befund">{% for key in findings.get(job.name, ()) %}<span class="pill state-{{ "failed" if key == "failed" else "running" }}">{{ finding_titles[key] }}</span> {% else %}<span class="muted">—</span>{% endfor %}</td>
+        <td data-label="Zuletzt aktiviert">{{ job.last|localdt }}</td>
+        <td data-label="Läufe">{{ job.runs }}{% if job.open %} <span class="muted small">({{ job.open }} ohne Ende)</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>Gelöscht werden die gespeicherten Läufe und „Als geklärt markiert“. Das lässt sich nicht zurücknehmen.</li>
+    <li>Die Alarme stehen danach nicht mehr in der Alarmliste. Wer schon benachrichtigt wurde, bekommt noch die Entwarnung.</li>
+    <li><strong>In Automic ändert sich nichts.</strong> Wird {{ "einer der Jobs" if many else "der Job" }} dort später wieder aktiviert, erscheint er von selbst wieder und meldet sich wie ein neuer.</li>
+    {% if still_startable %}<li>Noch in der Freigabeliste unter „Starten“: <span class="mono">{{ still_startable|join(", ") }}</span>. Diese Liste pflegt ein Admin in der Verwaltung.</li>{% endif %}
+  </ul>
+  <form method="post" action="{{ prefix }}/jobs/loeschen">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="confirm" value="1">
+    {% for job in jobs %}<input type="hidden" name="name" value="{{ job.name }}">{% endfor %}
+    {% if checks %}
+    <fieldset class="offer">
+      <legend>Gemeldete Prüfungen mitlöschen</legend>
+      <p class="muted small">Diese Prüfungen aus dem Monitoring haben einen ähnlichen Namen. Haken Sie an, was der Job gemeldet hat; ohne Meldung gelten sie sonst als veraltet.</p>
+      {% for check in checks %}
+      <label class="checkbox wrap"><input type="checkbox" name="check" value="{{ check.id }}"> <span>{{ check.name }} <span class="muted small">({{ check.state }})</span></span></label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <label for="reason">Grund (optional)</label>
+    <input type="text" id="reason" name="reason" maxlength="300" placeholder="z. B. in Automic abgeschaltet">
+    <div class="actions">
+      <button type="submit" class="button danger solid">{{ "Jobs löschen" if many else "Job löschen" }}</button>
+      <a class="button" href="{{ prefix }}/jobs">Zurück</a>
+    </div>
+  </form>
+  <p class="muted small">Steht im Änderungsprotokoll mit Benutzer, Objekt und Grund.</p>
+</section>
+{% endblock %}

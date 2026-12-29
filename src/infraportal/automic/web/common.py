@@ -13,7 +13,8 @@ from ..config import AutomicSettings
 logger = logging.getLogger("infraportal.automic.web")
 PREFIX = f"/{AUTOMIC_APP}"
 _PACKAGE_DIR = Path(__file__).parent.parent
-_MAX_BODY_BYTES = 16 * 1024
+_MAX_BODY_BYTES = 128 * 1024
+"""Reicht für 100 angehakte Jobs mit langen Namen (jobs.py)."""
 PAGE_SIZE = 100
 TYPES_ALL = "alle"
 _FLASH = {
@@ -32,6 +33,17 @@ _FLASH = {
         " Fehllauf des Objekts meldet sich wieder.",
     ),
     "reopened": ("success", "Wieder geöffnet. Der Fehllauf meldet sich wieder."),
+    "job_deleted": (
+        "success",
+        "Der Job ist gelöscht, seine Alarme sind aus der Alarmliste verschwunden.",
+    ),
+    "jobs_deleted": (
+        "success",
+        "Die Jobs sind gelöscht, ihre Alarme sind aus der Alarmliste verschwunden.",
+    ),
+    "job_none": ("info", "Bitte mindestens einen Job auswählen."),
+    "job_many": ("error", "Höchstens 100 Jobs auf einmal."),
+    "job_gone": ("info", "Diesen Job gibt es im Portal nicht (mehr)."),
     "cancelled": (
         "success",
         "Automic hat den Abbruch angenommen. Der Zustand steht nach dem nächsten Abruf hier.",

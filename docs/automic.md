@@ -85,6 +85,23 @@ Statistik. Daraus Median und Quartile; der Quartilsabstand (IQR) misst die Streu
 - Gilt für die gemeldeten Typen außer `JSCH`; schlafende, blockierte und fehlgeschlagene Läufe
   sind ausgenommen.
 
+**Job löschen:** Ist ein Job in Automic abgeschaltet, meldet das Portal ihn sonst als ausbleibend,
+und ein letzter Fehllauf bleibt bis zu 24 Stunden stehen. Auf der Seite „Jobs“, in der Übersicht und
+auf der Seite eines Laufs lässt er sich deshalb löschen (Rolle „Benutzer“, mit Rückfrage und
+freiwilligem Grund; auf „Jobs“ bis zu 100 auf einmal).
+
+- Gelöscht werden seine gespeicherten Läufe und „geklärt“. Damit enden alle Alarme dieses Jobs. In
+  der Alarmliste und auf der Startseite fehlen sie sofort; Prometheus und Alertmanager folgen mit
+  der nächsten Auswertung. Wer schon benachrichtigt wurde, bekommt dann noch die Entwarnung.
+- Läufe, die bis zum Löschen aktiviert wurden, übergeht der Abruf, auch wenn sie noch laufen. Für
+  `AutomicStille` zählt ihre Aktivierung weiter.
+- Wird der Job später in Automic wieder aktiviert, erscheint er von selbst wieder, meldet Fehler und
+  lernt Takt und Statistik neu.
+- In Automic ändert sich nichts. Auch die Freigabeliste unter „Starten“ und die Beschreibung bleiben.
+- Meldet ein Skript des Jobs seinen Stand selbst ([monitoring.md](monitoring.md), „Gemeldete
+  Prüfungen“), bietet die Rückfrage Prüfungen mit ähnlichem Namen zum Mitlöschen an, sofern der
+  Benutzer sie im Monitoring löschen darf. Vorausgewählt ist keine.
+
 **Kein eigenes „Quittieren“:** „Quittieren“ eines Fehllaufs ist „Als geklärt markieren“ (oben); in
 Automic selbst wird dabei nichts geändert.
 
@@ -255,7 +272,7 @@ Was dabei zu beachten ist:
 | Rolle in der Anwendung | Darf |
 |---|---|
 | Nur-Lesen | alle Seiten ansehen, auch die Ausgabe eines Laufs |
-| Benutzer | zusätzlich freigegebene Objekte starten, Läufe abbrechen und neu starten, Fehlläufe klären, „Jetzt abrufen“, „Verbindung prüfen“ |
+| Benutzer | zusätzlich freigegebene Objekte starten, Läufe abbrechen und neu starten, Fehlläufe klären, Jobs löschen, „Jetzt abrufen“, „Verbindung prüfen“ |
 | Admin | Anbindung und Freigabeliste in der Verwaltung |
 
 ## Änderungsprotokoll
@@ -268,6 +285,7 @@ Was dabei zu beachten ist:
 | Läufe aus Automic abrufen | Automic | gestartet, läuft schon |
 | Automic-Fehllauf als geklärt markieren | Objektname und „bis“-Zeitpunkt (UTC) | geklärt |
 | Automic-Fehllauf wieder öffnen | Objektname | geöffnet |
+| Automic-Job löschen | Objektname, Zahl der Läufe und Grund | gelöscht |
 | Verbindung zu Automic prüfen | Automic | ok, fehlgeschlagen |
 
 ## API
