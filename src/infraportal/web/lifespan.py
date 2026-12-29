@@ -18,11 +18,11 @@ from ..autoupdateplan import run_auto_update
 from ..backup import run_backup_scheduler
 from ..certificates.web import start_monitor_scheduler, start_ticket_scheduler
 from ..config import Settings
-from ..db import Database, sqlite_is_current
+from ..db import Database, sqlite_is_current, utc_now
 from ..devopsreminder import run_reminder_scheduler
 from ..docs.review import run_review_scheduler
 from ..firewall.portcheck import run_portcheck_scheduler
-from ..jobs import JOB_MATURITY, run_periodic
+from ..jobs import JOB_MATURITY, JOB_REPORT_STOCK, run_periodic
 from ..licenses.sync import run_license_scheduler
 from ..monitoring.alertmanager import AlertmanagerClient
 from ..monitoring.alertmemory import AlertMemory, run_alert_memory
@@ -37,6 +37,7 @@ from ..monitoring.service import run_sync_scheduler
 from ..monitoring.watchdog import run_watchdog
 from ..notifications.digest import run_weekly_scheduler
 from ..notifications.report_abo import run_report_abo_scheduler
+from ..reports import stock
 from ..repository import Repository
 from ..software.scanner import run_software_scheduler
 from ..systems.inventory import run_inventory_scheduler, run_state_scheduler
@@ -44,6 +45,7 @@ from ..systems.maturity import Summary
 from ..tasks.expiry import run_expiry_scheduler
 from ..tasks.notify import run_daily_scheduler
 from ..tasks.ticketsync import run_ticket_sync
+from ..team_term import TERM
 from ..ticketboard.sync import run_board_scheduler
 from ..vulnerabilities.sync import run_vulnerability_scheduler
 from .apps import Apps
@@ -63,6 +65,28 @@ async def _record_maturity(record: Callable[[], Summary], database: Database) ->
         log=logger,
         database=database,
         summary=lambda found: f"{found.servers} Server, {found.rated} bewertet",
+    )
+
+
+async def _record_stock(settings: Settings, database: Database, apps: Apps) -> None:
+    """Hält stündlich den Bestand des Tages für die Berichte fest, je Team mit dem Reifegrad."""
+
+    def record() -> int:
+        ratings = apps.systems.state.maturity_ratings() if apps.systems is not None else []
+        return stock.record(
+            database,
+            utc_now().astimezone(settings.display_timezone).date(),
+            [(rating.system.id, rating.score) for rating in ratings],
+        )
+
+    await run_periodic(
+        JOB_REPORT_STOCK,
+        record,
+        interval=3600,
+        first_delay=240,
+        log=logger,
+        database=database,
+        summary=lambda teams: f"{teams} {TERM.many}",
     )
 
 
@@ -144,6 +168,8 @@ def make_lifespan(
             tasks.append(
                 asyncio.create_task(_record_maturity(systems_app.state.maturity_record, database))
             )
+        if apps.reports is not None and start_scheduler:
+            tasks.append(asyncio.create_task(_record_stock(settings, database, apps)))
         if software_app is not None and start_scheduler:
             tasks.append(
                 asyncio.create_task(

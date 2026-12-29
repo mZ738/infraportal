@@ -70,8 +70,13 @@ So liest man die Kacheln (steht auch eingeklappt am Ende jeder Seite):
   Maus über der Linie, zeigt der Browser Tag und Wert.
 - **Der Bericht zeigt, was gespeichert ist.** Verläufe gibt es erst, seit die jeweilige
   Anwendung sie festhält.
-- **Bestandszahlen sind von heute**, nicht vom Ende des Zeitraums: Server, Zertifikate (Bestand,
-  abgelaufen, bald ablaufend), Firewall-Regeln, beobachtete Gruppen.
+- **Bestandszahlen zum Stichtag:** Server, Zertifikate (Bestand, abgelaufen, bald ablaufend),
+  Firewall-Regeln mit ihrer Portprüfung und beobachtete Gruppen hält das Portal stündlich fest,
+  der letzte Stand des Tages bleibt. Ein vergangener Zeitraum zeigt den letzten Stand darin und
+  nennt dessen Datum, der laufende zählt live. Gibt es im Zeitraum keinen Stand, sagt der Bericht
+  das und zeigt die heutigen Zahlen mit dem Zusatz „heute“. Die Stände bleiben 400 Tage.
+- **Je Team:** Den Bestand hält das Portal auch je Team fest, dazu den Reifegrad. Die Zahl über
+  alle zählt es eigens, nicht als Summe der Teams. Wird ein Team umbenannt, folgen seine Stände.
 
 ## Schwachstellenbericht
 
@@ -130,14 +135,15 @@ Regeln entstehen. Es schreibt kein Sprachmodell mit. Wie die
   (Reifegrad 90/70 wie Server / Systeme); alle sind Setzungen, keine Messungen.
 - **Trend:** Schwachstellen, Reifegrad und Tickets vergleichen den ersten mit dem letzten Tag des
   Zeitraums wie die Übersicht, die Verfügbarkeit den Zeitraum mit dem davor (Vorwoche,
-  Vormonat). Zertifikate und Firewall zeigen den heutigen Bestand.
-- **Team:** Der Filter zeigt Funde, Verfügbarkeit und Regeln der Server dieses
-  Teams und seine Zertifikate. Reifegrad und Tickets gibt es nur für alle zusammen, weil
-  ihre Tagesstände nicht je Team festgehalten werden; mit Filter entfallen sie mit einem
-  Hinweis. Eingeschränkte sehen ohnehin nur ihre Teams; für sie entfallen deshalb der Reifegrad und
-  der Trend der Schwachstellen, mit Hinweis, auch im PDF und im Abo. Ebenso zeigen ihnen der Monats-
-  und Wochenbericht und der Schwachstellenbericht keine Verläufe und keine Zahlen aus den
-  Tagesständen (Beginn, Ende, neu, geschlossen), denn die zählen über alle Teams. Die Zahlen aus
+  Vormonat). Zertifikate und Firewall zeigen den Bestand am Ende des Zeitraums, im laufenden den
+  von jetzt.
+- **Team:** Der Filter zeigt Funde, Verfügbarkeit, Reifegrad und Regeln der Server dieses
+  Teams und seine Zertifikate. Den Reifegrad je Team gibt es für Tage, an denen das Portal ihn
+  festgehalten hat. Tickets entfallen mit einem Hinweis: Azure DevOps führt sie je Projekt, ein
+  Team haben sie nicht. Eingeschränkte sehen ohnehin nur ihre Teams; für sie entfällt der
+  Trend der Schwachstellen, mit Hinweis, auch im PDF und im Abo. Ebenso zeigen ihnen der Monats-
+  und Wochenbericht und der Schwachstellenbericht keine Verläufe der Schwachstellen und keine
+  Zahlen aus deren Tagesständen (Beginn, Ende, neu, geschlossen), denn die zählen über alle Teams. Die Zahlen aus
   ihren eigenen Funden bleiben ([betrieb.md](betrieb.md#auf-teams-einschränken)).
 - **PDF-Datei:** „PDF-Datei“ lädt die Summary als PDF, die das Portal selbst erzeugt
   (`/reports/zusammenfassung.pdf`, Standardschrift Helvetica, A4). Dieselbe Datei hängt am Abo.

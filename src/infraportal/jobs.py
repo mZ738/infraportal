@@ -34,6 +34,7 @@ JOB_REPORT_ABOS = "report_abos"
 JOB_DEVOPS_REMINDER = "devops_reminder"
 JOB_EXPIRY_TASKS = "expiry_tasks"
 JOB_MATURITY = "maturity"
+JOB_REPORT_STOCK = "report_stock"
 JOB_SOFTWARE = "software_scan"
 JOB_ALERT_MEMORY = "alert_memory"
 JOB_AVAILABILITY = "availability"
@@ -61,6 +62,7 @@ JOB_TITLES = {
     JOB_DEVOPS_REMINDER: "Erinnerung an ablaufende Zugriffstoken",
     JOB_EXPIRY_TASKS: "Aufgaben aus Abläufen",
     JOB_MATURITY: "Reifegrad des Tages",
+    JOB_REPORT_STOCK: "Bestand des Tages für die Berichte",
     JOB_SOFTWARE: "Einlesen der Software",
     JOB_ALERT_MEMORY: "Beginn der Alarme merken",
     JOB_AVAILABILITY: "Verfügbarkeit je Tag",

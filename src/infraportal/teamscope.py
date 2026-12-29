@@ -69,8 +69,10 @@ TEAM_TABLES = (
     "doc_images",
     "git_repos",
     "certificate_requests",
+    "report_daily",
 )
-"""Tabellen mit eigener Spalte ``team``. ``user_subscriptions.team`` und
+"""Tabellen mit eigener Spalte ``team``. Die Zeilen von ``report_daily`` ohne Team zählen über
+alle; Eingeschränkte sehen sie deshalb nicht. ``user_subscriptions.team`` und
 ``report_subscriptions.team`` (seit 3.68.0) sind Filter, kein Sachgebiet eines Eintrags, und
 stehen deshalb nicht hier."""
 

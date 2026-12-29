@@ -32,6 +32,7 @@ from ..config import (
 from ..db import Database
 from ..ticketboard.state_view import period_projects
 from ..ticketboard.states import StateRepository
+from . import stock
 from .period import Period
 
 SPARK_WIDTH, SPARK_HEIGHT, SPARK_PAD = 280, 56, 5
@@ -218,6 +219,8 @@ class Section:
 class Overview:
     highlights: list[Highlight]
     sections: list[Section]
+    note: str = ""
+    """Woher die Bestandszahlen stammen, wenn sie nicht vom Ende des Zeitraums sind."""
 
 
 def make_series(
@@ -253,6 +256,7 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
     own = f"/{REPORTS_APP}"
     # Seit 4.7.0: keine Verläufe über alle Sachgebiete für Eingeschränkte.
     hidden = teamscope.overall_hidden()
+    held = stock.at(database, period)
 
     def section(app: str) -> Section | None:
         if app not in allowed:
@@ -298,23 +302,20 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
             )
 
         if (s := section(SYSTEMS_APP)) is not None:
-            s.figures.append(Figure("Server im Portal", str(one("SELECT COUNT(*) FROM systems"))))
-            maturity = None
-            if not hidden:
-                rows = conn.execute(
-                    "SELECT day, average AS value FROM maturity_daily"
+            s.figures.append(Figure("Server im Portal", str(held[stock.SYSTEMS]), held.label))
+            # Je Team hält der Bestand des Tages den Reifegrad fest, über alle maturity_daily.
+            rows = (
+                stock.maturity_days(database, period)
+                if hidden
+                else conn.execute(
+                    "SELECT day, average AS value, good, fair, weak FROM maturity_daily"
                     " WHERE day BETWEEN ? AND ? AND average IS NOT NULL ORDER BY day",
                     (a, b),
                 ).fetchall()
-                maturity = make_series("Durchschnittlicher Reifegrad", rows, " %", UP)
-            if hidden:
-                s.note = f"Reifegrad: {teamscope.overall_note()}"
-            elif maturity is not None:
-                row = conn.execute(
-                    "SELECT good, fair, weak FROM maturity_daily WHERE day BETWEEN ? AND ?"
-                    " ORDER BY day DESC LIMIT 1",
-                    (a, b),
-                ).fetchone()
+            )
+            maturity = make_series("Durchschnittlicher Reifegrad", rows, " %", UP)
+            if maturity is not None:
+                row = rows[-1]
                 levels = f"{row['good']} gut, {row['fair']} mittel, {row['weak']} schwach"
                 s.figures.append(
                     Figure(f"Reifegrad {at_end}", f"{number(maturity.last)} %", levels)
@@ -388,22 +389,21 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
                 s.figures.append(Figure("Neu / geschlossen", f"{new} / {closed}", within))
 
         if (s := section(CERTIFICATES_APP)) is not None:
-            soon = (period.last + timedelta(days=30)).isoformat()
-            live = "SELECT COUNT(*) FROM certificates WHERE archived = 0"
             s.figures += [
-                Figure("Zertifikate im Inventar", str(one(live))),
-                Figure("Abgelaufen", str(one(live + " AND not_after < ?", after)), at_end),
+                Figure("Zertifikate im Inventar", str(held[stock.CERTIFICATES]), held.label),
+                Figure("Abgelaufen", str(held[stock.CERTIFICATES_EXPIRED]), at_end),
                 Figure(
-                    "Laufen in den 30 Tagen danach ab",
-                    str(one(live + " AND not_after >= ? AND not_after < ?", after, soon)),
+                    f"Laufen in den {stock.SOON_DAYS} Tagen danach ab",
+                    str(held[stock.CERTIFICATES_SOON]),
                 ),
                 Figure("Neu aufgenommen", str(created("certificates")), within),
             ]
-            s.note = "Abgelaufen und bald ablaufend zählen den heutigen Bestand des Inventars."
+            if held.missing:
+                s.note = "Abgelaufen und bald ablaufend zählen den heutigen Bestand des Inventars."
 
         if (s := section(FIREWALL_APP)) is not None:
             s.figures += [
-                Figure("Firewall-Regeln", str(one("SELECT COUNT(*) FROM firewall_rules"))),
+                Figure("Firewall-Regeln", str(held[stock.FIREWALL_RULES]), held.label),
                 Figure("Neu angelegt", str(created("firewall_rules")), within),
             ]
 
@@ -524,7 +524,7 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
             added = created("adwatch_changes", "at", " AND kind = 'added'")
             removed = created("adwatch_changes", "at", " AND kind = 'removed'")
             s.figures += [
-                Figure("Beobachtete Gruppen", str(one("SELECT COUNT(*) FROM adwatch_groups"))),
+                Figure("Beobachtete Gruppen", str(held[stock.WATCHED_GROUPS]), held.label),
                 Figure("Hinzugekommen / entfernt", f"{added} / {removed}", within),
             ]
     # Keine Dopplungen: Eine Anwendung mit Kennzahl oben gibt ihre übrigen Zahlen dorthin ab und
@@ -544,4 +544,7 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
         for found in sections
         if found.app == item.app
     ]
-    return Overview(merged, [found for found in sections if found.app not in top])
+    note = ""
+    if held.missing and {SYSTEMS_APP, CERTIFICATES_APP, FIREWALL_APP, ADWATCH_APP} & set(allowed):
+        note = stock.MISSING_NOTE
+    return Overview(merged, [found for found in sections if found.app not in top], note)

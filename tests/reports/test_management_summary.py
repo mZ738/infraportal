@@ -189,12 +189,12 @@ def test_certificates_firewall_and_team_filter(client: TestClient, settings: Set
     assert areas[CERTIFICATES_APP].light == WATCH
     # Auch die Null sagt, was sie zählt.
     assert areas[CERTIFICATES_APP].figure == "0 abgelaufen"
-    # Reifegrad und Tickets gibt es nur für alle zusammen.
-    assert SYSTEMS_APP not in areas
+    # Für das Sachgebiet ist noch kein Reifegrad festgehalten; Tickets haben kein Sachgebiet.
+    assert areas[SYSTEMS_APP].light == NONE
     assert TICKETBOARD_APP not in areas
     assert b.notes == (
-        "Ohne Sachgebiet gibt es Reifegrad und Tickets: Die Verläufe hält das Portal für alle"
-        " zusammen fest.",
+        "Ohne Sachgebiet gibt es Tickets: Azure DevOps kennt kein Sachgebiet, die Zahlen gelten"
+        " für alle zusammen.",
     )
     a = {area.app: area for area in summary.build(database, week, ALL, "SG-A").areas}
     assert a[VULNERABILITIES_APP].light == ACT

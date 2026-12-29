@@ -489,7 +489,27 @@ class SuggestionStore:
                     # Der Schalter „eingeschränkt“ und offene Anfragen folgen dem Namen.
                     teamrestrictions.rename(conn, old, new)
                     _rename_team_requests(conn, old, new)
+                    _rename_in_reports(conn, old, new)
         return changed
+
+
+def _rename_in_reports(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Der festgehaltene Bestand der Berichte folgt dem Namen; gab es den neuen schon, zählen
+    beide zusammen. Vergleich in Python: SQLite kennt NOCASE nur für ASCII."""
+    old_key = old.casefold()
+    names = [row["team"] for row in conn.execute("SELECT DISTINCT team FROM report_daily")]
+    for name in names:
+        if name.casefold() != old_key or name == new:
+            continue
+        rows = conn.execute(
+            "SELECT day, name, value FROM report_daily WHERE team = ?", (name,)
+        ).fetchall()
+        conn.execute("DELETE FROM report_daily WHERE team = ?", (name,))
+        conn.executemany(
+            "INSERT INTO report_daily (day, team, name, value) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT DO UPDATE SET value = value + excluded.value",
+            [(row["day"], new, row["name"], row["value"]) for row in rows],
+        )
 
 
 def _rename_team_requests(conn: sqlite3.Connection, old: str, new: str) -> None:

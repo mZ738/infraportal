@@ -40,6 +40,7 @@ READERS = {
         "notifications/areas.py",
         "portalsearch.py",
         "reports/overview.py",
+        "reports/stock.py",
         "reports/summary.py",
         "saphosts.py",
         "software/repository.py",
@@ -51,6 +52,7 @@ READERS = {
     },
     "servers": {
         "portalsearch.py",
+        "reports/stock.py",
         "reports/summary.py",
         "software/required.py",
         "systems/maturity_store.py",

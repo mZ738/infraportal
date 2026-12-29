@@ -4,6 +4,7 @@
 {% block title %}{{ period.name }} {{ period.title }}{% endblock %}
 {% block content %}
 {{ head(period.name, "Zeigt, was das Portal gespeichert hat, und nur Anwendungen, die Sie öffnen dürfen. Personen kommen nicht vor.") }}
+{% if report.note %}<p class="muted small">{{ report.note }}</p>{% endif %}
 
 {% if report.highlights %}
 <h2 class="report-heading">Das Wichtigste</h2>
