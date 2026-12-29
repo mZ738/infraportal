@@ -28,3 +28,21 @@ details.cleared summary { cursor: pointer; font-weight: 600; }
 
 /* Rückfrage beim Löschen eines Jobs: angebotene Prüfungen. */
 fieldset.offer { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px 12px; }
+
+/* Verlauf eines Jobs (job.html): Laufzeiten als Linie, breit und schmal mit eigenem
+   Seitenverhältnis, damit die Schrift in der SVG lesbar bleibt. */
+.run-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.run-chart-narrow { display: none; }
+@media (max-width: 1000px) { .run-chart-wide { display: none; } .run-chart-narrow { display: block; } }
+.run-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.run-dot { fill: var(--accent); }
+.run-usual { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 4; }
+.run-axis { stroke: var(--field-border); stroke-width: 1; }
+.run-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
+.run-tick { fill: var(--muted); font-size: 13px; }
+.run-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: 4px 0 12px; }
+.run-key { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--accent); }
+.run-key-usual { border-top: 2px dashed var(--muted); }
+.run-spans { margin-bottom: 12px; }
+details.run-values summary { cursor: pointer; margin: 6px 0; }
+@media (forced-colors: active) { .run-line, .run-usual { stroke: CanvasText; } .run-dot { fill: CanvasText; } .run-key { border-color: CanvasText; } }

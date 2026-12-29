@@ -172,12 +172,14 @@ def test_list_contains_only_what_the_user_may_open(
     assert paths_of(reader, settings) == [
         "/tickets/",
         "/tickets/orders",
+        "/tickets/templates",
         "/reports/",
         "/reports/zusammenfassung",
     ]
     assert paths_of(writer, settings) == [
         "/tickets/",
         "/tickets/orders",
+        "/tickets/templates",
         SPECIAL,
         "/ticketboard/",
         "/reports/",
@@ -298,7 +300,12 @@ def test_two_fields_with_labels_and_script(client: TestClient, repository: Repos
     assert "<optgroup" not in first
     second = form.split('name="start_sub"')[1].split("</select>")[0]
     assert '<option value="">Übersicht der Anwendung</option>' in second
-    assert re.findall(r'<option value="([^"]*)"', second) == ["", "/tickets/orders", SPECIAL]
+    assert re.findall(r'<option value="([^"]*)"', second) == [
+        "",
+        "/tickets/orders",
+        "/tickets/templates",
+        SPECIAL,
+    ]
     # Eine Anwendung ohne Unterseiten bekommt keine leere Gruppe.
     assert re.findall(r"<optgroup ([^>]*)>", second) == ['label="Tickets" data-app="/tickets/"']
     # Kein Inline-Script und kein Inline-Style (CSP); das Skript kommt aus /-/static/.
@@ -538,8 +545,13 @@ def test_migration_122_keeps_users(tmp_path: Path) -> None:
         # 134 bis 136 legen je eine Tabelle an, wenn sie fehlt. 137 trägt nur zwei
         # Einstellungen ein, wenn Automic benutzt wird (OR IGNORE), 139 ebenso für Azure DevOps.
         # 141 und 142 legen nur eine Tabelle an, wenn sie fehlt, 143 auch; es baut task_expiry
-        # wiederholbar um.
-        assert latest_schema_version() == 143
+        # wiederholbar um. 144 ebenso mit report_subscriptions.
+        # 145 legt nur eine Tabelle an, wenn sie fehlt.
+        # 146 legt nur Tabellen an, wenn sie fehlen.
+        # 147 legt nur Tabellen an, wenn sie fehlen.
+        # 148 baut Tabellen nur um, wenn die Bedingung noch fehlt.
+        # 149 legt nur Tabellen an, wenn sie fehlen.
+        assert latest_schema_version() == 149
         conn.execute("ALTER TABLE users DROP COLUMN start_page")
         conn.execute("DROP TABLE task_user_options")  # 125, 126
         conn.execute("ALTER TABLE task_notify_prefs DROP COLUMN tickets")  # 127
@@ -554,7 +566,7 @@ def test_migration_122_keeps_users(tmp_path: Path) -> None:
     Database(path).migrate()
 
     with closing(sqlite3.connect(path)) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 143
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 149
         after = conn.execute("SELECT id, username, role FROM users ORDER BY id").fetchall()
         assert after == before
         assert conn.execute("SELECT COUNT(*) FROM user_app_roles").fetchone()[0] == roles == 3

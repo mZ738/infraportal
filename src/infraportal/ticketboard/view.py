@@ -29,12 +29,14 @@ TAB_TICKETS = "tickets"
 TAB_PROJECTS = "projekte"
 TAB_STATES = "status"
 TAB_HISTORY = "verlauf"
+TAB_LEAD = "durchlaufzeit"
 TAB_PEOPLE = "personen"
 TAB_TITLES = {
     TAB_TICKETS: "Tickets",
     TAB_PROJECTS: "Projekte",
     TAB_STATES: "Status",
     TAB_HISTORY: "Verlauf",
+    TAB_LEAD: "Durchlaufzeit",
     TAB_PEOPLE: "Personen",
 }
 """Reiter der Seite (seit 3.32.0, vorher alles untereinander). In der Adresse als ``tab``;
@@ -176,17 +178,17 @@ def by_person(rows: Iterable[Rated], people: Mapping[int, Person]) -> list[Tally
 @dataclass(frozen=True)
 class Point:
     day: date
-    value: int
+    value: float
     x: float
     y: float
 
 
 @dataclass(frozen=True)
 class History:
-    """Verlauf „liegengeblieben“ als Linie; die Koordinaten gelten im Kasten WIDTH mal HEIGHT."""
+    """Werte je Tag oder Monat als Linie; die Koordinaten gelten im Kasten WIDTH mal HEIGHT."""
 
     points: tuple[Point, ...] = ()
-    top: int = 0
+    top: float = 0
     rows: tuple[tuple[date, int, int, int], ...] = field(default=())
     """Tag, liegengeblieben, Termin überschritten, nicht zugewiesen (für die Tabelle)."""
 
@@ -203,30 +205,39 @@ class History:
         return len(self.points) >= 2
 
 
-def history(counts: Iterable[DayCount], project: str) -> History:
-    per_day: dict[date, list[int]] = {}
-    for count in counts:
-        if project and count.project != project:
-            continue
-        numbers = per_day.setdefault(count.day, [0, 0, 0])
-        numbers[0] += count.stale
-        numbers[1] += count.due_passed
-        numbers[2] += count.unassigned
-    if not per_day:
-        return History()
-    days = sorted(per_day)
+def line(
+    values: Mapping[date, float], rows: tuple[tuple[date, int, int, int], ...] = ()
+) -> History:
+    """Die Werte als Linie, von 0 bis zum höchsten."""
+    if not values:
+        return History(rows=rows)
+    days = sorted(values)
     first, span = days[0], max((days[-1] - days[0]).days, 1)
-    top = max(max(numbers[0] for numbers in per_day.values()), 1)
+    top = max(*values.values(), 1)
     width = History.WIDTH - History.LEFT - History.RIGHT
     height = History.HEIGHT - History.TOP - History.BOTTOM
     points = tuple(
         Point(
             day,
-            per_day[day][0],
+            values[day],
             History.LEFT + width * (day - first).days / span,
-            History.TOP + height * (1 - per_day[day][0] / top),
+            History.TOP + height * (1 - values[day] / top),
         )
         for day in days
     )
-    rows = tuple((day, per_day[day][0], per_day[day][1], per_day[day][2]) for day in reversed(days))
     return History(points, top, rows)
+
+
+def history(counts: Iterable[DayCount], project: str) -> History:
+    per_day: dict[date, tuple[int, int, int]] = {}
+    for count in counts:
+        if project and count.project != project:
+            continue
+        stale, due_passed, unassigned = per_day.get(count.day, (0, 0, 0))
+        per_day[count.day] = (
+            stale + count.stale,
+            due_passed + count.due_passed,
+            unassigned + count.unassigned,
+        )
+    rows = tuple((day, *per_day[day]) for day in sorted(per_day, reverse=True))
+    return line({day: numbers[0] for day, numbers in per_day.items()}, rows)

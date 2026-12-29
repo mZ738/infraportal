@@ -157,6 +157,7 @@ vorhandenes Grafana außerhalb bindet die Dashboards wie oben beschrieben ein.
 | Erreichbarkeit | `/monitoring/probes`: jede Prüfung des Blackbox Exporters mit letztem Ergebnis und Dauer (siehe „Erreichbarkeit“ unten) |
 | Gemeldete Prüfungen | von Skripten per API gemeldete Prüfungen mit Stand, Text, Team, letzter Meldung und „veraltet“; löschen; Seite je Prüfung mit Team |
 | Verfügbarkeit | `/monitoring/availability`: Anteil erfolgreicher Heartbeats je Server und Monat, mit Ausfall und Wartung, als CSV (siehe „Verfügbarkeit“ unten) |
+| Alarmstatistik | `/monitoring/statistics`: welche Alarmarten und welche Server am meisten melden, für 7, 30 oder 90 Tage, als CSV (siehe „Alarmstatistik“ unten) |
 | Runbooks | Anleitung je Alarmart, je Server abweichend (siehe unten) |
 | Wartung | Wartung für einen Server einplanen (Beginn als TT.MM.JJJJ HH:MM, leer = sofort; Dauer, Grund), Stummschaltungen ansehen und aufheben; dazu **Wartungsfenster**, die sich wiederholen; beides auch für **alle Server** oder **ein Team** (siehe unten) |
 | Ziele | E-Mail, Teams (Workflow) und Webhook anlegen, ändern, löschen (mit Bestätigung), **Testnachricht senden** |
@@ -413,6 +414,29 @@ exportierbar. Sie gilt für Server auf „automatisch“ und auf „extern“.
   Zeitraum direkt aus Prometheus, mit einem Wert alle 5 Minuten. Kleine Unterschiede zur Seite
   im Portal sind deshalb normal. Wartung kennt es über `portal_maintenance`.
 
+## Alarmstatistik
+
+Die Seite **Alarmstatistik** beantwortet „Was meldet am meisten?“ für die letzten 7, 30 oder 90
+Tage: eine Rangliste der Alarmarten und eine der Server und anderen Ziele (Zertifikat, Adresse,
+SAP-System), nach Stufe filterbar und nach Anzahl, gesamter oder typischer Dauer geordnet. Die Seite
+zeigt je 20 Zeilen, der CSV-Export alle.
+
+- **Dauer gesamt** zählt alle Alarme zusammen, aber nur den Teil im Zeitraum. **Dauer typisch** ist
+  der Median der ganzen Dauer; ein einzelner langer Alarm verschiebt ihn nicht. Die meisten Regeln
+  halten einen Alarm nach der letzten Störung noch 30 Minuten; so lange zählt die Dauer weiter.
+- **Jedes Wiederkommen zählt.** Endet ein Alarm und beginnt neu, sind das zwei. Nur eine Lücke bis
+  5 Minuten und ein Neustart des Portals oder des Bündels trennen ihn nicht.
+- **Wartung zählt nicht:** Ein Alarm, der von Anfang bis Ende in eine Wartung fiel, war erwartet und
+  fehlt. Begann er früher oder dauerte er länger als die Wartung, zählt er ganz. Ebenso fehlt, was
+  nur als Folge einer Ursache unterdrückt war. Quittierte Alarme zählen mit.
+- **Keine Auswertung je Person:** Festgehalten werden Alarmart, Stufe, Ziel, Team, Beginn und Ende,
+  nicht, wer quittiert oder angenommen hat.
+- **Aufbewahrung:** 95 Tage nach dem Ende verschwindet ein Alarm. Das Portal liest die Alarme je
+  Minute; aufgezeichnet wird, solange es läuft. Reicht der Verlauf nicht so weit zurück wie der
+  Zeitraum, sagt die Seite es.
+- **Einschränkung auf Teams:** Es zählt das Team, das der Alarm trug, auch wenn es später umbenannt
+  wurde oder der Server gewechselt hat. Wie in der Alarmliste fehlen Alarme ohne Team.
+
 ## Wartungsfenster
 
 Ein **Wartungsfenster** ist eine Wartung, die sich wiederholt, etwa die monatlichen Updates
@@ -460,6 +484,9 @@ Ohne JavaScript stehen beide Bereiche untereinander.
   Bündel länger als sieben Tage, fehlen Stummschaltungen für die Zeit, in der es stand.
 - **Rechte:** wie die Wartung: Ansehen mit Zugang zum Monitoring, Anlegen und Ändern mit der
   Rolle „Benutzer“, nur für Server der eigenen Teams.
+
+Die Anwendung Software kann einen Server während einer Installation von selbst stummschalten:
+[Wartung während einer Installation](software.md#wartung-während-einer-installation).
 
 ## Nach der Wartung
 
@@ -636,6 +663,9 @@ die Liste zeigt es als „nur Abonniertes“. Pflege unter Verwaltung → Benach
 | Zertifikat des Inventars, sobald es die größte Stufe aus `NOTIFY_THRESHOLDS_DAYS` erreicht | mehr Tage als die kleinste Stufe | bis zur kleinsten Stufe und abgelaufen |
 | Adresse liefert anderes oder unbekanntes Zertifikat (`MONITOR_NOTIFY` „ein“) | ja | – |
 | Prometheus erreicht das Portal 3 Minuten nicht | – | ja |
+| Backup des Portals zuletzt gescheitert (`PortalBackupGescheitert`) | ja | – |
+| seit mehr als zwei Takten und einer Stunde kein gelungenes Backup (`PortalBackupUeberfaellig`) | – | ja |
+| Hintergrundlauf des Portals scheitert dreimal in Folge (`PortalLaufScheitert`), siehe „Eigene Läufe des Portals“ unten | ja | – |
 | Automic: Lauf zu lang, Job bleibt aus | ja | – |
 | Automic: Lauf fehlgeschlagen oder blockiert, Stille im Mandanten, Abruf scheitert dreimal | – | ja |
 | Lizenzen und Zugänge: Ablauf | bis `LICENSES_WARN_DAYS` (60 Tage), je Eintrag änderbar | bis `LICENSES_CRITICAL_DAYS` (14 Tage) und abgelaufen |
@@ -685,6 +715,30 @@ die Liste zeigt es als „nur Abonniertes“. Pflege unter Verwaltung → Benach
   meldet nur „Prometheus erreicht das Portal nicht“; die übrigen Alarme sind solange unterdrückt.
 - Ein Zertifikat des Inventars meldet sich einmal als Warnung und einmal als kritisch, nicht bei
   jeder Stufe neu; dazwischen erinnert der Alertmanager im eingestellten Takt.
+
+### Eigene Läufe des Portals
+
+Scheitert das Backup oder ein anderer Hintergrundlauf, meldet es das Monitoring an die Ziele der
+Verwaltung (die Alarme tragen kein `bereich`, Benutzer können sie nicht abonnieren). Der Link führt
+zur Seite **Info**, Reiter „Letzte Läufe“, mit der Ursache des letzten Versuchs.
+
+- **Backup:** Nach einem Fehlschlag versucht es das Portal stündlich erneut; gelingt es, endet der
+  Alarm. Überfällig ist es nach zwei Takten (`BACKUP_INTERVAL_HOURS`) und einer Stunde, auch wenn
+  der Zeitplan gar nicht läuft. Auf einem Portal ohne jedes Backup zählt die Frist ab dem Start des
+  Zeitplans, eine frische Installation meldet also nichts.
+- **Andere Läufe:** ab drei Fehlschlägen in Folge, die 15 Minuten bestehen. Beobachtet werden Tickets
+  für Zertifikate, Überwachung der Adressen, Abgleich des Monitorings, Verfügbarkeit, Wächter der
+  Dienste (Windows), Ticket-Übersicht, Ticket-Punkte und Aufgaben aus Abläufen, Reifegrad, Einlesen der Software,
+  Dokumentation und das automatische Update.
+- **Abgeschaltet meldet nichts:** Ein Lauf, den die Einstellungen ausschalten, fällt sofort heraus.
+- **Nicht dabei** sind Läufe mit eigenem Alarm (Schwachstellen, Automic, Lizenzen und Zugänge,
+  AD-Gruppen, Inventarisierung je Server) und solche, die an einzelne Personen verschicken: Dort
+  heißt „gescheitert“, dass ein persönliches Ziel nicht antwortet.
+- **Grenze:** Steht das ganze Portal, meldet das `PortalNichtAbfragbar`. Ein Lauf, der hängt statt zu
+  scheitern, fällt nur beim Backup auf.
+
+Reihen: `portal_backup_problem` (`reason` `failed` oder `overdue`) und `portal_job_failures` (Zahl
+der Fehlschläge in Folge, `job_name`, `title`); ohne Störung sind beide leer.
 
 ### Ich kümmere mich und Hinweise an die Ziele
 

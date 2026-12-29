@@ -12,6 +12,40 @@ from dataclasses import dataclass
 from ..db import Database
 
 
+def system_names(database: Database) -> dict[int, str]:
+    """Name je System; Eingeschränkte bekommen nur die ihrer Teams."""
+    with database.connect() as conn:
+        return {row["id"]: row["name"] for row in conn.execute("SELECT id, name FROM systems")}
+
+
+@dataclass(frozen=True, slots=True)
+class WindowsReport:
+    """Ein Windows-System, das seine Dienste und Aufgaben schon gemeldet hat."""
+
+    id: int
+    name: str
+    fqdn: str
+    last_report_at: str
+    tasks_reported: bool
+
+
+def windows_reports(database: Database) -> dict[int, WindowsReport]:
+    with database.connect() as conn:
+        return {
+            row["id"]: WindowsReport(
+                row["id"],
+                row["name"],
+                row["fqdn"],
+                row["last_report_at"],
+                bool(row["tasks_reported"]),
+            )
+            for row in conn.execute(
+                "SELECT id, name, fqdn, last_report_at, tasks_reported FROM systems"
+                " WHERE os_family = 'windows' AND report_count > 0"
+            )
+        }
+
+
 @dataclass(frozen=True, slots=True)
 class ServerDefaults:
     """Was ein System zur Vorbelegung beiträgt; ohne Eintrag als Server sind die Angaben leer."""

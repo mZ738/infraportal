@@ -78,6 +78,8 @@ def seeded(logged_in: PrefixedClient, repository: Repository):
     for key, ports in (("own", FROM_OWN), ("foreign", FROM_FOREIGN)):
         answer = add_rule(logged_in, ids[key], peer="10.9.0.0/16", ports=ports)
         assert answer.status_code == 303, answer.text[:500]
+    # Mit einer Regel, sonst stünde der Server für niemanden in der Übersicht.
+    assert add_rule(logged_in, ids["none"], peer="10.8.0.0/16", ports="22").status_code == 303
     users = UserRepository(repository.database)
     users.create_user("nutzer", PASSWORD, ROLE_USER, must_change_password=False)
     return logged_in, repository, ids
@@ -102,7 +104,7 @@ def snapshot(repository: Repository) -> tuple[list[tuple], list[tuple], list[tup
 def test_restricted_user_reads_client_nets(seeded) -> None:
     client, repository, ids = seeded
     as_user(client, repository, ("Team A",))
-    listing = client.get("/", params={"regeln": "alle"}).text
+    listing = client.get("/").text
     assert NET in listing
     assert OWN in listing
     assert FOREIGN not in listing
@@ -198,7 +200,7 @@ def test_restricted_user_cannot_change_client_nets(seeded) -> None:
 def test_unrestricted_user_and_admin_are_unchanged(seeded) -> None:
     client, repository, ids = seeded
     as_user(client, repository, None)
-    listing = client.get("/", params={"regeln": "alle"}).text
+    listing = client.get("/").text
     for name in (NET, OWN, FOREIGN, NO_TEAM):
         assert name in listing
     assert "Client-Netz anlegen" in listing
@@ -211,11 +213,11 @@ def test_unrestricted_user_and_admin_are_unchanged(seeded) -> None:
     assert client.get("/networks/new").status_code == 200
     # Zugehörigkeit ohne Einschränkung und Admins: wie bisher alles.
     UserRepository(repository.database).set_teams("nutzer", ("Team A",), restricted=False)
-    assert FOREIGN in client.get("/", params={"regeln": "alle"}).text
+    assert FOREIGN in client.get("/").text
     UserRepository(repository.database).set_teams("admin", ("Team A",), restricted=True)
     client.cookies.clear()
     assert login(client).status_code == 303
-    assert FOREIGN in client.get("/", params={"regeln": "alle"}).text
+    assert FOREIGN in client.get("/").text
     assert client.get(f"/networks/{ids['net']}/edit").status_code == 200
 
 
@@ -268,7 +270,7 @@ def test_scope_in_the_database(seeded) -> None:
         assert {row["name"] for row in conn.execute("SELECT name FROM servers")} == {NET}
         assert conn.execute("SELECT COUNT(*) FROM firewall_rules").fetchone()[0] == 0
     with database.connect() as conn:
-        assert conn.execute("SELECT COUNT(*) FROM firewall_rules").fetchone()[0] == 5
+        assert conn.execute("SELECT COUNT(*) FROM firewall_rules").fetchone()[0] == 6
     # Ein beim Update auf 3.37.0 umgestelltes Netz kann noch ein Sachgebiet tragen: Es zählt
     # nicht, die Regeln des Netzes zu fremden Servern bleiben verborgen.
     with database.transaction() as conn:

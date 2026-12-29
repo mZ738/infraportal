@@ -30,10 +30,11 @@
     Reiter des Formulars. Kein Dokument steht aus demselben Grund in zwei Reitern. -#}
 {%- set stale = (exports.items|selectattr(2)|list|length + (1 if exports.problem else 0)) if exports else 0 %}
 {%- set tabs = [("zuzuordnen", "Zuordnen"), ("pruefung", "Prüfung"), ("antraege", "Anträge"), ("meldungen", "Fehler"), ("dateien", "Dateien und Verweise")] %}
-{%- set counts = {"zuzuordnen": unassigned|length, "pruefung": overdue|length + soon|length, "antraege": changes|length, "meldungen": reports|length, "dateien": missing|length + broken|length, "maschinenlesbar": machine|length} %}
+{%- if gaps is not none %}{% set _ = tabs.append(("luecken", "Doku-Lücken")) %}{% endif %}
+{%- set counts = {"zuzuordnen": unassigned|length, "pruefung": overdue|length + soon|length, "antraege": changes|length, "meldungen": reports|length, "dateien": missing|length + broken|length, "maschinenlesbar": machine|length, "luecken": gaps.count if gaps else 0} %}
 {%- if exports %}{% set _ = tabs.append(("export", "Notfall-Export")) %}{% set _ = counts.update({"export": stale}) %}{% endif %}
 {%- set _ = tabs.append(("maschinenlesbar", "Maschinenlesbar")) %}
-{%- set front = namespace(key="zuzuordnen" if request.query_params.get("msg") in ("assigned", "review-bad") else "") %}
+{%- set front = namespace(key="zuzuordnen" if request.query_params.get("msg") in ("assigned", "review-bad") else "luecken" if gaps is not none and (gap_filter.umgebung or gap_filter.produkt) else "") %}
 {%- for key in tabs|map(attribute=0) %}{% if not front.key and counts[key] %}{% set front.key = key %}{% endif %}{% endfor %}
 {{ tab_nav(tabs, "Bereiche der Pflegeliste", active=front.key, counts=counts) }}
 
@@ -184,6 +185,82 @@
   </div>
 </section>
 {% endcall %}
+
+{% if gaps is not none %}
+{% call tab_panel("luecken") %}
+<section class="card">
+  <p class="muted small">Server und Produkte, zu denen es kein Dokument gibt. Ein Server ist beschrieben, sobald ein Dokument mit <span class="mono">#systems/…</span> oder <span class="mono">#firewall/servers/…</span> auf ihn verweist; das geht nur in Markdown. Es zählen die Dokumente aller {{ TERM.many }}. In den Reifegrad geht das nicht ein.</p>
+  <form method="get" action="{{ prefix }}/care#luecken" class="toolbar">
+    {% if team %}<input type="hidden" name="team" value="{{ team }}">{% endif %}
+    <label class="visually-hidden" for="gap-environment">Umgebung</label>
+    <select id="gap-environment" name="umgebung">
+      <option value="">Alle Umgebungen</option>
+      {% for name in gaps.environments %}<option value="{{ name }}"{% if name|lower == gap_filter.umgebung|lower %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <label class="visually-hidden" for="gap-product">Produkt</label>
+    <select id="gap-product" name="produkt">
+      <option value="">Alle Produkte</option>
+      {% for name in gaps.product_names %}<option value="{{ name }}"{% if name|lower == gap_filter.produkt|lower %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button primary">Filtern</button>
+    {% if gap_filter.umgebung or gap_filter.produkt %}<a class="button" href="{{ prefix }}/care{% if team %}?team={{ team|urlencode }}{% endif %}#luecken">Filter zurücksetzen</a>{% endif %}
+  </form>
+  <div id="server-ohne-dokument">
+    <h2>Server ohne Dokument <span class="muted">({{ gaps.servers|length }})</span></h2>
+    {% if gaps.servers %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Server, auf die kein Dokument verweist</caption>
+        <thead><tr><th scope="col">Server</th><th scope="col">Umgebung</th><th scope="col">{{ TERM.one }}</th><th scope="col">Produkte</th>{% if can_write %}<th scope="col">Aktion</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for item in gaps.servers[:500] %}
+          {%- set by_system = item.system_id and systems_link %}
+          {%- set href = "/systems/systems/" ~ item.system_id if by_system else "/firewall/servers/" ~ item.server_id if item.server_id and firewall_link else "" %}
+          <tr>
+            <th scope="row">{% if href %}<a href="{{ href }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</th>
+            <td data-label="Umgebung">{{ item.environment or "—" }}</td>
+            <td data-label="{{ TERM.one }}">{{ item.team or "—" }}</td>
+            <td data-label="Produkte">{{ item.products or "—" }}</td>
+            {% if can_write %}<td data-label="Aktion">{% if href %}<a class="button" href="{{ prefix }}/new?{{ {'in': own_folders.get(item.team|lower, team), 'name': item.name, 'verweis': 'systems/' ~ item.system_id if by_system else 'firewall/servers/' ~ item.server_id}|urlencode }}" aria-label="Dokument anlegen zu {{ item.name }}">Dokument anlegen</a>{% else %}—{% endif %}</td>{% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if gaps.servers|length > 500 %}<p class="muted small">Gezeigt sind die ersten 500; der Filter grenzt ein.</p>{% endif %}
+    {% else %}
+    <p class="empty">Auf jeden Server{% if gap_filter.umgebung or gap_filter.produkt or team %} der Auswahl{% endif %} verweist ein Dokument.</p>
+    {% endif %}
+  </div>
+  <div id="produkte-ohne-dokument" class="care-part">
+    <h2>Produkte ohne Dokument <span class="muted">({{ gaps.products|length }})</span></h2>
+    <p class="muted small">Produkte der Server ohne Seite unter „Produkte“, auf deren Software-Produkt und deren Server kein Dokument verweist.</p>
+    {% if gaps.products %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="visually-hidden">Produkte, zu denen es kein Dokument gibt</caption>
+        <thead><tr><th scope="col">Produkt</th><th scope="col">Server</th><th scope="col">{{ TERM.one }}</th>{% if can_write %}<th scope="col">Aktion</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for item in gaps.products[:500] %}
+          {%- set own = item.teams|map("lower")|select("in", own_folders)|list %}
+          <tr>
+            <th scope="row">{{ item.name }}</th>
+            <td data-label="Server">{{ item.servers }}</td>
+            <td data-label="{{ TERM.one }}">{{ item.teams|join(", ") or "—" }}</td>
+            {% if can_write %}<td data-label="Aktion">{% if own %}<a class="button" href="{{ prefix }}/produkte?name={{ item.name|urlencode }}" aria-label="Dokument anlegen zu {{ item.name }}">Dokument anlegen</a>{% else %}—{% endif %}</td>{% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if gaps.products|length > 500 %}<p class="muted small">Gezeigt sind die ersten 500; der Filter grenzt ein.</p>{% endif %}
+    {% else %}
+    <p class="empty">Zu jedem Produkt{% if gap_filter.umgebung or gap_filter.produkt or team %} der Auswahl{% endif %} gibt es ein Dokument.</p>
+    {% endif %}
+  </div>
+</section>
+{% endcall %}
+{% endif %}
 
 {% if exports %}
 {% call tab_panel("export") %}

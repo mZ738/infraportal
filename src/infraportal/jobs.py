@@ -25,6 +25,7 @@ JOB_STATE = "inventory_state"
 JOB_VULNERABILITIES = "vulnerabilities"
 JOB_TICKETBOARD = "ticketboard"
 JOB_ADWATCH = "adwatch"
+JOB_AD_ORDERS = "ad_orders"
 JOB_AUTOMIC = "automic"
 JOB_LICENSES = "licenses"
 JOB_WEEKLY = "notifications_weekly"
@@ -34,6 +35,7 @@ JOB_REPORT_ABOS = "report_abos"
 JOB_DEVOPS_REMINDER = "devops_reminder"
 JOB_EXPIRY_TASKS = "expiry_tasks"
 JOB_MATURITY = "maturity"
+JOB_REPORT_STOCK = "report_stock"
 JOB_SOFTWARE = "software_scan"
 JOB_ALERT_MEMORY = "alert_memory"
 JOB_AVAILABILITY = "availability"
@@ -42,6 +44,7 @@ JOB_DOCS_REVIEW = "docs_review"
 JOB_BUNDLE_WATCHDOG = "monitoring_watchdog"
 JOB_AUTO_UPDATE = "auto_update"
 JOB_MAINTENANCE_END = "maintenance_end"
+JOB_INSTALL_MAINTENANCE = "install_maintenance"
 JOB_TITLES = {
     JOB_BACKUP: "Backup",
     JOB_CERTIFICATE_TICKETS: "Tickets für Zertifikate",
@@ -52,15 +55,17 @@ JOB_TITLES = {
     JOB_VULNERABILITIES: "Abruf der Schwachstellen",
     JOB_TICKETBOARD: "Abruf der Ticket-Übersicht",
     JOB_ADWATCH: "Prüfung der AD-Gruppen",
+    JOB_AD_ORDERS: "Prüfung der AD-Aufträge",
     JOB_AUTOMIC: "Abruf aus Automic",
     JOB_LICENSES: "Abruf für Lizenzen und Zugänge",
     JOB_WEEKLY: "Wochenübersicht der Benachrichtigungen",
     JOB_TASKS_DAILY: "Tagesübersicht der Aufgaben",
     JOB_FIREWALL_PORTS: "Portprüfung der Firewall-Regeln",
-    JOB_REPORT_ABOS: "Abos der Management-Summary",
+    JOB_REPORT_ABOS: "Abos der Berichte",
     JOB_DEVOPS_REMINDER: "Erinnerung an ablaufende Zugriffstoken",
     JOB_EXPIRY_TASKS: "Aufgaben aus Abläufen",
     JOB_MATURITY: "Reifegrad des Tages",
+    JOB_REPORT_STOCK: "Bestand des Tages für die Berichte",
     JOB_SOFTWARE: "Einlesen der Software",
     JOB_ALERT_MEMORY: "Beginn der Alarme merken",
     JOB_AVAILABILITY: "Verfügbarkeit je Tag",
@@ -68,6 +73,7 @@ JOB_TITLES = {
     JOB_DOCS_REVIEW: "Abgleich und Prüffristen der Dokumentation",
     JOB_BUNDLE_WATCHDOG: "Wächter der Monitoring-Dienste (nur Windows)",
     JOB_MAINTENANCE_END: "Meldung nach einer Wartung",
+    JOB_INSTALL_MAINTENANCE: "Wartung während Installationen",
     JOB_AUTO_UPDATE: "Automatisches Update planen (nur Windows)",
 }
 SUMMARY_LIMIT = 200
@@ -84,14 +90,32 @@ class JobRun:
     summary: str
 
 
+@dataclass(frozen=True)
+class JobHealth:
+    failures: int
+    """Gescheiterte Läufe in Folge; 0, sobald einer gelang."""
+    last_at: datetime | None
+    last_ok_at: datetime | None
+    since: datetime
+    """Seit wann das Portal den Lauf beobachtet; zählt, solange noch keiner gelang."""
+
+
 def record_job(database: Database, job: str, *, ok: bool, summary: str) -> None:
     """Hält den Lauf fest; ein Fehler dabei darf die eigentliche Aufgabe nie stören."""
+    now = to_db_timestamp(utc_now())
     try:
         with database.transaction() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO job_runs (job, finished_at, ok, summary)"
                 " VALUES (?, ?, ?, ?)",
-                (job, to_db_timestamp(utc_now()), int(ok), summary),
+                (job, now, int(ok), summary),
+            )
+            conn.execute(
+                "INSERT INTO job_health (job, failures, last_at, last_ok_at, since)"
+                " VALUES (:job, :failed, :now, :good, :now) ON CONFLICT (job) DO UPDATE SET"
+                " failures = CASE WHEN :failed THEN failures + 1 ELSE 0 END,"
+                " last_at = :now, last_ok_at = COALESCE(:good, last_ok_at)",
+                {"job": job, "failed": int(not ok), "now": now, "good": now if ok else None},
             )
     except sqlite3.Error as exc:
         logger.warning("Lauf von %s nicht festgehalten: %s", job, type(exc).__name__)
@@ -108,6 +132,36 @@ def last_runs(database: Database) -> dict[str, JobRun]:
             summary=row["summary"],
         )
         for row in rows
+    }
+
+
+def watch_job(database: Database, job: str) -> None:
+    """Ab jetzt beobachten, auch wenn der Lauf noch nie lief; ein bestehender Stand bleibt.
+    Wie ``record_job`` wirft es nicht."""
+    try:
+        with database.transaction() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO job_health (job, since) VALUES (?, ?)",
+                (job, to_db_timestamp(utc_now())),
+            )
+    except sqlite3.Error as exc:
+        logger.warning("Beobachtung von %s nicht begonnen: %s", job, type(exc).__name__)
+
+
+def health(database: Database) -> dict[str, JobHealth]:
+    """Zustand je Lauf für das Monitoring (web/job_watch.py)."""
+    with database.connect() as conn:
+        rows = conn.execute(
+            "SELECT job, failures, last_at, last_ok_at, since FROM job_health"
+        ).fetchall()
+    return {
+        r["job"]: JobHealth(
+            r["failures"],
+            from_db_timestamp(r["last_at"]) if r["last_at"] else None,
+            from_db_timestamp(r["last_ok_at"]) if r["last_ok_at"] else None,
+            from_db_timestamp(r["since"]),
+        )
+        for r in rows
     }
 
 

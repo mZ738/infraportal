@@ -201,8 +201,16 @@ class _Writer:
         return bytes(out)
 
 
-def render(summary: Summary, *, portal_title: str, link: str, created: str) -> bytes:
-    """Die Summary als PDF: Kopf, Gesamtampel, je Bereich Ampel und Sätze, Regeln, Link."""
+def render(
+    summary: Summary,
+    *,
+    portal_title: str,
+    link: str,
+    created: str,
+    note: tuple[str, str] | None = None,
+) -> bytes:
+    """Die Summary als PDF: Kopf, Gesamtampel, je Bereich Ampel und Sätze, Regeln, Link.
+    ``note``: Anmerkung zum Zeitraum als Text und „Name, Zeitpunkt“."""
     period = summary.period
     out = _Writer()
     out.line(portal_title, size=10, gray=0.4)
@@ -216,15 +224,21 @@ def render(summary: Summary, *, portal_title: str, link: str, created: str) -> b
     out.gap(10)
     out.light(summary.light, f"Gesamt: {summary.light_title}", size=14)
     out.para(summary.headline, x=MARGIN + 20)
+    if note:
+        out.gap(8)
+        out.line("Anmerkung", size=11, bold=True)
+        for part in note[0].split("\n"):
+            out.para(part)
+        out.para(note[1], size=9, gray=0.4)
     out.gap(8)
     for area in summary.areas:
         value = f" · {area.figure}" if area.figure else ""
         out.light(area.light, f"{area.title}: {area.light_title}{value}")
         for sentence in area.sentences:
             out.para(sentence, x=MARGIN + 17)
-    for note in summary.notes:
+    for hint in summary.notes:
         out.gap(6)
-        out.para(note, size=9, gray=0.4)
+        out.para(hint, size=9, gray=0.4)
     out.gap(12)
     out.line("So wird bewertet", size=11, bold=True)
     shown = {area.app for area in summary.areas}

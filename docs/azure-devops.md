@@ -230,6 +230,9 @@ Die Änderung gilt ab dem nächsten Lauf ohne Neustart und steht im Änderungspr
 
 `infraportal ticket-template` gibt die mitgelieferte Vorlage aus.
 
+Die Formularvorlagen der Anwendung [Tickets](tickets.md) sind etwas anderes: Sie füllen nur das
+Formular „Ticket anlegen“.
+
 Mitgelieferter Aufbau:
 
 - Titel: `Zertifikatablauf am <JJJJ-MM-TT>: <Produkte>`, ohne Produkte der Name des Zertifikats.

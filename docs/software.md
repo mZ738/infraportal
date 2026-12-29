@@ -139,6 +139,14 @@ Anmeldung ab, starten die übrigen nicht und stehen als „nicht gestartet“ da
 würde dort ebenso scheitern und nur auf die Kontosperre zählen. Die Übersicht eines Starts
 (`/software/jobs?batch=<Nummer>`) zeigt alle seine Server und lädt neu, solange einer offen ist.
 
+**Eingrenzen nach Produkt und Umgebung:** Über der Liste stehen zwei Auswahlfelder mit den Produkten und
+Umgebungen, die an den Servern eingetragen sind („Server / Systeme“, Formular des Servers).
+„Eingrenzen“ zeigt nur die passenden Server und wählt die vor, auf denen eine ältere Version liegt;
+„Alle gezeigten ankreuzen“ (braucht JavaScript) nimmt auch die übrigen der Liste. Ein Server ohne
+Eintrag erscheint nur ohne Filter.
+
+**Von Umgebung zu Umgebung:** siehe [unten](#von-umgebung-zu-umgebung).
+
 1. Die Seite „installieren“ zeigt Datei, Version, den Aufruf auf dem Server und die bisher
    installierte Version und fragt nach **Konto und Passwort**. Das Konto ist mit dem angemeldeten
    Benutzer vorbelegt und änderbar (getrenntes Admin-Konto, lokales Konto). Es braucht lokale
@@ -245,6 +253,53 @@ Server. Annahmen: Der Client nimmt den Aufruf über WinRM an; ein früher gesche
 steht bis zum neuen Versuch noch auf „Fehler“, weshalb ein Fehler in den ersten 60 Sekunden
 nicht als Ergebnis zählt; ob der Client außerhalb seines eigenen Wartungsfensters sofort
 installiert oder wartet, hängt von der Bereitstellung ab.
+
+## Von Umgebung zu Umgebung
+
+Erst die Testumgebung, dann der Rest: Dabei hilft das Portal bei Produkten und bei Updates über den
+SCCM-Client. Grundlage sind Produkt und Umgebung, wie sie am Server stehen. Die Namen der Umgebungen
+sind frei; keiner hat eine besondere Bedeutung.
+
+- **Hinweis vor dem Start:** Über dem Knopf „installieren“ steht je Produkt der gewählten Server, ob
+  dieselbe Version schon in einer **anderen** Umgebung desselben Produkts installiert ist, auf welchen
+  Servern und wann zuletzt. „Schon installiert“ heißt: Ein Auftrag des Portals ist dort gelungen, oder
+  das Inventar meldet genau diese Version (dann ohne Zeitpunkt). Bei Updates zählen nur Aufträge des
+  Portals. Der Hinweis sperrt nichts. Er fehlt für Produkte, die nur in einer Umgebung vorkommen, und
+  für Server ohne Produkt oder Umgebung.
+- **„Weiter mit den übrigen Umgebungen“** steht auf der Seite des Auftrags und in der Übersicht des
+  Starts, wenn **alle** Server des Starts gelungen sind („installiert“ oder „Neustart ausstehend“).
+  Der Knopf öffnet die Seite „installieren“ mit den Servern derselben Produkte in allen Umgebungen, die
+  noch nicht dran waren, ohne die, auf denen die Version schon liegt (höchstens 100). Er startet
+  nichts: Auswahl prüfen, Zeitpunkt wählen, Konto und Passwort neu eingeben. Liegt inzwischen eine andere
+  Version im Ordner, fehlt der Knopf.
+- **Einschränkung auf Teams:** Verglichen und vorgeschlagen werden nur Server, die der Benutzer sieht.
+
+## Wartung während einer Installation
+
+Mit „Alarme während einer Installation stummschalten“ (Verwaltung → Software, Vorgabe **aus**, braucht
+die Anwendung [Monitoring](monitoring.md)) trägt das Portal zu jedem Auftrag eine Wartung für **diesen
+einen Server** ein, sobald der Auftrag dort beginnt; ein wartender Auftrag schaltet noch nichts
+stumm. Das gilt für die Installation eines Produkts und für Updates über den SCCM-Client, nicht für
+„SCCM neu abfragen“ und das Ausrollen von Zertifikaten. Die Wartung steht wie jede andere unter
+Monitoring → Wartung und lässt sich dort vorzeitig aufheben.
+
+- **Ende:** wenn der Auftrag beendet ist und kein Alarm mehr offen ist, der erst durch ihn entstand.
+  Die Regeln halten einen Alarm nach der Störung noch 30 Minuten; ohne dieses Warten käme zu jedem
+  Neustart nachträglich ein „nicht erreichbar“. Besteht ein solcher Alarm länger als 35 Minuten nach
+  dem Auftrag, ist er echt: Die Wartung endet, und er wird gemeldet.
+- **Nach einem Neustart** zählt das erst, wenn der Server weg war, am Port für WinRM wieder
+  antwortet und seitdem 5 Minuten vergangen sind. Das gilt für den Neustart, den das Portal bei einem
+  Update auslöst, und für MSI-Pakete, die selbst neu starten (Rückgabecode 1641).
+- **Obergrenze:** Zeitgrenze einer Installation plus 60 Minuten, höchstens zwei Stunden. Das Ende
+  steht von Anfang an im Alertmanager. Ein Server bleibt also nie länger stumm, auch wenn das
+  Portal ausfällt. Nach einem Neustart des Portals geht es mit dem gespeicherten Stand weiter.
+- **Danach** meldet das Portal wie nach jeder Wartung, was noch offen ist:
+  [Nach der Wartung](monitoring.md#nach-der-wartung).
+- **Alertmanager nicht erreichbar:** Die Installation läuft trotzdem, mit Alarmen; im Protokoll des
+  Portals steht eine Warnung.
+- **Grenzen:** Arbeitet der SCCM-Client nach der Zeitgrenze weiter („angestoßen“), ist die Wartung
+  dann schon zu Ende. Alarme, die bereits vor der Installation offen waren, sind währenddessen
+  ebenfalls stumm.
 
 ## SCCM neu abfragen
 
@@ -388,6 +443,7 @@ Software-Freigaben“:
 | Zeitgrenze der Verbindung (Sekunden) | 30 | Aufbau der SMB-Verbindung |
 | Zeitgrenze einer Installation (Minuten) | 30 | 1 bis 240; danach beendet das Portal das Programm samt Kindprozessen auf dem Server |
 | Neuabfrage nach „SCCM neu abfragen“ (Minuten) | 10 | 1 bis 240; so lange nach dem Anstoßen des Clients fragt das Portal den Server voll neu ab |
+| Alarme während einer Installation stummschalten | aus | siehe [Wartung während einer Installation](#wartung-während-einer-installation) |
 | Installationsfenster je Umgebung | leer = jederzeit | eine Zeile je Umgebung des Servers (Feld „Umgebung“ am Server), siehe unten |
 
 **Installationsfenster**, Schreibweise:
@@ -421,7 +477,8 @@ Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltun
 Änderungsprotokoll): „Software-Produkt anlegen“, „… bearbeiten“, „… löschen“, „… einlesen“, „Software
 einlesen“ (alle Ordner), „Software-Zuordnung bestätigen“ und „… zurücksetzen“, „Software-Parameter
 ändern“, „Software-Installation starten“ (Produkt, Version, Server, Konto) und
-„Software-Installation beendet“ (mit Ergebnis), „Software: Sammeländerung“. Abgewiesene und
+„Software-Installation beendet“ (mit Ergebnis), „Wartung für Installation“ (Server und Produkt),
+„Software: Sammeländerung“. Abgewiesene und
 gescheiterte Anfragen stehen mit Methode und Pfad darin.
 
 ## API

@@ -3,8 +3,20 @@
 <nav class="tabs adv-tabs" aria-label="Ansicht">
   <a href="{{ prefix }}/"{% if current == "users" %} aria-current="page"{% endif %}>Benutzer</a>
   <a href="{{ prefix }}/gruppen"{% if current == "groups" %} aria-current="page"{% endif %}>Gruppen</a>
-  {% if targets_enabled %}<a href="{{ prefix }}/vorlagen"{% if current == "targets" %} aria-current="page"{% endif %}>Sollvorlagen</a>{% endif %}
+  {% if targets_enabled %}<a href="{{ prefix }}/vorlagen"{% if current == "targets" %} aria-current="page"{% endif %}>Sollvorlagen</a>
+  <a href="{{ prefix }}/personen"{% if current == "people" %} aria-current="page"{% endif %}>Viele Personen</a>{% endif %}
 </nav>
+{% endmacro %}
+{#- Auswahl einer oder mehrerer Sollvorlagen; ihre Gruppen zählen zusammen. -#}
+{% macro target_choice(targets, chosen, hint) %}
+    <fieldset class="adv-user adv-targets">
+      <legend>Sollvorlagen</legend>
+      <p class="hint">{{ hint }}</p>
+      <div class="adv-choices">
+      {% for t in targets %}<label class="checkbox"><input type="checkbox" name="vorlage" value="{{ t.id }}"{% if t.id in chosen %} checked{% endif %}> {{ t.name }} <span class="muted small">({{ t.groups|length }})</span></label>
+      {% endfor %}
+      </div>
+    </fieldset>
 {% endmacro %}
 {% macro fields(letter, side, label, what, hint, suggest) %}
       <fieldset class="adv-user">

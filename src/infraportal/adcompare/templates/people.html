@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{% if error %}Fehler: {% endif %}Viele Personen prüfen{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% from "_fields.html" import tabs, target_choice with context %}
+{% block content %}
+<section class="card">
+  <h1>Sollvorlagen für viele Personen prüfen</h1>
+{{ tabs("people") }}
+  <p class="muted">Zeigt je Person, welche Gruppen der gewählten Sollvorlagen sie direkt hat, welche geerbt sind und welche fehlen. Höchstens {{ max_people }} Personen auf einmal; das Lesen dauert je Person etwa eine Sekunde.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if targets %}
+  <form method="post" action="{{ prefix }}/personen" class="adv-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{{ target_choice(targets, chosen, "Mehrere gewählte zählen zusammen.") }}
+    <div class="adv-users">
+      <fieldset class="adv-user adv-people">
+        <legend>Personen</legend>
+        <label for="field-da">Domäne
+          <select id="field-da" name="da"{% if not domains %} disabled{% endif %}>
+            {% if not domains %}<option value="">Keine Domäne bekannt</option>{% elif domains|length > 1 %}<option value="">Bitte wählen</option>{% endif %}
+            {% for domain, title in domains %}<option value="{{ domain }}"{% if query.domain == domain %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          </select>
+        </label>
+        <label for="field-konten">Konten <span class="hint">Kontoname, einer je Zeile</span>
+          <textarea id="field-konten" name="konten" rows="6" class="mono" autocomplete="off">{{ query.accounts }}</textarea>
+        </label>
+        <label for="field-a" class="adv-suggest-field">oder die Mitglieder einer Gruppe <span class="hint">genauer Name, auch verschachtelte Mitglieder</span>
+          <input type="text" id="field-a" name="a" value="{{ query.group }}" maxlength="100" autocomplete="off" data-suggest="{{ prefix }}/suggest-groups" data-domain="field-da" aria-controls="suggest-a" data-none="Keine Gruppe beginnt so.">
+          <ul id="suggest-a" class="adv-suggest" role="listbox" aria-label="Vorschläge für die Gruppe" hidden></ul>
+        </label>
+      </fieldset>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary"{% if not configured %} disabled{% endif %}>Prüfen</button>
+      <button type="submit" class="button" formaction="{{ prefix }}/personen/export.csv"{% if not configured %} disabled{% endif %}>Als CSV exportieren</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="empty">Noch keine <a href="{{ prefix }}/vorlagen">Sollvorlage</a>.</p>
+  {% endif %}
+</section>
+{% if result %}
+<section class="card" id="ergebnis">
+  <h2>{{ result.target.name }}: {{ result.source }}</h2>
+  {% set complete = result.read|selectattr("missing", "equalto", 0)|list|length %}
+  <p class="adv-summary" role="status">
+    <span class="pill">{{ result.rows|length }} Person{{ "en" if result.rows|length != 1 else "" }}</span>
+    <span class="pill">{{ complete }} vollständig</span>
+    <span class="pill{% if result.read|length > complete %} late{% endif %}">{{ result.read|length - complete }} mit fehlenden Gruppen</span>
+    {% if result.rows|length > result.read|length %}<span class="pill late">{{ result.rows|length - result.read|length }} nicht geprüft</span>{% endif %}
+  </p>
+  <div class="table-wrap">
+  <table class="data adv-matrix"><caption class="visually-hidden">Personen und die Gruppen der Sollvorlagen</caption>
+    <thead><tr><th scope="col">Person</th><th scope="col">Fehlen</th>{% for name in result.target.groups %}<th scope="col" class="mono">{{ name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in result.rows %}
+      <tr>
+        <td data-label="Person"><div><span class="mono">{{ row.account }}</span>{% if row.name %}<br><span class="muted small">{{ row.name }}</span>{% endif %}</div></td>
+        {% if row.problem %}<td data-label="Stand" colspan="{{ result.target.groups|length + 1 }}"><div><span class="pill late">nicht geprüft</span> {{ row.problem }}</div></td>
+        {% else %}
+        <td data-label="Fehlen">{{ row.missing }}</td>
+        {% for state in row.states %}<td data-label="{{ state.group }}"><div>{% if state.state == "fehlt" %}<strong class="adv-missing">fehlt</strong>{% elif state.state == "geerbt" %}<span title="geerbt über {{ state.via }}">geerbt</span> <span class="muted small">über {{ state.via }}</span>{% else %}direkt{% endif %}</div></td>{% endfor %}
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+<script src="{{ prefix }}/static/suggest.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+<p class="muted small">Nicht enthalten: die primäre Gruppe eines Kontos (meist „Domänen-Benutzer“) und domänenlokale Gruppen anderer Domänen. Jede Abfrage steht mit den geprüften Konten im Änderungsprotokoll. Ins AD schreibt das Portal nichts.</p>
+{% endblock %}

@@ -1,7 +1,8 @@
 """„Regeln anlegen“: einen vorhandenen Server wählen, dann weiter zu seinen Regeln.
 
-Server legt man hier nicht an. Fehlen dem gewählten Server Stammdaten oder eine Adresse, führt
-die Seite ins Formular des Servers (``ctx.server_form``: Server / Systeme, sonst hier).
+Fehlen dem gewählten Server Stammdaten oder eine Adresse, geht es gleich ins Formular des Servers
+(``serverform.py``, unter der Adresse dieser Anwendung) und nach dem Speichern weiter zu den Regeln.
+Ohne Schreibrecht in Server / Systeme steht stattdessen da, was fehlt.
 """
 
 from __future__ import annotations
@@ -9,16 +10,44 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from ...config import FIREWALL_APP, SYSTEMS_APP
 from ...systems.repositories import SystemRepository
 from ...systems.web.server_form_return import BACK_FIREWALL
-from ...ui.kit import SessionDep, require_write
+from ...ui.kit import SessionDep, may_write_in, require_write
+from ..models import ServerRecord
 from .context import WebContext
+from .serverform import FormPlace
 
 MISSING_ADDRESS = "address"
 MISSING_RECORD = "record"
 UNKNOWN = "unknown"
+
+
+def form_place(prefix: str, *, system_fields: bool) -> FormPlace:
+    """Das Serverformular in dieser Anwendung. ``back=firewall`` heißt: aus „Regeln anlegen“."""
+
+    def saved_url(server_id: int, _system: int | None, back: str, message: str, hint: str) -> str:
+        page = "/rules/edit" if back == BACK_FIREWALL else ""
+        dns = f"&dns={hint}" if hint else ""
+        return f"{prefix}/servers/{server_id}{page}?msg={message}{dns}"
+
+    def cancel_url(server: ServerRecord | None, _system: int | None, back: str) -> str:
+        if back == BACK_FIREWALL:
+            return f"{prefix}/rules/new"
+        return f"{prefix}/servers/{server.id}" if server else f"{prefix}/"
+
+    return FormPlace(
+        prefix=prefix,
+        saved_url=saved_url,
+        cancel_url=cancel_url,
+        system_fields=system_fields,
+        hints={
+            BACK_FIREWALL: "Regeln brauchen einen Server mit IP-Adresse. Nach dem Speichern geht es"
+            " mit den Regeln weiter."
+        },
+    )
 
 
 def create_router(ctx: WebContext) -> APIRouter:
@@ -26,10 +55,12 @@ def create_router(ctx: WebContext) -> APIRouter:
     repository = ctx.repository
     systems = SystemRepository(repository.database)
     suffixes = ctx.settings.dns_search_suffixes
-    form = ctx.server_form or ctx.settings_prefix
+    owner_app = SYSTEMS_APP if ctx.server_form else FIREWALL_APP
 
     def form_url(path: str, **query: object) -> str:
-        return f"{form}/servers/{path}?" + urlencode({**query, "back": BACK_FIREWALL})
+        return f"{ctx.settings_prefix}/servers/{path}?" + urlencode(
+            {**query, "back": BACK_FIREWALL}
+        )
 
     def names() -> list[str]:
         """Server mit und ohne Stammdaten; Client-Netze haben ihre eigene Seite."""
@@ -63,7 +94,9 @@ def create_router(ctx: WebContext) -> APIRouter:
                     name, problem = system[1], MISSING_RECORD
                     url = form_url("new", system=system[0])
                 else:
-                    problem, url = UNKNOWN, form_url("new")
+                    problem, url = UNKNOWN, form_url("new", name=name)
+        if problem in (MISSING_ADDRESS, MISSING_RECORD) and may_write_in(request, owner_app):
+            return RedirectResponse(url, status_code=303)
         return ctx.render(
             request,
             "rule_start.html",

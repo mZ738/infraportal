@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Softwarestand{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Softwarestand</h1>
+<p class="muted">Komponenten der SAP-Systeme mit Release und Support Package und die Version der HANA im Vergleich. „≠“ steht an jedem Stand, der von den meisten verglichenen Systemen abweicht; gibt es keine Mehrheit, an allen.</p>
+{% if choices %}
+<form class="toolbar" method="get" action="{{ prefix }}/softwarestand">
+  <details class="choose-systems"{% if shown|length < choices|length %} open{% endif %}>
+    <summary>Systeme wählen <span class="muted">({{ shown|length }} von {{ choices|length }})</span></summary>
+    <fieldset><legend class="visually-hidden">Systeme im Vergleich</legend>
+      {% for sid in choices %}<label class="checkbox"><input type="checkbox" name="system" value="{{ sid }}"{% if sid in shown %} checked{% endif %}> {{ sid }}</label>{% endfor %}
+    </fieldset>
+  </details>
+  <label class="checkbox"><input type="checkbox" name="nur" value="abweichungen"{% if only %} checked{% endif %}> Nur Abweichungen</label>
+  <button type="submit" class="button primary">Anzeigen</button>
+  <a class="button" href="{{ prefix }}/softwarestand">Alle Systeme</a>
+  <a class="button" href="{{ prefix }}/softwarestand.csv{% if filters %}?{{ filters|urlencode }}{% endif %}">CSV</a>
+</form>
+{% set unread = columns|rejectattr("state", "equalto", "read")|list %}
+{% if unread %}
+<section class="card" aria-labelledby="nicht-gelesen">
+  <h2 id="nicht-gelesen">Nicht gelesen</h2>
+  <ul>
+    {% for column in unread %}
+    <li><strong>{{ column.title }}:</strong>
+      {% if column.state == "kept" %}letzter bekannter Stand; im letzten Bericht nicht gelesen{% if column.error %} ({{ column.error }}){% endif %}.
+      {% elif column.state == "failed" %}nicht gelesen ({{ column.error }}).
+      {% else %}nicht gelesen, das Skript meldet den Softwarestand für diese Datenbank nicht.{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">Nötig sind das aktuelle Skript <code>hana-abfrage.py</code>, <code>schema</code> im Abschnitt des Tenants und für den Leserbenutzer ein eigenes Recht: {{ right }}. SQL-Fehler 258 heißt „Recht fehlt“, 259 „Tabelle nicht gefunden“ (Schema prüfen). Alle anderen Prüfungen laufen ohne dieses Recht weiter.</p>
+</section>
+{% endif %}
+{% if rows %}
+<div class="table-wrap">
+<table class="daily software"><caption class="visually-hidden">Softwarestand je Komponente und System</caption>
+  <thead><tr><th scope="col">Komponente</th>{% for column in columns %}<th scope="col"><a href="{{ prefix }}/systems/{{ column.sid }}">{{ column.title }}</a>{% if column.environment %}<div class="muted small">{{ column.environment }}</div>{% endif %}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <th scope="row">{{ row.component }}</th>
+      {% for cell in row.cells %}
+      <td{% if cell.differs %} class="differs"{% endif %}>{% if cell.known %}{% if cell.differs %}<span aria-hidden="true">≠ </span>{% endif %}{{ cell.text }}{% if cell.package %} <span class="small">SP {{ cell.package }}</span>{% endif %}{% if cell.differs %}<span class="visually-hidden"> weicht ab</span>{% endif %}{% else %}<span class="muted">—<span class="visually-hidden"> nicht gelesen</span></span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>{% if only %}Keine Abweichungen zwischen den gelesenen Systemen.{% else %}Noch kein Softwarestand.{% endif %}</p></section>
+{% endif %}
+{% else %}
+<section class="card"><p>Noch kein SAP-System.</p></section>
+{% endif %}
+{% endblock %}

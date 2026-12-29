@@ -1,0 +1,39 @@
+{# Server für einen Auftrag eingrenzen und Hinweis auf andere Umgebungen (install.html,
+   patch_install.html). ``pick`` ist die Selection aus web/selection.py. #}
+{% macro server_filter(pick, action, preselects) %}
+{% if pick.product_choices or pick.environment_choices %}
+<form method="get" action="{{ action }}" class="toolbar" aria-label="Server eingrenzen">
+  {% if pick.product_choices %}
+  <label for="filter-product">Produkt</label>
+  <select id="filter-product" name="product">
+    <option value="">alle</option>
+    {% for name in pick.product_choices %}<option value="{{ name }}"{% if name == pick.product %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {% if pick.environment_choices %}
+  <label for="filter-environment">Umgebung</label>
+  <select id="filter-environment" name="environment">
+    <option value="">alle</option>
+    {% for name in pick.environment_choices %}<option value="{{ name }}"{% if name == pick.environment %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <button type="submit" class="button">Eingrenzen</button>
+  {% if pick.narrowed %}<a class="button" href="{{ action }}">Alle zeigen</a>{% endif %}
+</form>
+<p class="muted small" role="status">{% if pick.narrowed %}{{ pick.systems|length }} von {{ pick.total }} Servern{% if pick.product %}, Produkt „{{ pick.product }}“{% endif %}{% if pick.environment %}, Umgebung „{{ pick.environment }}“{% endif %}. Eingrenzen wählt neu vor: alle gezeigten Server, auf denen {{ preselects }}.{% else %}{{ pick.total }} Server. Produkt und Umgebung stehen am Server unter „Server / Systeme“.{% endif %}</p>
+{% endif %}
+{% endmacro %}
+{% macro filter_query(pick) %}{% if pick.narrowed %}?product={{ pick.product|urlencode }}&amp;environment={{ pick.environment|urlencode }}{% endif %}{% endmacro %}
+{% macro environment_hints(pick, what) %}
+{% if pick.hints %}
+<section class="flash info" data-environment-hints aria-labelledby="environment-hints">
+  <h2 id="environment-hints">{{ what }} in anderen Umgebungen</h2>
+  <ul>
+    {% for hint in pick.hints %}
+    <li data-systems="{{ hint.system_ids|join(' ') }}"><strong>{{ hint.product }}</strong>, {{ hint.environment }}: {% if hint.places %}schon installiert in {% for place in hint.places %}{% if not loop.first %}; {% endif %}{{ place.environment }} ({{ place.servers[:3]|join(", ") }}{% if place.servers|length > 3 %} und {{ place.servers|length - 3 }} weitere{% endif %}{% if place.at %}, zuletzt {{ place.at|localdt }}{% else %}, laut Inventar{% endif %}){% endfor %}{% else %}<strong>noch auf keinem sichtbaren Server einer anderen Umgebung installiert</strong>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">Nur ein Hinweis, der Start bleibt möglich.</p>
+</section>
+{% endif %}
+{% endmacro %}

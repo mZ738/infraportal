@@ -16,6 +16,11 @@ _FLASH = {
     "saved": ("success", "Gespeichert."),
     "deleted": ("success", "Gelöscht."),
     "reset": ("success", "Alle Punkte der Liste für dieses System stehen auf Offen."),
+    "copied": (
+        "success",
+        "Kopiert. Punkte, die das Zielsystem schon hatte, blieben dort, wie sie sind.",
+    ),
+    "copied_none": ("info", "Nichts kopiert: Das Zielsystem hat alle gewählten Punkte schon."),
     "in_use": ("error", "Eine Checkliste mit Punkten lässt sich nicht löschen."),
 }
 MAX_TENANT_CHOICES = 500

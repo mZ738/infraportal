@@ -238,7 +238,7 @@ def test_the_old_query_name_still_filters(portal) -> None:
         insert(conn, "servers", name="web01.example.com", team="Basis", system_id=system, **dates)
     for name in ("team", "sachgebiet"):
         summary = client.get(f"/reports/zusammenfassung?{name}=Basis")
-        assert "Team Basis." in summary.text, name
+        assert "Team Basis · " in summary.text, name
         users = client.get(f"/admin/users?ohne={name}").text
         assert '<option value="team" selected>ohne Team</option>' in users
         matrix = client.get(f"/firewall/matrix?by={name}")

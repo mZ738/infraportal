@@ -21,6 +21,7 @@ from ..clientscan import KIND_SCAN
 from ..deploy import (
     SCHEDULE_TITLES,
     SCHEDULE_WINDOW,
+    Job,
     check_args,
     command,
     effective_args,
@@ -30,6 +31,7 @@ from ..repository import InstallerFile, Product
 from .common import PREFIX, standard_locked
 from .context import SoftwareContext
 from .schedule import Scheduling
+from .selection import NextOrder, asked_filter, next_order, product_places, select
 
 FIELD_TITLES = {
     "system": "Server",
@@ -118,13 +120,26 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
         at: str = "",
         error: fielderrors.FormError | str | None = None,
         status_code: int = 200,
+        preselect: bool = False,
     ) -> Response:
         file, arguments, blocked = plan(product)
-        systems = targets()
+        pick = select(
+            ctx,
+            targets(),
+            set(chosen),
+            *asked_filter(request),
+            placed=product_places(ctx, product),
+        )
+        systems = pick.systems
         installed = {
             i.entry.system_id: (i.entry.version, i.update)
             for i in ctx.repository.installations(product)
         }
+        if preselect and pick.narrowed:
+            # Wer eingrenzt, will die Gezeigten; vorgewählt ist nur, wo das Produkt schon in
+            # einer älteren Version liegt.
+            chosen = [str(s.id) for s in systems if installed.get(s.id, ("", False))[1]]
+            chosen = chosen[:MAX_SERVERS]
         preview = ""
         if file is not None and arguments is not None:
             program, text = command(
@@ -143,6 +158,7 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             blocked=blocked,
             preview=preview,
             systems=systems,
+            pick=pick,
             chosen=set(chosen),
             installed=installed,
             account=account,
@@ -160,12 +176,21 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             status_code=status_code,
         )
 
+    def following(request: Request, jobs: list[Job]) -> NextOrder | None:
+        """„Weiter mit den übrigen Umgebungen“, nur für den, der installieren darf."""
+        return next_order(ctx, jobs, MAX_SERVERS) if can_write(request) else None
+
     @router.get("/products/{product_id}/install", response_class=HTMLResponse)
     def install_form(request: Request, product_id: int, session: SessionDep) -> Response:
         require_write(request)
         chosen = [value[:12] for value in request.query_params.getlist("system")][:MAX_SERVERS]
         return install_page(
-            request, session, load(product_id), chosen=chosen, account=session.user.username
+            request,
+            session,
+            load(product_id),
+            chosen=chosen,
+            account=session.user.username,
+            preselect=not chosen,
         )
 
     @router.post("/products/{product_id}/install", response_class=HTMLResponse)
@@ -289,6 +314,7 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             active=sum(1 for job in jobs if job.running),
             planned=any(job.planned for job in jobs),
             may_install=can_write(request),
+            following=following(request, jobs) if batch_id is not None else None,
         )
 
     @router.get("/jobs/{job_id}", response_class=HTMLResponse)
@@ -296,14 +322,15 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
         job = installer.jobs.get(job_id)
         if job is None:
             raise StarletteHTTPException(status_code=404)
-        together = len(installer.jobs.batch(job.batch_id)) if job.batch_id is not None else 1
+        batch = installer.jobs.batch(job.batch_id) if job.batch_id is not None else [job]
         return render(
             request,
             "job.html",
             session,
             job=job,
-            together=together,
+            together=len(batch),
             may_install=can_write(request),
+            following=following(request, batch),
             schedule_titles=SCHEDULE_TITLES,
         )
 

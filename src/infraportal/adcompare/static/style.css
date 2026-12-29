@@ -32,3 +32,16 @@
 .adv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .adv-head h2 { margin: 0; }
 .adv-head + * { margin-top: 12px; }
+/* Auswahl der Sollvorlagen und Tabelle Person × Gruppe. */
+.adv-targets { display: block; margin-top: 16px; }
+.adv-targets .hint { margin: 0 0 6px; }
+.adv-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 4px 16px; max-height: 12rem; overflow-y: auto; }
+.adv-choices .checkbox { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.adv-targets .checkbox input { width: auto; flex: none; }
+.adv-people { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.adv-people textarea { width: 100%; }
+.adv-form > .adv-targets + .adv-users { margin-top: 16px; }
+.adv-form .actions { margin-top: 14px; }
+.adv-matrix th, .adv-matrix td { vertical-align: top; }
+.adv-matrix th.mono { min-width: 9rem; max-width: 16rem; overflow-wrap: anywhere; white-space: normal; }
+.adv-missing { color: var(--crit-fg); }

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -52,5 +52,7 @@ class AdcompareContext:
     has_pat: Callable[[int], bool] = lambda user_id: True
     """Ob die Person ein eigenes Zugriffstoken hinterlegt hat; ohne zeigt die Seite den Hinweis
     schon vor dem Absenden."""
-    target_view: Callable[[Mapping[str, str], Any], TargetView] | None = None
-    """Abgleich des einen gefundenen Benutzers mit der gewählten Vorlage; None ohne Datenbank."""
+    target_view: Callable[[Sequence[str], Any], TargetView] | None = None
+    """Abgleich des einen gefundenen Benutzers mit den gewählten Vorlagen; None ohne Datenbank."""
+    domains: Callable[[], list[tuple[str, str]]] = list
+    """Domänen zur Auswahl: (Domäne, Beschriftung)."""

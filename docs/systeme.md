@@ -329,18 +329,17 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
   Seite eines Servers. Name (FQDN) und IP-Adresse sind Pflicht, ebenso das **Team** (es bestimmt,
   wer den Server sieht, wenn Benutzer auf Teams eingeschränkt sind; ein älterer Server ohne Team
   bleibt, bis ihn jemand bearbeitet); dazu Netz, VLAN, weitere Adressen, Anwendungen, Produkte und
-  Notizen. Das Firewall-Management zeigt den Server danach auch, mit diesen Stammdaten zum Lesen.
+  Notizen. Das Firewall-Management nutzt denselben Datensatz und zeigt den Server, sobald er Regeln hat.
   „Adresse nachschlagen“ nimmt die Adressen aus der Meldung, sonst aus dem DNS. Ein Server ohne
   Stammdaten (etwa nur gemeldet) bekommt sie mit dem ersten Speichern; ändert man dabei den Namen, wird er umbenannt.
   Die Seite eines Servers zeigt immer „Angaben zum Server“ (aus diesem Formular) und „Gemeldete
   Daten“ (aus der Abfrage), leere Felder mit „—“. Beim Bearbeiten stehen die gemeldeten Adressen
-  schon im Formular. Firewall-Management und Zertifikatsinventar verweisen hierher; ist
-  Server / Systeme aus, gibt es das Formular im Firewall-Management. Dürfen: Rolle „Benutzer“ in
-  Server / Systeme. Wer sie nicht hat, sieht in den beiden anderen Anwendungen statt des Links einen
-  Hinweis.
+  schon im Formular. Das Zertifikatsinventar verweist hierher, das Firewall-Management öffnet
+  dasselbe Formular bei sich. Dürfen: Rolle „Benutzer“ in Server / Systeme. Wer sie nicht hat, sieht
+  in den beiden anderen Anwendungen statt des Links einen Hinweis.
 - **Name gibt es schon:** Beim Anlegen sagt das Formular schon während der Eingabe
   „Gibt es schon: …“ mit Link zum vorhandenen Eintrag, auch wenn die Übersicht des
-  Firewall-Managements ihn ausblendet (keine Regeln). Ein Kurzname wird dafür wie beim
+  Firewall-Managements ihn nicht zeigt (keine Regeln). Ein Kurzname wird dafür wie beim
   Speichern mit den DNS-Suchsuffixen ergänzt; gefragt wird nur die Datenbank des Portals
   (`/servers/new/name-check`). Speichern mit einem vorhandenen Namen lehnt das Portal weiter ab,
   jetzt mit dem Link „Vorhandenen Eintrag öffnen“ an der Meldung.
@@ -477,8 +476,7 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
     „Weitere Angaben“. Für die Auswahl gilt das Team, das im Formular steht. Die Person
     lässt sich überall nur ersetzen, nicht entfernen: im Formular, auf der Seite des Servers
     und in „Auswahl bearbeiten“. Server, die die Inventarisierung, ein Import oder die API neu
-    meldet, entstehen weiter ohne Person; das Formular des Firewall-Managements fragt sie nicht
-    ab.
+    meldet, entstehen weiter ohne Person.
   - Der Filter „Ohne Verantwortliche“ in der Übersicht (mit Zähler) zeigt, wo die Person noch
     fehlt; er gilt auch für Export und „Auswahl bearbeiten“.
   - „Auswahl bearbeiten“ setzt mit den Feldern „Verantwortlich“ und „Vertretung“ eine Person

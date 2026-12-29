@@ -61,23 +61,30 @@ TEAM_TABLES = (
     "ad_applications",
     "sap_systems",
     "push_checks",
+    "alert_history",
     "tasks",
     "task_templates",
     "task_checklist_templates",
+    "ticket_form_templates",
     "docs",
     "doc_folders",
     "doc_images",
     "git_repos",
     "certificate_requests",
+    "report_daily",
+    "report_notes",
 )
-"""Tabellen mit eigener Spalte ``team``. ``user_subscriptions.team`` und
+"""Tabellen mit eigener Spalte ``team``. Die Zeilen von ``report_daily`` und
+``report_notes`` ohne Team gelten für alle; Eingeschränkte sehen sie deshalb nicht.
+``user_subscriptions.team`` und
 ``report_subscriptions.team`` (seit 3.68.0) sind Filter, kein Sachgebiet eines Eintrags, und
 stehen deshalb nicht hier."""
 
-SHARED_WHEN_EMPTY = frozenset({"software_products"})
+SHARED_WHEN_EMPTY = frozenset({"software_products", "ticket_form_templates"})
 """Tabellen, deren Einträge ohne Sachgebiet alle sehen: Standard-Software (Entscheidung
 2026-12-07). Eingeschränkte sehen und nutzen sie (Installation nur auf eigenen Servern, die
-filtert ``systems``), ändern sie aber nicht: Die Trigger der Tabelle selbst bleiben streng."""
+filtert ``systems``), ändern sie aber nicht: Die Trigger der Tabelle selbst bleiben streng.
+Ebenso die Formularvorlagen der Anwendung Tickets, die für alle gelten."""
 
 CLIENT_NET = "client_net"
 """``servers.kind`` eines Client-Netzes der Firewall (seit 3.37.0). Es gehört keinem Sachgebiet
@@ -145,7 +152,10 @@ jedem die Tickets, die er selbst angelegt hat, Admins alle (tickets/repository.p
 (``task_id``) an ``tasks``. Ein Punkt mit der Aufgabe eines fremden Sachgebiets fehlt einem
 Eingeschränkten deshalb in der Anwendung, der Suche und den Verweisen (docs/suche.md)."""
 
-NO_TRIGGERS = frozenset({"automic_runs", "monitor_targets", "vuln_hosts", "vuln_findings"})
+AUTOMIC_TABLES = frozenset({"automic_runs", "automic_job_days"})
+"""Läufe und Tageswerte je Objekt: Das Sachgebiet folgt aus dem Objektnamen (Regeln)."""
+
+NO_TRIGGERS = frozenset({*AUTOMIC_TABLES, "monitor_targets", "vuln_hosts", "vuln_findings"})
 """Kommen aus Abrufen, nicht aus Formularen: Ein Abruf auf Knopfdruck schreibt sie für alle."""
 
 
@@ -328,9 +338,8 @@ class _Plan:
         if read:
             for table in OVERALL & known:
                 c[table] = lambda p: "0"
-        if "automic_runs" in known:
-            rules = scope.automic_rules
-            c["automic_runs"] = lambda p, t=teams: (
+        for table in AUTOMIC_TABLES & known:
+            c[table] = lambda p, t=teams, rules=scope.automic_rules: (
                 f"({_automic_case(rules, p + 'name')}) COLLATE NOCASE IN {t}"
             )
         if "vuln_hosts" in known:

@@ -4,8 +4,8 @@ Aufgaben je Team planen und abarbeiten: Jede Aufgabe hat genau eine verantwortli
 können mitwirken, und der Fortschritt steht in Prozent daran. Verantwortliche und Mitwirkende
 bekommen eine Tagesübersicht und eine Nachricht, wenn jemand sie einträgt. Aufgaben verweisen mit
 `#` auf Einträge anderer Anwendungen, aus einer Aufgabe heraus lässt sich ein Ticket anlegen, und
-eine Aufgabe kann sich wiederholen: täglich, werktags, wöchentlich, alle zwei Wochen, monatlich oder
-jährlich.
+eine Aufgabe kann sich wiederholen: täglich, werktags, wöchentlich, alle zwei Wochen, monatlich (auch an
+einem Wochentag oder nach dem Patchday), vierteljährlich, halbjährlich oder jährlich.
 
 Die Anwendung liegt unter `/tasks/` in der Gruppe „Aufträge“. Ein- und ausgeschaltet wird sie
 unter Verwaltung → Anwendungen; ausgeschaltet bleiben ihre Daten erhalten.
@@ -16,6 +16,7 @@ unter Verwaltung → Anwendungen; ausgeschaltet bleiben ihre Daten erhalten.
 |---|---|---|
 | Meine Aufgaben | `/tasks/` | nicht erledigte Aufgaben, für die man verantwortlich ist, aus allen sichtbaren Teams, gruppiert nach Überfällig, Heute, Diese Woche (bis Sonntag), Später und Ohne Datum; Status direkt in der Zeile, Fortschritt als Balken mit Zahl. Auch als Kanban (`?view=kanban`): die vier Statusspalten nur mit den eigenen Aufgaben, Karten mit Team statt Person, Ziehen ändert den Status, Zuweisen geht dort nicht; erledigte stehen 14 Tage in der letzten Spalte. Darunter in beiden Ansichten der Abschnitt „Ich wirke mit“ als Liste (nicht bei der Wahl „Tickets“). Mit angebundenem Azure DevOps wählt man oben „Aufgaben | Tickets | Beides“: die eigenen Tickets aus Azure DevOps allein oder zusammen mit den Aufgaben, in beiden Ansichten (siehe „Meine Tickets in Azure DevOps“) |
 | Team | `/tasks/board` | Board eines Teams: Zeilen je Person (Vorgabe) oder Kanban (`?view=kanban`); mit dem Filter „nur blockierte“ (`?blocked=1`) |
+| Liste | `/tasks/list` | dieselben Aufgaben eines Teams wie im Board als Tabelle, mit Filtern und Sammeländerung; siehe „Liste und Sammeländerung“ |
 | Aufgabe | `/tasks/<Nummer>` | Kopf mit Titel, Marken, Status, Zuweisung und Fortschritt; darunter die Reiter „Aufgabe“ (Beschreibung, Checkliste, Kommentare), „Angaben“ (Beginn, Wiederholung mit Vorgängerin und Folgeaufgabe, Mitwirkende, Blockiert), „Verweise“ (Tickets, Dokumente) und „Verlauf“ |
 | Zeitstrahl | `/tasks/timeline` | nicht erledigte Aufgaben eines Teams je Person über zwölf Monate; siehe „Zeitstrahl, Kalender und Auslastung“ |
 | Kalender | `/tasks/calendar` | zwölf Monatsblätter mit der Zahl der fälligen Aufgaben je Tag (`?day=JJJJ-MM-TT` oder `?month=JJJJ-MM` listet die Aufgaben) |
@@ -36,9 +37,9 @@ unter Verwaltung → Anwendungen; ausgeschaltet bleiben ihre Daten erhalten.
 | Fortschritt | 0 bis 100 %; mit Checkliste gerechnet, sonst von Hand in Schritten von 10 %. Nicht im Formular, sondern auf der Seite der Aufgabe. Siehe „Fortschritt“ |
 | Status | Offen (noch nicht begonnen), In Arbeit, Wartet, Erledigt; bei „Wartet“ ein Freitext „wartet auf“. **Wartet** heißt: Der Ball liegt woanders (Kunde, Lieferant, Freigabe, Ticket). Die Bedeutung steht als Hinweis unter dem Feld |
 | Blockiert | kein Status: kommt zu jedem nicht erledigten hinzu. Man würde weiterarbeiten, kann aber nicht. Nicht im Formular, sondern auf der Seite der Aufgabe. Siehe „Blockiert“ |
-| Fällig am | optional, `TT.MM.JJJJ`; Pflicht, wenn die Aufgabe sich wiederholt |
+| Fällig am | optional, `TT.MM.JJJJ`; Pflicht, wenn die Aufgabe sich wiederholt (bei „an einem Wochentag“ und „nach dem Patchday“ setzt das Portal ein leeres Feld auf den nächsten Termin der Regel) |
 | Beginn | optional, `TT.MM.JJJJ`, nicht nach der Fälligkeit. Für den Zeitstrahl; ohne Angabe gilt der Tag, an dem die Aufgabe zum ersten Mal nicht mehr „Offen“ war |
-| Wiederholung | keine (Vorgabe), täglich, werktags (Mo bis Fr), wöchentlich, alle zwei Wochen, monatlich oder jährlich; siehe „Wiederkehrende Aufgaben“ |
+| Wiederholung | keine (Vorgabe), täglich, werktags (Mo bis Fr), wöchentlich, alle zwei Wochen, monatlich, monatlich an einem Wochentag, monatlich nach dem Patchday, vierteljährlich, halbjährlich oder jährlich; siehe „Wiederkehrende Aufgaben“ |
 | Priorität | normal oder hoch |
 | Mandant | optional, aus der Vorschlagsliste „Mandant“, mehrere mit Komma |
 | Beschreibung | optional, höchstens 4000 Zeichen |
@@ -72,6 +73,18 @@ Mitwirkende mit „Nur-Lesen“. Ein unveränderter Text schreibt nichts, auch n
 
 **Kommentare:** höchstens 500 je Aufgabe, je höchstens 4000 Zeichen. Nicht änderbar; löschen kann
 nur, wer ihn geschrieben hat, auch kein Admin.
+
+**Erwähnen:** „@“ und ein Name im Kommentar erwähnen eine Person; sie bekommt sofort eine
+Nachricht (siehe „Benachrichtigungen“).
+
+- Erwähnen lässt sich, wer im Team der Aufgabe wählbar ist, also auch, wer sie sehen darf. Beim
+  Tippen von „@“ öffnet sich dieselbe Auswahl wie bei „#“; ohne JavaScript steht die Liste unter
+  „Erwähnen mit @“.
+- Es gilt der Anzeigename, auch mit Leerzeichen („@Anna Beispiel“), oder der Benutzername
+  („@anna“); Groß- und Kleinschreibung zählt nicht, der längste passende Name gewinnt. Tragen zwei
+  Personen denselben Anzeigenamen, geht nur der Benutzername; die Auswahl setzt ihn dann ein.
+- Aufgelöst wird beim Speichern. Angezeigt wird danach immer der heutige Anzeigename. Was niemanden
+  meint, bleibt Text, auch eine E-Mail-Adresse.
 
 **Verlauf:** Anlegen sowie jede Änderung an Status, verantwortlicher Person, Mitwirkenden
 (hinzugefügt, entfernt), Fortschritt, Fälligkeit und Wiederholung mit Zeit, Benutzer, altem und
@@ -198,9 +211,21 @@ Jede Aufgabe zeigt ihren Fortschritt als Balken mit Zahl
 ## Wiederkehrende Aufgaben
 
 Das Feld **Wiederholung** im Formular (unter „Weitere Angaben“) macht aus einer Aufgabe eine
-wiederkehrende: täglich, „werktags (Mo bis Fr)“, wöchentlich, „alle zwei Wochen“, monatlich oder
+wiederkehrende: täglich, „werktags (Mo bis Fr)“, wöchentlich, „alle zwei Wochen“, monatlich,
+„monatlich an einem Wochentag“, „monatlich nach dem Patchday“, vierteljährlich, halbjährlich oder
 „jährlich“. Sie braucht eine Fälligkeit; ohne Datum meldet das Formular den Fehler am Feld „Fällig
 am“.
+
+Zwei Takte tragen eine eigene Regel, die das Formular nach der Auswahl abfragt:
+
+- **monatlich an einem Wochentag:** erster bis vierter oder letzter, dazu der Wochentag („am
+  zweiten Dienstag im Monat“),
+- **monatlich nach dem Patchday:** 0 bis 27 Tage nach dem Patchday („Patchday + 3 Tage“).
+  Patchday ist der zweite Dienstag im Monat.
+
+Bei diesen beiden darf „Fällig am“ leer bleiben: Das Portal trägt den nächsten Termin der Regel
+ein, heute eingeschlossen. Ein eingetragenes Datum gilt auch, wenn es nicht auf der Regel liegt;
+erst die Folgeaufgabe folgt ihr dann.
 
 **Beim Erledigen** legt das Portal genau eine **Folgeaufgabe** an, in derselben Transaktion wie
 die Statusänderung. Das gilt auf jedem Weg: Detailseite, Auswahl in „Meine Aufgaben“, „Ändern“
@@ -227,6 +252,9 @@ Tag des Erledigens.
 | wöchentlich | derselbe Wochentag der folgenden Woche |
 | alle zwei Wochen | derselbe Wochentag 14 Kalendertage später, auch über Monats- und Jahreswechsel |
 | monatlich | derselbe Tag im folgenden Monat; gibt es ihn dort nicht, der letzte Tag des Monats (31.01. → 28.02., im Schaltjahr 29.02.). Das Portal merkt sich den gewünschten Tag: Nach dem 28.02. folgt wieder der 31.03. Er richtet sich neu aus, sobald jemand Fälligkeit oder Wiederholung von Hand ändert |
+| monatlich an einem Wochentag | der nächste Termin der Regel nach der bisherigen Fälligkeit, zum Beispiel vom zweiten Dienstag im Dezember auf den zweiten Dienstag im Januar |
+| monatlich nach dem Patchday | der nächste Patchday plus Tage nach der bisherigen Fälligkeit; mit vielen Tagen kann er im Folgemonat des Patchdays liegen |
+| vierteljährlich, halbjährlich | derselbe Tag drei oder sechs Monate später, am Monatsende wie bei „monatlich“ |
 | jährlich | derselbe Tag und Monat im folgenden Jahr. Vom 29.02. aus folgt in einem Jahr ohne Schalttag der 28.02.; das Portal merkt sich den 29. wie bei „monatlich“, im nächsten Schaltjahr ist es wieder der 29.02. |
 
 Liegt das Ergebnis nicht nach heute (eine lange überfällige Aufgabe wird erledigt), geht das
@@ -675,7 +703,7 @@ Name ist je Team und Art eindeutig (Groß- und Kleinschreibung zählt nicht).
 
 | Art | Enthält | Wirkt |
 |---|---|---|
-| Aufgabenvorlage | Name, Titel, Beschreibung, Priorität, Mandant, Wiederholung, „fällig in N Tagen“ (0 bis 3650, leer = kein Termin), auf Wunsch den Verweis auf eine Checklisten-Vorlage desselben Teams | belegt „Aufgabe anlegen“ vor |
+| Aufgabenvorlage | Name, Titel, Beschreibung, Priorität, Mandant, Wiederholung, „fällig in N Tagen“ (0 bis 3650, leer = kein Termin, bei „an einem Wochentag“ und „nach dem Patchday“ der nächste Termin der Regel), auf Wunsch den Verweis auf eine Checklisten-Vorlage desselben Teams | belegt „Aufgabe anlegen“ vor |
 | Checklisten-Vorlage | Name und Punkte (je Zeile einer, höchstens 50, je höchstens 200 Zeichen) | Punkte kommen an eine Aufgabe |
 
 **Aufgabe aus einer Vorlage:** Im Formular „Aufgabe anlegen“ steht oben die Auswahl „Vorlage“
@@ -694,7 +722,8 @@ kommen ans Ende, ohne Haken; vorhandene Punkte bleiben. Hätte die Checkliste da
 **Aus einer Aufgabe speichern:**
 
 - „Als Vorlage speichern“ (Aktionsleiste der Aufgabe): Titel, Beschreibung, Priorität, Mandant,
-  Wiederholung und der Abstand zwischen Anlegen und Fälligkeit in Tagen. Hat die Aufgabe
+  Wiederholung und der Abstand zwischen Anlegen und Fälligkeit in Tagen (nicht bei „an einem
+  Wochentag“ und „nach dem Patchday“, dort bestimmt die Regel den Termin). Hat die Aufgabe
   Punkte, entsteht zugleich eine Checklisten-Vorlage gleichen Namens, auf die die
   Aufgabenvorlage verweist. Nicht übernommen werden verantwortliche Person, Mitwirkende,
   Status, Beginn, Kommentare, Tickets und Verlauf.
@@ -743,6 +772,32 @@ prüft der Server.
 - Wirkte die neue verantwortliche Person bisher an der Aufgabe mit, lädt das Board nach dem
   Ziehen neu (ihr Kürzel entfällt).
 - Auf Touch-Geräten gibt es kein Ziehen; dort bleibt „Ändern“.
+
+## Liste und Sammeländerung
+
+„Liste“ im Umschalter des Boards zeigt die Aufgaben des Teams als Tabelle, nach Fälligkeit, 100 je
+Seite; erledigte stehen wie im Board 14 Tage. **Filter:** Status, verantwortliche Person (auch
+„ohne Verantwortlichen“), Priorität, „nur überfällige“ und Text (Titel, Beschreibung, Mandant,
+`#Nummer`). Sie stehen in der Adresse und lassen sich als Lesezeichen speichern.
+
+**Sammeländerung:** Aufgaben ankreuzen (oder „alle Treffer des Filters“), Feld und neuen Wert
+wählen, „Vorschau …“, dann „Bestätigen“. Erst das schreibt. Die Vorschau nennt je Aufgabe den alten
+und neuen Wert und warum eine übersprungen wird.
+
+| Feld | Wert | Übersprungen wird |
+|---|---|---|
+| Verantwortlich | Name aus der Vorschlagsliste; bei gleichen Anzeigenamen der Benutzername | wessen Team die Person nicht als wählbar kennt |
+| Fällig am | `TT.MM.JJJJ`, leer = ohne Fälligkeit | wiederkehrende Aufgaben ohne Datum; Aufgaben, deren Beginn danach läge |
+| Priorität | normal, hoch | – |
+| Status | Offen, In Arbeit, Wartet, Erledigt | – |
+
+Es gelten dieselben Regeln wie an der einzelnen Aufgabe: Verlauf je Aufgabe, beim Erledigen
+Folgeaufgabe und Aufheben von Blockaden, die bisher verantwortliche Person wirkt danach mit. Alles
+wird zusammen gespeichert oder gar nicht. „Wartet“ setzt keinen Text für „Wartet auf“.
+
+Ändern dürfen die Rolle „Benutzer“ und die Leitung des Teams; die übrigen sehen nur die Liste. Wer
+durch eine Sammeländerung verantwortlich wird, bekommt **eine** Nachricht mit allen Aufgaben (höchstens
+50 Zeilen, der Rest als Zahl), nicht eine je Aufgabe.
 
 ## Zeitstrahl, Kalender und Auslastung
 
@@ -866,7 +921,8 @@ auf „Meine Aufgaben“ und vorgegeben aus.
 Anlegen, beim Bearbeiten, über „Zuweisen“ an der Karte oder durch Ziehen in ihre Zeile),
 bekommt sie eine kurze Nachricht mit Titel, Team, Fälligkeit, wer zugewiesen hat, und
 Links zur Aufgabe und zu „Meine Aufgaben“. Nicht, wenn man sich selbst zuweist, und nicht, wenn
-die Person gleich bleibt, und nicht für die Folgeaufgabe einer wiederkehrenden Aufgabe. Die
+die Person gleich bleibt, und nicht für die Folgeaufgabe einer wiederkehrenden Aufgabe.
+Weist eine Sammeländerung der Liste mehrere Aufgaben zu, ist es eine Nachricht mit allen. Die
 Nachricht geht nach der Antwort raus; scheitert sie, bleibt die
 Änderung gespeichert, und das Protokoll des Servers nennt nur die Art des Fehlers.
 
@@ -876,11 +932,18 @@ Team, verantwortlicher Person, Fälligkeit, wer eingetragen hat, und denselben L
 Nicht, wenn man sich selbst einträgt, nicht für Personen, die schon mitwirkten, und nicht für
 die Folgeaufgabe. Es gelten derselbe Schalter und dieselben Bedingungen wie für die Zuweisung.
 Für das Entfernen und für Kommentare an Aufgaben, an denen man nur mitwirkt, gibt es keine
-Nachricht.
+Nachricht, außer man ist darin erwähnt.
+
+**Sofortnachricht bei Erwähnung:** Erwähnt jemand anderes eine Person in einem Kommentar mit „@“,
+bekommt sie eine Nachricht mit Titel, Team, Fälligkeit, wer kommentiert hat, und einem Link zu den
+Kommentaren, ohne den Text des Kommentars. Je Kommentar höchstens eine je Person, nie an sich
+selbst und nur beim Speichern. Es gelten derselbe Schalter und dieselben Bedingungen wie für die
+Zuweisung. Bekommt eine erwähnte Person nichts (kein Standardziel oder Schalter aus), sagt es die
+Meldung nach dem Speichern; schon die Auswahl nennt „erhält keine Benachrichtigung“.
 
 **Abschalten:** jeder für sich unter Mein Konto → Benachrichtigungen, Abschnitt „Aufgaben“, mit
-zwei Schaltern (Tagesübersicht, Sofortnachricht), beide vorgegeben an; sie gelten für
-Zuweisung und Mitwirkung. Ein Admin kann sie dort auch für einen Benutzer setzen. Der Abschnitt
+zwei Schaltern (Tagesübersicht, Sofortnachricht), beide vorgegeben an; die Sofortnachricht gilt
+für Zuweisung, Mitwirkung und Erwähnung. Ein Admin kann sie dort auch für einen Benutzer setzen. Der Abschnitt
 erscheint nur, wenn man die Anwendung nutzen darf. Mit angebundenem Azure DevOps steht dort ein
 dritter Schalter „Tickets aus Azure DevOps in der Tagesübersicht“, vorgegeben aus
 (`task_notify_prefs.tickets`). Er zählt nicht für den Hinweis „erhält keine Benachrichtigung“. Alle
@@ -984,6 +1047,7 @@ Die Wahl „Aufgaben | Tickets | Beides“ auf „Meine Aufgaben“ setzt jede R
 | Aufgabe anlegen, bearbeiten, löschen | Nummer und Team, beim Anlegen aus einer Vorlage mit deren Namen. Legt das Portal die Aufgabe an, steht dahinter `automatisch:` mit dem Anlass: ein Ablauf (Akteur „Portal (Ablauf)“), die fällige Prüfung oder die fehlende Datei eines Dokuments (Akteur „Dokumentation“), ein gelöschter Eintrag (Akteur ist, wer gelöscht hat) |
 | Aufgabe: Status ändern | Nummer, alter und neuer Status |
 | Aufgabe: verantwortliche Person ändern | Nummer und neue Person |
+| Aufgaben: Sammeländerung | Feld, neuer Wert, Zahl und Nummern der geänderten Aufgaben, Zahl der übersprungenen (gekürzt auf 200 Zeichen) |
 | Aufgabe: Mitwirkende hinzufügen, Mitwirkende entfernen | Nummer und Person |
 | Aufgabe: Fortschritt ändern | Nummer, alter und neuer Wert (nur von Hand gesetzt; gerechnete Änderungen stehen im Verlauf der Aufgabe) |
 | Aufgabe: Folgeaufgabe anlegen | Nummer der erledigten Aufgabe und der Folgeaufgabe |
@@ -1018,9 +1082,8 @@ Konfiguration des Servers ab.
   Aufgabe also spätestens am nächsten Tag. Wird eine Art abgeschaltet, ein Zugang deaktiviert
   oder der Status eines Zertifikats geändert, bleibt eine schon angelegte Aufgabe offen. Das
   Feld „Verantwortlich“ am Zertifikat bestimmt die Zuweisung nicht.
-- Wiederholung nur in den sechs festen Takten (täglich, werktags, wöchentlich, alle zwei
-  Wochen, monatlich, jährlich): kein frei wählbarer Abstand, keine Auswahl einzelner Wochentage
-  und kein Enddatum. „Täglich“ zählt Kalendertage; die Tagesübersicht kommt trotzdem nur an
+- Wiederholung nur in den angebotenen Takten: kein frei wählbarer Abstand, keine Auswahl
+  mehrerer Wochentage und kein Enddatum. „Täglich“ zählt Kalendertage; die Tagesübersicht kommt trotzdem nur an
   Werktagen. „Werktags“ heißt Montag bis Freitag: Feiertage werden nicht übersprungen, auch
   keine regionalen.
 - Die Folgeaufgabe entsteht nur beim Erledigen. Bleibt eine wiederkehrende Aufgabe offen,
@@ -1054,7 +1117,11 @@ Konfiguration des Servers ab.
   sie aber nicht selbst jemandem zu.
 - Fortschritt von Hand nur in Schritten von 10 %; Punkte der Checkliste zählen alle gleich
   (keine Gewichtung). Im Archiv steht kein Balken: Dort ist alles erledigt.
-- Mitwirkende bekommen keine Nachricht über neue Kommentare und keine, wenn sie entfernt werden.
+- Mitwirkende bekommen keine Nachricht über neue Kommentare (nur, wenn sie erwähnt sind) und
+  keine, wenn sie entfernt werden.
+- Die Sammeländerung ändert ein Feld auf einmal und nur Aufgaben eines Teams; Mitwirkende, Mandant
+  und Wiederholung bleiben der einzelnen Aufgabe.
+- Erwähnen geht nur in Kommentaren, nicht in Titel, Beschreibung oder Checkliste.
 - Aufgaben nach dem Löschen: höchstens 50 Punkte je Aufgabe, der Rest steht als Zahl in der
   Beschreibung. Notizen zählen nur in den Feldern der Tabelle „Verweise in Notizen anderer
   Anwendungen“ und höchstens 50 je Art; Stände der Anwendung Git und Quittierungen im Monitoring

@@ -12,18 +12,20 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from ..adperm.verify import run_order_check
 from ..adwatch.sync import run_watch_scheduler
 from ..automic.sync import run_automic_scheduler
 from ..autoupdateplan import run_auto_update
 from ..backup import run_backup_scheduler
 from ..certificates.web import start_monitor_scheduler, start_ticket_scheduler
 from ..config import Settings
-from ..db import Database, sqlite_is_current
+from ..db import Database, sqlite_is_current, utc_now
 from ..devopsreminder import run_reminder_scheduler
 from ..docs.review import run_review_scheduler
 from ..firewall.portcheck import run_portcheck_scheduler
-from ..jobs import JOB_MATURITY, run_periodic
+from ..jobs import JOB_MATURITY, JOB_REPORT_STOCK, run_periodic
 from ..licenses.sync import run_license_scheduler
+from ..monitoring.alerthistory import AlertHistory
 from ..monitoring.alertmanager import AlertmanagerClient
 from ..monitoring.alertmemory import AlertMemory, run_alert_memory
 from ..monitoring.availability import (
@@ -37,6 +39,7 @@ from ..monitoring.service import run_sync_scheduler
 from ..monitoring.watchdog import run_watchdog
 from ..notifications.digest import run_weekly_scheduler
 from ..notifications.report_abo import run_report_abo_scheduler
+from ..reports import stock
 from ..repository import Repository
 from ..software.scanner import run_software_scheduler
 from ..systems.inventory import run_inventory_scheduler, run_state_scheduler
@@ -44,12 +47,14 @@ from ..systems.maturity import Summary
 from ..tasks.expiry import run_expiry_scheduler
 from ..tasks.notify import run_daily_scheduler
 from ..tasks.ticketsync import run_ticket_sync
+from ..team_term import TERM
 from ..ticketboard.sync import run_board_scheduler
 from ..vulnerabilities.sync import run_vulnerability_scheduler
 from .apps import Apps
 from .auto_update import background_service
 from .common import _bootstrap_admin, _prepare_setup, logger
 from .expiry_tasks import expiry_job
+from .install_maintenance import install_maintenance, run_install_maintenance
 from .settings_notes import ad_tls_warning
 
 
@@ -63,6 +68,28 @@ async def _record_maturity(record: Callable[[], Summary], database: Database) ->
         log=logger,
         database=database,
         summary=lambda found: f"{found.servers} Server, {found.rated} bewertet",
+    )
+
+
+async def _record_stock(settings: Settings, database: Database, apps: Apps) -> None:
+    """Hält stündlich den Bestand des Tages für die Berichte fest, je Team mit dem Reifegrad."""
+
+    def record() -> int:
+        ratings = apps.systems.state.maturity_ratings() if apps.systems is not None else []
+        return stock.record(
+            database,
+            utc_now().astimezone(settings.display_timezone).date(),
+            [(rating.system.id, rating.score) for rating in ratings],
+        )
+
+    await run_periodic(
+        JOB_REPORT_STOCK,
+        record,
+        interval=3600,
+        first_delay=240,
+        log=logger,
+        database=database,
+        summary=lambda teams: f"{teams} {TERM.many}",
     )
 
 
@@ -144,6 +171,8 @@ def make_lifespan(
             tasks.append(
                 asyncio.create_task(_record_maturity(systems_app.state.maturity_record, database))
             )
+        if apps.reports is not None and start_scheduler:
+            tasks.append(asyncio.create_task(_record_stock(settings, database, apps)))
         if software_app is not None and start_scheduler:
             tasks.append(
                 asyncio.create_task(
@@ -152,6 +181,10 @@ def make_lifespan(
                     )
                 )
             )
+            maintenance = install_maintenance(settings, database, None)
+            if maintenance is not None:
+                # Wartung während einer Installation wieder aufheben, auch die von vor dem Neustart.
+                tasks.append(asyncio.create_task(run_install_maintenance(maintenance, database)))
         if (
             apps.ticketboard is not None
             and apps.ticketboard.state.sync is not None
@@ -162,6 +195,9 @@ def make_lifespan(
         if apps.adwatch is not None and apps.adwatch.state.sync is not None and start_scheduler:
             # Seit 3.25.0: Prüfung der beobachteten AD-Gruppen; ohne AD-Zugang gibt es keine.
             tasks.append(asyncio.create_task(run_watch_scheduler(apps.adwatch.state.sync)))
+        if apps.adperm is not None and apps.adperm.state.order_check and start_scheduler:
+            # Rückmeldung zu offenen AD-Aufträgen; ohne AD-Zugang gibt es keine.
+            tasks.append(asyncio.create_task(run_order_check(apps.adperm.state.order_check)))
         if apps.vulnerabilities is not None and start_scheduler:
             # Seit 3.5.0: Abruf aus dem Security Center; ohne Adresse und Schlüssel tut er nichts.
             tasks.append(
@@ -189,12 +225,14 @@ def make_lifespan(
             )
             tasks.append(asyncio.create_task(run_sync_scheduler(apps.monitoring.state.service)))
             # Seit 3.63.0: den ersten Beginn der Alarme merken (Spalte „Seit“).
+            bundle = AlertmanagerClient(settings.monitoring.alertmanager_url)
             tasks.append(
                 asyncio.create_task(
                     run_alert_memory(
                         AlertMemory(database),
-                        AlertmanagerClient(settings.monitoring.alertmanager_url).alerts,
+                        bundle.alerts,
                         database,
+                        AlertHistory(database, bundle.silences),
                     )
                 )
             )

@@ -12,6 +12,9 @@ ul.stats li.warn { border-color: var(--warn-fg); background: var(--warn-bg); col
 fieldset.deadlines { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; }
 fieldset.deadlines legend { padding: 0 4px; }
 fieldset.deadlines > p { margin: 0 0 8px; }
+/* Kontonamen mit voller Domäne sind auf dem Handy breiter als die Karte. */
+.account-name { overflow-wrap: anywhere; }
+.table-wrap + .card { margin-top: 16px; }
 dl.sources { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 dl.sources dt { font-weight: 600; }
 dl.sources dd { margin: 0; }

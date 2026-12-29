@@ -3,7 +3,7 @@
 {% block title %}Meine Aufgaben{% endblock %}
 {% block app_nav %}
       <a class="button" href="{{ prefix }}/"{% if request.url.path.rstrip("/") == prefix %} aria-current="page"{% endif %}>Meine Aufgaben</a>
-      <a class="button" href="{{ prefix }}/board"{% if request.url.path in (prefix ~ "/board", prefix ~ "/timeline", prefix ~ "/calendar", prefix ~ "/load") %} aria-current="page"{% endif %}>{{ TERM.one }}</a>
+      <a class="button" href="{{ prefix }}/board"{% if request.url.path in (prefix ~ "/board", prefix ~ "/list", prefix ~ "/list/bulk", prefix ~ "/timeline", prefix ~ "/calendar", prefix ~ "/load") %} aria-current="page"{% endif %}>{{ TERM.one }}</a>
       <a class="button" href="{{ prefix }}/templates"{% if request.url.path.startswith(prefix ~ "/templates") %} aria-current="page"{% endif %}>Vorlagen</a>
       <a class="button" href="{{ prefix }}/archive"{% if request.url.path == prefix ~ "/archive" %} aria-current="page"{% endif %}>Archiv</a>
       {% if can_write or may_create %}<a class="button primary" href="{{ prefix }}/new{% if team is defined and team %}?team={{ team|urlencode }}{% endif %}">Aufgabe anlegen</a>{% endif %}

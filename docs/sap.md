@@ -34,7 +34,8 @@ fragt sie ab und meldet an die API des Portals. Es liest nur.
    das Schema `_SYS_STATISTICS`. Für die Abfragen auf das ABAP-System (nur mit
    `schema`, siehe unten) braucht der Benutzer des Tenants zusätzlich `SELECT` auf die Tabellen
    `TBTCO`, `SNAP_BEG`, `VBHDR`, `ARFCSSTATE`, `TRFCQOUT` und `EDIDC` im Schema des
-   ABAP-Systems. Ob für diese Lesezugriffe die Lizenz reicht, ist mit SAP zu klären.
+   ABAP-Systems, für den Softwarestand außerdem auf `CVERS` ([Softwarestand](#softwarestand)).
+   Ob für diese Lesezugriffe die Lizenz reicht, ist mit SAP zu klären.
 3. **Auf dem Rechner des Skripts** Python ab 3.9 und einen der beiden Wege zur Datenbank:
 
    | Weg | Voraussetzung | Anmeldung |
@@ -84,7 +85,7 @@ fragt sie ab und meldet an die API des Portals. Es liest nur.
    kind = tenant
    key = PORTAL_H01_TEN
    ; Schema des ABAP-Systems (meist SAPHANADB oder SAP<SID>); ohne schema laufen die
-   ; Abfragen auf Jobs, Kurzdumps, Verbuchung, tRFC, qRFC und IDocs nicht.
+   ; Abfragen auf Jobs, Kurzdumps, Verbuchung, tRFC, qRFC, IDocs und Softwarestand nicht.
    schema = SAPHANADB
    ; Abfragen, die nicht laufen sollen, mit Komma getrennt:
    ; skip = idocs, qrfc
@@ -137,6 +138,7 @@ Portal erreicht: [uebergabe.md](uebergabe.md).
 | tRFC | `ARFCSSTATE` | mit `schema` | Fehler bei `SYSFAIL`, `ANORETRY`, `VBERROR`; Warnung bei `ARETRY`, `CPICERR`, `RETRY` |
 | qRFC | `TRFCQOUT` (ausgehend) | mit `schema` | Fehler bei `SYSFAIL`, `ANORETRY`, `VBERROR`; Warnung bei `STOP`, `CPICERR` |
 | IDocs mit Fehler | `EDIDC`, sieben Tage | mit `schema` | Warnung, wenn ein Status aus der Einstellung „IDoc-Status, die als Fehler zählen“ vorkommt |
+| Softwarestand | `CVERS` (`COMPONENT`, `RELEASE`, `EXTRELEASE`) | mit `schema` | ohne Wertung, auch wenn die Abfrage scheitert; eigene Seite |
 
 - **Schwellen** für Lizenz, Alter der Backups, Zertifikate, Kurzdumps und die Liste der
   IDoc-Status stehen in Verwaltung → SAP; 0 schaltet eine Prüfung ab. Ohne Log-Backup im
@@ -177,6 +179,7 @@ schicken.
 |---|---|
 | Übersicht | eine Zeile je SAP-System: Zustand je Datenbank, Auffälligkeiten, Host, offene Meldungen, letzter Bericht; Suche, Filter „nur auffällige“, CSV |
 | System | je Datenbank die Prüfungen, Dienste, Replikation, Backups, Daten-Backups der letzten 30 Tage (Dauer, Größe), Data und Log mit „voll in“, Zertifikate, Kennwortrichtlinie und Meldungen; Abschnitt „ABAP-System“ mit Filter nach Mandant: Jobs heute, Verlauf der Jobs (14 Tage), abgebrochene Jobs (90 Tage), Kurzdumps, Verbuchung, tRFC, qRFC, IDocs; Beschreibung, Umgebung und Team ändern; System entfernen (mit den Dokumenten und Notizen, die darauf verweisen, und danach Aufgaben für die Zuständigen, [aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)) |
+| Softwarestand | Komponente × System mit Release und Support Package, dazu die Version der HANA; Abweichungen markiert, Filter „Nur Abweichungen“, Auswahl der Systeme, CSV |
 | Tagescheck | je System und Tag die schlechteste Stufe des Tages mit den Befunden; 7, 14, 30 oder 90 Tage; CSV |
 | Meldungen | offene Meldungen aller System-Datenbanken, Filter nach Bewertung und System |
 | Berichte | die letzten Berichte je Zulieferer mit der Zahl nicht erreichbarer Datenbanken und gescheiterter Abfragen |
@@ -195,6 +198,33 @@ schicken.
   mit dem Tag in UTC.
 - „Nur-Lesen“ sieht alles, ändert nichts. Ein entferntes System legt der nächste Bericht neu
   an; soll es wegbleiben, zuerst den Abschnitt aus der Konfiguration des Skripts nehmen.
+
+## Softwarestand
+
+Die Seite vergleicht die Komponenten der ABAP-Systeme (`SAP_BASIS`, `SAP_ABA` …) mit Release und
+Support Package, dazu die Version der HANA.
+
+- **Zusätzliches Recht:** Der Leserbenutzer des Tenants braucht `SELECT` auf die Tabelle `CVERS`. Es
+  kommt zu den Rechten aus „Einrichten“ hinzu, für `schema = SAPHANADB` und den Benutzer
+  `PORTAL_MONITOR`:
+
+  ```sql
+  GRANT SELECT ON "SAPHANADB"."CVERS" TO PORTAL_MONITOR;
+  ```
+
+- **Skript aktualisieren:** `hana-abfrage.py` auf dem Rechner des Skripts durch die Datei aus dem
+  Ordner `skripte` der Auslieferung ersetzen; `hana-abfrage.ini` bleibt, wie sie ist.
+  `python3 hana-abfrage.py --dry-run` zeigt danach unter `software` die Komponenten oder den
+  Fehlercode. Wer die Abfrage nicht will, trägt `skip = software` ein.
+- **Schema:** Das Skript nimmt den Namen aus `schema` im Abschnitt des Tenants und rät ihn nicht.
+- **Nicht gelesen:** Fehlt das Recht (SQL-Fehler 258), die Tabelle (259) oder `schema`, oder kennt
+  das Skript die Abfrage nicht, nennt die Seite das System unter „Nicht gelesen“ mit Grund und
+  nötigem Recht. Alle anderen Abfragen laufen weiter, und die Stufe der Datenbank ändert sich nicht.
+  Ein früher gelesener Stand bleibt mit Hinweis stehen.
+- **Abweichung:** Verglichen werden die gewählten Systeme, die gelesen wurden. „≠“ steht an jedem
+  Stand, der von der Mehrheit abweicht, auch an „fehlt“. Gibt es keine eindeutige Mehrheit (etwa bei
+  zwei Systemen), steht es an allen. Release und Support Package zählen zusammen.
+- Eine Spalte ist ein SAP-System; hat eines mehrere Tenants, steht der Name der Datenbank dabei.
 
 ## API
 
@@ -240,6 +270,8 @@ Konfiguration der Datenbank hängen diese Punkte ab und sind nach der Einrichtun
 - **Rechte:** ob `CATALOG READ` und `SELECT` auf `_SYS_STATISTICS` für alle Abfragen reichen,
   und ob `PSE_CERTIFICATES` ohne `TRUST ADMIN` Zeilen liefert (sonst bleibt die Tabelle der
   Zertifikate leer, ohne Wertung).
+- **Softwarestand:** `CVERS` nennt die Komponenten, keine einzelnen SAP-Hinweise und keinen Stand
+  des Kernels.
 - **Abfragen auf das ABAP-System:** Die Spalten seiner Tabellen sind aus dem Data
   Dictionary belegt; nicht belegt sind das Format von `VBDATE` (angenommen
   `JJJJMMTTHHMMSS`), ob `SNAP_BEG` je Kurzdump über `DATUM`, `UZEIT`, `AHOST`, `UNAME` und `MODNO`

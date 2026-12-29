@@ -18,7 +18,7 @@ from ...tasklinks import TASKS_PREFIX, Ref, RefNames, Resolved
 from ...ui.kit import install_error_page, install_security, make_templates, page_context, sees
 from ..models import NO_SYSTEM, STATUS_TITLES
 from ..repository import PackageRepository
-from . import items, lists, reset, systems
+from . import copy, items, lists, reset, systems
 from .common import _FLASH, _MAX_BODY_BYTES, _PACKAGE_DIR, PREFIX, list_url, system_title
 from .context import WebContext
 
@@ -103,6 +103,7 @@ def create_app(
         tasks_of=tasks_of,
     )
     app.include_router(reset.create_router(ctx))  # „/reset“ vor „/{item_id}“
+    app.include_router(copy.create_router(ctx))  # „/copy“ ebenso
     app.include_router(systems.create_router(ctx))  # „/systems“ ebenso
     app.include_router(lists.create_router(ctx))  # „/lists“ ebenso
     app.include_router(items.create_router(ctx))

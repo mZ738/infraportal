@@ -26,12 +26,13 @@ from ...ui.kit import (
     page_context,
     sees,
 )
+from ..accounts import InventorySource
 from ..ad import SearcherFactory
 from ..evaluate import LEVEL_TITLES, Evaluation, evaluate
 from ..models import CREDENTIAL_KINDS, FETCH_TITLES, LICENSE_KINDS, SOURCES
 from ..repository import LicenseRepository
 from ..sync import LicenseSync
-from . import bulk, credentials, fetches, licenses, overview, pools
+from . import accounts, bulk, credentials, fetches, licenses, overview, pools
 from .common import _FLASH, _MAX_BODY_BYTES, _PACKAGE_DIR, LEVEL_FILTERS, PREFIX
 from .context import WebContext
 
@@ -52,9 +53,11 @@ def create_app(
     tenant_choices: Callable[[], list[str]] | None = None,
     task_backlinks: Callable[..., object] | None = None,
     followups: Followups | None = None,
+    inventory: InventorySource | None = None,
 ) -> FastAPI:
     """``followups`` zeigt vor dem Löschen, was auf eine Lizenz, einen Pool oder einen Zugang
-    verweist, und legt danach die Aufgaben an (seit 3.65.0)."""
+    verweist, und legt danach die Aufgaben an. ``inventory`` liefert, unter
+    welchen Konten Dienste und Aufgaben laufen; die Brücke gehört der Oberfläche des Portals."""
     config = settings.licenses
     zone = settings.display_timezone
     repository = LicenseRepository(database)
@@ -97,6 +100,7 @@ def create_app(
         team_choices=team_choices or (lambda: []),
         # Seit 3.46.0: Vorschläge für den Mandanten einer Lizenz.
         tenant_choices=tenant_choices or (lambda: []),
+        accounts_enabled=inventory is not None,
     )
     templates.env.filters["day"] = lambda value: value.strftime("%d.%m.%Y") if value else "—"
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
@@ -136,12 +140,13 @@ def create_app(
         team_choices=team_choices or (lambda: []),
         tenant_choices=tenant_choices or (lambda: []),
         followups=followups,
+        inventory=inventory,
     )
 
     # Seit 3.46.0 vor den übrigen: „/licenses/bulk“ sonst als „/licenses/{license_id}“.
     bulk_router, bulk_fields_of = bulk.create_router(ctx)
     templates.env.globals.update(bulk_fields_of=bulk_fields_of, bulk_modes=bulkedit.MODES)
     app.include_router(bulk_router)
-    for module in (overview, licenses, credentials, fetches, pools):
+    for module in (overview, licenses, credentials, accounts, fetches, pools):
         app.include_router(module.create_router(ctx))
     return app

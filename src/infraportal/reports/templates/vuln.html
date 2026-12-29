@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import app_icon %}
-{% from "_head.html" import head, spark_line, trend_line, notes with context %}
+{% from "_note.html" import note_box with context %}
+{% from "_head.html" import head, team_filter, spark_line, trend_line, notes with context %}
 {% macro count(value) -%}{% if value is none %}–{% else %}{{ value }}{% endif %}{%- endmacro %}
 {% macro delta(value) -%}
   {%- if value is none %}–{% elif value > 0 %}<span class="report-up">+{{ value }}</span>{% elif value < 0 %}<span class="report-down">−{{ -value }}</span>{% else %}0{% endif -%}
@@ -8,6 +9,8 @@
 {% block title %}Schwachstellenbericht {{ period.title }}{% endblock %}
 {% block content %}
 {{ head("Schwachstellenbericht", "Stand der Anwendung Schwachstellen, so wie die Abrufe aus dem Security Center ihn gebracht haben. Akzeptierte Funde fehlen in den Ranglisten.") }}
+{{ team_filter() }}
+{{ note_box() }}
 
 <section class="card report-section">
   <h2><span class="report-icon tone-vulnerabilities">{{ app_icon("vulnerabilities") }}</span>Offene Funde je Schweregrad</h2>
@@ -25,7 +28,7 @@
     <tfoot><tr><th scope="row">{{ total.title }}</th>{% if not h %}<td class="num">{{ count(total.start) }}</td><td class="num"><strong>{{ count(total.end) }}</strong></td>{% endif %}<td class="num">{{ total.unchanged }}</td>{% if not h %}<td class="num">{{ delta(total.change) }}</td><td class="num">{{ total.new }}</td><td class="num">{{ total.closed }}</td>{% endif %}<td class="num">{{ total.found }}</td><td class="num">{{ total.fixed }}</td></tr></tfoot>
   </table>
   </div>
-  {% if h %}<p class="muted small">Stand zu Beginn und am Ende, „neu“ und „geschlossen“ fehlen: {{ report.note }} „erstmals gesehen“ und „behoben“ zählen die Funde Ihrer {{ TERM.many }}; „davon unverändert“ sind die Funde, die schon vor dem Zeitraum zum ersten Mal gesehen wurden und am Ende noch offen sind.</p>{% else %}
+  {% if h %}<p class="muted small">Stand zu Beginn und am Ende, „neu“ und „geschlossen“ fehlen: {{ report.note }} „erstmals gesehen“ und „behoben“ zählen die Funde {{ "aus " ~ TERM.one ~ " " ~ team if team else "Ihrer " ~ TERM.many }}; „davon unverändert“ sind die Funde, die schon vor dem Zeitraum zum ersten Mal gesehen wurden und am Ende noch offen sind.</p>{% else %}
   <p class="muted small">Beginn und Ende sind der erste und der letzte Tag mit einem Stand im Zeitraum ({{ report.days }} {{ "Tag" if report.days == 1 else "Tage" }}). „neu“ und „geschlossen“ zählen die Abrufe, „erstmals gesehen“ und „behoben“ die Funde selbst; die Zahlen können voneinander abweichen. „davon unverändert“ sind die Funde, die schon vor dem Zeitraum zum ersten Mal gesehen wurden und am Ende noch offen sind.</p>{% endif %}
   {% else %}<p class="empty">Für diesen Zeitraum gibt es keinen Stand der Schwachstellen.</p>{% endif %}
 </section>

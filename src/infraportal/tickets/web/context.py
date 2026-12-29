@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Protocol
 
 from fastapi import Request
@@ -16,10 +17,12 @@ from ...config import TASKS_APP
 from ...integrations.azuredevops.client import AzureDevOpsError
 from ...integrations.azuredevops.config import AzureDevOpsConfig
 from ...repository import Session
+from ...tasklinks import TicketFactsReader
 from ...ui.kit import can_write, current_session, sees
 from ..config import TicketAppSettings
 from ..epics import EpicChoice, EpicRepository, choose
 from ..form import People
+from ..formtemplates import TemplateRepository
 from ..repository import TicketRepository
 from ..tree import MAX_DEPTH, TicketClient, Tree, TreeCache
 from .common import TaskTicketed, TaskTitle, Teams, Tenants, _int
@@ -53,9 +56,13 @@ class TicketsContext:
     client: TicketClient | None
     repository: TicketRepository
     epics: EpicRepository
+    templates: TemplateRepository
+    """Formularvorlagen für „Ticket anlegen“."""
     cache: TreeCache | None
     render: TicketRender
     work_item_url: Callable[[str, int], str]
+    today: Callable[[], date]
+    """Heute in der Zeitzone des Portals."""
     audit: AuditLog | None = None
     tenants: Tenants | None = None
     teams: Teams | None = None
@@ -67,6 +74,7 @@ class TicketsContext:
     gemeinsame."""
     ticket_writer: Callable[[int], TicketClient | None] | None = None
     """Zugang einer Person zum Anlegen: nur ihr eigenes Token, sonst ``OwnTokenRequired``."""
+    ticket_facts: TicketFactsReader | None = None
     due_known: dict[str, tuple[float, bool]] = field(default_factory=dict)
     """Gemerkt je Projekt: (gültig bis, Fälligkeit verlangt); „Neu lesen“ leert es."""
 

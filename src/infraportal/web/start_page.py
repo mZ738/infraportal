@@ -89,6 +89,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
         SubPage("/probes", "Erreichbarkeit"),
         SubPage("/push", "Gemeldete Prüfungen"),
         SubPage("/availability", "Verfügbarkeit"),
+        SubPage("/statistics", "Alarmstatistik"),
         SubPage("/silences", "Wartung"),
         SubPage("/runbooks", "Runbooks"),
         SubPage("/receivers", "Ziele"),
@@ -102,11 +103,13 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
     ),
     SAP_APP: (
         SubPage("/tagescheck", "Tagescheck"),
+        SubPage("/softwarestand", "Softwarestand"),
         SubPage("/alerts", "Meldungen"),
         SubPage("/reports", "Berichte"),
     ),
     TICKETS_APP: (
         SubPage("/orders", "Angelegt"),
+        SubPage("/templates", "Formularvorlagen"),
         SubPage("/special", "Spezialfunktionen", WRITE),
         SubPage("/check", "Epics und Prüfung", ADMIN),
     ),
@@ -119,6 +122,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
     AUTOMIC_APP: (
         SubPage("/runs", "Läufe"),
         SubPage("/jobs", "Jobs"),
+        SubPage("/ranglisten", "Ranglisten"),
         SubPage("/start", "Starten"),
         SubPage("/fetches", "Abrufe"),
     ),
@@ -126,6 +130,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
         SubPage("/licenses", "Lizenzen"),
         SubPage("/pools", "Pools"),
         SubPage("/credentials", "Zugänge"),
+        SubPage("/konten", "Konten ohne Zugang", with_app=SYSTEMS_APP),
         SubPage("/fetches", "Abrufe"),
     ),
     # „Meine Aufgaben“ ist die Anwendung selbst.

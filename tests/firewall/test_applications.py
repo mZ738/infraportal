@@ -79,19 +79,21 @@ def test_field_can_be_changed_and_emptied(logged_in: PrefixedClient) -> None:
     assert 'name="applications" value=""' in logged_in.get(f"/servers/{server_id}/edit").text
 
 
-def test_list_has_column_filter_and_search(logged_in: PrefixedClient) -> None:
+def test_list_has_column_filter_and_search(without_systems: PrefixedClient) -> None:
     create_server(
-        logged_in, name="alpha.example.org", ip_address="10.0.10.1", applications="P01, Q01"
+        without_systems, name="alpha.example.org", ip_address="10.0.10.1", applications="P01, Q01"
     )
-    create_server(logged_in, name="beta.example.org", ip_address="10.0.10.2", applications="Q01")
-    create_server(logged_in, name="gamma.example.org", ip_address="10.0.10.3")
-    page = logged_in.get("/").text
+    create_server(
+        without_systems, name="beta.example.org", ip_address="10.0.10.2", applications="Q01"
+    )
+    create_server(without_systems, name="gamma.example.org", ip_address="10.0.10.3")
+    page = without_systems.get("/").text
     assert ">Anwendung</" in page or "Anwendung" in page
     assert '<option value="P01"' in page
     assert '<option value="Q01"' in page
 
     def names(url: str) -> list[str]:
-        text = logged_in.get(url + "&regeln=alle").text
+        text = without_systems.get(url).text
         return [name for name in ("alpha", "beta", "gamma") if f">{name}.example.org</a>" in text]
 
     assert names("/?application=P01") == ["alpha"]

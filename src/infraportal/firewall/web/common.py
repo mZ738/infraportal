@@ -7,9 +7,11 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from fastapi import Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ...ui.kit import SessionDep
+from ...config import SYSTEMS_APP
+from ...ui.kit import SessionDep, may_write_in
 from ...ui.kit import form_str as _form_str  # noqa: F401 - Wiederexport für app.py und rules.py
 from ..models import RuleMatch, ServerRecord, net_locked, nets_locked
 
@@ -26,6 +28,12 @@ LIST_PAGE_SIZE = 200
 """Zeilen je Seite der Übersicht (seit 1.24.0 Seiten statt "Weitere anzeigen")."""
 
 
+def require_systems_write(request: Request) -> None:
+    """Stammdaten der Server ändert hier nur, wer es auch in Server / Systeme darf."""
+    if not may_write_in(request, SYSTEMS_APP):
+        raise StarletteHTTPException(status_code=403)
+
+
 _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "server_added": ("success", "Server wurde angelegt."),
     "bulk_saved": ("success", "Sammeländerung gespeichert."),
@@ -35,6 +43,7 @@ _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "net_saved": ("success", "Änderungen am Client-Netz wurden gespeichert."),
     "net_deleted": ("success", "Client-Netz und seine Regeln wurden gelöscht."),
     "rules_saved": ("success", "Regeln wurden gespeichert."),
+    "rule_saved": ("success", "Regel wurde gespeichert."),
     "rules_unchanged": ("info", "Es gab nichts zu speichern."),
     "rules_saved_ticket": ("success", "Regeln wurden gespeichert und das Ticket wurde angelegt."),
     "rules_saved_no_ports": (

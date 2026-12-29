@@ -24,7 +24,7 @@ from datetime import datetime
 from ..db import Database, from_db_timestamp, inserted_id, to_db_timestamp
 from ..team_term import TERM
 from .models import PRIORITY_NORMAL
-from .recurrence import RECURRENCE_TITLES
+from .recurrence import recurrence_title, sets_day
 
 MAX_NAME = 100
 MAX_DUE_DAYS = 3650
@@ -68,8 +68,13 @@ class TaskPreset:
     updated_at: datetime
 
     @property
+    def due_from_rule(self) -> bool:
+        """Ohne „fällig in N Tagen“ bestimmt der Takt die erste Fälligkeit."""
+        return self.due_days is None and sets_day(self.recurrence)
+
+    @property
     def recurrence_title(self) -> str:
-        return RECURRENCE_TITLES.get(self.recurrence, self.recurrence)
+        return recurrence_title(self.recurrence)
 
 
 @dataclass(frozen=True)

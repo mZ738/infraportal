@@ -135,7 +135,7 @@ def api_mounts(
         add(
             AD_APP,
             "AD-Berechtigungen",
-            create_ad_read_router(apps.adperm.state.repository),
+            create_ad_read_router(apps.adperm.state.repository, settings.ad.order_late_hours),
             write=False,
         )
     if apps.systems is not None:

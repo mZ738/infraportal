@@ -245,6 +245,7 @@ class PatchInstaller:
             schedule=schedule,
             not_before=not_before,
             recheck=recheck,
+            quiet=True,
         )
 
     def _restart(self, target: Target, system_id: int, window_open: WindowOpen) -> tuple[str, bool]:
@@ -305,6 +306,8 @@ class PatchInstaller:
                 installer.requery(system_id)
             except Exception as exc:
                 logger.warning("Neuabfrage nach Update-Auftrag %d: %s", job_id, type(exc).__name__)
+        if restarted and installer.maintenance is not None:
+            installer.maintenance.restarting(job_id)
         installer.jobs.finish(job_id, outcome.state, outcome.message, outcome.code, "")
         failed = outcome.state == STATE_FAILED
         summary = f"{kb(article)} auf {system}: {STATE_TITLES[outcome.state]}, {outcome.message}"

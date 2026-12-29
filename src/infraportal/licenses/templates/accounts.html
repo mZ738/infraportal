@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_accounts.html" import limits with context %}
+{% block title %}Konten ohne Zugang{% endblock %}
+{% block main_class %} class="wide"{% endblock %}
+{% block content %}
+<h1>Konten ohne Zugang <span class="muted">({{ rows|length }})</span></h1>
+<p class="muted">Konten, unter denen laut Inventar Windows-Dienste oder geplante Aufgaben laufen und die in keinem <a href="{{ prefix }}/credentials">Zugang</a> stehen. Eingebaute Konten wie LocalSystem und NT SERVICE zählen nicht.</p>
+<form class="toolbar" method="get" action="{{ prefix }}/konten" role="search">
+  <label class="visually-hidden" for="q">Konto, Server oder Dienst</label>
+  <input type="search" id="q" name="q" value="{{ query }}" maxlength="200" placeholder="Konto, Server, Dienst">
+  <button type="submit" class="button primary">Filtern</button>
+  <a class="button" href="{{ prefix }}/konten.csv?{{ {'q': query}|urlencode }}">CSV</a>
+</form>
+{% if rows %}
+<div class="table-wrap">
+<table class="data"><caption class="visually-hidden">Konten ohne Zugang, nach Namen sortiert</caption>
+  <thead><tr><th scope="col">Konto</th><th scope="col">Läuft auf</th><th scope="col">Vielleicht</th>{% if can_write %}<th scope="col">Aktion</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td data-label="Konto"><div><span class="mono account-name">{{ row.account }}</span>{% if row.local_on %} <span class="tag">lokal auf {{ row.local_on }}</span>{% endif %}</div></td>
+      <td data-label="Läuft auf"><ul class="plain">{% for use in row.uses[:20] %}<li><a href="/systems/systems/{{ use.server_id }}">{{ use.server }}</a>: {{ use.kind }} {{ use.title }} <span class="muted small">{{ use.state }}{{ " · " if use.state }}gemeldet {{ use.reported_at|localdt }}</span></li>{% endfor %}{% if row.uses|length > 20 %}<li class="muted small">und {{ row.uses|length - 20 }} weitere (alle im CSV)</li>{% endif %}</ul></td>
+      <td data-label="Vielleicht"><div>{% for item in row.maybe %}<a href="{{ prefix }}/credentials/{{ item.id }}">{{ item.name }}</a>{{ ", " if not loop.last }}{% else %}—{% endfor %}</div></td>
+      {% if can_write %}<td data-label="Aktion"><a class="button" href="{{ prefix }}/credentials/new?{{ {'konto': row.account, 'server': row.local_on}|urlencode }}">Zugang anlegen</a></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card"><p>{% if query %}Kein Konto passt zum Filter.{% elif not inventory.servers %}Noch hat kein Windows-Server seine Dienste gemeldet.{% else %}Jedes gemeldete Konto steht in einem Zugang.{% endif %}</p></section>
+{% endif %}
+<section class="card">
+  <h2>Was hier nicht zu sehen ist</h2>
+  {{ limits(inventory, restricted) }}
+  <p class="muted small">„Vielleicht“ nennt Zugänge mit demselben Kontonamen, bei denen die Domäne nicht sicher passt. Ein Zugang zählt, wenn sein Name der Kontoname ist, am besten mit Domäne (<span class="mono">DOMÄNE\name</span> oder <span class="mono">name@domäne</span>).{% if restricted %} Zugänge anderer {{ TERM.many }} zählen mit, werden aber nicht genannt.{% endif %}</p>
+</section>
+{% endblock %}

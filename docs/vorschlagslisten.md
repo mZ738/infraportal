@@ -6,8 +6,8 @@ außerhalb der Liste bleiben möglich.
 
 | Liste | Genutzt von | Mehrere Werte je Eintrag |
 |---|---|---|
-| Mandant | beide, dazu die AD-Berechtigungen für die Namen ihrer Mandanten (ein Name je Mandant) | ja |
-| Team | Zertifikatsinventar, Server / Systeme (Stammdaten der Server), Lizenzen und Zugänge (Lizenz, Pool, Zugang), Software (Produkt), AD-Überwachung (Gruppe), AD-Berechtigungen (Applikation), SAP (System), Monitoring (gemeldete Prüfung) und Tickets (Epic). Umbenennen wirkt in allen | nein |
+| Mandant | beide, die Formularvorlagen der Tickets, dazu die AD-Berechtigungen für die Namen ihrer Mandanten (ein Name je Mandant) | ja |
+| Team | Zertifikatsinventar, Server / Systeme (Stammdaten der Server), Lizenzen und Zugänge (Lizenz, Pool, Zugang), Software (Produkt), AD-Überwachung (Gruppe), AD-Berechtigungen (Applikation), SAP (System), Monitoring (gemeldete Prüfung) und Tickets (Epic, Formularvorlage). Umbenennen wirkt in allen | nein |
 | Umgebung | Server / Systeme (Stammdaten der Server); vorbelegt mit Test, Entwicklung, Qualitätssicherung, Produktion | nein |
 | Produkte | beide | ja |
 | Anwendungen | beide | ja |

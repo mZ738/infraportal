@@ -108,16 +108,14 @@ def test_management_summary_drops_the_histories(
     with teamscope.restricted(("SG-A",)):
         found = summary.build(database, period, ALL)
     areas = {area.app: area for area in found.areas}
-    assert SYSTEMS_APP not in areas  # der Reifegrad steht nur im Verlauf
+    # Der Reifegrad über alle fehlt; je Sachgebiet ist hier noch keiner festgehalten.
+    assert areas[SYSTEMS_APP].light == summary.NONE
+    assert areas[SYSTEMS_APP].value == ""
     vulns = areas[VULNERABILITIES_APP]
     assert vulns.value == "2"  # der heutige Stand der eigenen Server bleibt
     assert vulns.trend is None
     assert not any("Tagesstand" in sentence for sentence in vulns.sentences)
-    # Derselbe Satz wie beim Filter „Sachgebiet“, dazu der Hinweis zum Trend.
-    assert found.notes == (
-        "Ohne Sachgebiet gibt es Reifegrad: Die Verläufe hält das Portal für alle zusammen fest.",
-        f"Schwachstellen ohne Trend: {NOTE}",
-    )
+    assert found.notes == (f"Schwachstellen ohne Trend: {NOTE}",)
 
 
 def test_overview_report_drops_the_histories(
@@ -142,7 +140,7 @@ def test_overview_report_drops_the_histories(
     assert systems["Server im Portal"] == "1"
     assert not any(label.startswith("Reifegrad") for label in systems)
     notes = {s.app: s.note for s in found.sections}
-    assert notes[SYSTEMS_APP] == f"Reifegrad: {NOTE}"
+    assert notes[SYSTEMS_APP] == "Für diesen Zeitraum ist kein Reifegrad festgehalten."
     assert notes[VULNERABILITIES_APP] == f"Stand und Verlauf im Zeitraum: {NOTE}"
 
 
@@ -207,10 +205,10 @@ def test_pages_show_the_note_to_restricted_users(
     assert document.status_code == 200
     content = pdf_text(document.content)
     assert b"Schwachstellen ohne Trend" in content
-    assert b"Ohne Sachgebiet gibt es Reifegrad" in content
+    assert b"Reifegrad: Keine Daten" in content
     assert b"Reifegrad: Handeln" not in content
     assert b"Reifegrad: Beobachten" not in content
-    assert b"Reifegrad: In Ordnung" not in content
+    assert "Reifegrad: In Ordnung ·".encode("cp1252") not in content
 
 
 def test_pages_are_unchanged_for_unrestricted_users(
@@ -253,12 +251,17 @@ def test_the_subscription_of_a_restricted_owner_drops_them_too(
         owner = runner.owner(anna)
         assert owner is not None
         assert REPORTS_APP not in owner.allowed
-        return runner.summary(abo, owner, period)
+        found = runner.content(abo, owner, period)
+        assert isinstance(found, summary.Summary)
+        return found
 
-    assert SYSTEMS_APP in {area.app for area in built().areas}
+    def light_of_maturity(found: summary.Summary) -> str:
+        return {area.app: area.light for area in found.areas}[SYSTEMS_APP]
+
+    assert light_of_maturity(built()) != summary.NONE
     users.set_teams("anna", ("SG-A",), restricted=True)
     found = built()
-    assert SYSTEMS_APP not in {area.app for area in found.areas}
+    assert light_of_maturity(found) == summary.NONE
     assert found.notes[-1] == f"Schwachstellen ohne Trend: {NOTE}"
 
 

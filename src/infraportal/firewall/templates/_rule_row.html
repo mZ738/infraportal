@@ -9,7 +9,7 @@
 {% set f = "field-" ~ p %}
 {% set rule_rare = ["tenants", "ticket_reference", "form_url"] %}
 <fieldset id="rule-{{ row.index }}" class="rule-row{% if row.error %} has-error{% endif %}"{% if row.hidden %} hidden data-extra-row{% endif %}>
-  <legend>{% if row.rule_id %}Regel {{ row.number }}{% else %}Neue Regel{% endif %}</legend>
+  <legend>{% if single %}Regel{% elif row.rule_id %}Regel {{ row.number }}{% else %}Neue Regel{% endif %}</legend>
   {% if row.error and not field_errors(row.error) %}<p class="flash error">{{ row.error }}</p>{% endif %}
   {% if row.rule_id %}
   <input type="hidden" name="{{ p }}id" value="{{ row.rule_id }}">

@@ -11,15 +11,18 @@ from fastapi.responses import RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import teamscope
+from ...config import FIREWALL_APP, SYSTEMS_APP
 from ...dates import format_day, parse_day
 from ...db import utc_now
 from ...security import tokens_equal
 from ...ui.kit import SessionDep, posted, require_write
+from ..gaps import REF_KINDS, Gaps, find_gaps
 from ..notify import KIND_REPORT, Notice
 from ..readability import LEVEL_PENDING
 from ..repository import STATUS_DRAFT, STATUS_UNCHECKED, Doc
 from .common import PREFIX, flagged, href, ratings
 from .context import DocsContext
+from .products import FOLDER
 
 SOON_DAYS = 30
 MAX_BULK = 500
@@ -50,8 +53,28 @@ def create_router(ctx: DocsContext) -> APIRouter:
         wanted = int(raw)
         return next((p.id for p in ctx.people(team) if p.id == wanted), None)
 
+    def gaps(session: SessionDep, team: str, environment: str, product: str) -> Gaps | None:
+        """Server und Produkte ohne Dokument; nur, wer Server auch in ihrer Anwendung sieht."""
+        may = ctx.allowed(session)
+        if ctx.inventory is None or not (may(SYSTEMS_APP) or may(FIREWALL_APP)):
+            return None
+        return find_gaps(
+            ctx.inventory(),
+            docs.referenced(REF_KINDS),
+            docs.pages_in(FOLDER),
+            team=team,
+            environment=environment.strip(),
+            product=product.strip(),
+        )
+
     @router.get("/care")
-    def care(request: Request, session: SessionDep, team: str = "") -> Response:
+    def care(
+        request: Request,
+        session: SessionDep,
+        team: str = "",
+        umgebung: str = "",
+        produkt: str = "",
+    ) -> Response:
         """Pflegeliste: was zuzuordnen, zu prüfen oder zu reparieren ist."""
         teams = ctx.teams()
         for name in teams:
@@ -79,6 +102,11 @@ def create_router(ctx: DocsContext) -> APIRouter:
             changes=flow.open_changes(chosen),
             people=ctx.people(chosen) if chosen else [],
             proposal=ctx.review.proposal((chosen,), today) if chosen else today,
+            gaps=gaps(session, chosen, umgebung, produkt),
+            gap_filter={"umgebung": umgebung.strip()[:200], "produkt": produkt.strip()[:200]},
+            own_folders={name.casefold(): name for name in teams},
+            systems_link=ctx.allowed(session)(SYSTEMS_APP),
+            firewall_link=ctx.allowed(session)(FIREWALL_APP),
         )
 
     @router.post("/review/{doc_id:int}")

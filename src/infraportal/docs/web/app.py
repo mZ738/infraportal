@@ -26,6 +26,7 @@ from ...ui.kit import install_error_page, install_security, make_templates, page
 from ..export import write_zip
 from ..extract import SOURCE_SCAN, Extracted, extract, fold, pdf_reader
 from ..files import SmbFiles, files_for
+from ..gaps import InventorySource
 from ..notify import Notice, Send, deliver
 from ..ocr import ImageRepository, describe, find, recognize
 from ..readability import RULES_VERSION, Facts, content_findings, dump, facts_of
@@ -95,12 +96,14 @@ def create_app(
     task_bridge: TaskBridge | None = None,
     send: Send | None = None,
     followups: Followups | None = None,
+    inventory: InventorySource | None = None,
 ) -> FastAPI:
     """``server_products`` liefert je Server (Sachgebiet, Produkte) für die Seiten je Produkt;
     die Abfrage gehört dem Firewall-Management und kommt von der Oberfläche des Portals.
     ``task_bridge`` legt die Aufgabe zur fälligen Prüfung an (nur mit der Anwendung
     Aufgaben); ``send`` stellt einer Person eine Nachricht zu (nur mit Monitoring). Ohne
-    beides zeigt die Anwendung dasselbe auf ihren Seiten."""
+    beides zeigt die Anwendung dasselbe auf ihren Seiten. ``inventory`` liefert die Server für
+    die Doku-Lücken der Pflegeliste."""
     # Ein Konto für die Freigabe gilt für den Ordner der Dokumente und den des Exports.
     smb_files = (
         SmbFiles(settings.docs_share_user, settings.docs_share_password)
@@ -488,6 +491,7 @@ def create_app(
         locate=locate,
         teams=teams,
         server_products=server_products,
+        inventory=inventory,
     )
     app.include_router(edit.create_router(ctx))
     app.include_router(meta.create_router(ctx))

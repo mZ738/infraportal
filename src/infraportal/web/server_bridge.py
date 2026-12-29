@@ -17,6 +17,7 @@ from fastapi import APIRouter
 
 from ..bulkedit import BulkField, Change, Item, Row
 from ..config import Settings
+from ..crosslinks import ServerRef
 from ..firewall import bulk
 from ..firewall.models import ServerRecord
 from ..firewall.repository import Repository as FirewallRepository
@@ -43,6 +44,16 @@ def server_parts(
     """Was mit dem System gelöscht wird: seine Stammdaten, dann ihre Firewall-Regeln."""
     server = server_of(systems, firewall, system_id)
     return server_gone(server, firewall.list_rules(server.id)) if server is not None else []
+
+
+def server_refs(firewall: FirewallRepository) -> list[ServerRef]:
+    return [ServerRef(s.id, s.name, s.ip_addresses) for s in firewall.list_servers()]
+
+
+def system_addresses(systems: SystemRepository, name: str) -> list[tuple[str, str]]:
+    """(IP-Adresse, Netz) aus der letzten Meldung des Systems mit diesem Namen."""
+    found = systems.find_by_name(name)
+    return [(a.ip, a.network) for a in found.addresses] if found else []
 
 
 class ServerBulk:

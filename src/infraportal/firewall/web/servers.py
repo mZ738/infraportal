@@ -1,7 +1,7 @@
 """Seite eines Servers mit seinen Regeln, Client-Netze, Löschen, Existenzprüfung.
 
-Server legt man in Server / Systeme an, bearbeitet und löscht sie dort. Nur ohne jene Anwendung
-(``ctx.server_form`` leer) gibt es das hier."""
+Server verwaltet Server / Systeme; ihr Formular hängt auch hier (``rulestart.form_place``). Löschen
+kann man sie hier nur ohne jene Anwendung (``ctx.server_form`` leer)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import logging
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -18,7 +18,7 @@ from ...config import CERTIFICATES_APP
 from ...crosslinks import match_reason
 from ...fielderrors import FormError
 from ...repository import Session
-from ...systems.web.server_form_return import BACK_FIREWALL, DNS_HINTS
+from ...systems.web.server_form_return import DNS_HINTS
 from ...ui.kit import SessionDep, recorded, require_write, sees
 from ..models import RuleMatch, ServerRecord, overlapping_rules
 from ..validation import MAX_SEARCH_LENGTH, ClientNetInput
@@ -27,12 +27,6 @@ from .context import WebContext, server_gone
 from .listing import csv_response
 
 logger = logging.getLogger(__name__)
-
-
-def _to_form(request: Request, url: str) -> Response:
-    """Weiter zum Formular in Server / Systeme; zurück geht es danach zum Firewall-Management."""
-    status = 303 if request.method in {"GET", "HEAD"} else 307
-    return RedirectResponse(f"{url}?back={BACK_FIREWALL}", status_code=status)
 
 
 def create_router(ctx: WebContext) -> APIRouter:
@@ -141,15 +135,6 @@ def create_router(ctx: WebContext) -> APIRouter:
 
         return await run_in_threadpool(handle)
 
-    if form:
-
-        @router.get("/servers/new")
-        @router.post("/servers/new")
-        def server_new(request: Request) -> Response:
-            """Seit 2.5.0 in Server / Systeme (``ctx.server_form``); ein POST behält Methode und
-            Formular (307), damit ältere Lesezeichen und Skripte weiter ankommen."""
-            return _to_form(request, f"{form}/servers/new")
-
     def server_detail_page(
         request: Request,
         session: Session | None,
@@ -226,9 +211,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             return redirect(f"/servers/{server_id}")
         if not name:
             return redirect("/")
-        # Seit 3.70.0 mit „regeln=alle“: Der Querverweis sucht einen Server, ob mit Regeln
-        # oder ohne.
-        return redirect("/?" + urlencode({"q": name, "regeln": "alle", "msg": "lookup_not_found"}))
+        return redirect("/?" + urlencode({"q": name, "msg": "lookup_not_found"}))
 
     @router.get("/servers/{server_id}", response_class=HTMLResponse)
     def server_detail(request: Request, server_id: int, session: ViewerDep) -> Response:
@@ -238,18 +221,6 @@ def create_router(ctx: WebContext) -> APIRouter:
     def export_server_rules(server_id: int, _: ViewerDep) -> Response:
         server = load_server(server_id)
         return csv_response(repository, repository.rule_matches({server.id}), server.name)
-
-    if form:
-
-        @router.get("/servers/{server_id}/edit")
-        @router.post("/servers/{server_id}/edit")
-        def server_edit(request: Request, server_id: int) -> Response:
-            if load_server(server_id).is_client_net:
-                status = 303 if request.method in {"GET", "HEAD"} else 307
-                return RedirectResponse(
-                    f"{ctx.settings_prefix}/networks/{server_id}/edit", status_code=status
-                )
-            return _to_form(request, f"{form}/servers/{server_id}/edit")
 
     def deletable(server_id: int) -> ServerRecord:
         """Client-Netze löscht man hier; einen Server nur, wenn Server / Systeme aus ist."""

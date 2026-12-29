@@ -318,6 +318,7 @@ source_modules = [
     "infraportal.keyhold",
     "infraportal.lists",
     "infraportal.migrations",
+    "infraportal.monthrules",
     "infraportal.news",
     "infraportal.notices",
     "infraportal.paging",

@@ -155,6 +155,9 @@ class FakeDirectory:
                 return AdGroup(group.replace("app-user", "App-User"), home)
         return None
 
+    def first_members(self, group: str, domain: str, limit: int) -> list[AdUser]:
+        return self.members(group, domain)[:limit]
+
     def members(self, group: str, domain: str) -> list[AdUser]:
         self.looked.append((group, domain))
         return list(self.crowd.get((group.lower(), domain), []))

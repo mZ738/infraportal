@@ -5,6 +5,7 @@
 - ``alerts``    offene Meldungen
 - ``daily``     Tagescheck, als Seite und als CSV
 - ``reports``   eingegangene Berichte
+- ``software``  Softwarestand der Systeme im Vergleich, als Seite und als CSV
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from ...ui.kit import (
 )
 from ..models import LEVEL_TITLES, RATING_TITLES
 from ..repository import SapRepository
-from . import alerts, daily, overview, reports, systems
+from . import alerts, daily, overview, reports, software, systems
 from .common import _FLASH, _MAX_BODY_BYTES, _PACKAGE_DIR, _SID, PREFIX, ServerRefs, match_servers
 from .context import SapContext
 
@@ -110,4 +111,5 @@ def create_app(
     app.include_router(alerts.create_router(ctx))
     app.include_router(daily.create_router(ctx))
     app.include_router(reports.create_router(ctx))
+    app.include_router(software.create_router(ctx))
     return app

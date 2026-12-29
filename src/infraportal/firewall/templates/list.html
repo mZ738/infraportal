@@ -2,6 +2,7 @@
 {# Übersicht mit vielen Spalten: nutzt die Breite des Fensters. #}
 {% block main_class %} class="wide"{% endblock %}
 {% from "_macros.html" import address, chips, ticket %}
+{% from "_rule_actions.html" import rule_actions %}
 {% from "_pager.html" import pager, range_text %}
 {% from "_table.html" import sortable with context %}
 {% from "_bulk.html" import bulk_bar, select_head, select_cell, no_select, bulk_scripts with context %}
@@ -9,7 +10,7 @@
 {% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="visually-hidden">Server</h1>
-<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q team product application tenant vlan kind known regeln">
+<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q team product application tenant vlan kind known">
   <input type="search" name="q" value="{{ query }}" placeholder="Suche: Server / System, VLAN, Produkt, Mandant, Ticket-Nr. … oder IP/Netz, z. B. 10.0.20.7" maxlength="200" aria-label="Suche">
   {% for column, title in (("team", TERM.one), ("product", "Produkt"), ("application", "Anwendung"), ("tenant", "Mandant"), ("vlan", "VLAN")) %}
   {% if filter_options[column] %}
@@ -32,10 +33,6 @@
     {% for value, title in known_filters.items() %}<option value="{{ value }}"{% if filters.known == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
   </select>
   {% endif %}
-  {#- Seit 3.70.0: Vorgabe „mit Regeln“; Server/Systeme legt jeden Server auch hier an. -#}
-  <select name="regeln" aria-label="Regeln">
-    {% for value, title in rule_filters.items() %}<option value="{{ value }}"{% if filters.regeln == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
-  </select>
   {% if sort != default_sort or descending %}
   <input type="hidden" name="sort" value="{{ sort }}">
   <input type="hidden" name="dir" value="{{ 'desc' if descending else 'asc' }}">
@@ -48,11 +45,6 @@
 
 <p id="filter-status" class="visually-hidden" role="status"></p>
 <div id="results">
-{% set with_rules, without_rules = rule_counts %}
-{% if with_rules or without_rules %}
-<p class="muted small" id="rule-counts">{{ with_rules }} mit Regeln, {{ without_rules }} ohne Regeln{% if not filters.regeln and without_rules %} · ohne Regeln ausgeblendet: <a href="{{ prefix }}/{{ all_url }}">alle zeigen</a>{% endif %}</p>
-{% endif %}
-
 {% if network %}
 <section class="card" id="matches">
   <h2>Regeln, die <span class="mono">{{ network }}</span> betreffen <span class="muted">({{ match_total }})</span></h2>
@@ -73,12 +65,13 @@
         <th>Mandant</th>
         <th class="hide-lt-1050">Ticket-Nr. / Formular</th>
         <th class="hide-lt-1250">Zweck</th>
+        {% if can_write %}<th><span class="visually-hidden">Aktionen</span></th>{% endif %}
       </tr>
     </thead>
     <tbody>
     {% for match in matches %}
       {% set server, rule = match.server, match.rule %}
-      <tr>
+      <tr id="rule-{{ rule.id }}">
         {% if can_write %}{{ select_cell(rule.id, server.name ~ " " ~ rule.ports, "rules") }}{% endif %}
         <td data-label="Server / System"><a href="{{ prefix }}/servers/{{ server.id }}#rules">{{ server.name }}</a></td>
         <td data-label="Server ist"><span class="pill {{ rule.server_role.value }}">{{ rule.server_role.title }}</span></td>
@@ -89,6 +82,7 @@
         <td data-label="Mandant">{{ chips(rule.tenant_list) }}</td>
         <td data-label="Ticket-Nr. / Formular" class="hide-lt-1050">{{ ticket(rule) }}</td>
         <td data-label="Zweck" class="hide-lt-1250">{{ rule.description or '—' }}</td>
+        {% if can_write %}<td class="row-actions">{% if not net_locked(server) %}{{ rule_actions(prefix, server.id, server.name, rule, here) }}{% endif %}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -156,9 +150,12 @@
 <p class="muted small">{{ range_text(page, "Server") }}</p>
 {{ pager(page, page_url, "Seiten der Serverliste", prefix ~ "/") }}
 {% elif (query or filters_active) and not network %}
-<p class="empty">Keine Treffer für die gewählte Suche bzw. Filter. <a href="{{ prefix }}/">Zurücksetzen</a></p>
-{% elif not query and without_rules %}
-<p class="empty">Noch hat kein Server Regeln. <a href="{{ prefix }}/{{ all_url }}">Alle {{ without_rules }} Server zeigen</a></p>
+<p class="empty">Keine Treffer für die gewählte Suche bzw. Filter.{% if not servers_here %} Server ohne Regeln stehen nur in {{ servers_app_title }}.{% endif %} <a href="{{ prefix }}/">Zurücksetzen</a></p>
+{% elif not query and not servers_here %}
+<section class="empty">
+  <p>Noch keine Regeln erfasst.</p>
+  {% if can_write %}<a class="button primary" href="{{ prefix }}/rules/new">Erste Regeln anlegen</a>{% endif %}
+</section>
 {% elif not query %}
 <section class="empty">
   <p>Noch keine Server erfasst.</p>

@@ -15,9 +15,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from ... import teamscope
 from ...audit import AuditLog
 from ...audit import note as audit_note
+from ...bulkedit import MODES
 from ...config import TASKS_APP, Settings
 from ...db import Database, utc_now
 from ...expirytasks import KIND_TITLES
+from ...monthrules import MAX_OFFSET_DAYS, NTH, WEEKDAYS
 from ...repository import Session
 from ...tasklinks import (
     OwnTicketSource,
@@ -27,6 +29,7 @@ from ...tasklinks import (
     targets_for,
 )
 from ...ui.kit import install_error_page, install_security, make_templates, page_context
+from .. import mentions
 from ..models import (
     ARCHIVE_DAYS,
     BLOCKABLE,
@@ -45,7 +48,16 @@ from ..presets import PresetRepository
 from ..recurrence import RECURRENCE_TITLES
 from ..repository import TaskRepository
 from ..ticketsync import TicketSync
-from . import actions, lists, own_tickets, pages, planning, preset_task, presets
+from . import (
+    actions,
+    lists,
+    own_tickets,
+    pages,
+    planning,
+    preset_task,
+    presets,
+    teamlist,
+)
 from .common import _MAX_BODY_BYTES, _PACKAGE_DIR, PREFIX, flash_messages, initials, logger
 from .context import TasksContext
 
@@ -118,9 +130,13 @@ def create_app(
         max_blocked_reason=MAX_BLOCKED_REASON,
         max_blockers=MAX_BLOCKERS,
         priority_titles=PRIORITY_TITLES,
+        bulk_modes=MODES,
         # Aufgaben aus Abläufen: Name der Art für „Herkunft“.
         auto_titles=KIND_TITLES,
         recurrence_titles=RECURRENCE_TITLES,
+        nth_titles=NTH,
+        weekday_titles=WEEKDAYS,
+        max_offset=MAX_OFFSET_DAYS,
         tenant_choices=tenant_choices or (lambda: []),
         notify_on=notifications_on,
         archive_days=ARCHIVE_DAYS,
@@ -197,6 +213,7 @@ def create_app(
                 "contributors_of": contributors_of,
                 "ref_html": names.html,
                 "ref_plain": names.plain,
+                "comment_html": lambda comment: mentions.html(comment, folk, names.html),
                 "ref_targets": [
                     (target.prefix, target.label, app_titles.get(target.app, target.app))
                     for target in targets_for(may_open)
@@ -257,6 +274,28 @@ def create_app(
                 messages.append((user_id, notifier.contributor_message(task, user_id, actor)))
         return BackgroundTask(notifier.deliver_all, messages) if messages else None
 
+    def announce_many(
+        task_ids: Sequence[int], assignee: int, session: Session
+    ) -> BackgroundTask | None:
+        tasks = [task for task in map(repository.get, task_ids) if task is not None]
+        if notifier is None or not tasks or assignee == session.user.id:
+            return None
+        message = notifier.assignments_message(tasks, assignee, session.user.label)
+        return BackgroundTask(notifier.deliver_all, [(assignee, message)])
+
+    def announce_mentions(
+        task: Task, session: Session, mentioned: Sequence[int]
+    ) -> tuple[BackgroundTask | None, bool]:
+        others = [uid for uid in dict.fromkeys(mentioned) if uid != session.user.id]
+        if notifier is None or not others:
+            return None, False
+        reached = [uid for uid in others if notifier.reaches(uid)]
+        messages = [
+            (uid, notifier.mention_message(task, uid, session.user.label)) for uid in reached
+        ]
+        background = BackgroundTask(notifier.deliver_all, messages) if messages else None
+        return background, len(reached) < len(others)
+
     ctx = TasksContext(
         settings=settings,
         repository=repository,
@@ -269,6 +308,8 @@ def create_app(
         people=people,
         visible_teams=visible_teams,
         announce=announce,
+        announce_many=announce_many,
+        announce_mentions=announce_mentions,
         database=database,
         allowed=allowed,
         options=OptionStore(database),
@@ -283,6 +324,7 @@ def create_app(
     )
     # Feste Pfade vor den Pfaden mit Nummer.
     app.include_router(lists.create_router(ctx))
+    app.include_router(teamlist.create_router(ctx))
     app.include_router(own_tickets.create_router(ctx))
     app.include_router(planning.create_router(ctx))
     app.include_router(presets.create_router(ctx))

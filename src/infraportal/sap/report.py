@@ -25,6 +25,8 @@ Q_JOBS, Q_JOB_FAILURES, Q_DUMPS, Q_UPDATES = "jobs", "job_failures", "shortdumps
 Q_TRFC, Q_QRFC, Q_IDOCS = "trfc", "qrfc", "idocs"
 # Seit 3.67.0 (Skript-Version 3): Belegung von Data und Log (SYS.M_DISKS).
 Q_DISKS = "disks"
+# Skript-Version 4: Komponenten des ABAP-Systems (CVERS).
+Q_SOFTWARE = "software"
 EXTRA_QUERIES = {
     Q_CERTIFICATES: 6,
     Q_SECURITY: 3,
@@ -37,6 +39,7 @@ EXTRA_QUERIES = {
     Q_QRFC: 6,
     Q_IDOCS: 5,
     Q_DISKS: 5,
+    Q_SOFTWARE: 3,
 }
 """Abfragen, deren Zeilen das Portal als Ganzes je Datenbank speichert (Spalte ``extra``)."""
 QUERIES = {
@@ -79,6 +82,7 @@ QUERY_TITLES = {
     Q_QRFC: "qRFC",
     Q_IDOCS: "IDocs mit Fehler",
     Q_DISKS: "Data und Log",
+    Q_SOFTWARE: "Softwarestand",
 }
 MAX_BYTES = 2 * 1024 * 1024
 MAX_DATABASES = 200

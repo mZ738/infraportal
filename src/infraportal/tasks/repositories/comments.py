@@ -6,10 +6,11 @@ Kommentare zählen gegen ``MAX_COMMENTS``, die des Portals nicht. Jeder Kommenta
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 
 from ...db import to_db_timestamp
-from ..models import MAX_COMMENT, MAX_COMMENTS, PORTAL_AUTHOR, LimitError
+from ..models import MAX_COMMENT, MAX_COMMENTS, PORTAL_AUTHOR, LimitError, Mention
 from .base import TaskRepositoryBase
 
 
@@ -19,7 +20,14 @@ class TaskComments(TaskRepositoryBase):
     # --- Kommentare ------------------------------------------------------------------------
 
     def add_comment(
-        self, task_id: int, *, author_id: int, author_name: str, text: str, now: datetime
+        self,
+        task_id: int,
+        *,
+        author_id: int,
+        author_name: str,
+        text: str,
+        now: datetime,
+        mentions: Sequence[Mention] = (),
     ) -> None:
         with self._db.transaction() as conn:
             count = conn.execute(
@@ -27,10 +35,15 @@ class TaskComments(TaskRepositoryBase):
             ).fetchone()[0]
             if count >= MAX_COMMENTS:
                 raise LimitError(f"Höchstens {MAX_COMMENTS} Kommentare je Aufgabe.")
-            conn.execute(
+            comment_id = conn.execute(
                 "INSERT INTO task_comments (task_id, author_id, author_name, text, created_at)"
                 " VALUES (?, ?, ?, ?, ?)",
                 (task_id, author_id, author_name, text, to_db_timestamp(now)),
+            ).lastrowid
+            conn.executemany(
+                "INSERT INTO task_comment_mentions (comment_id, start, length, user_id)"
+                " VALUES (?, ?, ?, ?)",
+                [(comment_id, m.start, m.length, m.user_id) for m in mentions],
             )
             self._touch(conn, task_id, now)
             self._relink(conn, task_id)

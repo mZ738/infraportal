@@ -221,7 +221,7 @@
     {% if may_work and user and comment.author_id == user.id %}
     <form method="post" action="{{ prefix }}/{{ task.id }}/comments/{{ comment.id }}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link danger small" aria-label="Eigenen Kommentar vom {{ comment.created_at|localdt }} löschen">löschen</button></form>
     {% endif %}</div>
-    <div class="task-text">{{ ref_html(comment.text) }}</div>
+    <div class="task-text">{{ comment_html(comment) }}</div>
   </article>
   {% else %}
   <p class="muted">Noch kein Kommentar.</p>
@@ -229,9 +229,10 @@
   {% if may_work %}
   <form method="post" action="{{ prefix }}/{{ task.id }}/comments" class="stack comment-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="field-comment">Kommentar <span class="hint">nicht änderbar; löschen kann nur, wer ihn geschrieben hat{% if ref_targets %}; „#“ verweist auf Einträge anderer Anwendungen{% endif %}</span></label>
-    <textarea id="field-comment" name="text" rows="3" maxlength="4000" required{% if ref_targets %} data-refs{% endif %}></textarea>
+    <label for="field-comment">Kommentar <span class="hint">nicht änderbar; löschen kann nur, wer ihn geschrieben hat; „@“ erwähnt eine Person{% if ref_targets %}, „#“ verweist auf Einträge anderer Anwendungen{% endif %}</span></label>
+    <textarea id="field-comment" name="text" rows="3" maxlength="4000" required data-mentions="mention-people"{% if ref_targets %} data-refs{% endif %}></textarea>
     <div class="actions"><button type="submit" class="button">Kommentieren</button></div>
+    {{ tx.mention_help(people, handles) }}
     {{ ref_help(ref_targets) }}
   </form>
   {% endif %}
@@ -420,6 +421,6 @@
 {% endcall %}
 <script src="/-/static/tabs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
 <script src="{{ prefix }}/static/task.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
-{% if may_work and ref_targets %}<script src="/-/static/refs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
+{% if may_work %}<script src="/-/static/refs.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
 {% if may_status and task.status in blockable %}<script src="{{ prefix }}/static/blockers.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
 {% endblock %}

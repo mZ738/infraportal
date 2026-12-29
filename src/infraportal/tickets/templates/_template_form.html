@@ -1,0 +1,37 @@
+{#- Felder einer Formularvorlage, zum Anlegen und Bearbeiten. Aufruf mit Kontext. -#}
+{% from "_form.html" import field_error, invalid %}
+{% from "_combo.html" import combo %}
+<form method="post" action="{{ prefix }}/templates{% if template %}/{{ template.id }}{% endif %}" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="form-grid">
+    <div class="field">
+      <label for="field-name">Name der Vorlage<span class="hint">steht in der Auswahl; je {{ TERM.one }} eindeutig</span>{{ field_error(error, "name") }}</label>
+      <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="{{ max_name }}" required autocomplete="off"{{ invalid(error, "name") }}>
+    </div>
+    {% if scoped %}{{ combo("team", TERM.one, values.team, team_names, hint="eines deiner " ~ TERM.many, form_error=error, required=True) }}
+    {% else %}{{ combo("team", TERM.one, values.team, team_names, hint="leer = für alle", form_error=error) }}{% endif %}
+    <div class="field">
+      <label for="field-title">Titel des Tickets <span class="optional">(optional)</span>{{ field_error(error, "title") }}</label>
+      <input type="text" id="field-title" name="title" value="{{ values.title }}" maxlength="255" autocomplete="off"{{ invalid(error, "title") }}>
+    </div>
+    <div class="field">
+      <label for="field-due_days">Fällig in Tagen <span class="optional">(optional)</span><span class="hint">ab dem Tag des Anlegens, 0 bis {{ max_due_days }}</span>{{ field_error(error, "due_days") }}</label>
+      <input type="text" id="field-due_days" name="due_days" value="{{ values.due_days }}" inputmode="numeric" maxlength="4" autocomplete="off"{{ invalid(error, "due_days") }}>
+    </div>
+    <div class="field form-full">
+      <label for="field-description">Beschreibung <span class="optional">(optional)</span><span class="hint">als Gerüst, z. B. Zwischenüberschriften und Fragen; Text ohne Formatierung</span>{{ field_error(error, "description") }}</label>
+      <textarea id="field-description" name="description" class="description" maxlength="20000"{{ invalid(error, "description") }}>{{ values.description }}</textarea>
+    </div>
+  </div>
+  {% if tenant_names %}
+  <fieldset class="tenant-list" id="field-tenants">
+    <legend>Mandant <span class="optional">(optional)</span></legend>
+    {{ field_error(error, "tenants") }}
+    {% for name in tenant_names %}<label class="checkbox"><input type="checkbox" name="tenants" value="{{ name }}"{% if name in picked %} checked{% endif %}> {{ name }}</label>{% endfor %}
+  </fieldset>
+  {% endif %}
+  <div class="actions">
+    <button type="submit" class="button primary">{% if template %}Speichern{% else %}Anlegen{% endif %}</button>
+    {% if template %}<a class="button" href="{{ prefix }}/templates">Abbrechen</a>{% endif %}
+  </div>
+</form>

@@ -39,7 +39,7 @@
     <tbody>
     {% for run in result.failed %}
       <tr>
-        <td data-label="Objekt" class="mono">{{ run.name }}{% if team_of %}<div class="muted small">{{ team_of(run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Objekt" class="mono"><a href="{{ prefix }}/jobs/verlauf?name={{ run.name|urlencode }}">{{ run.name }}</a>{% if team_of %}<div class="muted small">{{ team_of(run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
         <td data-label="Typ">{{ run.type }}</td>
         <td data-label="Status"><div>{{ rx.state_pill(run) }} <span class="muted small">{{ run.status }} {{ run.status_text }}</span></div></td>
         <td data-label="Lauf" class="hide-lt-1050 mono">{{ run.run_id }}</td>
@@ -95,7 +95,7 @@
     <tbody>
     {% for item in result.overdue %}
       <tr>
-        <td data-label="Objekt" class="mono">{{ item.run.name }}{% if team_of %}<div class="muted small">{{ team_of(item.run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Objekt" class="mono"><a href="{{ prefix }}/jobs/verlauf?name={{ item.run.name|urlencode }}">{{ item.run.name }}</a>{% if team_of %}<div class="muted small">{{ team_of(item.run.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
         <td data-label="Typ">{{ item.run.type }}</td>
         <td data-label="Läuft seit">{{ item.elapsed|duration }}</td>
         <td data-label="Grenze">{{ item.limit|duration }} <span class="muted small">{{ "aus der Schätzung" if item.estimated else "fest" }}</span></td>
@@ -146,7 +146,7 @@
     <tbody>
     {% for job in result.absent %}
       <tr>
-        <td data-label="Objekt" class="mono">{{ job.name }}{% if team_of %}<div class="muted small">{{ team_of(job.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
+        <td data-label="Objekt" class="mono"><a href="{{ prefix }}/jobs/verlauf?name={{ job.name|urlencode }}">{{ job.name }}</a>{% if team_of %}<div class="muted small">{{ team_of(job.name) or TERM.one ~ " fehlt" }}</div>{% endif %}</td>
         <td data-label="Typ">{{ job.type }}</td>
         <td data-label="Zuletzt aktiviert">{{ job.last|localdt }}</td>
         <td data-label="Seitdem">{{ job.since|duration }}</td>

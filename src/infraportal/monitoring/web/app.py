@@ -56,6 +56,7 @@ from . import pushchecks as pushchecks_web
 from . import receivers as receivers_web
 from . import runbooks as runbooks_web
 from . import silences as silences_web
+from . import statistics as statistics_web
 from . import status as status_web
 from .common import PREFIX
 from .context import MonitoringContext
@@ -213,6 +214,7 @@ def create_app(
     # Erreichbarkeit (seit 3.9.0)
     app.include_router(probes_web.create_router(ctx))
     app.include_router(availability_web.create_router(ctx))
+    app.include_router(statistics_web.create_router(ctx))
     # Seit 3.42.0: Push-Prüfungen, gemeldet per API (pushchecks.py).
     app.include_router(pushchecks_web.create_router(ctx))
     # Grafana (seit 3.38.0) und Zustand

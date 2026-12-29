@@ -129,8 +129,8 @@ def test_every_app_explains_its_roles(admin: TestClient) -> None:
         assert page.count(f'popovertarget="perm-info-{app}"') == 2  # „i“ und „Schließen“
         assert f'<div id="perm-info-{app}" popover' in page
     assert page.count("<dt>Nur-Lesen</dt>") == len(APPS)
-    # AD-Vergleich und Berichte lesen nur: kein Absatz „Benutzer“.
-    assert page.count("<dt>Benutzer</dt>") == len(APPS) - 2
+    # Der AD-Vergleich liest nur: kein Absatz „Benutzer“.
+    assert page.count("<dt>Benutzer</dt>") == len(APPS) - 1
     assert "Wie Nur-Lesen, dazu: Aufträge senden" in page
     assert "Produkt anlegen und den Ordner eines Produkts festlegen" in page
 

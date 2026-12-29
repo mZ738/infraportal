@@ -8,7 +8,19 @@ Hier stehen nur lesende Funktionen; geschrieben wird über ``repository.py``.
 
 from __future__ import annotations
 
+from typing import Any
+
 from ..db import Database
+
+
+def server_facts(database: Database) -> list[dict[str, Any]]:
+    """Alle Server mit Umgebung, Team und Produkten, ohne Client-Netze."""
+    with database.connect() as conn:
+        rows = conn.execute(
+            "SELECT id AS server_id, name, system_id, environment, team, products FROM servers"
+            " WHERE kind <> 'client_net'"
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def products_by_team(database: Database) -> list[tuple[str, str]]:

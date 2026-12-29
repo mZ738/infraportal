@@ -117,70 +117,105 @@ class TaskCore(TaskBlocking, TaskRecurrence):
         """Alle Felder speichern; Status, verantwortliche Person, Mitwirkende, Fälligkeit und
         Wiederholung kommen in den Verlauf. Liefert die Nummer der Folgeaufgabe, wenn dabei
         eine entstand."""
+        return self.update_many(
+            [(task, data)], actor=actor, now=now, labels=labels, actor_id=actor_id, today=today
+        ).get(task.id)
+
+    def update_many(
+        self,
+        changes: Sequence[tuple[Task, TaskInput]],
+        *,
+        actor: str,
+        now: datetime,
+        labels: dict[int, str],
+        actor_id: int | None = None,
+        today: date | None = None,
+    ) -> dict[int, int]:
+        """Mehrere Aufgaben in einer Transaktion speichern (Sammeländerung), jede wie
+        :meth:`update`. Liefert je erledigter Aufgabe die Nummer ihrer Folgeaufgabe, wenn dabei
+        eine entstand."""
+        successors: dict[int, int] = {}
         with self._db.transaction() as conn:
-            conn.execute(
-                "UPDATE tasks SET title = ?, description = ?, team = ?, priority = ?,"
-                " tenants = ?, updated_at = ? WHERE id = ?",
-                (
-                    data.title,
-                    data.description,
-                    data.team,
-                    data.priority,
-                    data.tenants,
-                    to_db_timestamp(now),
-                    task.id,
-                ),
-            )
-            self._status(conn, task, data.status, data.waiting_for, actor, now)
-            self._assignee(conn, task, data.assignee_id, actor, now, labels, actor_id)
-            if data.contributor_ids is not None:
-                wanted = set(data.contributor_ids)
-                if data.assignee_id != task.assignee_id:
-                    # Die bisher verantwortliche Person hat _assignee gerade eingetragen; das
-                    # Formular kennt sie noch nicht und nähme sie sonst gleich wieder heraus.
-                    former = task.assignee_id
-                    if former is not None and former in self._contributor_ids(conn, task.id):
-                        wanted.add(former)
-                self._contributors(
-                    conn, task.id, sorted(wanted), data.assignee_id, actor, now, labels,
-                    actor_id,
-                )  # fmt: skip
-            if data.due_on != task.due_on:
-                conn.execute(
-                    "UPDATE tasks SET due_on = ? WHERE id = ?",
-                    (data.due_on.isoformat() if data.due_on else None, task.id),
-                )
-                self._event(
-                    conn,
-                    task.id,
-                    now,
-                    actor,
-                    FIELD_DUE,
-                    task.due_on.strftime("%d.%m.%Y") if task.due_on else "ohne",
-                    data.due_on.strftime("%d.%m.%Y") if data.due_on else "ohne",
-                )
-            if data.start_on != task.start_on:
-                conn.execute(
-                    "UPDATE tasks SET start_on = ? WHERE id = ?",
-                    (data.start_on.isoformat() if data.start_on else None, task.id),
-                )
-                self._event(
-                    conn,
-                    task.id,
-                    now,
-                    actor,
-                    FIELD_START,
-                    task.start_on.strftime("%d.%m.%Y") if task.start_on else "ohne",
-                    data.start_on.strftime("%d.%m.%Y") if data.start_on else "ohne",
-                )
-            self._recurrence(conn, task, data.recurrence, data.due_on, actor, now)
-            self._relink(conn, task.id)
-            successor = None
+            for task, data in changes:
+                successor = self._update(conn, task, data, actor, now, labels, actor_id, today)
+                if successor is not None:
+                    successors[task.id] = successor
+        for task, data in changes:
             if data.status == STATUS_DONE and not task.is_done:
-                successor = self._recur(conn, task.id, actor, now, actor_id, today)
+                self.release(task.id, now=now)
+        return successors
+
+    def _update(
+        self,
+        conn: sqlite3.Connection,
+        task: Task,
+        data: TaskInput,
+        actor: str,
+        now: datetime,
+        labels: dict[int, str],
+        actor_id: int | None,
+        today: date | None,
+    ) -> int | None:
+        conn.execute(
+            "UPDATE tasks SET title = ?, description = ?, team = ?, priority = ?,"
+            " tenants = ?, updated_at = ? WHERE id = ?",
+            (
+                data.title,
+                data.description,
+                data.team,
+                data.priority,
+                data.tenants,
+                to_db_timestamp(now),
+                task.id,
+            ),
+        )
+        self._status(conn, task, data.status, data.waiting_for, actor, now)
+        self._assignee(conn, task, data.assignee_id, actor, now, labels, actor_id)
+        if data.contributor_ids is not None:
+            wanted = set(data.contributor_ids)
+            if data.assignee_id != task.assignee_id:
+                # Die bisher verantwortliche Person hat _assignee gerade eingetragen; das
+                # Formular kennt sie noch nicht und nähme sie sonst gleich wieder heraus.
+                former = task.assignee_id
+                if former is not None and former in self._contributor_ids(conn, task.id):
+                    wanted.add(former)
+            self._contributors(
+                conn, task.id, sorted(wanted), data.assignee_id, actor, now, labels,
+                actor_id,
+            )  # fmt: skip
+        if data.due_on != task.due_on:
+            conn.execute(
+                "UPDATE tasks SET due_on = ? WHERE id = ?",
+                (data.due_on.isoformat() if data.due_on else None, task.id),
+            )
+            self._event(
+                conn,
+                task.id,
+                now,
+                actor,
+                FIELD_DUE,
+                task.due_on.strftime("%d.%m.%Y") if task.due_on else "ohne",
+                data.due_on.strftime("%d.%m.%Y") if data.due_on else "ohne",
+            )
+        if data.start_on != task.start_on:
+            conn.execute(
+                "UPDATE tasks SET start_on = ? WHERE id = ?",
+                (data.start_on.isoformat() if data.start_on else None, task.id),
+            )
+            self._event(
+                conn,
+                task.id,
+                now,
+                actor,
+                FIELD_START,
+                task.start_on.strftime("%d.%m.%Y") if task.start_on else "ohne",
+                data.start_on.strftime("%d.%m.%Y") if data.start_on else "ohne",
+            )
+        self._recurrence(conn, task, data.recurrence, data.due_on, actor, now)
+        self._relink(conn, task.id)
         if data.status == STATUS_DONE and not task.is_done:
-            self.release(task.id, now=now)
-        return successor
+            return self._recur(conn, task.id, actor, now, actor_id, today)
+        return None
 
     def _status(
         self,

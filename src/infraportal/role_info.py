@@ -105,8 +105,11 @@ ROLE_INFO: dict[str, RoleInfo] = {
         user="Ein SAP-System bearbeiten oder entfernen.",
     ),
     TICKETS_APP: RoleInfo(
-        viewer="Sieht die Auswahl und die angelegten Aufgaben.",
-        user="Aufgaben in Azure DevOps anlegen; die Hierarchie neu laden.",
+        viewer="Sieht die Auswahl, die Formularvorlagen und die angelegten Aufgaben.",
+        user=(
+            "Aufgaben in Azure DevOps anlegen; die Hierarchie neu laden; Formularvorlagen "
+            "anlegen, bearbeiten und löschen."
+        ),
         admin="Die Seite „Epics und Prüfung“: Epics {TERM.dative} zuordnen, Probeanlage.",
     ),
     ADCOMPARE_APP: RoleInfo(
@@ -117,8 +120,8 @@ ROLE_INFO: dict[str, RoleInfo] = {
     ),
     TICKETBOARD_APP: RoleInfo(
         viewer=(
-            "Sieht Kennzahlen, Tickets, Projekte, Status und Verlauf und exportiert die Liste "
-            "ohne Personen. Wer ein {TERM.one} leitet, ruft auch Personen ab."
+            "Sieht Kennzahlen, Tickets, Projekte, Status, Verlauf und Durchlaufzeit und exportiert "
+            "die Liste ohne Personen. Wer ein {TERM.one} leitet, ruft auch Personen ab."
         ),
         user=(
             "„Jetzt abrufen“; Personen abrufen (Reiter Personen, Filter nach Person) und die "
@@ -137,10 +140,8 @@ ROLE_INFO: dict[str, RoleInfo] = {
         ),
     ),
     REPORTS_APP: RoleInfo(
-        viewer=(
-            "Kein Unterschied zwischen „Nur-Lesen“ und „Benutzer“: Beide sehen die Berichte "
-            "und laden sie als PDF."
-        ),
+        viewer="Sieht die Berichte mit ihren Anmerkungen und lädt sie als PDF.",
+        user="Anmerkungen zu einem Bericht schreiben, ändern und löschen.",
     ),
     AUTOMIC_APP: RoleInfo(
         viewer="Sieht Läufe, Fehler, Hänger, ausbleibende Jobs und die Abrufe.",

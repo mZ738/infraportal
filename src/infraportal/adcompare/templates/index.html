@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block main_class %} class="wide"{% endblock %}
-{% from "_fields.html" import tabs, fields, options, export with context %}
+{% from "_fields.html" import tabs, fields, options, export, target_choice with context %}
 {% macro group_name(group, parts) -%}
   {%- for part in parts %}{% if part.differs %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor -%}
   {%- if group.indirect %} <span class="tag" title="geerbt über {{ group.via }}">indirekt</span>{% endif -%}
@@ -19,12 +19,7 @@
 {{ fields("b", right, "Benutzer 2 (optional)", "Benutzer", "Konto oder Name", "suggest") }}
     </div>
     {% if target and target.targets %}
-    <label for="field-vorlage" class="adv-target">Abgleich mit Sollvorlage <span class="hint">nur bei einem Benutzer</span>
-      <select id="field-vorlage" name="vorlage">
-        <option value="">keine</option>
-        {% for t in target.targets %}<option value="{{ t.id }}"{% if target.chosen and target.chosen.id == t.id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
-      </select>
-    </label>
+{{ target_choice(target.targets, target.chosen, "Abgleich nur bei einem Benutzer. Mehrere gewählte zählen zusammen.") }}
     {% endif %}
 {{ options("auch Gruppen zeigen, die über andere Gruppen geerbt sind") }}
   </form>
@@ -76,6 +71,7 @@
   <p class="adv-summary" role="status">
     <span class="pill">{{ tr.rows|length - tr.missing|length }} vorhanden</span>
     <span class="pill{% if tr.missing %} late{% endif %}">{{ tr.missing|length }} fehlen</span>
+    <span class="pill">{{ tr.extra|length }} nicht in der Vorlage</span>
   </p>
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Gruppen der Sollvorlage</caption>
@@ -97,6 +93,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="a" value="{{ left.found.user.sam }}">
     <input type="hidden" name="da" value="{{ left.found.domain }}">
+    {% if target.chosen|length > 1 %}<input type="hidden" name="weitere" value="{{ target.chosen[1:]|join(',') }}">{% endif %}
     <button type="submit" class="button primary">{{ tr.missing|length }} fehlende Gruppe{{ 'n' if tr.missing|length != 1 else '' }} als ein Ticket beantragen</button>
   </form>
   <p class="muted small">Das Portal liest das AD vor dem Anlegen noch einmal und nimmt nur, was dann noch fehlt. Ins AD schreibt es nichts.</p>
@@ -104,6 +101,17 @@
   <p class="muted small">Beantragen geht, sobald unter Verwaltung → AD-Vergleich ein Projekt für „Tickets für fehlende AD-Gruppen“ eingetragen ist.</p>
     {% endif %}
   {% endif %}
+  {#- Bewusst nicht „zu viel“: Eine Vorlage nennt nur, was für eine Aufgabe gebraucht wird. -#}
+  {% set own = tr.extra|rejectattr("indirect")|list %}{% set inherited = tr.extra|selectattr("indirect")|list %}
+  <h3>Nicht in der Vorlage</h3>
+  <p class="muted small">Gruppen des Benutzers, die {% if target.chosen|length > 1 %}in keiner der gewählten Vorlagen{% else %}nicht in der Vorlage{% endif %} stehen. Das heißt nicht, dass sie überflüssig sind.{% if inherited and not nested %} {{ inherited|length }} geerbte {{ "ist" if inherited|length == 1 else "sind" }} ausgeblendet; der Schalter oben zeigt sie.{% endif %}</p>
+  {% if left.found.truncated %}<p class="flash warning" role="alert">Die Liste ist unvollständig: Das AD hat mehr Gruppen geliefert, als das Portal liest.</p>{% endif %}
+  {% set shown = own + inherited if nested else own %}
+  {% if shown %}
+  <ul class="adv-list">
+    {% for group in shown %}<li class="mono">{{ group.name }}{% if group.indirect %} <span class="tag" title="geerbt über {{ group.via }}">indirekt über {{ group.via }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="empty">Keine{% if inherited %} direkte{% endif %} Gruppe außerhalb der Vorlage.</p>{% endif %}
   {% if target.requests %}
   <h3>Bisher beantragt</h3>
   <ul class="adv-list">

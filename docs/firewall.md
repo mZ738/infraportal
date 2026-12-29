@@ -4,15 +4,16 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
 
 ## Funktionen
 
-- **Regeln und Client-Netze** pflegt man hier, **Server** in [Server / Systeme](systeme.md): Dort
-  legt man sie an, bearbeitet und löscht sie, auch mehrere auf einmal. Die Seite eines Servers zeigt
-  seine Stammdaten nur an. „Stammdaten bearbeiten“ öffnet das Formular in Server / Systeme (nach dem
-  Speichern geht es zurück), „In Server / Systeme öffnen“ die Seite des Servers. Wer dort nicht die
-  Rolle „Benutzer“ hat, liest statt des Formular-Links, wer es darf.
+- **Regeln und Client-Netze** pflegt man hier, **Server** gehören zu [Server / Systeme](systeme.md):
+  Dort legt man sie an, bearbeitet und löscht sie, auch mehrere auf einmal. Die Stammdaten eines
+  Servers lassen sich auch hier ändern, mit „Stammdaten bearbeiten“ auf seiner Seite und beim Anlegen
+  von Regeln. Es ist dasselbe Formular und derselbe Datensatz wie in Server / Systeme; eine zweite
+  Kopie gibt es nicht. Nötig ist die Rolle „Benutzer“ auch in Server / Systeme; wer sie nicht hat,
+  liest stattdessen, wer es darf.
 - **Regeln anlegen** (Knopf oben rechts): einen vorhandenen Server wählen, dann geht es zu seinen
   Regeln. Ein Kurzname wird mit den DNS-Suchsuffixen ergänzt. Hat der Server noch keine Stammdaten
-  (etwa nur gemeldet) oder keine IP-Adresse, sagt die Seite das und führt ins Formular von
-  Server / Systeme.
+  (etwa nur gemeldet) oder keine IP-Adresse, öffnet sich zuerst sein Formular; nach dem Speichern geht
+  es mit den Regeln weiter. Einen unbekannten Namen kann man von hier aus als neuen Server anlegen.
 - **Alle Regeln löschen** auf der Seite eines Servers entfernt nach Rückfrage alle seine Regeln; der
   Server und seine Stammdaten bleiben.
 - **Ohne Server / Systeme:** Ist jene Anwendung ausgeschaltet, legt man Server hier an, bearbeitet
@@ -22,6 +23,12 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   werden gemeinsam gespeichert. Fehler stehen oben als Übersicht mit Sprunglinks und an dem Feld,
   das sie betreffen. **Hin- und Rückweg** (mit JavaScript) übernimmt eine neue Regel in die nächste
   freie Zeile, mit getauschter Quelle und Ziel; beide werden vor dem Speichern angezeigt.
+- **Einzelne Regel:** „Bearbeiten“ und „Löschen“ stehen an jeder Regel, die das Portal zeigt: am
+  eigenen Server, unter „Regeln anderer Server“, in der Netzsuche, der Matrix, der Portprüfung, dem
+  Regel-Check, beim Bestätigen und im Reiter „Firewall“ der Seite eines Servers in Server / Systeme.
+  Die Regel bleibt bei dem Server, an dem sie eingetragen ist; das Formular nennt ihn. Danach geht es
+  zurück zur Ausgangsseite samt ihren Filtern. Es gelten dieselben Rechte wie bei „Regeln
+  bearbeiten“. Betrifft die Meldung ein Ticket, führt sie zum Server der Regel.
 - **Tickets in Azure DevOps:** Die neuen Ports eines Vorgangs landen auf Wunsch in einem gemeinsamen
   Ticket, die Nummer steht als Link an jeder betroffenen Regel: [azure-devops.md](azure-devops.md).
 - **Server** mit **Server / System** (vollständiger Name, eindeutig, Groß-/Kleinschreibung egal; ein
@@ -111,13 +118,10 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   IPv4 vor IPv6 (bei mehreren Adressen nach der ersten). Filter für Team, Produkt, Mandant
   (aus den Regeln) und VLAN (jede Adresse); mit JavaScript wirken Suche und Filter
   sofort. Alles steht in der Adresse und lässt sich als Link weitergeben.
-- **Nur Einträge mit Regeln:** Server / Systeme legt jeden Server auch hier an,
-  ob er Regeln hat oder nicht. Die Übersicht zeigt deshalb zuerst nur Server und Client-Netze mit
-  mindestens einer Regel; der Filter „Regeln“ wählt „ohne Regeln“ oder „mit und ohne Regeln“
-  (`regeln=ohne`, `regeln=alle`). Über der Liste steht, wie viele Einträge unter den übrigen
-  Filtern Regeln haben und wie viele nicht, mit „alle zeigen“, wenn welche ausgeblendet sind. Das
-  gilt auch für die Suche nach Namen und für „Client-Netze bearbeiten“ mit allen Treffern. Der
-  Querverweis aus anderen Anwendungen (`/servers/lookup`) sucht immer in allen Einträgen.
+- **Nur Server mit Regeln:** Die Übersicht zeigt alle Client-Netze, aber nur Server mit mindestens
+  einer Regel, auch bei Suche und Filtern. Server ohne Regeln stehen in Server / Systeme und in der
+  Auswahl von „Regeln anlegen“. Ist Server / Systeme ausgeschaltet, zeigt die Übersicht alle Server.
+  Der Querverweis aus anderen Anwendungen (`/servers/lookup`) öffnet auch einen Server ohne Regeln.
 - **Große Bestände:** Die Übersicht zeigt 200 Einträge je Seite. Die Regeln zu einem Netz haben
   eigene Seiten. Suche, Filter und Sortierung gelten immer für alle Einträge; der CSV-Export enthält
   alle Treffer der Suche.
@@ -289,8 +293,8 @@ der Ticketnummer; ein Fehlschlag steht mit dem Grund und dem Ergebnis „fehlges
 „Firewall-Ticket verwerfen“, „Firewall-Regeln bestätigen“ (Server und Zahl), „Firewall-Befund
 akzeptieren“, „Firewall-Befund wieder öffnen“, „Firewall-Port prüfen“ (nur „Jetzt prüfen“; die nächtlichen Läufe
 stehen unter Letzte Läufe) und „Client-Netze: Sammeländerung“ bzw. „Regeln: Sammeländerung“ (Feld,
-Wert, Zahl und Namen, übersprungene; gekürzt auf 200 Zeichen). Ohne Server / Systeme kommen „Server
-anlegen“, „Server ändern“, „Server löschen“ und „Server: Sammeländerung“ dazu. Abgewiesene und gescheiterte Anfragen
+Wert, Zahl und Namen, übersprungene; gekürzt auf 200 Zeichen), dazu „Server anlegen“ und „Server ändern“. Ohne
+Server / Systeme kommen „Server löschen“ und „Server: Sammeländerung“ dazu. Abgewiesene und gescheiterte Anfragen
 stehen mit Methode und Pfad darin.
 
 ## API

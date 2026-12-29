@@ -19,16 +19,18 @@ from infraportal.db import Database, utc_now
 from infraportal.integrations.azuredevops.client import AzureDevOpsClient, AzureDevOpsError
 from infraportal.integrations.azuredevops.config import AzureDevOpsConfig
 from infraportal.repository import ROLE_VIEWER, Repository
+from infraportal.ticketboard.collect import collect
 from infraportal.ticketboard.config import BoardSettings
+from infraportal.ticketboard.leadtime import LeadRepository
 from infraportal.ticketboard.state_view import matrix, period_projects, project_rows, spark_points
 from infraportal.ticketboard.states import (
     COMPLETED,
     QUERY_LIMIT,
     StateCount,
     StateRepository,
-    collect,
-    count_done,
+    closed_tickets,
     count_states,
+    done_per_day,
     project_states,
 )
 
@@ -95,7 +97,8 @@ def test_done_is_counted_per_day_of_the_state_change(board: FakeBoard) -> None:
         {"id": 4, "fields": {"System.Id": 4, field: "kein Datum"}},
     ]
     states = {"Aktiv": "InProgress", "Erledigt": COMPLETED}
-    days = count_done(board, "Projekt A", states, SETTINGS, field, TODAY, UTC)
+    closed = closed_tickets(board, "Projekt A", states, SETTINGS, field, UTC)
+    days = done_per_day(closed, TODAY)
     assert len(days) == 8
     assert days[TODAY] == 1
     assert days[TODAY - timedelta(days=1)] == 1
@@ -104,9 +107,8 @@ def test_done_is_counted_per_day_of_the_state_change(board: FakeBoard) -> None:
     assert "[Microsoft.VSTS.Common.StateChangeDate] >= @Today - 7" in board.count_queries[-1]
     # Ohne abgeschlossenen Status: nichts zu fragen, alle Tage 0.
     board.count_queries.clear()
-    assert set(
-        count_done(board, "P", {"Aktiv": "InProgress"}, SETTINGS, field, TODAY, UTC).values()
-    ) == {0}
+    assert closed_tickets(board, "P", {"Aktiv": "InProgress"}, SETTINGS, field, UTC) == []
+    assert set(done_per_day([], TODAY).values()) == {0}
     assert board.count_queries == []
 
 
@@ -114,6 +116,7 @@ def test_collect_keeps_the_old_state_of_a_failing_project(
     settings: Settings, board: FakeBoard
 ) -> None:
     repository = repo(settings)
+    leads = LeadRepository(Database(settings.database_path))
     board.state_counts = {"= 'Neu'": 3}
     notes: list[str] = []
     known = {"Microsoft.VSTS.Common.StateChangeDate"}
@@ -122,6 +125,7 @@ def test_collect_keeps_the_old_state_of_a_failing_project(
         collect(
             board,
             repository,
+            leads,
             ["Projekt A", "Projekt B"],
             SETTINGS,
             known,
@@ -135,7 +139,15 @@ def test_collect_keeps_the_old_state_of_a_failing_project(
     board.state_counts = {"= 'Neu'": 5}
     assert (
         collect(
-            board, repository, ["Projekt A", "Projekt B"], SETTINGS, known, TODAY, UTC, notes.append
+            board,
+            repository,
+            leads,
+            ["Projekt A", "Projekt B"],
+            SETTINGS,
+            known,
+            TODAY,
+            UTC,
+            notes.append,
         )
         == 1
     )
@@ -146,12 +158,12 @@ def test_collect_keeps_the_old_state_of_a_failing_project(
     assert {c.project for c in repository.on(yesterday)} == {"Projekt A", "Projekt B"}
     # Ein zweiter Lauf am selben Tag überschreibt.
     board.state_counts = {"= 'Neu'": 6}
-    collect(board, repository, ["Projekt A"], SETTINGS, known, TODAY, UTC, notes.append)
+    collect(board, repository, leads, ["Projekt A"], SETTINGS, known, TODAY, UTC, notes.append)
     assert {(c.project, c.state): c.count for c in repository.on(TODAY)}[("Projekt A", "Neu")] == 6
     # Ohne das Feld für den Zustandswechsel zählt das Änderungsdatum, und das steht dabei.
     board.count_queries.clear()
     board.state_counts = {"IN ('Erledigt')": 0}
-    collect(board, repository, ["Projekt A"], SETTINGS, set(), TODAY, UTC, notes.append)
+    collect(board, repository, leads, ["Projekt A"], SETTINGS, set(), TODAY, UTC, notes.append)
     assert any("[System.ChangedDate] >= @Today - 7" in query for query in board.count_queries)
     assert repository.done(TODAY, TODAY)["Projekt A"] == (0, False)
 

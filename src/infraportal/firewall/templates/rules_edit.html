@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
 {% from "_pat.html" import pat_hint %}
-{% block title %}{% if editor_errors %}Fehler: {% endif %}Regeln bearbeiten – {{ server.name }}{% endblock %}
+{% block title %}{% if editor_errors %}Fehler: {% endif %}{{ "Regel" if single else "Regeln" }} bearbeiten – {{ server.name }}{% endblock %}
 {% block content %}
-<p><a href="{{ prefix }}/servers/{{ server.id }}#rules">← {{ server.name }}</a></p>
+<p><a href="{{ cancel_url }}">← {{ "Zurück" if back else server.name }}</a></p>
 
 <section class="card">
   <div class="page-head">
-    <h1>Regeln bearbeiten</h1>
+    <h1>{{ "Regel" if single else "Regeln" }} bearbeiten</h1>
     <span class="muted">{{ server.name }} · <span class="mono">{% if server.is_client_net %}{{ server.ip_address or "Bereich unbekannt" }}{% else %}{{ server.ip_addresses|join(", ") }}{% endif %}</span></span>
   </div>
+  {% if dns_hint %}<p class="flash warning" role="status">{{ dns_hint }} Gespeichert ist der Server trotzdem.</p>{% endif %}
   {% if editor_errors %}
   <div class="error-summary" role="alert" aria-labelledby="error-summary-title">
     <h2 id="error-summary-title">Bitte korrigieren</h2>
@@ -25,11 +26,15 @@
     </ul>
   </div>
   {% endif %}
+  {% if single %}
+  <p class="muted small">Die Regel gehört zu <a href="{{ prefix }}/servers/{{ server.id }}#rules">{{ server.name }}</a> und bleibt dort.</p>
+  {% else %}
   <p class="muted small">Gespeichert wird alles gemeinsam: Bei einem Fehler bleibt alles unverändert. Eine leere neue Regel wird ignoriert. Gelöscht wird in der Tabelle auf der Serverseite.</p>
-  <form method="post" action="{{ prefix }}/servers/{{ server.id }}/rules/edit" class="stack">
+  {% endif %}
+  <form method="post" action="{{ prefix }}/servers/{{ server.id }}/rules/{% if single %}{{ single.id }}/{% endif %}edit{% if back %}?back={{ back|urlencode }}{% endif %}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% for row in editor %}{% include "_rule_row.html" %}{% endfor %}
-    <button type="button" class="button" data-add-rule hidden>Weitere Regel</button>
+    {% if not single %}<button type="button" class="button" data-add-rule hidden>Weitere Regel</button>{% endif %}
     <p class="visually-hidden" role="status" aria-live="polite" data-editor-status></p>
     {% if tickets_enabled %}
     {% set no_pat = needs_pat(user) %}
@@ -39,11 +44,11 @@
         so sichtbar, auch wenn die Regeln darüber aus dem Fenster laufen. -#}
     <div class="actions form-bar">
       <button type="submit" class="button primary">Speichern</button>
-      <a class="button" href="{{ prefix }}/servers/{{ server.id }}#rules">Abbrechen</a>
+      <a class="button" href="{{ cancel_url }}">Abbrechen</a>
       {% if tickets_enabled %}
       <label class="checkbox field-checkbox rule-ticket">
         <input type="checkbox" name="create_ticket" value="1"{% if editor_ticket and not no_pat %} checked{% endif %}{% if no_pat %} disabled{% endif %}>
-        Gemeinsames Ticket erstellen <span class="muted">(mit allen neuen Ports dieses Vorgangs; ohne neue Ports entsteht keines)</span>
+        {% if single %}Ticket erstellen <span class="muted">(ohne neue Ports entsteht keines)</span>{% else %}Gemeinsames Ticket erstellen <span class="muted">(mit allen neuen Ports dieses Vorgangs; ohne neue Ports entsteht keines)</span>{% endif %}
       </label>
       {% endif %}
     </div>

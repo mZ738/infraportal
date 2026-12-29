@@ -21,7 +21,7 @@
 {% set _ = tabs.append(("abonnements", "Abonnements")) %}
 {% if task_prefs %}{% set _ = tabs.append(("aufgaben", "Aufgaben")) %}{% endif %}
 {% if server_alerts %}{% set _ = tabs.append(("meine-server", "Meine Server")) %}{% endif %}
-{% if report_abos is not none %}{% set _ = tabs.append(("berichte", "Management-Summary")) %}{% endif %}
+{% if report_abos is not none %}{% set _ = tabs.append(("berichte", "Berichte")) %}{% endif %}
 {% set tabbed = tabs|length > 1 %}
 {{ tab_nav(tabs, "Bereiche der Benachrichtigungen", active="berichte" if report_error else "") }}
 {% if not owner.is_target %}
@@ -120,7 +120,7 @@
     <fieldset class="choices">
       <legend>Benachrichtigen</legend>
       <label class="checkbox wrap"><input type="checkbox" name="daily" value="1"{% if task_prefs.daily %} checked{% endif %}> Tagesübersicht an Werktagen um {{ tasks_daily_time }} Uhr: überfällig, heute fällig, neu zugewiesen, neue Kommentare, Aufgaben mit Mitwirkung</label>
-      <label class="checkbox wrap"><input type="checkbox" name="assign" value="1"{% if task_prefs.assign %} checked{% endif %}> Sofort, wenn {% if owner.admin %}jemand anderes {{ owner.username|person }}{% else %}mir jemand anderes{% endif %} eine Aufgabe zuweist oder {% if owner.admin %}{{ owner.username|person }}{% else %}mich{% endif %} als Mitwirkenden einträgt</label>
+      <label class="checkbox wrap"><input type="checkbox" name="assign" value="1"{% if task_prefs.assign %} checked{% endif %}> Sofort, wenn {% if owner.admin %}jemand anderes {{ owner.username|person }}{% else %}mir jemand anderes{% endif %} eine Aufgabe zuweist oder {% if owner.admin %}{{ owner.username|person }}{% else %}mich{% endif %} als Mitwirkenden einträgt oder in einem Kommentar erwähnt</label>
       {%- if task_tickets %}
       <label class="checkbox wrap"><input type="checkbox" name="tickets" value="1"{% if task_prefs.tickets %} checked{% endif %}> Tickets aus Azure DevOps in der Tagesübersicht: {% if owner.admin %}die eigenen Tickets dieser Person{% else %}meine eigenen Tickets{% endif %}, soweit überfällig, heute fällig oder liegengeblieben (braucht {% if owner.admin %}ihr{% else %}mein{% endif %} eigenes Zugriffstoken unter Mein Konto)</label>
       {%- endif %}
@@ -152,13 +152,17 @@
 {% if report_abos is not none %}
 {% call tab_panel("berichte", tabbed=tabbed) %}
 <section class="card">
-  <h2>Management-Summary</h2>
-  <p>Die Seite Berichte → Management-Summary als Nachricht: wöchentlich für die Vorwoche, monatlich für den Vormonat ({{ report_schedule }}). E-Mail mit PDF-Anhang und Link, Teams und Webhook nur Ampel und Link. Inhalt wie im Portal: nur Anwendungen, die das Konto öffnen darf.</p>
+  <h2>Berichte</h2>
+  <p>Ein Bericht als Nachricht: wöchentlich für die Vorwoche, monatlich für den Vormonat ({{ report_schedule }}). Die Management-Summary kommt per E-Mail mit PDF-Anhang und Link, an Teams und Webhook mit Ampel und Link; die übrigen Berichte mit ihren Kernzahlen und dem Link. Inhalt wie im Portal: nur Anwendungen, die das Konto öffnen darf.</p>
   {% if receivers %}
-  {% call create_fold("Management-Summary abonnieren", open=not report_abos or report_error) %}
+  {% call create_fold("Bericht abonnieren", open=not report_abos or report_error) %}
   {{ error_summary(report_error) }}
   <form method="post" action="{{ owner.base }}/reports/new" class="stack form-narrow keep-writable" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-report_report">Bericht {{ field_error(report_error, "report_report") }}</label>
+    <select id="field-report_report" name="report"{{ invalid(report_error, "report_report") }}>
+      {% for kind in report_kinds %}<option value="{{ kind.key }}"{% if report_values.report == kind.key %} selected{% endif %}>{{ kind.title }}{% if not kind.by_team %} (ohne {{ TERM.one }}){% endif %}</option>{% endfor %}
+    </select>
     <fieldset class="choices">
       <legend>Takt</legend>
       {% for key, title in cadence_titles.items() %}<label class="checkbox wrap"><input type="radio" name="cadence" value="{{ key }}"{% if report_values.cadence == key %} checked{% endif %}> {{ title }}</label>
@@ -181,12 +185,13 @@
   <p class="muted">Zum Abonnieren zuerst im Reiter <a href="#ziele">Ziele</a> ein eigenes Ziel anlegen.</p>
   {% endif %}
   {% if report_abos %}
-  <div class="table-scroll" role="region" aria-label="Abos der Management-Summary" tabindex="0">
-  <table class="api cards"><caption class="visually-hidden">Abos der Management-Summary</caption>
-    <thead><tr><th>Takt</th><th>{{ TERM.one }}</th><th>Ziel</th><th>Stand</th><th>Letzter Versand</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
+  <div class="table-scroll" role="region" aria-label="Abos der Berichte" tabindex="0">
+  <table class="api cards"><caption class="visually-hidden">Abos der Berichte</caption>
+    <thead><tr><th>Bericht</th><th>Takt</th><th>{{ TERM.one }}</th><th>Ziel</th><th>Stand</th><th>Letzter Versand</th><th><span class="visually-hidden">Aktionen</span></th></tr></thead>
     <tbody>
     {% for abo in report_abos %}
       <tr>
+        <td data-label="Bericht">{{ abo.report_title }}</td>
         <td data-label="Takt">{{ abo.cadence_title }}</td>
         <td data-label="{{ TERM.one }}">{{ abo.team or "alle" }}</td>
         <td data-label="Ziel">{{ abo.receiver_name }} <span class="muted">({{ abo.kind_title }})</span></td>

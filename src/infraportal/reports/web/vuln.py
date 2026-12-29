@@ -18,18 +18,21 @@ def create_router(ctx: ReportsContext) -> APIRouter:
     page = ctx.page
     chosen = ctx.chosen
     require = ctx.require
+    chosen_team = ctx.chosen_team
 
     @router.get(VULN, response_class=HTMLResponse)
     def vulnerabilities(request: Request, session: SessionDep) -> Response:
         require(request, VULNERABILITIES_APP)
         period = chosen(request)
+        team = chosen_team(request)
         return page(
             request,
             session,
             "vuln.html",
             VULN,
             period,
-            report=vuln.build(database, period),
+            team,
+            report=vuln.build(database, period, team),
             spark=(overview.SPARK_WIDTH, overview.SPARK_HEIGHT),
         )
 

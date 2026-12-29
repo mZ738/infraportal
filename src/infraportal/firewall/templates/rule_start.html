@@ -10,7 +10,7 @@
     <p>{% if problem == "address" %}<strong>{{ server_name }}</strong> hat noch keine IP-Adresse. Jede Regel gilt für eine Adresse des Servers.
     {%- elif problem == "record" %}<strong>{{ server_name }}</strong> hat noch keine Stammdaten (IP-Adresse, {{ TERM.one }}). Sie sind für Regeln nötig.
     {%- else %}Einen Server „{{ server_name }}“ gibt es nicht. Bitte einen aus der Liste wählen.{% endif %}</p>
-    <p>{% if may_edit_servers %}<a href="{{ server_url }}">{% if problem == "unknown" %}Server anlegen{% else %}Stammdaten von {{ server_name }} ergänzen{% endif %}</a>{% else %}{{ server_rights(servers_app_title) }}{% endif %}</p>
+    <p>{% if may_edit_servers %}<a href="{{ server_url }}">„{{ server_name }}“ als neuen Server anlegen</a>{% else %}{{ server_rights(servers_app_title) }}{% endif %}</p>
   </div>
   {% endif %}
   <form method="get" action="{{ prefix }}/rules/new" class="stack">

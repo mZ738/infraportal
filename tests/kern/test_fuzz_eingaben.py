@@ -36,19 +36,24 @@ from infraportal import (  # noqa: E402
     security,
     setup_code,
 )
+from infraportal.adcompare import people as adcompare_people  # noqa: E402
 from infraportal.certificates import certparse, monitoring  # noqa: E402
 from infraportal.certificates import repository as certificates  # noqa: E402
 from infraportal.firewall import validation as firewall  # noqa: E402
 from infraportal.integrations.azuredevops import config as azuredevops  # noqa: E402
 from infraportal.integrations.winrm.powershell import PS_QUOTES, ps_literal  # noqa: E402
+from infraportal.licenses import accounts as license_accounts  # noqa: E402
 from infraportal.licenses import forms as license_forms  # noqa: E402
 from infraportal.monitoring.alertfilter import AlertFilter  # noqa: E402
 from infraportal.monitoring.web.alerts_bulk import parse_choice  # noqa: E402
+from infraportal.reports.notes import clean_text  # noqa: E402
 from infraportal.software import config as software_config  # noqa: E402
 from infraportal.software import installer, versions  # noqa: E402
 from infraportal.systems import report_parse as systems  # noqa: E402
 from infraportal.tasks.models import TicketDigits  # noqa: E402
 from infraportal.tickets import config as tickets_config  # noqa: E402
+from infraportal.tickets import formtemplates  # noqa: E402
+from infraportal.tickets.form import FormError  # noqa: E402
 
 TEXT = st.one_of(
     st.text(max_size=80),
@@ -67,6 +72,16 @@ JSON = st.recursive(
     ),
     max_leaves=20,
 )
+
+
+def _ticket_template(name: str, value: str) -> object:
+    """Formularvorlage der Tickets; ihre Ablehnung ist ``FormError`` mit dem Namen des Feldes."""
+    values = {**dict.fromkeys(formtemplates.FIELDS, ""), "name": "N", "title": "T", name: value}
+    try:
+        return formtemplates.read_template(values, [value] if name == "tenants" else [], ["M"])
+    except FormError as exc:
+        raise ValueError(str(exc)) from exc
+
 
 TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "firewall.parse_form_url": firewall.parse_form_url,
@@ -88,6 +103,7 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "hostnames.is_ip_address": hostnames.is_ip_address,
     "hostnames.is_fqdn": hostnames.is_fqdn,
     "lists.split_list": lists.split_list,
+    "reports.notes.clean_text": clean_text,
     "repository.validate_username": repository.validate_username,
     "security.validate_password": security.validate_password,
     "setup_code.normalize_code": setup_code.normalize_code,
@@ -97,6 +113,10 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "azuredevops.parse_work_item_id": azuredevops.parse_work_item_id,
     "azuredevops._parse_fixed_fields": azuredevops._parse_fixed_fields,
     "tickets._story_tasks": tickets_config._story_tasks,
+    **{
+        f"tickets.read_template[{name}]": lambda v, name=name: _ticket_template(name, v)
+        for name in (*formtemplates.FIELDS, "tenants")
+    },
     "tasks.TicketDigits.number": TicketDigits(1, 9).number,
     "autoupdate.parse_status": autoupdate.parse_status,
     "autoupdate.parse_days": autoupdate.parse_days,
@@ -104,7 +124,9 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "env.parse_base_url": env.parse_base_url,
     "dnslookup.parse_suffixes": dnslookup.parse_suffixes,
     "config.parse_app_order": config.parse_app_order,
+    "adcompare.parse_people": adcompare_people.parse_people,
     "changelog.parse": changelog.parse,
+    "licenses.parse_account": license_accounts.parse_account,
     "changelog.render_text": changelog.render_text,
     "news.clean_title": news.clean_title,
     "news.clean_body": news.clean_body,

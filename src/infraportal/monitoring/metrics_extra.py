@@ -131,6 +131,25 @@ def waiting_families(rows: list[tuple[str, int, str, str]]) -> list[Family]:
     return [waiting]
 
 
+def job_families(failing: Sequence[tuple[str, str, int]], backup_problem: str) -> list[Family]:
+    """Hintergrundläufe des Portals: (Lauf, Titel, Fehlschläge in Folge) und der Zustand des
+    Backups, ``failed``, ``overdue`` oder leer. Läuft alles, sind beide Reihen leer."""
+    failures = Family(
+        "portal_job_failures",
+        "Gescheiterte Hintergrundläufe des Portals in Folge, nur eingeschaltete Läufe",
+    )
+    backup = Family(
+        "portal_backup_problem",
+        "1, solange das Backup des Portals ein Problem hat; reason failed = zuletzt gescheitert,"
+        " overdue = seit mehr als zwei Takten kein gelungenes",
+    )
+    for job, title, count in failing:
+        failures.add(count, job_name=job, title=title)
+    if backup_problem:
+        backup.add(1, reason=backup_problem)
+    return [failures, backup]
+
+
 def api_token_families(rows: list[tuple[str, float]]) -> list[Family]:
     """Ablauf der API-Tokens (seit 4.0.0): je Client der Zeitpunkt in Unix-Sekunden. Nur Tokens
     mit Ablauf, die nicht gesperrt sind; ein abgelaufenes bleibt, bis es gelöscht ist."""

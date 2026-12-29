@@ -9,10 +9,12 @@
 // Seit 3.62.0 auch für Editoren ohne Textfeld: window.PortalRefs.connect(io) hängt dieselbe
 // Auswahl an einen Editor, der seinen Text selbst verwaltet (formatierter Editor der
 // Dokumentation). io nennt, wo getippt wird und wie der Verweis eingesetzt wird.
+// Felder mit data-mentions (Kommentare der Aufgaben): „@“ schlägt Personen vor. Das Attribut
+// nennt die Liste in der Seite; gesucht wird nur in ihr, ohne Abfrage.
 (function () {
   "use strict";
   const source = document.querySelector("[data-ref-targets]");
-  const fields = document.querySelectorAll("[data-refs]");
+  const fields = document.querySelectorAll("[data-refs], [data-mentions]");
   if (!fields.length || !window.fetch) { return; }
   const url = source ? source.dataset.url : "";
   const shared = source ? Array.prototype.map.call(
@@ -32,6 +34,23 @@
     return { start: before.length - found[1].length - 1, end: before.length, text: found[1] };
   }
 
+  // Die angefangene Erwähnung vor der Schreibmarke: „@“, nicht mitten im Wort (E-Mail-Adresse).
+  // Namen haben Leerzeichen; die Liste schließt, sobald kein Name mehr passt.
+  function mentionDraft(field) {
+    if (field.selectionStart !== field.selectionEnd) { return null; }
+    const before = field.value.slice(0, field.selectionStart);
+    const found = /(?:^|[^\p{L}\p{N}_@])@([^\n@#]{0,60})$/u.exec(before);
+    if (!found) { return null; }
+    return { start: before.length - found[1].length - 1, end: before.length, text: found[1] };
+  }
+
+  function peopleOf(field) {
+    const node = field.dataset.mentions ? document.getElementById(field.dataset.mentions) : null;
+    return node ? Array.prototype.map.call(node.querySelectorAll("li[data-token]"), function (item) {
+      return { name: item.dataset.name, token: item.dataset.token, detail: item.dataset.detail };
+    }) : [];
+  }
+
   // Die Art, deren Präfix samt „/“ schon dasteht (die längste), sonst null; Groß- und
   // Kleinschreibung zählt nicht (#Bilder/ wie #bilder/).
   function targetOf(text, targets) {
@@ -48,15 +67,17 @@
 
   // Ein Textfeld: Der Text steht in value, die Schreibmarke in selectionStart.
   function attach(field) {
-    const targets = field.dataset.images ? shared.concat([{
+    const kinds = field.dataset.refs === undefined ? [] : shared;
+    const targets = field.dataset.images ? kinds.concat([{
       prefix: "Bilder", label: "Bild aus der Ablage", app: "Dokumentation",
       images: field.dataset.images
-    }]) : shared;
+    }]) : kinds;
     connect({
       target: field,
       anchor: field,
       aria: function () { return field; },
       draft: function () { return draft(field); },
+      mention: function () { return mentionDraft(field); },
       // Den angefangenen Verweis durch text ersetzen und die Schreibmarke dahinter setzen.
       replace: function (span, text) {
         const value = field.value;
@@ -68,15 +89,16 @@
       watch: function (changed) { field.addEventListener("input", changed); },
       blurEvent: "blur",
       capture: false
-    }, targets);
+    }, targets, peopleOf(field));
   }
 
   // io: target (Element für Tasten und Klicks), anchor (die Liste kommt dahinter), aria()
   // (Element, das die Liste ankündigt, oder null), draft() (angefangener Verweis oder null),
   // replace(span, text), watch(changed) (ruft changed nach jeder Eingabe), blurEvent,
-  // capture (Tasten abfangen, bevor der Editor sie sieht), restRole (Rolle ohne offene Liste).
-  function connect(io, targets) {
-    if (!targets.length) { return; }
+  // capture (Tasten abfangen, bevor der Editor sie sieht), restRole (Rolle ohne offene Liste),
+  // mention() (angefangene Erwähnung oder null; nur mit people).
+  function connect(io, targets, people) {
+    if (!targets.length && !people.length) { return; }
     function aria(change) {
       const node = io.aria();
       if (node) { change(node); }
@@ -87,7 +109,7 @@
     list.id = listId;
     list.className = "ref-list";
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Vorschläge für einen Verweis");
+    list.setAttribute("aria-label", "Vorschläge");
     list.hidden = true;
     const status = document.createElement("p");
     status.className = "visually-hidden";
@@ -260,8 +282,31 @@
       }, 150);
     }
 
+    function showPeople(span) {
+      const typed = span.text.toLowerCase();
+      const found = people.filter(function (person) {
+        const name = person.name.toLowerCase();
+        return name.indexOf(typed) === 0 || name.indexOf(" " + typed) >= 0 ||
+          person.token.toLowerCase().indexOf(typed) === 0;
+      });
+      if (!found.length) { close(); return; }
+      show(found.slice(0, 20).map(function (person) {
+        return {
+          title: person.name,
+          detail: person.detail,
+          code: "@" + person.token,
+          choose: function () {
+            replace(io.mention() || span, "@" + person.token + " ");
+            close();
+          }
+        };
+      }), "Wen erwähnen?" + (found.length > 20 ? " Weitertippen grenzt ein" : ""), "");
+    }
+
     function update() {
-      const span = io.draft();
+      const person = people.length ? io.mention() : null;
+      if (person) { showPeople(person); return; }
+      const span = targets.length ? io.draft() : null;
       if (!span) { close(); return; }
       const target = targetOf(span.text, targets);
       if (target) { showEntries(span, target); } else { showTargets(span); }
@@ -298,6 +343,6 @@
     }, !!io.capture);
   }
 
-  window.PortalRefs = { connect: function (io) { connect(io, shared); } };
+  window.PortalRefs = { connect: function (io) { connect(io, shared, []); } };
   Array.prototype.forEach.call(fields, attach);
 })();

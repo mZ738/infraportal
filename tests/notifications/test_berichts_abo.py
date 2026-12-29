@@ -218,7 +218,7 @@ def test_messages_per_kind(stores: Stores, tmp_path: Path, monkeypatch: pytest.M
         {"area": VULNERABILITIES_APP, "title": "Schwachstellen", "light": "ok"}
     ]
     assert "Fund" not in str(webhook)
-    found = runner.summary(abo, runner.owner(anna), last_complete(CADENCE_MONTH, date(2026, 12, 1)))  # type: ignore[arg-type]
+    found = runner.content(abo, runner.owner(anna), last_complete(CADENCE_MONTH, date(2026, 12, 1)))  # type: ignore[arg-type]
     assert teams_card(found, "T", "")["attachments"][0]["content"].get("actions") is None  # type: ignore[index]
     assert webhook_payload(found, "T", "")["link"] == ""
 

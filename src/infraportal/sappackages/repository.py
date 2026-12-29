@@ -10,6 +10,7 @@ from datetime import date
 from ..config import SAPPACKAGES_APP
 from ..db import Database, inserted_id, to_db_timestamp, utc_now
 from ..repository import ROLE_ADMIN, ROLE_USER, ROLE_VIEWER
+from .copying import Plan, plan
 from .models import NO_SYSTEM, STATUS_OPEN, Item, ItemData, Person
 
 _SELECT = (
@@ -56,6 +57,34 @@ def _values(data: ItemData) -> tuple[object, ...]:
 
 def _stored(system: str) -> str:
     return "" if system == NO_SYSTEM else system
+
+
+def _insert(conn: sqlite3.Connection, data: ItemData, now: str) -> int:
+    cursor = conn.execute(
+        f"INSERT INTO sap_package_items ({_FIELDS}, created_at, updated_at)"  # noqa: S608
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (*_values(data), now, now),
+    )
+    return inserted_id(cursor)
+
+
+def _plans(
+    conn: sqlite3.Connection,
+    items: Sequence[Item],
+    targets: Sequence[str],
+    people: Collection[int],
+    tenants: bool,
+) -> list[Plan]:
+    found = []
+    for system in targets:
+        checklist = items[0].checklist if items else ""
+        existing = conn.execute(
+            "SELECT title FROM sap_package_items WHERE checklist = ? AND system = ? COLLATE NOCASE",
+            (checklist, system),
+        ).fetchall()
+        titles = [row["title"] for row in existing]
+        found.append(plan(items, system, titles, people, tenants=tenants))
+    return found
 
 
 class PackageRepository:
@@ -189,14 +218,30 @@ class PackageRepository:
         return [Person(row["id"], row["label"]) for row in rows]
 
     def create(self, data: ItemData) -> int:
+        with self._db.transaction() as conn:
+            return _insert(conn, data, to_db_timestamp(utc_now()))
+
+    def copy_plans(
+        self, items: Sequence[Item], targets: Sequence[str], *, tenants: bool = False
+    ) -> list[Plan]:
+        """Vorschau: was jedes Zielsystem bekäme."""
+        people = {person.id for person in self.people()}
+        with self._db.connect() as conn:
+            return _plans(conn, items, targets, people, tenants)
+
+    def copy(self, items: Sequence[Item], targets: Sequence[str], *, tenants: bool = False) -> int:
+        """Legt die Punkte an den Zielsystemen an und liefert ihre Zahl.
+
+        Was es am Ziel schon gibt, prüft dieselbe Transaktion: Ein doppelt abgeschicktes Formular
+        legt nichts doppelt an. Reihenfolge der Quelle, weil Punkte ohne Datum nach ihrer Nummer
+        stehen."""
+        people = {person.id for person in self.people()}
         now = to_db_timestamp(utc_now())
         with self._db.transaction() as conn:
-            cursor = conn.execute(
-                f"INSERT INTO sap_package_items ({_FIELDS}, created_at, updated_at)"  # noqa: S608
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (*_values(data), now, now),
-            )
-        return inserted_id(cursor)
+            new = [data for p in _plans(conn, items, targets, people, tenants) for data in p.new]
+            for data in new:
+                _insert(conn, data, now)
+        return len(new)
 
     def update(self, item_id: int, data: ItemData) -> None:
         with self._db.transaction() as conn:

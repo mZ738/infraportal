@@ -8,7 +8,7 @@ Anwendung; Ansehen reicht „Nur-Lesen“. Das Ticket entsteht nur mit eingerich
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
@@ -31,11 +31,14 @@ from ...devopstickets import (
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, recorded, require_write
 from ..targets import (
+    MAX_COMBINED,
+    Target,
     TargetCheck,
     TargetError,
     TargetStore,
     build_draft,
     check,
+    combine,
     parse_groups,
     requested,
 )
@@ -64,34 +67,38 @@ TICKET_FAILED = frozenset({"ticket_failed"})
 class TargetView:
     """Was die Seite „Benutzer“ zum Abgleich zeigt."""
 
-    targets: list
-    chosen: Any = None
+    targets: list[Target]
+    chosen: tuple[int, ...] = ()
+    """Nummern der gewählten Vorlagen; ihre Gruppen zählen zusammen."""
     result: TargetCheck | None = None
     already: frozenset[str] = frozenset()
     requests: tuple = ()
 
 
-def create_view(store: TargetStore) -> Callable[[Mapping[str, str], Any], TargetView]:
+def picked(targets: Iterable[Target], raw: Sequence[str]) -> list[Target]:
+    """Die gewählten Vorlagen (``vorlage`` mehrfach) in der Reihenfolge der Liste, höchstens
+    :data:`MAX_COMBINED`; was es nicht gibt, fällt weg."""
+    wanted = {int(v) for v in raw if v.isascii() and v.isdigit() and len(v) < 10}
+    return [target for target in targets if target.id in wanted][:MAX_COMBINED]
+
+
+def create_view(store: TargetStore) -> Callable[[Sequence[str], Any], TargetView]:
     """Der Abgleich für die Seite „Benutzer“; dort gebraucht, deshalb ohne Router."""
 
-    def chosen_id(query: Mapping[str, str]) -> int | None:
-        raw = query.get("vorlage", "")
-        return int(raw) if raw.isdigit() and len(raw) < 10 else None
-
-    def view(query: Mapping[str, str], side: Any) -> TargetView:
-        """Abgleich des einen gefundenen Benutzers mit der gewählten Vorlage."""
+    def view(raw: Sequence[str], side: Any) -> TargetView:
+        """Abgleich des einen gefundenen Benutzers mit den gewählten Vorlagen."""
         targets = store.all()
-        number = chosen_id(query)
-        target = next((t for t in targets if t.id == number), None)
-        if target is None or side is None or side.found is None:
-            return TargetView(targets, target)
+        chosen = picked(targets, raw)
+        numbers = tuple(target.id for target in chosen)
+        if not chosen or side is None or side.found is None:
+            return TargetView(targets, numbers)
         found = side.found
         history = tuple(store.requests_for(found.user.sam, found.domain))
         return TargetView(
             targets,
-            target,
-            check(target, found),
-            frozenset(requested(history, target.name)),
+            numbers,
+            check(combine(chosen), found),
+            frozenset(requested(history)),
             history,
         )
 
@@ -211,33 +218,39 @@ def create_router(ctx: AdcompareContext) -> APIRouter:
 
     @router.post("/vorlagen/{target_id}/beantragen")
     async def target_request(request: Request, target_id: int, session: SessionDep) -> Response:
-        """Ein Ticket mit allen fehlenden Gruppen; das AD wird dafür frisch gelesen."""
+        """Ein Ticket mit allen fehlenden Gruppen; das AD wird dafür frisch gelesen. Weitere
+        gewählte Vorlagen stehen mit Komma in ``weitere``."""
         require_write(request)
-        fields = await posted(request, session, "a", "da")
+        fields = await posted(request, session, "a", "da", "weitere")
         if not tickets or client is None:
             raise StarletteHTTPException(status_code=404)
-        target = await run_in_threadpool(store.get, target_id)
-        if target is None:
+        if await run_in_threadpool(store.get, target_id) is None:
             raise StarletteHTTPException(status_code=404)
+        wanted = [str(target_id), *fields["weitere"].split(",")]
+        chosen = picked(await run_in_threadpool(store.all), wanted)
+        target = combine(chosen)
+        numbers = [str(item.id) for item in chosen]
         # Kein Ticket ohne eigenes Zugriffstoken: abgelehnt, bevor AD und Azure DevOps gefragt
         # werden.
         if not await run_in_threadpool(ctx.has_pat, session.user.id):
-            query = {"a": fields["a"], "da": fields["da"], "vorlage": str(target.id)}
+            query = {"a": fields["a"], "da": fields["da"], "vorlage": numbers}
             return RedirectResponse(
-                f"{prefix}/?{urlencode({**query, 'msg': 'pat_required'})}", status_code=303
+                f"{prefix}/?{urlencode({**query, 'msg': 'pat_required'}, doseq=True)}",
+                status_code=303,
             )
         side = await run_in_threadpool(read_user, fields["a"], fields["da"])
         if side.found is None:
             raise StarletteHTTPException(status_code=404)
         found = side.found
-        back = {"a": found.user.sam, "da": found.domain, "vorlage": str(target.id)}
+        back = {"a": found.user.sam, "da": found.domain, "vorlage": numbers}
         result = check(target, found)
         if not result.missing:
             return RedirectResponse(
-                f"{prefix}/?{urlencode({**back, 'msg': 'nothing_missing'})}", status_code=303
+                f"{prefix}/?{urlencode({**back, 'msg': 'nothing_missing'}, doseq=True)}",
+                status_code=303,
             )
         label = f"{found.user.sam}@{found.domain}: {target.name}"
-        link = f"{base_url}{prefix}/?{urlencode(back)}" if base_url else ""
+        link = f"{base_url}{prefix}/?{urlencode(back, doseq=True)}" if base_url else ""
         actor, shared = session.user.username, client
 
         def create() -> int:
@@ -267,10 +280,12 @@ def create_router(ctx: AdcompareContext) -> APIRouter:
                 if exc.token_missing
                 else f"msg=ticket_failed&{failed_query(session.user.id, exc)}"
             )
-            return RedirectResponse(f"{prefix}/?{urlencode(back)}&{failed}", status_code=303)
+            return RedirectResponse(
+                f"{prefix}/?{urlencode(back, doseq=True)}&{failed}", status_code=303
+            )
         await run_in_threadpool(store.record, result, found, number, actor, utc_now())
         return RedirectResponse(
-            f"{prefix}/?{urlencode({**back, 'msg': 'requested'})}", status_code=303
+            f"{prefix}/?{urlencode({**back, 'msg': 'requested'}, doseq=True)}", status_code=303
         )
 
     return router

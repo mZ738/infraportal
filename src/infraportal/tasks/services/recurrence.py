@@ -19,13 +19,13 @@ from ..models import (
     STATUS_OPEN,
     Task,
 )
-from ..recurrence import ANCHORED, RECUR_NONE, RECURRENCE_TITLES, next_due
+from ..recurrence import ANCHORED, RECUR_NONE, next_due, recurrence_title
 from ..repositories.base import TaskRepositoryBase
 from ..repositories.queries import _day
 
 
 def _anchor(recurrence: str, due_on: date | None) -> int | None:
-    """Tag im Monat, an dem eine monatliche oder jährliche Aufgabe fällig sein soll."""
+    """Tag im Monat, an dem eine Aufgabe mit einem Takt in Monaten fällig sein soll."""
     return due_on.day if recurrence in ANCHORED and due_on is not None else None
 
 
@@ -61,8 +61,8 @@ class TaskRecurrence(TaskRepositoryBase):
                 now,
                 actor,
                 FIELD_RECURRENCE,
-                RECURRENCE_TITLES.get(task.recurrence, task.recurrence),
-                RECURRENCE_TITLES.get(recurrence, recurrence),
+                recurrence_title(task.recurrence),
+                recurrence_title(recurrence),
             )
 
     def _recur(

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
@@ -10,15 +12,26 @@ from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ...db import utc_now
-from ...tasklinks import RefNames
+from ...tasklinks import RefNames, ref_from
 from ...team_term import TERM
 from ...ui.kit import SessionDep, posted, require_write
+from ..gaps import SERVER_REF, SYSTEM_REF
 from ..markdown import references, render
 from ..notify import KIND_CHANGE_REQUEST, KIND_CHANGED, Notice
 from ..repository import STATUS_DRAFT, Doc
 from ..store import MARKDOWN_SUFFIX, ConflictError, Node, NotFoundError, StoreError, check_name
 from .common import MAX_COMMENT, PREFIX, href, resolver
 from .context import DocsContext
+
+
+@dataclass(frozen=True)
+class NewRef:
+    """Verweis, mit dem ein neues Dokument beginnt (Doku-Lücken der Pflegeliste)."""
+
+    text: str
+    """Wie im Text, ohne ``#``: ``systems/12``."""
+    label: str
+    name: str
 
 
 def create_router(ctx: DocsContext) -> APIRouter:
@@ -47,6 +60,14 @@ def create_router(ctx: DocsContext) -> APIRouter:
             for team in ctx.teams()
             for item in store.templates(team)
         ]
+
+    def named_ref(raw: str, session: SessionDep) -> NewRef | None:
+        """Der Server zum Verweis; None, wenn es ihn für diesen Benutzer nicht gibt."""
+        ref = ref_from(raw)
+        if ref is None or ref.prefix not in (SYSTEM_REF, SERVER_REF):
+            return None
+        target = RefNames(ctx.database, ctx.allowed(session)).lookup([ref]).get(ref)
+        return target and NewRef(f"{ref.prefix}/{ref.id}", target.label, target.name)
 
     def from_template(
         folder: tuple[str, ...], chosen: str, name: str, session: SessionDep
@@ -142,8 +163,13 @@ def create_router(ctx: DocsContext) -> APIRouter:
 
     @router.get("/new")
     def new_form(
-        request: Request, session: SessionDep, folder: str = Query("", alias="in")
+        request: Request,
+        session: SessionDep,
+        folder: str = Query("", alias="in"),
+        name: str = "",
+        verweis: str = "",
     ) -> Response:
+        """``name`` und ``verweis`` belegen das Formular vor (Doku-Lücken der Pflegeliste)."""
         require_write(request)
         chosen = "/".join(ctx.locate(folder)) if folder else ""
         return ctx.render(
@@ -152,22 +178,27 @@ def create_router(ctx: DocsContext) -> APIRouter:
             session,
             folders=folders(),
             folder=chosen,
-            doc_name="",
+            doc_name=" ".join(name.split())[:120],
             problem="",
             templates=templates(),
             template="",
+            ref=named_ref(verweis, session),
         )
 
     @router.post("/new")
     async def new(request: Request, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, "folder", "name", "template", max_fields=5)
+        fields = await posted(request, session, "folder", "name", "template", "ref", max_fields=6)
 
         def handle() -> Response:
             folder = ctx.locate(fields["folder"])
+            ref = named_ref(fields["ref"], session)
             try:
                 name = check_name(fields["name"])
                 text = from_template(folder, fields["template"], name, session)
+                if ref is not None:
+                    start = text or f"# {name.removesuffix(MARKDOWN_SUFFIX)}\n"
+                    text = f"{start.rstrip()}\n\n{ref.label}: #{ref.text}\n"
                 parts = store.create(folder, name, session.user.username, text)
             except NotFoundError:
                 raise StarletteHTTPException(status_code=404) from None
@@ -183,6 +214,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
                     problem=str(exc),
                     templates=templates(),
                     template=fields["template"],
+                    ref=ref,
                 )
             doc = ctx.record(session.user.username, parts, "angelegt")
             if doc is not None:

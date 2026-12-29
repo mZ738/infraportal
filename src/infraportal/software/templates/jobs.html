@@ -12,6 +12,12 @@
   <button type="submit" name="scope" value="batch" class="button danger">Alle wartenden dieses Starts abbrechen</button>
 </form>
 {% endif %}
+{% if following %}
+<section class="flash success">
+  <p>Installiert. {{ following.count }} {{ "weiterer Server" if following.count == 1 else "weitere Server" }} derselben Produkte {{ "steht" if following.count == 1 else "stehen" }} in {{ following.environments|join(", ") }}.</p>
+  <div class="actions"><a class="button" href="{{ following.url }}">Weiter mit den übrigen Umgebungen</a></div>
+</section>
+{% endif %}
 <p><a href="{{ prefix }}/jobs">← Alle Installationen</a></p>
 {% endif %}
 {% if jobs %}

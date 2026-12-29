@@ -1054,3 +1054,8 @@ html:has(.form-bar) { scroll-padding-bottom: 7rem; }
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }
+
+/* „Bearbeiten“ und „Löschen“ am Ende einer Zeile (_rule_actions.html). */
+.row-actions { white-space: nowrap; text-align: right; }
+
+.row-actions a + a { margin-left: 12px; }

@@ -1602,6 +1602,18 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         gui_only=True,
     ),
     SettingDefinition(
+        "SOFTWARE_AUTO_MAINTENANCE",
+        "Alarme während einer Installation stummschalten",
+        _SOFTWARE,
+        "false",
+        "Beginnt ein Auftrag, trägt das Portal für seinen Server eine Wartung im Monitoring ein"
+        " und hebt sie danach auf, nach einem Neustart erst, wenn der Server wieder da ist."
+        " Spätestens nach zwei Stunden endet sie von selbst. Braucht die Anwendung Monitoring.",
+        kind="bool",
+        app=SOFTWARE_APP,
+        gui_only=True,
+    ),
+    SettingDefinition(
         "SOFTWARE_SCCM_RESCAN_MINUTES",
         "Neuabfrage nach „SCCM neu abfragen“ (Minuten)",
         _SOFTWARE,
@@ -2170,6 +2182,18 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         gui_only=True,
     ),
     SettingDefinition(
+        "ADWATCH_IDLE_DAYS",
+        "Konto gilt als lange nicht angemeldet nach (Tage)",
+        _WATCH_GROUPS,
+        "90",
+        "Markiert Mitglieder auf der Seite der Gruppe, ohne Alarm. Das AD führt den Zeitpunkt der"
+        " Anmeldung bis zu 14 Tage verspätet nach; die Markierung kommt deshalb erst"
+        " 14 Tage nach dieser Grenze. 1 bis 3650.",
+        kind="int",
+        app=ADWATCH_APP,
+        gui_only=True,
+    ),
+    SettingDefinition(
         "DNS_SEARCH_SUFFIXES",
         "DNS-Suffixe für kurze Servernamen",
         _DNS,
@@ -2474,6 +2498,17 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "",
         "Pfad oder UNC-Pfad der CSV-Datei.",
         app=AD_APP,
+    ),
+    SettingDefinition(
+        "AD_ORDER_LATE_HOURS",
+        "Auftrag gilt als nicht umgesetzt nach (Stunden)",
+        _AD,
+        "24",
+        "Das Portal liest im Hintergrund die Mitglieder der Gruppen mit offenen Aufträgen und"
+        " zeigt das Ergebnis unter „Aufträge“. 0 schaltet die Prüfung aus; höchstens 240.",
+        kind="int",
+        app=AD_APP,
+        gui_only=True,
     ),
     # Seit 3.13.0 im Reiter Portal: Den Mailserver nutzt das Monitoring für alle Ziele mit
     # E-Mail, nicht nur das Zertifikatsinventar. Bis 3.12.0 stand er dort und verschwand aus

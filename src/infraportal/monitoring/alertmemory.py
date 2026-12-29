@@ -24,6 +24,7 @@ from datetime import datetime, timedelta
 
 from ..db import Database, from_db_timestamp, to_db_timestamp, utc_now
 from ..jobs import JOB_ALERT_MEMORY, run_periodic
+from .alerthistory import AlertHistory
 from .alertmanager import Alert, BundleError
 
 logger = logging.getLogger(__name__)
@@ -82,21 +83,31 @@ class AlertMemory:
         ]
 
 
-def _tick(memory: AlertMemory, alerts: Callable[[], list[Alert]]) -> int:
-    return len(memory.observe(alerts(), utc_now(), forget=True))
+def _tick(
+    memory: AlertMemory, alerts: Callable[[], list[Alert]], history: AlertHistory | None
+) -> int:
+    now, found = utc_now(), alerts()
+    memory.observe(found, now, forget=True)
+    if history is not None:
+        history.observe(found, now)
+    return len(found)
 
 
 async def run_alert_memory(
-    memory: AlertMemory, alerts: Callable[[], list[Alert]], database: Database | None = None
+    memory: AlertMemory,
+    alerts: Callable[[], list[Alert]],
+    database: Database | None = None,
+    history: AlertHistory | None = None,
 ) -> None:
-    """Je Minute die aktiven Alarme lesen, damit ein Neustart ihren Beginn nicht verliert.
+    """Je Minute die aktiven Alarme lesen, damit ein Neustart ihren Beginn nicht verliert; mit
+    ``history`` hält derselbe Lauf ihren Verlauf für die Alarmstatistik fest.
 
     Alertmanager nicht erreichbar (``BundleError``): nichts vergessen, nächster Versuch im Takt.
     Das steht je Minute nur auf der Stufe DEBUG im Protokoll; mit ``database`` zeigt es die
     Seite Info."""
     await run_periodic(
         JOB_ALERT_MEMORY,
-        lambda: _tick(memory, alerts),
+        lambda: _tick(memory, alerts, history),
         interval=TICK_SECONDS,
         log=logger,
         database=database,

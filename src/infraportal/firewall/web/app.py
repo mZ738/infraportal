@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import FormData
@@ -48,8 +48,10 @@ from .common import (
     _PACKAGE_DIR,
     TICKET_FAILED,
     _form_str,
+    require_systems_write,
 )
 from .context import WebContext
+from .returnto import here
 
 logger = logging.getLogger(__name__)
 PREFIX = f"/{FIREWALL_APP}"
@@ -201,6 +203,7 @@ def create_app(
             name,
             {
                 **base,
+                "here": here(request),
                 # Querverweise nur, wenn der Benutzer die andere Anwendung sieht (seit 1.42.0).
                 "sees_certificates": sees(request, CERTIFICATES_APP),
                 "sees_systems": sees(request, SYSTEMS_APP),
@@ -257,29 +260,20 @@ def create_app(
     # Seit 4.7.0: Eingeschränkte lesen Client-Netze nur; die Vorlagen blenden Knöpfe aus.
     templates.env.globals.update(net_locked=net_locked, nets_locked=nets_locked)
     app.include_router(listing.create_router(ctx))
-    if not server_form:
-        # Ohne Server / Systeme bleibt das Formular hier (seit 2.5.0; serverform.py).
-        app.include_router(
-            serverform.create_router(
-                settings=settings,
-                database_repository=repository,
-                systems=SystemRepository(database),
-                suggestion_store=suggestion_store,
-                render=render,
-                read_form=read_form,
-                note=note,
-                place=serverform.FormPlace(
-                    prefix=PREFIX,
-                    saved_url=lambda server_id, _system, _back, message, hint: (
-                        f"{PREFIX}/servers/{server_id}?msg={message}"
-                        + (f"&dns={hint}" if hint else "")
-                    ),
-                    cancel_url=lambda server, _system, _back: (
-                        f"{PREFIX}/servers/{server.id}" if server else f"{PREFIX}/"
-                    ),
-                ),
-            )
-        )
+    app.include_router(
+        serverform.create_router(
+            settings=settings,
+            database_repository=repository,
+            systems=SystemRepository(database),
+            suggestion_store=suggestion_store,
+            render=render,
+            read_form=read_form,
+            note=note,
+            place=rulestart.form_place(PREFIX, system_fields=bool(server_form)),
+        ),
+        # Die Stammdaten gehören Server / Systeme; es gilt das Schreibrecht dort.
+        dependencies=[Depends(require_systems_write)] if server_form else [],
+    )
     if port_check is not None:
         app.include_router(ports.create_router(ctx, port_check))
     app.include_router(matrix.create_router(ctx))

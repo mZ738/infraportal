@@ -84,6 +84,7 @@ ALL_FIELDS: tuple[SuggestionField, ...] = (
             Source(AD_APP, "ad_tenants", "name", touch=False),
             # Seit 3.15.0: Mandanten der über das Portal angelegten Aufgaben (ihr Tag).
             Source(TICKETS_APP, "ticket_orders", "tenants", touch=False),
+            Source(TICKETS_APP, "ticket_form_templates", "tenants"),
             # Seit 3.46.0: Mandanten an Lizenzen.
             Source(LICENSES_APP, "licenses", "tenants"),
             # Seit 3.47.0: Mandanten an Aufgaben.
@@ -115,6 +116,7 @@ ALL_FIELDS: tuple[SuggestionField, ...] = (
             Source(TASKS_APP, "tasks", "team"),
             # Seit 4.4.0: Sachgebiet eines Epics.
             Source(TICKETS_APP, "ticket_epics", "team", touch=False),
+            Source(TICKETS_APP, "ticket_form_templates", "team"),
         ),
     ),
     SuggestionField(
@@ -489,7 +491,76 @@ class SuggestionStore:
                     # Der Schalter „eingeschränkt“ und offene Anfragen folgen dem Namen.
                     teamrestrictions.rename(conn, old, new)
                     _rename_team_requests(conn, old, new)
+                    _rename_in_subscriptions(conn, old, new)
+                    _rename_in_reports(conn, old, new)
+                    _rename_in_task_templates(conn, old, new)
         return changed
+
+
+def _rename_in_subscriptions(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Der Teamfilter der Abonnements (Meldungen und Berichte), Zertifikatsanfragen,
+    Git-Repositories und der Verlauf der Alarme folgen dem Namen."""
+    for table in (
+        "user_subscriptions",
+        "report_subscriptions",
+        "certificate_requests",
+        "alert_history",
+        "git_repos",
+    ):
+        for row in conn.execute(f"SELECT id, team FROM {table}").fetchall():  # noqa: S608 - feste Namen
+            if row["team"].casefold() == old.casefold():
+                conn.execute(f"UPDATE {table} SET team = ? WHERE id = ?", (new, row["id"]))  # noqa: S608 - feste Namen
+
+
+def _rename_in_task_templates(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Vorlagen der Aufgaben folgen dem Namen. Hat das Zielteam schon eine Vorlage gleichen Namens,
+    trägt die hinzugekommene ihr bisheriges Team im Namen."""
+    for table in ("task_templates", "task_checklist_templates"):
+        rows = conn.execute(f"SELECT id, team, name FROM {table}").fetchall()  # noqa: S608 - feste Namen
+        moving = [row for row in rows if row["team"].casefold() == old.casefold()]
+        ids = {row["id"] for row in moving}
+        taken = {
+            row["name"].casefold()
+            for row in rows
+            if row["team"].casefold() == new.casefold() and row["id"] not in ids
+        }
+        for row in moving:
+            base = name = row["name"]
+            number = 1
+            while name.casefold() in taken:
+                number += 1
+                name = f"{base} ({old})" if number == 2 else f"{base} ({old} {number})"
+            taken.add(name.casefold())
+            conn.execute(
+                f"UPDATE {table} SET team = ?, name = ? WHERE id = ?",  # noqa: S608 - feste Namen
+                (new, name, row["id"]),
+            )
+
+
+def _rename_in_reports(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Der festgehaltene Bestand der Berichte und ihre Anmerkungen folgen dem Namen; gab es
+    den neuen schon, zählen beide Bestände zusammen. Vergleich in Python: SQLite
+    kennt NOCASE nur für ASCII."""
+    old_key = old.casefold()
+    # Hat der neue Name zu Bericht und Zeitraum schon eine Anmerkung, bleibt die alte liegen.
+    for row in conn.execute("SELECT id, team FROM report_notes").fetchall():
+        if row["team"].casefold() == old_key:
+            conn.execute(
+                "UPDATE OR IGNORE report_notes SET team = ? WHERE id = ?", (new, row["id"])
+            )
+    names = [row["team"] for row in conn.execute("SELECT DISTINCT team FROM report_daily")]
+    for name in names:
+        if name.casefold() != old_key or name == new:
+            continue
+        rows = conn.execute(
+            "SELECT day, name, value FROM report_daily WHERE team = ?", (name,)
+        ).fetchall()
+        conn.execute("DELETE FROM report_daily WHERE team = ?", (name,))
+        conn.executemany(
+            "INSERT INTO report_daily (day, team, name, value) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT DO UPDATE SET value = value + excluded.value",
+            [(row["day"], new, row["name"], row["value"]) for row in rows],
+        )
 
 
 def _rename_team_requests(conn: sqlite3.Connection, old: str, new: str) -> None:

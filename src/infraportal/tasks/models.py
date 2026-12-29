@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from .recurrence import RECUR_NONE, RECURRENCE_TITLES
+from .recurrence import RECUR_NONE, recurrence_title
 
 STATUS_OPEN = "offen"
 STATUS_WORKING = "in_arbeit"
@@ -217,9 +217,9 @@ class Task:
     assigned_by_id: int | None = None
     """Wer sie gesetzt hat; leer bei älteren oder gelöschtem Benutzer."""
     recurrence: str = RECUR_NONE
-    """Seit 3.47.0 (Stufe 4): leer, ``taeglich``, ``woechentlich`` oder ``monatlich``."""
+    """Takt der Wiederholung (``recurrence.py``); leer = keine."""
     recurrence_day: int | None = None
-    """Gewünschter Tag im Monat einer monatlichen Aufgabe (31 bleibt 31)."""
+    """Gewünschter Tag im Monat bei einem Takt in Monaten (31 bleibt 31)."""
     follows_id: int | None = None
     """Die Aufgabe, auf die diese folgt; leer, wenn es keine gibt oder sie gelöscht ist."""
     recurred_at: datetime | None = None
@@ -298,7 +298,7 @@ class Task:
 
     @property
     def recurrence_title(self) -> str:
-        return RECURRENCE_TITLES.get(self.recurrence, self.recurrence)
+        return recurrence_title(self.recurrence)
 
     @property
     def recurs(self) -> bool:
@@ -337,6 +337,23 @@ class TaskInput:
     contributor_ids: tuple[int, ...] | None = None
     """Mitwirkende; None lässt sie beim Speichern, wie sie sind."""
 
+    @classmethod
+    def of(cls, task: Task) -> TaskInput:
+        """Der heutige Stand einer Aufgabe, um einzelne Felder zu ersetzen (Sammeländerung)."""
+        return cls(
+            title=task.title,
+            team=task.team,
+            description=task.description,
+            assignee_id=task.assignee_id,
+            status=task.status,
+            waiting_for=task.waiting_for,
+            due_on=task.due_on,
+            priority=task.priority,
+            tenants=task.tenants,
+            recurrence=task.recurrence,
+            start_on=task.start_on,
+        )
+
 
 @dataclass(frozen=True)
 class Contribution:
@@ -369,12 +386,22 @@ class TicketItem:
 
 
 @dataclass(frozen=True)
+class Mention:
+    """Eine Erwähnung im Text eines Kommentars: Stelle, Länge (mit „@“) und Person."""
+
+    start: int
+    length: int
+    user_id: int
+
+
+@dataclass(frozen=True)
 class Comment:
     id: int
     author_id: int | None
     author_name: str
     text: str
     created_at: datetime
+    mentions: tuple[Mention, ...] = ()
 
 
 @dataclass(frozen=True)

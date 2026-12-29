@@ -84,6 +84,15 @@ _COLUMNS = (
 )
 
 
+def read_runs(conn: sqlite3.Connection, where: str, params: Sequence[object]) -> list[Run]:
+    """Läufe in einer offenen Transaktion, älteste zuerst; ``where`` ist fester Text."""
+    rows = conn.execute(
+        f"SELECT {_COLUMNS} FROM automic_runs WHERE {where} ORDER BY activation_time, run_id",  # noqa: S608 - feste Spalten und Platzhalter
+        params,
+    ).fetchall()
+    return [_run(row) for row in rows]
+
+
 class AutomicRepository:
     def __init__(self, database: Database) -> None:
         self._db = database
@@ -249,6 +258,18 @@ class AutomicRepository:
                 (run_id,),
             ).fetchone()
         return _run(row) if row is not None else None
+
+    def runs_of(self, name: str, limit: int, statuses: Iterable[int] = ()) -> list[Run]:
+        """Die jüngsten Läufe eines Objekts, neueste zuerst; mit ``statuses`` nur diese."""
+        wanted = sorted(statuses)
+        only = f" AND status IN ({', '.join('?' for _ in wanted)})" if wanted else ""
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                f"SELECT {_COLUMNS} FROM automic_runs WHERE name = ?{only}"  # noqa: S608 - feste Spalten und Platzhalter
+                " ORDER BY activation_time DESC, run_id DESC LIMIT ?",
+                [name, *wanted, limit],
+            ).fetchall()
+        return [_run(row) for row in rows]
 
     def open_runs(self) -> list[Run]:
         with self._db.connect() as conn:

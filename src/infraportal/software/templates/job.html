@@ -35,6 +35,12 @@
   {% if job.kind not in (kind_update, kind_scan, kind_cert) and not job.running and job.state not in ('failed', 'skipped') and not job.version_after %}
   <p class="muted small">Die Version danach steht erst fest, wenn der Server neu abgefragt wurde (Inventarisierung durch das Portal) und das Produkt einer installierten Anwendung zugeordnet ist.</p>
   {% endif %}
+  {% if following %}
+  <section class="flash success">
+    <p>Installiert. {{ following.count }} {{ "weiterer Server" if following.count == 1 else "weitere Server" }} derselben Produkte {{ "steht" if following.count == 1 else "stehen" }} in {{ following.environments|join(", ") }}.</p>
+    <div class="actions"><a class="button" href="{{ following.url }}">Weiter mit den übrigen Umgebungen</a></div>
+  </section>
+  {% endif %}
   {% if job.state == 'queued' and may_install %}
   <form method="post" action="{{ prefix }}/jobs/{{ job.id }}/cancel" class="actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

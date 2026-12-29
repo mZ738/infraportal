@@ -1,0 +1,11 @@
+{#- „Bearbeiten“ und „Löschen“ an einer Firewall-Regel, für jede Tabelle, die Regeln zeigt.
+    base: Pfad des Firewall-Managements; server_id und server_name: Server, zu dem die Regel
+    gehört; back: Seite, zu der es danach zurückgeht (firewall/web/returnto.py), leer = Seite
+    dieses Servers. -#}
+{% macro rule_actions(base, server_id, server_name, rule, back="") -%}
+{%- set url = base ~ "/servers/" ~ server_id ~ "/rules/" ~ rule.id %}
+{%- set query = ("?back=" ~ back|urlencode) if back else "" %}
+{%- set name = ": Regel " ~ rule.protocol.title ~ " " ~ rule.ports ~ ", " ~ server_name ~ " ↔ " ~ rule.peer -%}
+<a href="{{ url }}/edit{{ query }}">Bearbeiten<span class="visually-hidden">{{ name }}</span></a>
+<a class="danger" href="{{ url }}/delete{{ query }}">Löschen<span class="visually-hidden">{{ name }}</span></a>
+{%- endmacro %}

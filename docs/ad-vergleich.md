@@ -3,7 +3,9 @@
 Anwendung unter `/adcompare/`: die AD-Gruppen eines Benutzers anzeigen oder die
 zweier Benutzer nebeneinander vergleichen. Das geht auch von der Gruppe aus (Reiter
 „Gruppen“): die Mitglieder einer Gruppe oder die zweier Gruppen nebeneinander, und beide
-Ansichten als CSV. Nur lesend; sie ändert im AD nichts und speichert nichts im Portal.
+Ansichten als CSV. Sollvorlagen sagen, welche Gruppen jemand haben soll, und prüfen eine oder viele
+Personen. Nur lesend gegenüber dem AD; gespeichert werden nur die Vorlagen und die damit
+beantragten Tickets.
 
 ## Bedienung
 
@@ -81,10 +83,15 @@ Eine **Sollvorlage** nennt die Gruppen, die ein Benutzer für eine Aufgabe haben
 Zeile mit dem genauen Namen wie im AD. Gepflegt werden sie im Reiter **Sollvorlagen**: „Neue
 Vorlage“ ist ein Knopf über der Liste und klappt dort auf, ebenso „Bearbeiten“ einer Vorlage.
 
-- Unter **Benutzer** steht bei einem einzelnen Benutzer die Auswahl „Abgleich mit Sollvorlage“.
-  Die Seite zeigt je Gruppe der Vorlage: **direkt**, **geerbt über …** (zählt als vorhanden)
+- Unter **Benutzer** steht bei einem einzelnen Benutzer die Auswahl „Sollvorlagen“. Mehrere
+  gewählte (höchstens zehn) zählen wie eine: Eine Gruppe, die in zweien steht, kommt einmal vor.
+  Die Seite zeigt je Gruppe: **direkt**, **geerbt über …** (zählt als vorhanden)
   oder **fehlt**. Verglichen wird der Name ohne Groß- und Kleinschreibung. Bei zwei Benutzern
   gibt es keinen Abgleich.
+- Darunter steht **„Nicht in der Vorlage“**: Gruppen des Benutzers, die in keiner gewählten Vorlage
+  stehen. Das heißt nicht, dass sie zu viel sind; eine Vorlage nennt nur, was für eine Aufgabe
+  nötig ist. Geerbte zeigt die Liste mit dem Schalter für geerbte Gruppen, sonst nennt sie
+  ihre Zahl.
 - **„… fehlende Gruppen als ein Ticket beantragen“** legt in Azure DevOps **ein** Ticket mit
   allen fehlenden Gruppen an. Vorher liest das Portal das AD noch einmal und nimmt nur, was dann
   noch fehlt. **Ins AD schreibt das Portal nichts**; wer die Gruppen setzt, entscheidet der Ablauf
@@ -93,12 +100,34 @@ Vorlage“ ist ein Knopf über der Liste und klappt dort auf, ebenso „Bearbeit
   entsteht mit dem eigenen Zugriffstoken der Person; ohne hinterlegtes Token lehnt das Portal
   ab und zeigt den Weg zu „Konto“.
 - Unter dem Abgleich steht, was für dieses Konto schon beantragt wurde (Datum, Vorlage, Anzahl,
-  wer, Ticket); bereits beantragte Gruppen sind markiert.
+  wer, Ticket); bereits beantragte Gruppen sind markiert, gleich über welche Vorlage.
 - Pflegen und Beantragen braucht die Rolle „Benutzer“ in AD-Vergleich, Ansehen reicht
   „Nur-Lesen“. Im Änderungsprotokoll stehen „AD-Sollvorlage anlegen/ändern/löschen“ und
   „AD-Gruppen beantragen“: nach Erfolg mit der Ticketnummer, gescheiterte mit dem Grund und
   dem Ergebnis „fehlgeschlagen“.
 - Tabellen `ad_target_templates` und `ad_target_requests` (Migration 108).
+
+## Viele Personen prüfen
+
+Der Reiter **Viele Personen** prüft eine oder mehrere Sollvorlagen gegen bis zu 50 Personen:
+
+1. Sollvorlagen wählen und die Domäne.
+2. Entweder **Konten** eintragen, einen Kontonamen je Zeile, oder **eine Gruppe** nennen; dann
+   zählen ihre Mitglieder, auch verschachtelte.
+3. „Prüfen“ zeigt eine Tabelle Person × Gruppe mit **direkt**, **geerbt** oder **fehlt** und der
+   Zahl der fehlenden Gruppen. „Als CSV exportieren“ liest das AD neu und liefert
+   Konto, Name, Domäne, Fehlen, Hinweis und je Gruppe eine Spalte.
+
+- **Mehr als 50 Personen** lehnt die Seite mit einer Meldung ab, bevor sie die Gruppen einer
+  Person liest. Bei einer Gruppe zählt sie nur bis 51.
+- **Wer nicht gelesen wurde, steht als „nicht geprüft“ da**, mit dem Grund, und nie mit „fehlt“:
+  Konto nicht gefunden oder nicht eindeutig, AD antwortet nicht, Gruppenliste unvollständig. Nach
+  drei Fehlern in Folge oder nach 90 Sekunden hört die Abfrage auf; der Rest bleibt „nicht geprüft“.
+- Es läuft nur eine solche Abfrage zugleich; eine zweite wird mit einer Meldung abgewiesen.
+- Die Konten stehen nicht in der Adresse der Seite. Tickets legt diese Ansicht nicht an.
+- Mitglieder aus einer anderen Domäne sucht das Portal über den Kontonamen, erst in der gewählten
+  Domäne, dann im Global Catalog. Gibt es den Namen in der gewählten Domäne auch, zeigt die Zeile
+  dieses Konto; die Spalte „Domäne“ der CSV nennt, welches gelesen wurde.
 
 ## Was gelesen wird
 
@@ -126,7 +155,9 @@ Vorlage“ ist ein Knopf über der Liste und klappt dort auf, ebenso „Bearbeit
   „Nur-Lesen“ genügt.
 - **Jede Abfrage steht im Änderungsprotokoll** („AD-Gruppen ansehen“ mit Konto und Domäne,
   „AD-Gruppenmitglieder ansehen“ mit Gruppe und Domäne, beim Export „… exportieren“), weil
-  sie zeigt, wer in welchen Gruppen ist. Die Vorschläge beim Tippen nennen nur Konto und
+  sie zeigt, wer in welchen Gruppen ist. „Viele Personen“ schreibt je Abfrage einen Eintrag
+  („AD-Sollvorlagen für Personen prüfen“ bzw. „… exportieren“) mit Vorlagen, Zahl der Personen und
+  den Konten, soweit sie in die 200 Zeichen eines Eintrags passen; der Rest steht als Zahl da. Die Vorschläge beim Tippen nennen nur Konto und
   Namen bzw. den Namen der Gruppe und stehen nicht im Protokoll.
 
 ## Bekannte Grenzen
