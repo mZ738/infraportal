@@ -52,7 +52,12 @@
 {%- elif name == "server_hint" %}
 {#- Seit 2.5.1 unter der Zeile: in der Zelle schob der Hinweis „Anwendung“ nach unten. -#}
 {%- if server_form_url %}
+{%- if not may_edit_servers %}
+{%- from "_server_rights.html" import server_rights %}
+<p class="hint">{{ server_rights(servers_app_title) }}</p>
+{%- else %}
 <p class="hint"><a href="{{ server_form_url }}" target="_blank" rel="noopener">Server anlegen&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a> Ein neu angelegter Server lässt sich danach unter „Server / System“ eintippen; in der Auswahlliste steht er nach dem Neuladen der Seite.</p>
+{%- endif %}
 {%- endif %}
 {%- elif name == "purpose" %}
 {{ field("purpose", "Zweck", values.purpose, "z. B. Weboberfläche, VPN, Mail") }}

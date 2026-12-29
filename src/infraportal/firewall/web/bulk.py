@@ -1,7 +1,8 @@
 """Firewall-Management: Sammelbearbeitung der Übersicht (seit 3.46.0, Stufe 3).
 
-Zwei Listen auf einer Seite: die Server (mit Client-Netzen) und bei einer Netzsuche die Regeln,
-die das Netz betreffen. Logik: firewall/bulk.py, Ablauf: infraportal/bulkedit.py.
+Zwei Listen auf einer Seite: die Client-Netze und bei einer Netzsuche die Regeln, die das Netz
+betreffen. Die Stammdaten der Server bearbeitet die Übersicht in Server / Systeme; nur ohne jene
+Anwendung stehen auch sie hier. Logik: firewall/bulk.py, Ablauf: infraportal/bulkedit.py.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ def create_router(ctx: WebContext) -> APIRouter:
         known: dict[int, ServerRecord] = {}
 
         def hits(f: dict[str, str]) -> list[tuple[int, object]]:
-            servers = found(f)[0]
+            servers = [s for s in found(f)[0] if s.is_client_net or not ctx.server_form]
             known.update((server.id, server) for server in servers)
             return [(server.id, server) for server in servers]
 
@@ -47,11 +48,11 @@ def create_router(ctx: WebContext) -> APIRouter:
             bulk.write_servers(repository.database, change, rows, known)
 
         return BulkList(
-            "Server",
+            "Client-Netze" if ctx.server_form else "Server",
             f"{prefix}/servers/bulk",
             f"{prefix}/",
             LIST_FILTERS,
-            bulk.server_fields(choices),
+            bulk.net_fields(choices) if ctx.server_form else bulk.server_fields(choices),
             hits,
             lambda change, item: bulk.server_item(change, cast(ServerRecord, item)),
             write,
@@ -90,4 +91,5 @@ def fields(ctx: WebContext) -> dict[str, tuple[BulkField, ...]]:
     def choices(key: str) -> list[str]:
         return list(ctx.suggestion_store.for_forms().get(key, []))
 
-    return {"servers": bulk.server_fields(choices), "rules": bulk.rule_fields(choices)}
+    servers = bulk.net_fields(choices) if ctx.server_form else bulk.server_fields(choices)
+    return {"servers": servers, "rules": bulk.rule_fields(choices)}

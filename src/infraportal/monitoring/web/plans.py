@@ -20,6 +20,7 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from ... import fielderrors
+from ...dates import field_clock, field_day
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, recorded, require_write
 from ..alertmanager import BundleError
@@ -86,6 +87,10 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         form = await request.form()
         weekdays = [v for v in form.getlist("weekdays") if isinstance(v, str)]
         fields["weekdays"] = ",".join(weekdays)
+        # So zeigt das Formular die Angaben nach einem Fehler wieder.
+        fields["start_time"] = field_clock(fields["start_time"])
+        for name in ("valid_from", "valid_until"):
+            fields[name] = field_day(fields[name])
         return fields, weekdays
 
     def check(

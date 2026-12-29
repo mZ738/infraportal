@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from infraportal.config import load_settings
 from infraportal.db import Database
-from infraportal.monitoring.alertmanager import AlertmanagerClient, BundleError
+from infraportal.monitoring.alertmanager import AlertmanagerClient, BundleError, Silence
 from infraportal.monitoring.plans import (
     MAX_PLANS_PER_SERVER,
     Plan,
@@ -189,6 +189,9 @@ class FakeAlertmanager:
         self.created.append((matchers, starts_at, hours, comment))
         return f"s{len(self.created)}"
 
+    def silences(self) -> list[Silence]:
+        return []
+
     def expire_silence(self, silence_id: str) -> None:
         self.expired.append(silence_id)
 
@@ -363,17 +366,43 @@ def test_page_adds_changes_skips_and_deletes_a_window(
         "offset_days": "0",
         "start_time": "22:00",
         "duration": "1:30",
-        "valid_from": date.today().isoformat(),
+        "valid_from": date.today().strftime("%d.%m.%Y"),
         "valid_until": "",
         "comment": "Windows-Updates",
     }
     bad = client.post("/monitoring/silences/plans", data={**form, "duration": "0:10"})
     assert bad.status_code == 400
     assert "Dauer in Schritten von 15 Minuten" in bad.text
+    assert 'href="#plan-duration"' in bad.text, "der Sprunglink führt zum Feld"
+    assert 'id="plan-duration"' in bad.text
+    german = {
+        **form,
+        "start_time": "24:00",
+        "valid_from": "01.02.2027",
+        "valid_until": "31.02.2027",
+    }
+    bad = client.post("/monitoring/silences/plans", data={**german, "start_time": "24:00"})
+    assert bad.status_code == 400
+    assert "Uhrzeit als HH:MM" in bad.text
+    assert 'name="valid_from" value="01.02.2027"' in bad.text
+    assert 'name="valid_until" value="31.02.2027"' in bad.text
+    past = client.post(
+        "/monitoring/silences/maintenance",
+        data={
+            "csrf_token": token,
+            "server": "web01.example.test",
+            "start": "01.02.2026 22:00",
+            "hours": "2",
+            "comment": "x",
+        },
+    )
+    assert past.status_code == 400
+    assert "Der Beginn liegt in der Vergangenheit" in past.text
+    assert 'name="start" value="01.02.2026 22:00"' in past.text
     # Der Fehler steht im Reiter „Wartungsfenster“, mit offenem Formular.
     assert '<nav class="page-tabs" data-tabs data-tab-start="wartungsfenster"' in bad.text
     assert f"{fold_plan} open>" in bad.text
-    assert bad.text.index(fold_plan) < bad.text.index("Dauer in Schritten von 15 Minuten")
+    assert bad.text.index(fold_plan) < bad.text.index("Uhrzeit als HH:MM")
     wrong = client.post(
         "/monitoring/silences/maintenance",
         data={"csrf_token": token, "server": "", "start": "", "hours": "2", "comment": "x"},

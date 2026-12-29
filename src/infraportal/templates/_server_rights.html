@@ -1,0 +1,5 @@
+{# Hinweis statt eines Links zum Serverformular, wenn der Benutzer Server nicht bearbeiten darf.
+   app: Titel der Anwendung mit dem Formular. #}
+{% macro server_rights(app) -%}
+Server anlegen und bearbeiten darf, wer in {{ app }} die Rolle „Benutzer“ hat.
+{%- endmacro %}

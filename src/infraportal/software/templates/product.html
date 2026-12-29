@@ -92,7 +92,7 @@
       <label class="check"><input type="checkbox" name="every" value="1"{% if product.required_all %} checked{% endif %}> auf allen Windows-Servern</label>
       <label for="required-teams">Pflicht im {{ TERM.one }} <span class="muted">– mehrere mit Komma</span></label>
       <input type="text" id="required-teams" name="teams" value="{{ product.required_teams|join(", ") }}" maxlength="2000" autocomplete="off">
-      <label for="required-products">Pflicht bei Produkt des Servers <span class="muted">– wie am Server im Firewall-Management eingetragen</span></label>
+      <label for="required-products">Pflicht bei Produkt des Servers <span class="muted">– wie in den Stammdaten des Servers eingetragen</span></label>
       <input type="text" id="required-products" name="products" value="{{ product.required_products|join(", ") }}" maxlength="2000" autocomplete="off">
       <div class="actions"><button type="submit" class="button">Soll speichern</button> <a class="button" href="{{ prefix }}/soll">Soll/Ist aller Produkte</a></div>
     </form>

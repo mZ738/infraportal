@@ -4,12 +4,20 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
 
 ## Funktionen
 
-- **Server anlegen und bearbeiten** liegt in [Server / Systeme](systeme.md): Die Knöpfe
-  „Server anlegen“ und „Bearbeiten“ hier führen dorthin, nach dem Speichern zurück zum Server.
-  Regeln pflegt man hier. Ist Server / Systeme ausgeschaltet, bleibt das Formular hier.
-- **Servernamen vorschlagen:** „Server anlegen“ schlägt die Einträge der Liste Server / System vor,
-  zu denen es noch keinen Server gibt. Angelegte Server erscheinen umgekehrt als Vorschlag im
-  Zertifikatsinventar.
+- **Regeln und Client-Netze** pflegt man hier, **Server** in [Server / Systeme](systeme.md): Dort
+  legt man sie an, bearbeitet und löscht sie, auch mehrere auf einmal. Die Seite eines Servers zeigt
+  seine Stammdaten nur an. „Stammdaten bearbeiten“ öffnet das Formular in Server / Systeme (nach dem
+  Speichern geht es zurück), „In Server / Systeme öffnen“ die Seite des Servers. Wer dort nicht die
+  Rolle „Benutzer“ hat, liest statt des Formular-Links, wer es darf.
+- **Regeln anlegen** (Knopf oben rechts): einen vorhandenen Server wählen, dann geht es zu seinen
+  Regeln. Ein Kurzname wird mit den DNS-Suchsuffixen ergänzt. Hat der Server noch keine Stammdaten
+  (etwa nur gemeldet) oder keine IP-Adresse, sagt die Seite das und führt ins Formular von
+  Server / Systeme.
+- **Alle Regeln löschen** auf der Seite eines Servers entfernt nach Rückfrage alle seine Regeln; der
+  Server und seine Stammdaten bleiben.
+- **Ohne Server / Systeme:** Ist jene Anwendung ausgeschaltet, legt man Server hier an, bearbeitet
+  und löscht sie hier (samt ihren Regeln), und „Auswahl bearbeiten“ gilt auch für Server. „Server
+  anlegen“ schlägt die Einträge der Liste Server / System vor, zu denen es noch keinen Server gibt.
 - **Regeln bearbeiten:** Neue und bestehende Regeln eines Servers stehen auf einer eigenen Seite und
   werden gemeinsam gespeichert. Fehler stehen oben als Übersicht mit Sprunglinks und an dem Feld,
   das sie betreffen. **Hin- und Rückweg** (mit JavaScript) übernimmt eine neue Regel in die nächste
@@ -22,10 +30,9 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   Netzwerkkarten in verschiedenen VLANs), **Anwendung** (was genau dort läuft, z. B. eine SAP-SID;
   mehrere mit Komma), **Team** (Pflicht, siehe [systeme.md](systeme.md)), **Umgebung**
   (Vorschlagsliste mit Test, Entwicklung, Qualitätssicherung, Produktion), **Produkte** (mehrere,
-  kommagetrennt, max. 20) und **Notizen** (max. 20 000 Zeichen) anlegen, bearbeiten und löschen (mit
-  Bestätigung; die Regeln des Servers werden mitgelöscht). Die Bestätigung eines Servers und einer
-  Regel nennt die Dokumente und Notizen, die darauf verweisen, beim Server auch auf seine Regeln;
-  danach bekommen die Zuständigen eine Aufgabe
+  kommagetrennt, max. 20) und **Notizen** (max. 20 000 Zeichen). Wird ein Server gelöscht, gehen
+  seine Regeln mit. Die Bestätigung vor jedem Löschen (Regel, alle Regeln, Client-Netz) nennt die
+  Dokumente und Notizen, die darauf verweisen; danach bekommen die Zuständigen eine Aufgabe
   ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 - **Client-Netze** („Client-Netz anlegen“ oben rechts): für Freischaltungen, die für
   ein ganzes Netz gelten, auch wenn sein Bereich unbekannt ist. Ein Client-Netz hat einen freien
@@ -109,7 +116,7 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   mindestens einer Regel; der Filter „Regeln“ wählt „ohne Regeln“ oder „mit und ohne Regeln“
   (`regeln=ohne`, `regeln=alle`). Über der Liste steht, wie viele Einträge unter den übrigen
   Filtern Regeln haben und wie viele nicht, mit „alle zeigen“, wenn welche ausgeblendet sind. Das
-  gilt auch für die Suche nach Namen und für „Auswahl bearbeiten“ mit allen Treffern. Der
+  gilt auch für die Suche nach Namen und für „Client-Netze bearbeiten“ mit allen Treffern. Der
   Querverweis aus anderen Anwendungen (`/servers/lookup`) sucht immer in allen Einträgen.
 - **Große Bestände:** Die Übersicht zeigt 200 Einträge je Seite. Die Regeln zu einem Netz haben
   eigene Seiten. Suche, Filter und Sortierung gelten immer für alle Einträge; der CSV-Export enthält
@@ -161,14 +168,10 @@ Anwendung des Portals unter `/firewall/`, ein- und ausschaltbar unter Verwaltung
   Port, Mandant, Ticket-Nr., Formular-Link, Zweck, Gegenstück-Server. Zellen, die mit
   `=`, `+`, `-`, `@` oder Tab beginnen, erhalten ein vorangestelltes `'` (Schutz vor
   Formel-Injection).
-- **Auswahl bearbeiten**: Wer schreiben darf, kreuzt in der Übersicht Server und
-  Client-Netze an (Kopf-Haken: alle der Seite; „alle … Treffer des Filters“: auch die übrigen
-  Seiten) und setzt für alle ein Feld: Team, Umgebung, Mandant, Anwendungen, Produkte
-  (Mandant, Anwendungen und Produkte: hinzufügen, ersetzen oder entfernen), **Netz und VLAN** oder
-  bei Client-Netzen „Verantwortlich“. Netz und VLAN (z. B. `10.1.2.0/24 VLAN 12`) gelten für jede
-  Adresse eines gewählten Servers, die in diesem Netz liegt; ohne VLAN bleibt es, wie es ist.
-  Ein Server ohne Adresse im Netz wird übersprungen, ebenso Client-Netze bei Feldern, die sie nicht
-  haben. Bei einer Netzsuche lassen sich die gefundenen **Regeln** ebenso ankreuzen und ihr
+- **Client-Netze bearbeiten**: Wer schreiben darf, kreuzt in der Übersicht Client-Netze an
+  (Kopf-Haken: alle der Seite; „alle … Treffer des Filters“: auch die übrigen Seiten) und setzt für
+  alle „Verantwortlich“ oder den Mandanten (hinzufügen, ersetzen oder entfernen). Die Stammdaten
+  mehrerer Server setzt „Auswahl bearbeiten“ in [Server / Systeme](systeme.md). Bei einer Netzsuche lassen sich die gefundenen **Regeln** ebenso ankreuzen und ihr
   Mandant setzen. Erst eine Vorschau (bisher → neu, übersprungen mit Grund), dann „Bestätigen“;
   ein Eintrag im Änderungsprotokoll je Sammeländerung.
 - **Direktlinks** (`<BASE_URL>/firewall/servers/<Nr.>`), auch über die Anmeldung hinweg.
@@ -243,12 +246,14 @@ Einzelheiten: [betrieb.md](betrieb.md), „Rolle je Anwendung“.
 ## Änderungsprotokoll
 
 Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltung →
-Änderungsprotokoll): „Server anlegen“, „Server ändern“, „Server löschen“, „Firewall-Regeln speichern“,
-„Firewall-Regel löschen“, „Firewall-Ticket anlegen“ und „Firewall-Ticket erneut anlegen“ (mit
+Änderungsprotokoll): „Client-Netz anlegen“, „Client-Netz ändern“, „Client-Netz löschen“,
+„Firewall-Regeln speichern“, „Firewall-Regel löschen“, „Firewall-Regeln löschen“ (alle eines Servers,
+mit der Zahl), „Firewall-Ticket anlegen“ und „Firewall-Ticket erneut anlegen“ (mit
 der Ticketnummer; ein Fehlschlag steht mit dem Grund und dem Ergebnis „fehlgeschlagen“ dabei),
 „Firewall-Ticket verwerfen“, „Firewall-Port prüfen“ (nur „Jetzt prüfen“; die nächtlichen Läufe
-stehen unter Letzte Läufe) und „Server: Sammeländerung“ bzw. „Regeln: Sammeländerung“ (Feld, Wert,
-Zahl und Namen, übersprungene; gekürzt auf 200 Zeichen). Abgewiesene und gescheiterte Anfragen
+stehen unter Letzte Läufe) und „Client-Netze: Sammeländerung“ bzw. „Regeln: Sammeländerung“ (Feld,
+Wert, Zahl und Namen, übersprungene; gekürzt auf 200 Zeichen). Ohne Server / Systeme kommen „Server
+anlegen“, „Server ändern“, „Server löschen“ und „Server: Sammeländerung“ dazu. Abgewiesene und gescheiterte Anfragen
 stehen mit Methode und Pfad darin.
 
 ## API

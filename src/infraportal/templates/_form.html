@@ -30,10 +30,22 @@
 {%- if field_errors(error).get(name) %} aria-invalid="true" aria-describedby="{{ (describedby ~ " ") if describedby }}{{ prefix }}{{ name }}-error"{% elif describedby %} aria-describedby="{{ describedby }}"{% endif -%}
 {%- endmacro %}
 
-{# Datumsfeld (seit 3.41.1): Text mit festem TT.MM.JJJJ statt type="date", dessen Anzeige der
+{# Datumsfeld (seit 3.41.1): Text mit festem TT.MM.JJJJ statt des Datumsfelds des Browsers, dessen Anzeige der
    Browsersprache folgt. Der Server nimmt auch JJJJ-MM-TT an (infraportal.dates). #}
 {% macro day_input(id, name, value, error=None, prefix="field-", readonly=False, required=False) -%}
 <input type="text" id="{{ id }}" name="{{ name }}" value="{{ value }}" placeholder="TT.MM.JJJJ" inputmode="numeric" maxlength="10" autocomplete="off" pattern="\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}" title="Datum als TT.MM.JJJJ"{% if readonly %} readonly{% endif %}{% if required %} required{% endif %}{{ invalid(error, name, prefix) }}>
+{%- endmacro %}
+
+{# Uhrzeit: Text mit festem HH:MM und 24 Stunden; die Anzeige des Zeitfelds des
+   Browsers folgt dessen Sprache (12 Stunden). Ohne inputmode: Der Zahlenblock mancher Telefone hat keinen
+   Doppelpunkt. #}
+{% macro time_input(id, name, value, error=None, prefix="field-", required=False) -%}
+<input type="text" id="{{ id }}" name="{{ name }}" value="{{ value }}" placeholder="HH:MM" maxlength="5" autocomplete="off" pattern="([01]?\d|2[0-3]):[0-5]\d" title="Uhrzeit als HH:MM, 24 Stunden"{% if required %} required{% endif %}{{ invalid(error, name, prefix) }}>
+{%- endmacro %}
+
+{# Datum und Uhrzeit in einem Feld. Der Server nimmt auch JJJJ-MM-TTTHH:MM an. #}
+{% macro moment_input(id, name, value, error=None, prefix="field-", required=False) -%}
+<input type="text" id="{{ id }}" name="{{ name }}" value="{{ value }}" placeholder="TT.MM.JJJJ HH:MM" maxlength="17" autocomplete="off" title="Datum und Uhrzeit als TT.MM.JJJJ HH:MM"{% if required %} required{% endif %}{{ invalid(error, name, prefix) }}>
 {%- endmacro %}
 
 {# Knopftext einer Speichern-Leiste mit Kurzform (base.css, .bar-label/.bar-short): Bis 720 px

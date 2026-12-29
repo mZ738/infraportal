@@ -39,6 +39,7 @@ FOLDERS = {"certmanager": "certificates"}
 NOT_OFFERED = {
     # Legen etwas an: eine Aktion, keine Seite zum Ankommen.
     ("certmanager", "/certificates/new"),
+    ("firewall", "/rules/new"),
     ("firewall", "/servers/new"),
     ("firewall", "/networks/new"),
     ("systems", "/servers/new"),
@@ -536,7 +537,8 @@ def test_migration_122_keeps_users(tmp_path: Path) -> None:
         # 133 legt Tabellen an, wenn sie fehlen, und baut user_setup_steps wiederholbar um.
         # 134 bis 136 legen je eine Tabelle an, wenn sie fehlt. 137 trägt nur zwei
         # Einstellungen ein, wenn Automic benutzt wird (OR IGNORE), 139 ebenso für Azure DevOps.
-        assert latest_schema_version() == 140
+        # 141 legt nur eine Tabelle an, wenn sie fehlt.
+        assert latest_schema_version() == 141
         conn.execute("ALTER TABLE users DROP COLUMN start_page")
         conn.execute("DROP TABLE task_user_options")  # 125, 126
         conn.execute("ALTER TABLE task_notify_prefs DROP COLUMN tickets")  # 127
@@ -551,7 +553,7 @@ def test_migration_122_keeps_users(tmp_path: Path) -> None:
     Database(path).migrate()
 
     with closing(sqlite3.connect(path)) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 140
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 141
         after = conn.execute("SELECT id, username, role FROM users ORDER BY id").fetchall()
         assert after == before
         assert conn.execute("SELECT COUNT(*) FROM user_app_roles").fetchone()[0] == roles == 3

@@ -186,7 +186,7 @@ def test_fixed_time_must_lie_in_every_window(
     share: Path,  # noqa: F811
 ) -> None:
     _, product_id, target, installer = prepared(client, settings, share)
-    inside = (datetime.now(BERLIN) + timedelta(hours=3, minutes=30)).strftime("%Y-%m-%dT%H:%M")
+    inside = (datetime.now(BERLIN) + timedelta(hours=3, minutes=30)).strftime("%d.%m.%Y %H:%M")
     outside = (datetime.now(BERLIN) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
 
     refused = post(client, product_id, ["1"], when="at", at=outside)

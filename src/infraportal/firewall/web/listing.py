@@ -243,6 +243,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             session,
             servers=servers[shown.start : shown.end],
             server_total=len(servers),
+            net_total=sum(1 for server in servers if server.is_client_net),
             page=shown,
             page_url=lambda number: page_url(
                 {**base_query, **sort_query, "rpage": rule_page.number_text}, number

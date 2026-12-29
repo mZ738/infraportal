@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import fielderrors, teamscope
+from ...dates import field_moment, parse_moment
 from ...repository import Session
 from ...ui.kit import SessionDep, can_write, posted, require_write
 from ..alertfilter import CLAIMS, AlertFilter, choices
@@ -282,6 +283,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
 
         def handle() -> Response:
             collector = fielderrors.Collector()
+            fields["start"] = field_moment(fields["start"])
             names = {s.name for s in system_repository.list_systems()}
             # Seit 4.6.0: „alle Server“ oder ein Sachgebiet nur ohne Einschränkung (403).
             require_broad(broad_ok or not wants_broad(fields["server"], names))
@@ -295,8 +297,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
                 )
             with collector.field("start"):
                 if fields["start"].strip():
-                    local = datetime.fromisoformat(fields["start"].strip())
-                    start = local.replace(tzinfo=settings.display_timezone)
+                    start = parse_moment(fields["start"], settings.display_timezone)
                     if start < datetime.now(UTC) - timedelta(minutes=5):
                         raise ValueError("Der Beginn liegt in der Vergangenheit.")
             with collector.field("hours"):

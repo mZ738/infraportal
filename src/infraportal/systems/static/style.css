@@ -65,3 +65,6 @@ fieldset.check-http input[type="text"] { width: 12rem; max-width: 100%; }
 fieldset.check-http input#check-status { width: 7rem; }
 fieldset.check-http label:has(input[type="checkbox"]) { display: inline-flex; gap: 6px; align-items: center; }
 .toolbar.check-actions { margin: 0; gap: 6px; flex-wrap: nowrap; }
+/* Einzelheiten einer von Hand eingetragenen Änderung im Verlauf. */
+.journal-details { white-space: pre-wrap; overflow-wrap: anywhere; }
+form.stack + details.confirm-delete { margin-top: 14px; }

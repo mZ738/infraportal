@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import error_summary, field_error, invalid, moment_input %}
 {% block title %}{% if error %}Fehler: {% endif %}Patch installieren: {{ kb }}{% endblock %}
 {% block content %}
 {% if systems_link %}<p><a href="{{ systems_prefix }}/patch-search?q={{ kb|urlencode }}">← Zur Patch-Suche</a></p>{% endif %}
@@ -53,8 +53,8 @@
       {{ field_error(error, "when") }}
       <label class="choice"><input type="radio" name="when" value="window"{% if when == 'window' %} checked{% endif %}> Im nächsten Fenster <span class="muted small">je Server; ist das Fenster offen, sofort</span></label>
       <label class="choice"><input type="radio" name="when" value="at"{% if when == 'at' %} checked{% endif %}> Zum Zeitpunkt <span class="muted small">muss im Fenster aller gewählten Server liegen</span></label>
-      <label for="field-at" class="visually-hidden">Datum und Uhrzeit</label>
-      <input type="datetime-local" id="field-at" name="at" value="{{ at }}">
+      <label for="field-at" class="visually-hidden">Datum und Uhrzeit (TT.MM.JJJJ HH:MM)</label>
+      {{ moment_input("field-at", "at", at) }}
       {% if may_now %}<label class="choice"><input type="radio" name="when" value="now"{% if when == 'now' %} checked{% endif %}> Sofort, auch außerhalb des Fensters <span class="muted small">nur Admins; steht im Änderungsprotokoll</span></label>{% endif %}
       <p class="muted small">Höchstens {{ max_hours }} Stunden im Voraus. Bis zum Start liegt das Passwort nur im Speicher des Portals; ein Neustart des Portals verwirft wartende Aufträge, sie müssen dann neu gestartet werden. Fenster je Umgebung unter Verwaltung → Software.</p>
     </fieldset>

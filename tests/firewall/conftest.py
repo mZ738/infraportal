@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from infraportal import security
-from infraportal.config import Settings, load_settings
+from infraportal.config import SYSTEMS_APP, Settings, load_settings
 from infraportal.db import Database
 from infraportal.firewall.repository import Repository
 from infraportal.firewall.validation import RuleInput, ServerInput
@@ -106,6 +107,16 @@ def logged_in(client: PrefixedClient) -> PrefixedClient:
     response = login(client)
     assert response.status_code == 303
     return client
+
+
+@pytest.fixture
+def without_systems(settings: Settings) -> Iterator[PrefixedClient]:
+    """Angemeldet im Portal ohne Server / Systeme: Das Firewall-Management verwaltet Server."""
+    apps = tuple(app for app in settings.enabled_apps if app != SYSTEMS_APP)
+    app = create_app(replace(settings, enabled_apps=apps), start_scheduler=False)
+    with PrefixedClient(app, "/firewall") as test_client:
+        assert login(test_client).status_code == 303
+        yield test_client
 
 
 def create_server(client: TestClient, **fields: str):

@@ -38,6 +38,7 @@ from ..apitokens import (
     check_kind,
 )
 from ..audit import note as audit_note
+from ..dates import format_day
 from ..db import utc_now
 from ..fielderrors import FormError
 from ..repository import Session
@@ -149,7 +150,7 @@ def create_router(
     ) -> str:
         """Ziel im Änderungsprotokoll: Client, Art, Anwendungen, Ablauf. Nie der Wert."""
         where = "alle Anwendungen" if all_apps else ", ".join(sorted(apps))
-        expiry = f"Ablauf {expires_at.date().isoformat()}" if expires_at else "kein Ablauf"
+        expiry = f"Ablauf {format_day(expires_at.date())}" if expires_at else "kein Ablauf"
         return f"{client} ({KIND_TITLES.get(kind, kind)}; {where}; {expiry})"
 
     def describe(token: ApiToken) -> str:

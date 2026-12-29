@@ -34,6 +34,7 @@ from .config import (
     TICKETS_APP,
     VULNERABILITIES_APP,
 )
+from .dates import field_day
 
 MAX_TERM = 100
 MIN_TERM = 2
@@ -211,7 +212,7 @@ def kinds(
             lambda r: Hit(
                 str(r["common_name"] or r["label"] or f"Zertifikat {r['id']}"),
                 _text(
-                    {**r, "until": f"gültig bis {str(r['not_after'])[:10]}"},
+                    {**r, "until": f"gültig bis {field_day(str(r['not_after'])[:10])}"},
                     "label",
                     "issuer_common_name",
                     "until",
@@ -367,7 +368,9 @@ def kinds(
             "created_at DESC",
             lambda r: Hit(
                 f"{r['work_item_id']} {r['title']}",
-                _text({**r, "at": f"angelegt {str(r['created_at'])[:10]}"}, "project", "at"),
+                _text(
+                    {**r, "at": f"angelegt {field_day(str(r['created_at'])[:10])}"}, "project", "at"
+                ),
                 work_item_url(str(r["project"]), int(str(r["work_item_id"]))),
                 external=True,
             ),
@@ -520,7 +523,7 @@ def kinds(
                 _text(
                     {
                         "topic": topics.get(str(r["topic"]), str(r["topic"])),
-                        "at": f"veröffentlicht {str(r['published_at'])[:10]}"
+                        "at": f"veröffentlicht {field_day(str(r['published_at'])[:10])}"
                         if r["published_at"]
                         else "Entwurf",
                     },

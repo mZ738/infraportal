@@ -58,6 +58,7 @@ _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "rules_ticket_failed": ("error", "Das Ticket wurde nicht angelegt."),
     "rules_ticket_discarded": ("info", "Das offene Ticket wurde verworfen."),
     "rule_deleted": ("success", "Regel wurde gelöscht."),
+    "all_rules_deleted": ("success", "Alle Regeln des Servers wurden gelöscht."),
     "port_confirmed": ("success", "Die Regel ist als offen bestätigt."),
     "port_checked": ("info", "Geprüft; das Ergebnis steht an der Regel."),
     "lookup_not_found": ("info", "Kein Server mit genau diesem Namen gefunden; Suchergebnisse:"),

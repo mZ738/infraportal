@@ -658,6 +658,13 @@
 <section class="card" id="changes">
   <details class="fold" data-fold="changes">
   <summary><h2>Verlauf <span class="muted">({{ changes|length }})</span></h2></summary>
+  {% if can_write or history_mixed or only_journal %}
+  <div class="toolbar">
+    {% if can_write %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}/journal/new">Änderung eintragen</a>{% endif %}
+    {% if only_journal %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}#changes">Alle Änderungen</a>
+    {% elif history_mixed %}<a class="button" href="{{ prefix }}/systems/{{ system.id }}?verlauf=eingetragen#changes">Nur eingetragene</a>{% endif %}
+  </div>
+  {% endif %}
   {% if changes %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Verlauf der Änderungen</caption>
@@ -666,17 +673,26 @@
     {% for change in changes %}
       <tr>
         <td data-label="Zeitpunkt">{{ change.changed_at|localdt }}</td>
+        {% if change.kind == "journal" %}
+        <td data-label="Änderung"><span class="pill">eingetragen</span></td>
+        <td data-label="Was" colspan="3"><div><strong>{{ change.text }}</strong>
+          {% if change.details %}<div class="journal-details">{{ change.details }}</div>{% endif %}
+          <div class="small"><span class="muted">von</span> {{ change.author|person }}
+          {%- if change.ticket_reference %} · <span class="muted">Ticket</span> {% if ticket_url and change.ticket_reference.isdecimal() and change.ticket_reference.isascii() %}<a class="mono" href="{{ ticket_url(change.ticket_reference|int) }}" target="_blank" rel="noopener noreferrer">{{ change.ticket_reference }}&nbsp;<span aria-hidden="true">↗</span><span class="visually-hidden"> (öffnet in neuem Tab)</span></a>{% else %}<span class="mono">{{ change.ticket_reference }}</span>{% endif %}{% endif %}
+          {%- if change.id in journal_editable %} · <a href="{{ prefix }}/systems/{{ system.id }}/journal/{{ change.id }}/edit">Bearbeiten<span class="visually-hidden">: {{ change.text }}</span></a>{% endif %}</div></div></td>
+        {% else %}
         <td data-label="Änderung">{{ change.title }}</td>
         <td data-label="Was">{{ change.name }}</td>
         <td data-label="Vorher" class="mono">{{ change.old_version or '—' }}</td>
         <td data-label="Nachher" class="mono">{{ change.new_version or '—' }}</td>
+        {% endif %}
       </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
   {% else %}
-  <p class="muted">Noch keine Änderung. Der Verlauf beginnt mit der zweiten Meldung eines Servers.</p>
+  <p class="muted">{% if only_journal %}Noch keine Änderung von Hand eingetragen.{% else %}Noch keine Änderung. Gemeldete Änderungen gibt es ab der zweiten Meldung eines Servers.{% endif %}</p>
   {% endif %}
   </details>
 </section>

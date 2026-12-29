@@ -36,7 +36,7 @@ SERVER_PAGE_SIZE = 50
 
 _FLASH = {
     "bulk_saved": ("success", "Sammeländerung gespeichert."),
-    "deleted": ("success", "Der Server und sein Verlauf wurden gelöscht."),
+    "deleted": ("success", "Der Server, seine Stammdaten und sein Verlauf wurden gelöscht."),
     "renamed": ("success", "Der Server wurde umbenannt."),
     "inventory": ("success", "Die Inventarisierung wurde geändert."),
     "external": ("success", "Das Kennzeichen „extern erreichbar“ wurde geändert."),
@@ -76,6 +76,9 @@ _FLASH = {
         "error",
         "Die Abhängigkeit wurde nicht gespeichert: Sie ergäbe einen Kreis.",
     ),
+    "journal_added": ("success", "Die Änderung wurde eingetragen."),
+    "journal_saved": ("success", "Der Eintrag wurde gespeichert."),
+    "journal_deleted": ("success", "Der Eintrag wurde gelöscht."),
     "queried": ("success", "Der Server wurde abgefragt."),
     # Seit 3.51.0: Dienst starten und Server neu starten (web/control.py).
     "service_started": ("success", "Der Dienst wurde gestartet und läuft."),

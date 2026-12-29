@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import json
 from collections.abc import Callable
+from datetime import UTC
 
 import pytest
 
@@ -24,6 +25,7 @@ from infraportal import (  # noqa: E402
     autoupdate,
     changelog,
     config,
+    dates,
     dnslookup,
     env,
     hostnames,
@@ -98,6 +100,7 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "tasks.TicketDigits.number": TicketDigits(1, 9).number,
     "autoupdate.parse_status": autoupdate.parse_status,
     "autoupdate.parse_days": autoupdate.parse_days,
+    "dates.parse_moment": lambda v: dates.parse_moment(v, UTC),
     "env.parse_base_url": env.parse_base_url,
     "dnslookup.parse_suffixes": dnslookup.parse_suffixes,
     "config.parse_app_order": config.parse_app_order,

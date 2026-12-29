@@ -294,8 +294,7 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
 
 ## Name, Herkunft und Inventarisierung
 
-- **Ein System entsteht** durch eine Meldung über die API, dadurch, dass im Firewall-Management
-  ein Server angelegt wird, durch einen Eintrag unter „Server / System“ an einem Zertifikat oder
+- **Ein System entsteht** durch eine Meldung über die API, durch „Server anlegen“, durch einen Eintrag unter „Server / System“ an einem Zertifikat oder
   durch einen neuen Eintrag in der Vorschlagsliste „Server / System“. Ohne Meldung steht es mit
   „noch keine Daten“ in der Liste.
 - **Der Name ist der FQDN**, klein geschrieben. Ein Kurzname wird ergänzt: bei einer Meldung aus
@@ -318,7 +317,7 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
 
   | So entsteht der Server | Inventarisierung |
   |---|---|
-  | von Hand: „Server anlegen“, Firewall-Management, „Server / System“ an einem Zertifikat | keine |
+  | von Hand: „Server anlegen“, „Server / System“ an einem Zertifikat | keine |
   | über die API in die Vorschlagsliste (`POST /api/v1/suggestions/system`) | automatisch |
   | Meldung über die API (`POST /api/v1/systems/report`, Sammelskript) | extern |
 
@@ -330,32 +329,33 @@ Andere Systeme (Ubuntu, SUSE, Debian 10 und älter) bleiben ohne Angabe.
   Seite eines Servers. Name (FQDN) und IP-Adresse sind Pflicht, ebenso das **Team** (es bestimmt,
   wer den Server sieht, wenn Benutzer auf Teams eingeschränkt sind; ein älterer Server ohne Team
   bleibt, bis ihn jemand bearbeitet); dazu Netz, VLAN, weitere Adressen, Anwendungen, Produkte und
-  Notizen. Das Firewall-Management zeigt den Server danach auch. „Adresse nachschlagen“ nimmt die
-  Adressen aus der Meldung, sonst aus dem DNS. Ein Server ohne Eintrag im Firewall-Management (etwa
-  nur gemeldet) bekommt ihn mit dem ersten Speichern; ändert man dabei den Namen, wird er umbenannt.
+  Notizen. Das Firewall-Management zeigt den Server danach auch, mit diesen Stammdaten zum Lesen.
+  „Adresse nachschlagen“ nimmt die Adressen aus der Meldung, sonst aus dem DNS. Ein Server ohne
+  Stammdaten (etwa nur gemeldet) bekommt sie mit dem ersten Speichern; ändert man dabei den Namen, wird er umbenannt.
   Die Seite eines Servers zeigt immer „Angaben zum Server“ (aus diesem Formular) und „Gemeldete
   Daten“ (aus der Abfrage), leere Felder mit „—“. Beim Bearbeiten stehen die gemeldeten Adressen
-  schon im Formular. Firewall-Management und Zertifikatsinventar leiten ihre Knöpfe „Server anlegen“
-  hierher; ist Server / Systeme aus, bleibt das Formular im Firewall-Management. Dürfen: Rolle
-  „Benutzer“ in Server / Systeme.
+  schon im Formular. Firewall-Management und Zertifikatsinventar verweisen hierher; ist
+  Server / Systeme aus, gibt es das Formular im Firewall-Management. Dürfen: Rolle „Benutzer“ in
+  Server / Systeme. Wer sie nicht hat, sieht in den beiden anderen Anwendungen statt des Links einen
+  Hinweis.
 - **Name gibt es schon:** Beim Anlegen sagt das Formular schon während der Eingabe
   „Gibt es schon: …“ mit Link zum vorhandenen Eintrag, auch wenn die Übersicht des
   Firewall-Managements ihn ausblendet (keine Regeln). Ein Kurzname wird dafür wie beim
   Speichern mit den DNS-Suchsuffixen ergänzt; gefragt wird nur die Datenbank des Portals
   (`/servers/new/name-check`). Speichern mit einem vorhandenen Namen lehnt das Portal weiter ab,
   jetzt mit dem Link „Vorhandenen Eintrag öffnen“ an der Meldung.
-- **Umbenennen** kann ein Admin auf der Seite des Systems. Der Name gilt auch für den Server im
+- **Umbenennen** geht auf der Seite des Servers, mit der Rolle „Benutzer“. Der Name gilt auch für den Server im
   Firewall-Management und an den Zertifikaten. Gibt es den neuen Namen schon, werden beide
-  Systeme eines: Es bleiben die Daten der jüngeren Meldung, der Verlauf beider Systeme, die
-  Zertifikate und der Server. Sind beide Server im Firewall-Management, lehnt das Portal ab.
+  Systeme eines: Es bleiben die Daten der jüngeren Meldung, der Verlauf beider Systeme samt den
+  eingetragenen Änderungen, die Zertifikate und der Server. Haben beide Server Stammdaten, lehnt das Portal ab.
 - **Namen bereinigen:** Systeme, die nur einen Kurznamen tragen, sind als „Name unvollständig“
-  markiert. Die Seite „Namen bereinigen“ (Knopf in der Übersicht, nur Admins) schlägt den FQDN vor,
+  markiert. Die Seite „Namen bereinigen“ (Knopf in der Übersicht, nur mit Schreibrecht) schlägt den FQDN vor,
   aus der letzten Meldung und auf Wunsch aus dem DNS. Ein FQDN, der nur Großbuchstaben enthält
   (`SRV01.Firma.Example`), braucht das nicht: Das Portal schreibt ihn beim Start selbst klein, mit
   Eintrag „Server umbenennen“ im Änderungsprotokoll.
-- **Löschen:** Solange ein Server im Firewall-Management oder ein Zertifikat das System nennt,
-  lässt es sich nicht löschen; die Meldung sagt, wo. Wird der Server gelöscht oder der Eintrag am
-  Zertifikat entfernt, bleibt das System stehen.
+- **Löschen** entfernt den Server mit seinen Stammdaten und allen seinen Firewall-Regeln; die
+  Bestätigung nennt die Zahl der Regeln. Solange ein Zertifikat den Server nennt, lässt er sich
+  nicht löschen; die Meldung sagt, wie viele es sind.
 
 ## Funktionen
 
@@ -425,6 +425,19 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
 - **Verlauf:** Jede Meldung ersetzt den Bestand des Systems. Was gegenüber der vorigen Meldung neu
   ist, entfernt wurde oder die Version gewechselt hat, steht mit Zeitpunkt im Verlauf, ebenso ein
   Wechsel des Betriebssystems. Die erste Meldung eines Systems erzeugt keinen Verlauf.
+- **Änderungen eintragen:** Was an einem Server von Hand geändert wurde, tragen Benutzer mit der
+  Rolle „Benutzer“ selbst ein: Reiter „Verlauf“, Knopf „Änderung eintragen“. So lässt sich nach
+  einem Ausfall nachsehen, was davor geschah.
+  - Felder: Zeitpunkt (`TT.MM.JJJJ HH:MM`, vorbelegt mit jetzt, auch rückwirkend, nicht in der
+    Zukunft), was geändert wurde (Pflicht, höchstens 200 Zeichen), Einzelheiten (optional) und
+    Ticket-Nr. (optional). Eine Ticket-Nr. aus Ziffern führt zum Arbeitselement, wenn Azure DevOps
+    angebunden ist.
+  - Eingetragene und gemeldete Änderungen stehen zeitlich gemischt in einer Liste, die jüngste
+    zuerst. Eingetragene tragen das Kennzeichen „eingetragen“ und den Namen der Person. „Nur
+    eingetragene“ blendet die gemeldeten aus.
+  - Lesen darf sie, wer den Server sieht. Bearbeiten und löschen dürfen einen Eintrag die Person,
+    die ihn eingetragen hat, und Admins. Wird das Konto der Person gelöscht, bleibt der Eintrag
+    mit dem Benutzernamen stehen.
 - **Seit wann still:** Liegt die letzte Meldung sieben Tage oder länger zurück, steht das Alter
   neben dem Zeitpunkt. Eine Benachrichtigung dazu gibt es nicht.
 - **Querverweise:** Die Seite eines Systems verlinkt den Server gleichen Namens im
@@ -437,9 +450,11 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
   Anwendung dorthin.
 - **Aufbewahrung**: Der Verlauf bleibt so viele Tage, wie unter Verwaltung →
   Server / Systeme eingestellt ist (`SYSTEMS_HISTORY_DAYS`, Standard 365, 30 bis 3650). Ältere Einträge
-  entfernt das Portal beim Eingang der nächsten Meldung.
-- **Löschen** kann nur ein Admin. Es entfernt das System samt Verlauf. Meldet es sich erneut,
-  entsteht es neu. Die Bestätigung zeigt, welche Dokumente und Notizen auf den Server verweisen;
+  entfernt das Portal beim Eingang der nächsten Meldung. Von Hand eingetragene Änderungen sind
+  davon ausgenommen: Sie bleiben, bis jemand sie oder den Server löscht.
+- **Löschen** geht mit der Rolle „Benutzer“. Es entfernt den Server samt Stammdaten, Firewall-Regeln
+  und Verlauf mit den eingetragenen Änderungen. Meldet er sich erneut, entsteht er neu. Die Bestätigung zeigt, welche Dokumente und
+  Notizen auf den Server und seine Regeln verweisen;
   danach bekommen die Zuständigen eine Aufgabe
   ([aufgaben.md](aufgaben.md#aufgaben-nach-dem-löschen)).
 - **Verantwortliche**: Auf der Seite des Servers unter „Angaben zum Server“ eine
@@ -472,9 +487,12 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
     ohne verantwortliche Person. Der freie Text bleibt unverändert.
 - **Auswahl bearbeiten**: In der Übersicht Server ankreuzen (oder „alle … Treffer
   des Filters“) und für alle Team, Umgebung, Mandant, Anwendungen, Produkte oder Netz und
-  VLAN setzen, mit Vorschau und Bestätigen. Die Felder sind die des Serverformulars und gelten
-  ebenso im Firewall-Management ([firewall.md](firewall.md), „Auswahl bearbeiten“). Ein System
-  ohne Stammdaten (nur gemeldet, noch nie bearbeitet) wird übersprungen.
+  VLAN setzen, mit Vorschau und Bestätigen. Bei Mandant, Anwendungen und Produkten lässt sich
+  hinzufügen, ersetzen oder entfernen. Netz und VLAN (z. B. `10.1.2.0/24 VLAN 12`) gelten für jede
+  Adresse eines gewählten Servers, die in diesem Netz liegt; ohne VLAN bleibt es, wie es ist.
+  Übersprungen wird ein Server ohne Adresse im Netz und ein Server ohne Stammdaten (nur gemeldet,
+  noch nie bearbeitet). Wer auf Teams eingeschränkt ist, ändert nur Server seiner Teams und kann nur
+  diese Teams setzen. Client-Netze bearbeitet das Firewall-Management ([firewall.md](firewall.md)).
 
 ## Patch-Stand und Speicherplatz-Prognose
 
@@ -963,8 +981,8 @@ einem nachgestellten Server.
 
 Jeweils nur, wenn „Server / Systeme“ läuft und für den Namen eine Meldung vorliegt:
 
-- **Firewall-Management, Server anlegen:** Die Vorschläge für den Namen enthalten die gemeldeten
-  Systeme, zu denen es noch keinen Server gibt. „Adresse nachschlagen“ nimmt die Adressen und das
+- **Server anlegen:** Die Vorschläge für den Namen enthalten die gemeldeten Systeme, zu denen es noch
+  keine Stammdaten gibt. „Adresse nachschlagen“ nimmt die Adressen und das
   Netz aus der Meldung; das DNS wird nur ohne Meldung gefragt. Das VLAN steht in keiner Meldung
   und kommt weiter von einem erfassten Server im selben Netz oder von Hand.
 - **Firewall-Management, Serveransicht:** Meldet das System andere Adressen als eingetragen,
@@ -1148,7 +1166,9 @@ Anwendungen. Alle Einstellungen des Portals: [konfiguration.md](konfiguration.md
 
 Wie in den anderen Anwendungen: Admins sehen alles, andere Benutzer brauchen eine Rolle in der
 Anwendung (Verwaltung → Benutzer). Die Rolle gilt auch fürs Schreiben: „Benutzer“ darf umbenennen,
-die Inventarisierung ändern, Abfragen starten, Namen bereinigen und löschen, „Nur-Lesen“ nicht.
+die Inventarisierung ändern, Abfragen starten, Namen bereinigen, Änderungen in den Verlauf eintragen
+und löschen, „Nur-Lesen“ nicht. Eine eingetragene Änderung bearbeitet oder löscht nur die Person, die sie
+eingetragen hat, oder ein Admin.
 „Benutzer“ stellt auch den automatischen Start eines Dienstes ein und schaltet die Überwachung eines
 Dienstes oder einer Aufgabe um. „Dienst starten“ und „Server neu starten“ darf dagegen jeder
 Benutzer der Anwendung anstoßen, auch „Nur-Lesen“: Beide verlangen ein Konto mit
@@ -1160,13 +1180,15 @@ Verwaltung und bleiben Admins vorbehalten. Jede dieser Aktionen steht mit Namen 
 
 Jede gelungene Aktion steht mit Namen und Ziel im Änderungsprotokoll (Verwaltung →
 Änderungsprotokoll): „Server umbenennen“, „Server abfragen“, „Server abfragen (alle)“, „Inventarisierung
-ändern“, „Server löschen (Inventar)“ und „Server / Systeme: Sammeländerung“. Dazu „Dienst starten“
+ändern“, „Server löschen (Inventar)“ (mit der Zahl der Firewall-Regeln) und „Server / Systeme: Sammeländerung“. Dazu „Dienst starten“
 (Server, Dienst, eingegebenes Konto), „Server neu starten“ (Server, Konto, Grund), beide auch bei
 einem Fehlschlag mit dem Grund, „Automatischen Start einstellen“, „Überwachung ändern“ (Server,
 Dienst oder Aufgabe, an oder aus), „Befund als geklärt markieren“ und „Befund wieder öffnen“
 (Server, Neustart oder Aufgabe, Grund; auch „Laufzeit PHP 8.1“) und je Versuch „Dienst automatisch
 starten“ (Akteur „Automatischer Start“), „Verantwortliche ändern“ (Server, Person, Vertretung,
-Text). Ein Passwort steht nie darin. Meldungen über die API stehen mit Methode und Pfad darin.
+Text), „Änderung eintragen“, „Eingetragene Änderung bearbeiten“ und „Eingetragene Änderung löschen“
+(Server, Zeitpunkt, Text, Ticket-Nr.). Ein Passwort steht nie darin. Meldungen über die API stehen
+mit Methode und Pfad darin.
 Abgewiesene und gescheiterte Anfragen stehen mit Methode und Pfad darin.
 
 ## API

@@ -21,6 +21,8 @@ from ..firewall import bulk
 from ..firewall.models import ServerRecord
 from ..firewall.repository import Repository as FirewallRepository
 from ..firewall.web import serverform
+from ..firewall.web.context import server_gone
+from ..followups import Gone
 from ..suggestions import SuggestionStore
 from ..systems.repositories import SystemRepository
 from ..systems.web.context import ServerForm, ServerRow
@@ -33,6 +35,14 @@ def server_of(
     """Angaben des Servers (Formular) zu einem System; None, solange es keine gibt."""
     server_id = systems.system_server_id(system_id)
     return firewall.get_server(server_id) if server_id is not None else None
+
+
+def server_parts(
+    systems: SystemRepository, firewall: FirewallRepository, system_id: int
+) -> list[Gone]:
+    """Was mit dem System gelöscht wird: seine Stammdaten, dann ihre Firewall-Regeln."""
+    server = server_of(systems, firewall, system_id)
+    return server_gone(server, firewall.list_rules(server.id)) if server is not None else []
 
 
 class ServerBulk:

@@ -7,7 +7,8 @@
   <h1>Server löschen?</h1>
   <p><strong>{{ system.name }}</strong><br>
   <span class="muted">{{ system.os_label }} · {{ system.software_count }} {% if system.software_count == 1 %}Anwendung{% else %}Anwendungen{% endif %}</span></p>
-  <p>Der Server, seine Adressen, die Liste der Anwendungen und der Verlauf werden endgültig gelöscht. Meldet er sich erneut, entsteht er neu, ohne den bisherigen Verlauf.</p>
+  {% if rules %}<p class="flash warning"><strong>{{ rules }} {{ "Firewall-Regel" if rules == 1 else "Firewall-Regeln" }}</strong> dieses Servers {{ "wird" if rules == 1 else "werden" }} mit gelöscht.</p>{% endif %}
+  <p>Der Server, seine Stammdaten, Adressen, die Liste der Anwendungen und der Verlauf samt den eingetragenen Änderungen werden endgültig gelöscht. Meldet er sich erneut, entsteht er neu, ohne den bisherigen Verlauf.</p>
   {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
   {{ followups_notice(followup) }}
   {{ delete_actions(prefix ~ "/systems/" ~ system.id ~ "/delete", prefix ~ "/systems/" ~ system.id) }}

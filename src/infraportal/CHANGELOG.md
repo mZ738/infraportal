@@ -6,6 +6,51 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.1.0] - 2026-12-29
+
+Server werden nur noch in Server / Systeme gepflegt, jede Änderung an einem Server lässt sich im
+Verlauf eintragen, und nach einer Wartung meldet das Portal, was noch offen ist.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank steigt auf 141 (eine neue, leere Tabelle). Zurück auf 6.0.0 geht es nur
+  mit der Sicherung vor dem Update.
+- **Rechte:** Wer nur im Firewall-Management schreiben darf, kann Server dort nicht mehr löschen und
+  ihre Stammdaten nicht mehr gesammelt ändern. Dafür braucht es die Rolle „Benutzer“ in
+  Server / Systeme.
+
+### Neu
+
+- **Server / Systeme, Änderungen eintragen:** Im Reiter „Verlauf“ eines Servers lässt sich festhalten,
+  was wann geändert wurde: Zeitpunkt (auch rückwirkend), kurzer Text, auf Wunsch Einzelheiten und
+  Ticket-Nr. Die Einträge stehen zeitlich zwischen den gemeldeten Änderungen. Bearbeiten und löschen
+  können sie die eintragende Person und Admins. Die Aufbewahrungsfrist des Verlaufs gilt für sie nicht.
+- **Monitoring, nach einer Wartung:** Endet eine Wartung, meldet das Portal in einer Nachricht je
+  Ziel, welche schon vorher gemeldeten Alarme noch offen sind. Neue Alarme und fällige
+  Wiederholungen meldet der Alertmanager wie gewohnt selbst.
+- **Firewall-Management, Regeln anlegen:** beginnt mit der Auswahl eines vorhandenen Servers. Fehlen
+  ihm Stammdaten oder eine IP-Adresse, führt ein Hinweis ins Formular.
+
+### Geändert
+
+- **Server** werden nur noch in Server / Systeme angelegt, bearbeitet und gelöscht, auch gesammelt.
+  Das Firewall-Management enthält Regeln und Client-Netze und zeigt die Stammdaten mit Link dorthin;
+  „Alle Regeln löschen“ entfernt dort nur die Regeln. Ist Server / Systeme ausgeschaltet, bleibt
+  die Pflege im Firewall-Management.
+- **Server / Systeme, Löschen:** Stammdaten und Firewall-Regeln gehen mit; die Rückfrage nennt die
+  Zahl der Regeln. Zertifikate, die auf den Server verweisen, verhindern das Löschen weiterhin.
+- **Datum und Uhrzeit** werden überall als TT.MM.JJJJ und HH:MM mit 24 Stunden eingegeben, unabhängig
+  von der Sprache des Browsers.
+- **Wartungsfenster:** Wird ein laufendes Fenster geändert, gilt das neue Ende sofort.
+
+### Behoben
+
+- **Wartungsfenster:** War der Alertmanager beim Ändern, Aussetzen oder Löschen nicht erreichbar,
+  blieb der Server bis zum alten Ende stumm. Das Portal holt das Aufheben jetzt nach.
+- **Löschen mit Team-Einschränkung:** Wer auf Teams eingeschränkt ist, bekam beim Löschen von
+  Einträgen mit abhängigen Daten „Nicht gefunden“, zum Beispiel bei Servern mit Adressen.
+- **Wartungsfenster:** Die Links der Fehlerübersicht führen zum Feld.
+
 ## [6.0.0] - 2026-12-29
 
 Aufgeräumt: Was nur für den Umstieg von Versionen vor 4.14 da war, ist entfernt. Oberfläche, API

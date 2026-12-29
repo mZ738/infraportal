@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_combo.html" import combo %}
+{% from "_server_rights.html" import server_rights %}
+{% block title %}{% if problem %}Fehler: {% endif %}Regeln anlegen{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Regeln anlegen</h1>
+  {% if problem %}
+  <div class="flash warning" role="alert">
+    <p>{% if problem == "address" %}<strong>{{ server_name }}</strong> hat noch keine IP-Adresse. Jede Regel gilt für eine Adresse des Servers.
+    {%- elif problem == "record" %}<strong>{{ server_name }}</strong> hat noch keine Stammdaten (IP-Adresse, {{ TERM.one }}). Sie sind für Regeln nötig.
+    {%- else %}Einen Server „{{ server_name }}“ gibt es nicht. Bitte einen aus der Liste wählen.{% endif %}</p>
+    <p>{% if may_edit_servers %}<a href="{{ server_url }}">{% if problem == "unknown" %}Server anlegen{% else %}Stammdaten von {{ server_name }} ergänzen{% endif %}</a>{% else %}{{ server_rights(servers_app_title) }}{% endif %}</p>
+  </div>
+  {% endif %}
+  <form method="get" action="{{ prefix }}/rules/new" class="stack">
+    {{ combo("name", "Server", server_name, options, "z. B. web01.example.com", "vorhandener Server; ein Client-Netz legt man über „Client-Netz anlegen“ an", required=True) }}
+    <div class="actions">
+      <button type="submit" class="button primary">Weiter zu den Regeln</button>
+      <a class="button" href="{{ prefix }}/">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<script src="/-/static/combobox.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>
+{% endblock %}

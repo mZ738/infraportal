@@ -20,7 +20,7 @@ from ...audit import note as audit_note
 from ...config import FIREWALL_APP, SAP_APP, Settings
 from ...db import Database, utc_now
 from ...dnslookup import Lookup
-from ...followups import Followups
+from ...followups import Followups, Gone
 from ...repository import Session
 from ...security import tokens_equal
 from ...suggestions import SuggestionStore
@@ -40,6 +40,7 @@ from ..control import ServerControl
 from ..dependencies import DependencyReader
 from ..health import HealthService, HealthSettings
 from ..inventory import InventoryService
+from ..journal import JournalStore
 from ..models import INVENTORY_AUTO, SystemRecord
 from ..owners import OwnerStore
 from ..patchstate import STATE_MISSING
@@ -49,6 +50,7 @@ from ..suggestion_field import SystemSuggestionField
 from ..watch import WatchStore
 from . import bulk, changes, control, dependencies, detail, lists, maturity, patches, patchsearch
 from . import cleared as cleared_web
+from . import journal as journal_web
 from . import runtimes as runtimes_web
 from .common import (
     _FLASH,
@@ -92,6 +94,7 @@ def create_app(
     server_of: Callable[[int], object | None],
     server_bulk: ServerBulk[Any],
     server_form: ServerForm,
+    server_parts: Callable[[int], Sequence[Gone]],
     firewall_server_id: Callable[[str], int | None] | None = None,
     certificate_count: Callable[[str], int] | None = None,
     monitor_views: Callable[[], Sequence[MonitorView]] | None = None,
@@ -111,7 +114,8 @@ def create_app(
     Immer da, auch ohne die Anwendung Firewall-Management, sind die Stammdaten der Server
     (``web/server_bridge.py``): ``server_of`` liefert die Angaben zu einem System,
     ``server_bulk`` die Sammelbearbeitung, ``server_form`` baut den Router des
-    Serverformulars (``firewall/web/serverform.py``, die Repositories sind schon gesetzt).
+    Serverformulars (``firewall/web/serverform.py``, die Repositories sind schon gesetzt),
+    ``server_parts`` nennt, was beim Löschen mitgeht.
     ``firewall_server_id``: Nummer des gleichnamigen Servers im Firewall-Management.
     ``certificate_count``: Zertifikate, bei denen das System unter Server / System steht.
     ``monitor_views``: Überwachungsziele des Zertifikatsinventars.
@@ -176,6 +180,9 @@ def create_app(
 
     templates.env.globals["days_since"] = days_since
     templates.env.globals["stale_days"] = STALE_DAYS
+    # Eine Ticket-Nr. aus Ziffern im Verlauf verlinkt das Arbeitselement in Azure DevOps.
+    devops = settings.azure_devops
+    templates.env.globals["ticket_url"] = devops.work_item_url_without_project if devops else None
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
 
     install_security(app, PREFIX, _MAX_BODY_BYTES)
@@ -336,6 +343,7 @@ def create_app(
         licenses_for_system=licenses_for_system,
         reachability=reachability,
         server_of=server_of,
+        server_parts=server_parts,
         checks=checks,
         autostart=autostart,
         watch=watch,
@@ -439,4 +447,6 @@ def create_app(
     )
     app.include_router(detail.create_router(ctx))
     app.include_router(changes.create_router(ctx))
+    # Von Hand eingetragene Änderungen im Verlauf.
+    app.include_router(journal_web.create_router(ctx, JournalStore(database)))
     return app

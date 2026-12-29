@@ -140,7 +140,8 @@ def test_edit_server_ip_version_conflict(logged_in: PrefixedClient) -> None:
     assert "IP-Version kann nicht geändert werden" in response.text
 
 
-def test_delete_server_with_rules(logged_in: PrefixedClient) -> None:
+def test_delete_server_with_rules(without_systems: PrefixedClient) -> None:
+    logged_in = without_systems
     server_id = server_id_from(create_server(logged_in))
     add_rule(logged_in, server_id)
     add_rule(logged_in, server_id, ports="80")
@@ -155,7 +156,8 @@ def test_delete_server_with_rules(logged_in: PrefixedClient) -> None:
     assert logged_in.get(f"/servers/{server_id}").status_code == 404
 
 
-def test_delete_requires_csrf(logged_in: PrefixedClient) -> None:
+def test_delete_requires_csrf(without_systems: PrefixedClient) -> None:
+    logged_in = without_systems
     server_id = server_id_from(create_server(logged_in))
     response = logged_in.post(f"/servers/{server_id}/delete", data={"csrf_token": "x"})
     assert response.status_code == 403
@@ -742,6 +744,7 @@ def test_every_post_route_requires_csrf(logged_in: PrefixedClient) -> None:
         f"/servers/{server_id}/edit",
         f"/servers/{server_id}/rules/edit",
         f"/servers/{server_id}/rules/{rule_id}/delete",
+        f"/servers/{server_id}/rules/delete",
         f"/servers/{server_id}/delete",
     ]
     for path in routes:

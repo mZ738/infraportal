@@ -400,10 +400,10 @@ steht nur als Zahl da. Dazu kommt, wie viele offene Aufgaben ihn nennen.
 
 | Gelöscht wird | Mit gelöscht und mitgezählt |
 |---|---|
-| Server (Server / Systeme) | – |
+| Server (Server / Systeme) | seine Stammdaten und Firewall-Regeln |
 | Zertifikat | – |
-| Server im Firewall-Management | seine Regeln |
-| Firewall-Regel | – |
+| Client-Netz (Firewall-Management) | seine Regeln |
+| Firewall-Regel, einzeln oder alle eines Servers | – |
 | Lizenz, Lizenzpool, Zugang | – |
 | Software-Produkt | – |
 | SAP-System | – |
