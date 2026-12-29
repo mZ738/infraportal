@@ -15,6 +15,7 @@ from .adlogin_settings import AdLoginSettings, load_ad_login
 from .adperm.config import load_ad_settings
 from .adwatch.config import WatchSettings, load_watch_settings
 from .automic.config import AutomicSettings, load_automic_settings
+from .autoupdate import AutoUpdateSettings, load_auto_update
 from .backup import BackupSettings
 from .certificates.config import CertificatesSettings, load_certificates_settings
 from .dnslookup import parse_suffixes
@@ -301,6 +302,8 @@ class Settings:
     audit_retention_days: int = 365
     backup: BackupSettings | None = None
     """Regelmäßiges Backup; ohne BACKUP_DIR im Ordner backup neben der Datenbank."""
+    auto_update: AutoUpdateSettings = field(default_factory=AutoUpdateSettings)
+    """Automatisches Update des Portals; nur mit ``AUTO_UPDATE_DIR`` (Windows)."""
     bootstrap_admin_username: str | None = field(default=None, repr=False)
     bootstrap_admin_password: str | None = field(default=None, repr=False)
     ad: AdSettings = field(default_factory=AdSettings)
@@ -569,6 +572,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         firewall_portcheck_nightly=env_bool(source, "FIREWALL_PORTCHECK_NIGHTLY", False),
         adcompare_tickets=load_target_tickets(source),
         backup=_load_backup(source),
+        auto_update=load_auto_update(source),
         bootstrap_admin_username=admin_user,
         bootstrap_admin_password=admin_password,
         ad=ad,

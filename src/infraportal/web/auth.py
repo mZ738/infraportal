@@ -14,6 +14,7 @@ from ..fielderrors import FormError
 from ..repository import LOGIN_DISABLED, LOGIN_INACTIVE, LOGIN_LOCAL_BLOCKED
 from ..security import MIN_PASSWORD_LENGTH, PasswordPolicyError, new_token, tokens_equal
 from ..setup_code import clear_code, ensure_code, normalize_code
+from . import auto_update
 from .common import (
     _LOGIN_CSRF_COOKIE,
     PASSWORD_CHANGE_TARGET,
@@ -36,6 +37,7 @@ def create_router(ctx: PortalContext) -> APIRouter:
     session_cookie = session_cookie_name(settings.cookie_secure)
     repository = ctx.repository
     audit = ctx.audit
+    updates = auto_update.service(ctx)
     setup_file = ctx.setup_file
     ad_login = ctx.ad_login
     login_throttle = ctx.login_throttle
@@ -194,6 +196,7 @@ def create_router(ctx: PortalContext) -> APIRouter:
             error=None,
             next_path=next_path,
             ad_login=ad_login is not None,
+            update_notice=updates.notice(with_version=False),
             ad_domain=settings.ad_login.domains[0] if len(settings.ad_login.domains) == 1 else "",
         )
         set_cookie(response, _LOGIN_CSRF_COOKIE, token, max_age=3600)
@@ -337,6 +340,7 @@ def create_router(ctx: PortalContext) -> APIRouter:
                 error = "Anmeldung abgelehnt: Name oder Passwort falsch oder kein Zugang."
             else:
                 error = "Benutzername oder Passwort ist falsch."
+        notice = await run_in_threadpool(updates.notice, with_version=False)
         return render(
             request,
             "login.html",
@@ -346,6 +350,7 @@ def create_router(ctx: PortalContext) -> APIRouter:
             username=username[:256],
             next_path=next_path,
             ad_login=ad_login is not None,
+            update_notice=notice,
             ad_domain=settings.ad_login.domains[0] if len(settings.ad_login.domains) == 1 else "",
             status_code=401,
         )

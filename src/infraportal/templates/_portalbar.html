@@ -82,3 +82,7 @@
     </form>
   </div>
 </div>
+{#- Ankündigung des automatischen Updates (web/auto_update.py), auf allen Seiten. -#}
+{%- if portal_nav.update_notice %}
+<p class="update-notice" role="status">{{ portal_nav.update_notice }}</p>
+{%- endif %}

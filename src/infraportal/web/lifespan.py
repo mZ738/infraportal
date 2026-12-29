@@ -14,6 +14,7 @@ from fastapi import FastAPI
 
 from ..adwatch.sync import run_watch_scheduler
 from ..automic.sync import run_automic_scheduler
+from ..autoupdateplan import run_auto_update
 from ..backup import run_backup_scheduler
 from ..certificates.web import start_monitor_scheduler, start_ticket_scheduler
 from ..config import Settings
@@ -45,6 +46,7 @@ from ..tasks.ticketsync import run_ticket_sync
 from ..ticketboard.sync import run_board_scheduler
 from ..vulnerabilities.sync import run_vulnerability_scheduler
 from .apps import Apps
+from .auto_update import background_service
 from .common import _bootstrap_admin, _prepare_setup, logger
 from .expiry_tasks import expiry_job
 from .settings_notes import ad_tls_warning
@@ -253,6 +255,9 @@ def make_lifespan(
                     run_backup_scheduler(database, settings.database_path, settings.backup)
                 )
             )
+        if settings.auto_update.available and start_scheduler:
+            updates = background_service(settings, database, apps)
+            tasks.append(asyncio.create_task(run_auto_update(updates, database)))
         try:
             yield
         finally:

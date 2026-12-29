@@ -84,6 +84,8 @@ class PortalNav:
     team_requests_open: int = 0
     """Offene Anfragen, über die der Benutzer entscheiden darf; die Leiste zeigt den Einstieg
     nur, solange es welche gibt."""
+    update_notice: str = ""
+    """Ankündigung des automatischen Updates, Streifen unter der Leiste (web/auto_update.py)."""
     bell_areas: frozenset[str] = frozenset()
     """Bereiche, die ein Abonnement ohne Auswahl und Filter ganz trifft (Glocke gefüllt, ohne
     Abmelden am Eintrag)."""

@@ -628,6 +628,41 @@ Liegt schon eine Sicherung vor dem Update desselben Schemas vor, die jünger als
 (etwa von `install.ps1`), entfällt die zweite. Scheitert die Sicherung, startet das Portal nicht
 und migriert nichts; die bisherige Version läuft mit derselben Datenbank weiter.
 
+### Automatisches Update
+
+Nur für die Installation unter Windows. Liegen das neue Paket und seine Prüfsummendatei im
+eingerichteten Ordner, installiert der Server sie zum angekündigten Zeitpunkt selbst. Einrichten:
+[deploy/windows-iis/ANLEITUNG.md](../deploy/windows-iis/ANLEITUNG.md), „Automatisches Update“.
+
+**Ablauf**
+
+1. Eine Aufgabe der Aufgabenplanung prüft alle 5 Minuten den Ordner und meldet dem Portal, was dort
+   liegt.
+2. Ist eine neuere Version bereit, plant das Portal den nächsten erlaubten Termin (Vorgabe 20:00 Uhr,
+   mindestens 24 Stunden später). Der Termin bleibt, bis ein anderes Paket im Ordner liegt oder sich
+   die [Einstellungen](konfiguration.md#automatisches-update) ändern.
+3. Ab dann steht die Meldung „Morgen um 20:00 Uhr wird das Portal automatisch aktualisiert …“ auf der
+   Anmeldeseite und als Streifen auf allen Seiten. Die Versionsnummer steht nur im Streifen, also nach
+   der Anmeldung.
+4. Zum Termin installiert die Aufgabe das Paket. Beginnt sie nicht innerhalb von zwei Stunden, etwa
+   weil der Server aus war, plant das Portal neu, wieder mit vollem Vorlauf.
+5. Das Ergebnis steht im Änderungsprotokoll und geht an das Standardziel jedes Admins
+   (Konto → Benachrichtigungen; braucht die Anwendung Monitoring).
+
+**Verwaltung → Portal → Allgemein, Karte „Automatisches Update“** zeigt Termin, Paket, Ordner und das
+letzte Ergebnis. Meldet sich die Aufgabe länger als 30 Minuten nicht, steht dort ein Hinweis; das
+Portal plant dann nichts Neues. Die Knöpfe gelten immer für das angezeigte Paket:
+
+| Knopf | Wirkung |
+|---|---|
+| Aussetzen | Dieses Paket wird nicht installiert, die Meldung verschwindet. Ein anderes Paket plant das Portal wieder |
+| Fortsetzen | hebt das Aussetzen auf und plant neu |
+| Jetzt aktualisieren | beginnt nach Rückfrage in den nächsten Minuten, ohne Vorlauf |
+| Erneut versuchen | nur nach einem gescheiterten Update: plant dasselbe Paket für genau einen weiteren Versuch |
+
+Jeder Knopf und jeder geplante Termin steht im Änderungsprotokoll. Ein gescheitertes Paket versucht
+der Server nicht von selbst noch einmal.
+
 ### Versionswechsel im Änderungsprotokoll
 
 Startet eine andere Version als zuletzt, trägt das Portal „Update 1.16.0 → 1.17.0“ ein, bei einer

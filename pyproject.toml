@@ -286,6 +286,8 @@ source_modules = [
     "infraportal.appearance",
     "infraportal.audit",
     "infraportal.auditchain",
+    "infraportal.autoupdate",
+    "infraportal.autoupdateplan",
     "infraportal.backgrounds",
     "infraportal.backup",
     "infraportal.build_info",

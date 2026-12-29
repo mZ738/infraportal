@@ -291,6 +291,7 @@ def test_all_comma_lists_are_list_fields() -> None:
         "CERT_TICKETS_SKIP_STATUSES",
         "NOTIFY_THRESHOLDS_DAYS",
         "NOTIFY_SKIP_STATUSES",
+        "AUTO_UPDATE_DAYS",
         "MONITOR_ALLOWED_NETWORKS",
         "MONITOR_SKIP_STATUSES",
         "DNS_SEARCH_SUFFIXES",
