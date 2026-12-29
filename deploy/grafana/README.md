@@ -121,7 +121,8 @@ Reihen: `portal_tickets_stale`, `portal_tickets_due_passed`, `portal_tickets_una
 `portal_tickets_done_today`, `portal_tickets_last_fetch_timestamp_seconds`,
 `portal_maturity_average_percent`, `portal_maturity_servers` (`band`),
 `portal_maturity_check_servers` (`check`, `title`, `result`), `portal_system_maturity_percent`
-(`server`, `server_id`), `portal_ad_group_members`, `portal_ad_group_changes`,
+(`server`, `server_id`), `portal_system_maturity_level` (`server`, `server_id`; 1 schwach,
+2 mittel, 3 gut, mit den Deckeln der Seite), `portal_ad_group_members`, `portal_ad_group_changes`,
 `portal_ad_group_check_failed` (`domain`, `group`).
 
 ## Die Reihen

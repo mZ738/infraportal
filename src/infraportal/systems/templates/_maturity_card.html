@@ -1,0 +1,23 @@
+{#- Reifegrad oben auf der Seite des Servers (web/rating.py, ServerRating). -#}
+{% from "_maturity_bar.html" import maturity_bar %}
+{% set own = maturity.rating %}
+<div class="mt-server" id="reifegrad">
+  <p class="mt-server-line"><span class="mt-server-title">Reifegrad</span> {{ maturity_bar(own, word=true, large=true) }}{% if own.score is not none %} <span class="muted">{{ own.passed }} von {{ own.applicable }} Prüfungen erfüllt</span>{% else %} <span class="muted">keine Prüfung anwendbar</span>{% endif %}</p>
+  {% if own.cap_note %}<p class="mt-cap">Stufe {{ own.cap_note }}.</p>{% endif %}
+  {% if maturity.gaps %}
+  <h2>Das fehlt</h2>
+  <ul class="mt-gaps">
+    {% for gap in maturity.gaps %}<li>{% if gap.href %}<a href="{{ gap.href }}">{{ gap.reason.title }}</a>{% else %}<span class="mt-gap-title">{{ gap.reason.title }}</span>{% endif %}: {{ gap.reason.text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if maturity.skipped %}
+  <details class="small">
+    <summary>Nicht anwendbar ({{ maturity.skipped|length }})</summary>
+    <ul class="mt-gaps">
+      {% for item in maturity.skipped %}<li>{{ item.title }}: <span class="muted">{{ item.text }}</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</div>

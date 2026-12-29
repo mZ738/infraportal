@@ -3,12 +3,14 @@
 {% block main_class %} class="wide"{% endblock %}
 {% from "_pager.html" import pager, range_text %}
 {% from "_bulk.html" import bulk_bar, select_head, select_cell, bulk_scripts with context %}
+{% from "_table.html" import sortable with context %}
+{% from "_maturity_bar.html" import maturity_bar %}
 {% block head_extra %}{% if can_write %}{{ bulk_scripts() }}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="visually-hidden">Server / Systeme</h1>
 {#- Seit 2.5.2 Sofortsuche wie in Zertifikaten und Firewall (/-/static/filters.js): Getauscht wird nur
     #results, deshalb stehen die Statusknöpfe mit ihren Zahlen darin. -#}
-<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q tenant mine">
+<form method="get" action="{{ prefix }}/" class="toolbar" data-live-filter data-filter-fields="q tenant mine band">
   <input type="search" name="q" value="{{ query }}" placeholder="Suche: Name, Produkt, Betriebssystem, IP-Adresse, installierte Anwendung" maxlength="200" aria-label="Suche">
   {#- Seit 3.42.0: Mandant, wie am Server eingetragen. -#}
   {% if tenant_options or tenant %}
@@ -24,9 +26,14 @@
     {#- Seit 4.13.0: Die Person ist Pflicht; der Filter zeigt, wo sie noch fehlt. -#}
     <option value="none"{% if mine == "none" %} selected{% endif %}>Ohne Verantwortliche ({{ unowned_count }})</option>
   </select>
+  <select name="band" aria-label="Reifegrad">
+    <option value="">Reifegrad: alle</option>
+    {% for key, title in band_options.items() %}<option value="{{ key }}"{% if band == key %} selected{% endif %}>Reifegrad: {{ title }}</option>{% endfor %}
+  </select>
+  {% for key, value in sort_query.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
   <button type="submit" class="button" data-filter-submit>Suchen</button>
-  <a class="button" href="{{ prefix }}/{% if status %}?status={{ status }}{% endif %}" data-filter-reset{% if not query and not tenant and not mine %} hidden{% endif %}>Suche zurücksetzen</a>
+  <a class="button" href="{{ prefix }}/{% if status %}?status={{ status }}{% endif %}" data-filter-reset{% if not query and not tenant and not mine and not band %} hidden{% endif %}>Suche zurücksetzen</a>
 </form>
 {% if can_write and inventory_enabled %}
 <form method="post" action="{{ prefix }}/inventory/run" class="toolbar">
@@ -39,29 +46,30 @@
 <div class="toolbar">
   <a class="button" href="{{ prefix }}/{{ export_url }}">CSV exportieren</a>
   {% if incomplete %}<a class="button" href="{{ prefix }}/names">Namen bereinigen ({{ incomplete }})</a>{% endif %}
-  {% if failed_count or only_failed %}<a class="button"{% if only_failed %} aria-current="page"{% endif %} href="{{ prefix }}/?status=failed{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Inventarisierung fehlgeschlagen ({{ failed_count }})</a>{% endif %}
-  {% if full_count or only_full %}<a class="button"{% if only_full %} aria-current="page"{% endif %} href="{{ prefix }}/?status=disk_full{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Laufwerk ab {{ disk_full_percent }} % ({{ full_count }})</a>{% endif %}
-  {% if unknown_certs or only_unknown %}<a class="button"{% if only_unknown %} aria-current="page"{% endif %} href="{{ prefix }}/?status=unknown_cert{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Zertifikat nicht im Inventar ({{ unknown_certs|length }})</a>{% endif %}
-  {% if missing_count or status == 'patch_missing' %}<a class="button"{% if status == 'patch_missing' %} aria-current="page"{% endif %} href="{{ prefix }}/?status=patch_missing{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Patchday fehlt ({{ missing_count }})</a>{% endif %}
-  {% if reboot_count or status == 'reboot' %}<a class="button"{% if status == 'reboot' %} aria-current="page"{% endif %} href="{{ prefix }}/?status=reboot{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Neustart ausstehend ({{ reboot_count }})</a>{% endif %}
-  {% if filling_count or status == 'disk_filling' %}<a class="button"{% if status == 'disk_filling' %} aria-current="page"{% endif %} href="{{ prefix }}/?status=disk_filling{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Laufwerk voll in unter {{ forecast_warn_days }} Tagen ({{ filling_count }})</a>{% endif %}
+  {% if failed_count or only_failed %}<a class="button"{% if only_failed %} aria-current="page"{% endif %} href="{{ status_url("failed") }}">Inventarisierung fehlgeschlagen ({{ failed_count }})</a>{% endif %}
+  {% if full_count or only_full %}<a class="button"{% if only_full %} aria-current="page"{% endif %} href="{{ status_url("disk_full") }}">Laufwerk ab {{ disk_full_percent }} % ({{ full_count }})</a>{% endif %}
+  {% if unknown_count or only_unknown %}<a class="button"{% if only_unknown %} aria-current="page"{% endif %} href="{{ status_url("unknown_cert") }}">Zertifikat nicht im Inventar ({{ unknown_count }})</a>{% endif %}
+  {% if missing_count or status == 'patch_missing' %}<a class="button"{% if status == 'patch_missing' %} aria-current="page"{% endif %} href="{{ status_url("patch_missing") }}">Patchday fehlt ({{ missing_count }})</a>{% endif %}
+  {% if reboot_count or status == 'reboot' %}<a class="button"{% if status == 'reboot' %} aria-current="page"{% endif %} href="{{ status_url("reboot") }}">Neustart ausstehend ({{ reboot_count }})</a>{% endif %}
+  {% if filling_count or status == 'disk_filling' %}<a class="button"{% if status == 'disk_filling' %} aria-current="page"{% endif %} href="{{ status_url("disk_filling") }}">Laufwerk voll in unter {{ forecast_warn_days }} Tagen ({{ filling_count }})</a>{% endif %}
   {#- Seit 2.15.0: Prüfungen, je ein Knopf, sobald ein Server betroffen ist. -#}
-  {% for key, title, count in check_buttons %}{% if count or status == key %}<a class="button"{% if status == key %} aria-current="page"{% endif %} href="{{ prefix }}/?status={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">{{ title }} ({{ count }})</a>{% endif %}{% endfor %}
+  {% for key, title, count in check_buttons %}{% if count or status == key %}<a class="button"{% if status == key %} aria-current="page"{% endif %} href="{{ status_url(key) }}">{{ title }} ({{ count }})</a>{% endif %}{% endfor %}
   {#- Seit 3.1.0: nach der Art der Inventarisierung, wer den Server prüft. -#}
-  {% for key, title, count in inventory_buttons %}{% if count or status == key %}<a class="button"{% if status == key %} aria-current="page"{% endif %} href="{{ prefix }}/?status={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Inventarisierung {{ title }} ({{ count }})</a>{% endif %}{% endfor %}
+  {% for key, title, count in inventory_buttons %}{% if count or status == key %}<a class="button"{% if status == key %} aria-current="page"{% endif %} href="{{ status_url(key) }}">Inventarisierung {{ title }} ({{ count }})</a>{% endif %}{% endfor %}
   {#- Seit 3.5.0: Server mit dem Kennzeichen „extern erreichbar“. -#}
-  {% if external_count or status == "external" %}<a class="button"{% if status == "external" %} aria-current="page"{% endif %} href="{{ prefix }}/?status=external{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Extern erreichbar ({{ external_count }})</a>{% endif %}
-  {% if status %}<a class="button" href="{{ prefix }}/{% if query %}?q={{ query|urlencode }}{% endif %}">Alle zeigen</a>{% endif %}
+  {% if external_count or status == "external" %}<a class="button"{% if status == "external" %} aria-current="page"{% endif %} href="{{ status_url("external") }}">Extern erreichbar ({{ external_count }})</a>{% endif %}
+  {% if status %}<a class="button" href="{{ status_url("") }}">Alle zeigen</a>{% endif %}
 </div>
 
 {% if systems %}
-{% if can_write %}{{ bulk_bar(prefix ~ "/bulk", bulk_fields, bulk_modes, {"q": query, "status": status, "tenant": tenant, "mine": mine}, shown_count) }}{% endif %}
+{% if can_write %}{{ bulk_bar(prefix ~ "/bulk", bulk_fields, bulk_modes, dict({"q": query, "status": status, "tenant": tenant, "mine": mine, "band": band}, **sort_query), shown_count) }}{% endif %}
 <div class="table-wrap">
 <table class="data"><caption class="visually-hidden">Server</caption>
   <thead>
     <tr>
       {% if can_write %}{{ select_head() }}{% endif %}
-      <th>Server</th>
+      {{ sortable("Server", "name") }}
+      {{ sortable("Reifegrad", "reifegrad") }}
       {#- Seit 2.6.1 je nach Breite: Bei 1300 Pixel passt die Tabelle ohne Rollbalken. -#}
       <th class="hide-lt-1250">Produkte</th>
       <th class="hide-lt-1450">Umgebung</th>
@@ -84,6 +92,7 @@
     <tr>
       {% if can_write %}{{ select_cell(system.id, system.name) }}{% endif %}
       <td data-label="Server"><a href="{{ prefix }}/systems/{{ system.id }}">{{ system.name }}</a>{% if not system.name_complete %} <span class="pill" title="Der Name ist kein vollständiger Name (FQDN)">Name unvollständig</span>{% endif %}{% for flag in check_flags(system.id) %} <span class="pill">{{ flag }}</span>{% endfor %}{% if system.fqdn and system.fqdn|lower != system.name|lower %}<br><span class="muted small">{{ system.fqdn }}</span>{% endif %}{% set own = owners.get(system.id) %}{% if own and own.owner %}<br><span class="muted small">Verantwortlich: {{ own.owner }}{% if own.deputy %}, Vertretung {{ own.deputy }}{% endif %}</span>{% endif %}</td>
+      <td data-label="Reifegrad">{{ maturity_bar(ratings[system.id]) }}</td>
       <td data-label="Produkte" class="hide-lt-1250">{{ products.get(system.id) or '—' }}</td>
       <td data-label="Umgebung" class="hide-lt-1450">{{ environments.get(system.id) or '—' }}</td>
       <td data-label="Mandanten" class="hide-lt-1450">{{ tenants.get(system.id, ())|join(', ') or '—' }}</td>
@@ -108,7 +117,7 @@
 </div>
 <p class="muted small">{{ range_text(page, "Server") }}</p>
 {{ pager(page, page_url, "Seiten der Systemliste", prefix ~ "/") }}
-{% elif query or tenant or mine %}
+{% elif query or tenant or mine or band %}
 <p class="empty">Keine Treffer für die Suche. <a href="{{ prefix }}/">Zurücksetzen</a></p>
 {% else %}
 <section class="empty">

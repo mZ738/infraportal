@@ -369,7 +369,9 @@ heißt ein Eintrag „Server“, die Anwendung „Server / Systeme“.
   Neustart, Zahl der Anwendungen und letzter Meldung. Die Suche findet Name, Betriebssystem,
   IP-Adresse, installierte Anwendungen und Produkte. 50 Server je Seite. Suche und Statusfilter
   wirken beim Tippen, wie in den anderen Anwendungen. Die Spalten „Produkte“ und „Umgebung“ zeigen
-  die Angaben des Servers aus dem Formular „Server anlegen/bearbeiten“.
+  die Angaben des Servers aus dem Formular „Server anlegen/bearbeiten“. Die Spalte „Reifegrad“
+  zeigt den [Reifegrad](reifegrad.md) als Balken mit Prozentzahl; sie lässt sich sortieren und nach
+  Stufe filtern, auch für Export und „Auswahl bearbeiten“.
 - **Mandanten**: Im Formular „Server anlegen/bearbeiten“ (unter „Weitere
   Angaben“) optional mehrere je
   Server, mit Komma getrennt und mit Vorschlägen aus der gemeinsamen Vorschlagsliste „Mandant“
@@ -704,11 +706,13 @@ dafür kein Kennzeichen.
 | Geplante Aufgabe fehlgeschlagen | Eingeschaltete Aufgabe außerhalb von `\Microsoft\` (ohne die Update-Aufgaben von Edge und die Ausnahmeliste), deren letzte Ausführung mit einem Fehler endete. Erfolg sind 0 und die Zustandscodes `SCHED_S_*` des Taskplaners außer `0x00041306` (beendet). Unter dem Code steht seine Bedeutung (z. B. „Datei nicht gefunden“, „Konto nicht angemeldet“), soweit bekannt, und die Zeile der Aufgabe klappt den Verlauf auf: Zahl der Läufe, wie viele fehlschlugen, wann zuletzt erfolgreich. Den Verlauf gibt es nur, wenn auf dem Server das Protokoll der Aufgabenplanung eingeschaltet ist („Verlauf für alle Aufgaben aktivieren“); sonst fehlt er ohne Hinweis. Im Verlauf steht der Rückgabewert eines Programms als Windows-Fehler verpackt (`exit 3` als `0x80070003`); die Seite nennt ihn deshalb „Rückgabewert oder Windows-Fehler 3“. Das Kennzeichen selbst richtet sich weiter nur nach der letzten Ausführung |
 | Unerwarteter Neustart | Ereignis 41 (Kernel-Power) oder 6008 (EventLog) im Systemprotokoll, in den letzten 7 Tagen |
 | Defender | Defender ist installiert, nicht im passiven Modus und hat den Echtzeitschutz aus oder Signaturen, die bei der Meldung älter sind als die Grenze |
-| Laufzeit: Support-Ende | Eine Laufzeit (PHP, Java, .NET, .NET Framework) ist aus dem Support oder fällt innerhalb der Warnfrist heraus. Nicht: Zweige der Ausnahmeliste, als geklärt Markiertes und alles, dessen Support-Ende das Portal nicht kennt. Einzelheiten unter „Laufzeiten“. Die Monitoring-API und der Reifegrad führen diese Prüfung nicht |
+| Laufzeit: Support-Ende | Eine Laufzeit (PHP, Java, .NET, .NET Framework) ist aus dem Support oder fällt innerhalb der Warnfrist heraus. Nicht: Zweige der Ausnahmeliste, als geklärt Markiertes und alles, dessen Support-Ende das Portal nicht kennt. Einzelheiten unter „Laufzeiten“. Die Monitoring-API führt diese Prüfung nicht; im [Reifegrad](reifegrad.md) zählt sie als „Laufzeiten im Support“ |
 
 Die Seite eines Servers zeigt dazu die geplanten Aufgaben mit letzter Ausführung und Ergebnis
 und die IIS-Bindungen mit dem gebundenen Zertifikat, dessen Ablauf und dem Verweis ins
-Zertifikatsinventar.
+Zertifikatsinventar. Ein gemeldetes Zertifikat mit kurzem Schlüssel oder alter Signatur trägt dort
+„schwach“ mit dem Grund ([Regeln](zertifikate.md#schwache-zertifikate)); ein Kennzeichen in der Liste
+oder eine Benachrichtigung gibt es dafür nicht, im Reifegrad zählt es.
 
 | Einstellung (Verwaltung → Server / Systeme → „Prüfungen“) | Vorgabe | Bereich |
 |---|---|---|

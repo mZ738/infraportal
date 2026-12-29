@@ -15,17 +15,17 @@ from ...paging import page_url, paginate
 from ...ui.kit import SessionDep
 from ..maturity import (
     BAND_TITLES,
+    CAP_TITLES,
     CHECK_TITLES,
-    Inputs,
     Rating,
     Summary,
-    rate,
     summarize,
     weakest_first,
 )
 from ..maturity_store import MaturityStore
 from .common import SERVER_PAGE_SIZE
 from .context import SystemsContext
+from .rating import ratings_of, valid_band
 
 logger = logging.getLogger("infraportal.systems")
 HISTORY_DAYS = 90
@@ -41,17 +41,7 @@ def create_router(
     zone = ctx.settings.display_timezone
 
     def ratings() -> list[Rating]:
-        view = ctx.filtered("", "")
-        inputs = Inputs(
-            health=view.health,
-            findings=view.findings,
-            failed_ids=view.failed_ids,
-            full_ids=view.full_ids,
-            filling_ids=view.filling_ids,
-            vulnerabilities=ctx.vulnerability_counts() if ctx.vulnerability_counts else None,
-            details=store.details(),
-        )
-        return [rate(system, inputs) for system in view.systems]
+        return list(ratings_of(ctx, ctx.filtered("", "")).values())
 
     def record() -> Summary:
         """Zählerstand des Tages; ein zweiter Aufruf am selben Tag überschreibt den ersten."""
@@ -61,7 +51,7 @@ def create_router(
 
     def chosen(band: str, check: str) -> tuple[list[Rating], Summary, str, str]:
         everything = ratings()
-        band = band if band in BAND_TITLES else ""
+        band = valid_band(band)
         check = check if check in CHECK_TITLES else ""
         rows = [
             rating
@@ -87,6 +77,7 @@ def create_router(
             check=check,
             band_titles=BAND_TITLES,
             check_titles=CHECK_TITLES,
+            cap_titles=CAP_TITLES,
             history=store.history(HISTORY_DAYS),
             # Seit 4.7.0: Der Verlauf zählt über alle Sachgebiete (teamscope.OVERALL).
             history_note=teamscope.overall_note() if teamscope.overall_hidden() else "",
@@ -119,6 +110,8 @@ def create_router(
                 "Anwendbar",
                 *CHECK_TITLES.values(),
                 "Fehlende Angaben",
+                "Stufe",
+                "Deckel der Stufe",
             ],
             [
                 (
@@ -128,6 +121,8 @@ def create_router(
                     rating.applicable,
                     *(cell(rating.results[key]) for key in CHECK_TITLES),
                     ", ".join(rating.missing_details),
+                    rating.band,
+                    ", ".join(rating.cap_reasons),
                 )
                 for rating in rows
             ],

@@ -23,6 +23,7 @@ from ..systems.connections import ConnectionSources
 from ..systems.repositories import SystemRepository
 from ..systems.web.context import AkteSources
 from ..vulnerabilities.repository import STATE_OPEN, Finding, HostRow, VulnerabilityRepository
+from .maturity_bridge import maturity_sources
 
 
 def server_akte(
@@ -80,4 +81,5 @@ def server_akte(
             has_rules=firewall_on,
             visible_rules=partial(firewall_connections.visible_rules, database),
         ),
+        maturity=maturity_sources(settings, database),
     )

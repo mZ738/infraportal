@@ -222,14 +222,15 @@ def test_server_list_shows_and_finds_the_products(client: TestClient) -> None:
     assert "db01.firma.example" not in found
     export = client.get("/systems/systems.csv").content.decode("utf-8-sig")
     header, *rows = export.splitlines()
-    assert header.endswith(";Produkte;Umgebung;Hinweise;Mandanten;Verantwortlich;Vertretung")
-    assert any(row.startswith(FQDN) and row.endswith(";Jira, Confluence;;;;;") for row in rows)
+    ending = ";Produkte;Umgebung;Hinweise;Mandanten;Verantwortlich;Vertretung;Reifegrad (%);Stufe"
+    assert header.endswith(ending)
+    assert any(row.startswith(FQDN) and ";Jira, Confluence;;;;;;" in row for row in rows)
 
 
 def test_server_list_and_application_search_filter_while_typing(client: TestClient) -> None:
     login(client)
     page = client.get("/systems/?status=failed").text
-    assert 'data-live-filter data-filter-fields="q tenant mine"' in page
+    assert 'data-live-filter data-filter-fields="q tenant mine band"' in page
     assert '<input type="hidden" name="status" value="failed">' in page
     assert "data-filter-submit>Suchen</button>" in page
     assert "data-filter-reset hidden>Suche zurücksetzen</a>" in page

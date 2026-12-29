@@ -107,23 +107,31 @@ def _count(conn: sqlite3.Connection, day: date) -> dict[str, int]:
     }
 
 
-def _maturity(scores: Mapping[int, int], systems: Collection[int]) -> dict[str, int]:
-    found = [score for system, score in scores.items() if system in systems]
+def _maturity(
+    scores: Mapping[int, int], systems: Collection[int], capped: Collection[int] = ()
+) -> dict[str, int]:
+    found = {system: score for system, score in scores.items() if system in systems}
+    good = sum(score >= MATURITY_GOOD and system not in capped for system, score in found.items())
+    weak = sum(score < MATURITY_FAIR for score in found.values())
     return {
         RATED: len(found),
-        SCORES: sum(found),
-        GOOD: sum(score >= MATURITY_GOOD for score in found),
-        FAIR: sum(MATURITY_FAIR <= score < MATURITY_GOOD for score in found),
-        WEAK: sum(score < MATURITY_FAIR for score in found),
+        SCORES: sum(found.values()),
+        GOOD: good,
+        FAIR: len(found) - good - weak,
+        WEAK: weak,
     }
 
 
 def record(
-    database: Database, day: date, scores: Iterable[tuple[int, int | None]] | None = None
+    database: Database,
+    day: date,
+    scores: Iterable[tuple[int, int | None]] | None = None,
+    capped: Collection[int] = (),
 ) -> int:
     """Hält den Stand des Tages fest, je Team und für alle zusammen; ein zweiter Lauf am selben
-    Tag ersetzt den ersten. ``scores``: Reifegrad je System in Prozent (None = keiner). Liefert
-    die Zahl der Teams."""
+    Tag ersetzt den ersten. ``scores``: Reifegrad je System in Prozent (None = keiner);
+    ``capped``: Systeme, deren Stufe trotz des Prozentwerts höchstens „mittel“ ist. Liefert die
+    Zahl der Teams."""
     rated = {system: score for system, score in scores or () if score is not None}
     with teamscope.unrestricted():
         with database.connect() as conn:
@@ -141,7 +149,7 @@ def record(
             with _scoped(team), database.read_snapshot() as conn:
                 values = _count(conn, day)
                 visible = {row["id"] for row in conn.execute("SELECT id FROM systems")}
-            values |= _maturity(rated, visible)
+            values |= _maturity(rated, visible, capped)
             rows += [(day.isoformat(), team, name, value) for name, value in values.items()]
         oldest = (day - timedelta(days=KEEP_DAYS)).isoformat()
         with database.transaction() as conn:

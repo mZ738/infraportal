@@ -189,7 +189,7 @@
 {% if gaps is not none %}
 {% call tab_panel("luecken") %}
 <section class="card">
-  <p class="muted small">Server und Produkte, zu denen es kein Dokument gibt. Ein Server ist beschrieben, sobald ein Dokument mit <span class="mono">#systems/…</span> oder <span class="mono">#firewall/servers/…</span> auf ihn verweist; das geht nur in Markdown. Es zählen die Dokumente aller {{ TERM.many }}. In den Reifegrad geht das nicht ein.</p>
+  <p class="muted small">Server und Produkte, zu denen es kein Dokument gibt. Ein Server ist beschrieben, sobald ein Dokument mit <span class="mono">#systems/…</span> oder <span class="mono">#firewall/servers/…</span> auf ihn verweist; das geht nur in Markdown. Es zählen die Dokumente aller {{ TERM.many }}. Dieselben Regeln nutzt die Prüfung „Dokumentation vorhanden“ im Reifegrad der Server.</p>
   <form method="get" action="{{ prefix }}/care#luecken" class="toolbar">
     {% if team %}<input type="hidden" name="team" value="{{ team }}">{% endif %}
     <label class="visually-hidden" for="gap-environment">Umgebung</label>

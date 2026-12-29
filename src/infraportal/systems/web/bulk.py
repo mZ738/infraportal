@@ -29,10 +29,11 @@ from ..owners import OWNER_REQUIRED, Owners, OwnerStore
 from .common import PREFIX
 from .context import ServerBulk, ServerRow, SystemsContext
 from .lists import mine_ids, only_mine, with_tenant
+from .rating import in_band, ratings_of, valid_band
 
 logger = logging.getLogger(__name__)
 
-FILTERS = ("q", "status", "tenant", "mine")
+FILTERS = ("q", "status", "tenant", "mine", "band", "sort", "dir")
 NO_RECORD = "ohne Stammdaten (Bearbeiten: IP-Adresse eintragen)"
 RESP_OWNER = "resp_owner"
 RESP_DEPUTY = "resp_deputy"
@@ -135,6 +136,8 @@ def create_router[S: ServerRow](
                 with_tenant(view.systems, ctx.repository.tenants(), f.get("tenant", "")),
                 mine_ids(ctx, user_id, f.get("mine", "")),
             )
+            if band := valid_band(f.get("band", "")):
+                systems = in_band(systems, ratings_of(ctx, view), band)
             server_ids.update(servers.server_ids_by_system())
             wanted = {server_ids[s.id] for s in systems if s.id in server_ids}
             records.update(

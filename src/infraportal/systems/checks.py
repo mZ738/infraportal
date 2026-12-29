@@ -8,7 +8,7 @@ fehlende Rechte), gibt es kein Kennzeichen; die Seite des Servers nennt dann, wa
 from __future__ import annotations
 
 import fnmatch
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, tzinfo
 
@@ -181,6 +181,9 @@ class Findings:
     support_state: str = ""
     unknown_certificates: tuple[ServerCertificate, ...] = ()
     expiring_certificates: tuple[ServerCertificate, ...] = ()
+    weak_certificates: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    """Schwache Zertifikate nach Fingerabdruck mit ihren Mängeln („RSA 1024 Bit“). Zählt nur im
+    Reifegrad; ein Kennzeichen oder einen Alarm gibt es dafür nicht."""
     failed_tasks: tuple[ScheduledTask, ...] = ()
     restarts: tuple[RestartEvent, ...] = ()
     cleared_tasks: tuple[ScheduledTask, ...] = ()
@@ -259,6 +262,25 @@ def certificate_findings(
     return unknown, expiring
 
 
+WeaknessSource = Callable[[Sequence[ServerCertificate]], Mapping[str, tuple[str, ...]]]
+"""Zertifikate → Mängel nach Fingerabdruck, nur für die schwachen. Was „schwach“ heißt, weiß das
+Zertifikatsinventar; die Oberfläche (``web/maturity_bridge.py``) reicht es herein."""
+
+
+def in_use(
+    certificates: list[ServerCertificate], bound: frozenset[str], now: datetime
+) -> list[ServerCertificate]:
+    """Worauf „schwach“ geprüft wird: wie bei „läuft ab“ mit privatem Schlüssel und nicht
+    selbstsigniert, ein abgelaufenes nur, wenn IIS es noch bindet."""
+    return [
+        c
+        for c in certificates
+        if c.private_key
+        and not c.self_signed
+        and (c.not_after is None or c.not_after >= now or c.thumbprint in bound)
+    ]
+
+
 def defender_problems(
     system: SystemRecord, signature_days: int
 ) -> tuple[tuple[str, ...], int | None]:
@@ -290,8 +312,10 @@ class CheckService:
         runtime_marks: Callable[[], Mapping[int, Mapping[Branch, RuntimeMark]]] | None = None,
         *,
         zone: tzinfo = UTC,
+        weaknesses: WeaknessSource | None = None,
     ) -> None:
         self._repository = repository
+        self._weaknesses = weaknesses
         self.settings = settings
         self._zone = zone
         """Zeitzone des Portals: Das Support-Ende von Betriebssystem und Laufzeiten zählt gegen
@@ -353,6 +377,16 @@ class CheckService:
         marks = self._cleared() if self._cleared is not None else {}
         no_marks = Cleared()
         runtime_marks = self._runtime_marks() if self._runtime_marks is not None else {}
+        bound_by = {sid: frozenset(t for t in items if t) for sid, items in thumbprints.items()}
+        used = {
+            sid: in_use(items, bound_by.get(sid, frozenset()), now)
+            for sid, items in certificates.items()
+        }
+        weak = (
+            self._weaknesses([c for items in used.values() for c in items])
+            if self._weaknesses is not None
+            else {}
+        )
         for system in systems:
             sid = system.id
             if not system.has_report:
@@ -361,7 +395,7 @@ class CheckService:
             support = support_end(
                 system.os_name, system.os_display_version, system.os_build, system.os_version
             )
-            bound = frozenset(t for t in thumbprints.get(sid, ()) if t)
+            bound = bound_by.get(sid, frozenset())
             unknown, expiring = certificate_findings(certificates.get(sid, []), bound, now)
             problems, age = defender_problems(system, settings.defender_signature_days)
             # Seit 3.51.0: Was der automatische Start noch versucht, meldet die Prüfung nicht.
@@ -387,6 +421,11 @@ class CheckService:
                 support_state=support.state(today, settings.support_warn_days) if support else "",
                 unknown_certificates=unknown,
                 expiring_certificates=expiring,
+                weak_certificates={
+                    c.fingerprint_sha256: weak[c.fingerprint_sha256]
+                    for c in used.get(sid, ())
+                    if c.fingerprint_sha256 in weak
+                },
                 failed_tasks=tuple(t for t in failing if not done.covers_task(t.path, t.last_run)),
                 restarts=tuple(e for e in unexpected if not done.covers_restart(e.occurred_at)),
                 cleared_tasks=tuple(t for t in failing if done.covers_task(t.path, t.last_run)),

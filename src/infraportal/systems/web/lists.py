@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from ... import csvexport
-from ...paging import page_url, paginate
+from ...paging import page_url, paginate, sort_url
 from ...ui.kit import SessionDep, can_write, posted, require_write
 from ..models import INVENTORY_AUTO, INVENTORY_TITLES, SystemRecord
 from ..owners import OwnerStore
@@ -27,6 +29,15 @@ from .common import (
     logger,
 )
 from .context import SystemsContext
+from .rating import (
+    BAND_OPTIONS,
+    SORT_NAME,
+    SORTS,
+    in_band,
+    ratings_of,
+    sorted_systems,
+    valid_band,
+)
 
 
 def _tenant_options(tenants: dict[int, tuple[str, ...]]) -> list[str]:
@@ -104,6 +115,9 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         status: str = "",
         tenant: str = "",
         mine: str = "",
+        band: str = "",
+        sort: str = "",
+        direction: Annotated[str, Query(alias="dir")] = "",
     ) -> Response:
         query = q.strip()[:200]
         tenant = tenant.strip()[:200]
@@ -111,15 +125,51 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         view = filtered(query, status)
         tenants = repository.tenants()
         owned = OwnerStore(repository.database).owned()
+        # Reifegrad: Spalte, Filter nach Stufe und Reihenfolge, wie auf der Seite „Reifegrad“.
+        ratings = ratings_of(ctx, view)
+        band = valid_band(band)
+        sort = sort if sort in SORTS else SORT_NAME
+        descending = direction == "desc"
         systems = only_mine(
             with_tenant(view.systems, tenants, tenant), mine_ids(ctx, session.user.id, mine)
         )
+        systems = sorted_systems(in_band(systems, ratings, band), ratings, sort, descending)
         shown = paginate(len(systems), page, SERVER_PAGE_SIZE)
         base_query = {
             key: value
-            for key, value in (("q", query), ("status", status), ("tenant", tenant), ("mine", mine))
+            for key, value in (
+                ("q", query),
+                ("status", status),
+                ("tenant", tenant),
+                ("mine", mine),
+                ("band", band),
+            )
             if value
         }
+        sort_query = (
+            {"sort": sort, "dir": "desc" if descending else "asc"}
+            if sort != SORT_NAME or descending
+            else {}
+        )
+        full_query = {**base_query, **sort_query}
+        # Die Statusknöpfe behalten die übrigen Filter; ihre Zahlen gelten für diese Auswahl.
+        chosen: set[int] | None = None
+        if tenant or mine or band:
+            every = filtered(query, "") if status else view
+            rated = ratings_of(ctx, every) if status and band else ratings
+            mine_set = mine_ids(ctx, session.user.id, mine)
+            picked = only_mine(with_tenant(every.systems, tenants, tenant), mine_set)
+            chosen = {system.id for system in in_band(picked, rated, band)}
+
+        def count(ids: Iterable[int]) -> int:
+            return len(set(ids) if chosen is None else chosen & set(ids))
+
+        kept = {key: value for key, value in full_query.items() if key != "status"}
+
+        def status_url(key: str) -> str:
+            query_text = urlencode({"status": key, **kept} if key else kept)
+            return f"{PREFIX}/" + (f"?{query_text}" if query_text else "")
+
         return render(
             request,
             "list.html",
@@ -138,33 +188,43 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             entered=repository.entered_addresses(),
             total=view.total,
             incomplete=view.incomplete if can_write(request) else 0,
-            export_url="systems.csv" + ("?" + urlencode(base_query) if base_query else ""),
+            export_url="systems.csv" + ("?" + urlencode(full_query) if full_query else ""),
+            ratings=ratings,
+            band=band,
+            band_options=BAND_OPTIONS,
+            sort=sort,
+            descending=descending,
+            sort_query=sort_query,
+            sort_url=lambda column: sort_url(
+                base_query, column, current=sort, descending=descending, default=SORT_NAME
+            ),
             status=status if status in FILTERS else "",
             page=shown,
-            page_url=lambda number: page_url(base_query, number),
+            page_url=lambda number: page_url(full_query, number),
             query=query,
             states=view.states,
-            failed_count=len(view.failed_ids),
+            status_url=status_url,
+            failed_count=count(view.failed_ids),
             only_failed=status == FILTER_FAILED,
-            full_count=len(view.full_ids),
-            unknown_certs=view.unknown,
+            full_count=count(view.full_ids),
+            unknown_count=count(view.unknown),
             only_unknown=status == FILTER_UNKNOWN_CERT,
             only_full=status == FILTER_DISK_FULL,
             health=view.health,
-            missing_count=len(view.missing_ids),
-            reboot_count=len(view.reboot_ids),
-            filling_count=len(view.filling_ids),
+            missing_count=count(view.missing_ids),
+            reboot_count=count(view.reboot_ids),
+            filling_count=count(view.filling_ids),
             # Seit 2.15.0: je Prüfung Schlüssel, Titel und Zahl der Server.
             check_buttons=[
-                (key, title, len(view.check_ids.get(key, ())))
+                (key, title, count(view.check_ids.get(key, ())))
                 for key, title in FILTER_TITLES.items()
             ],
             # Seit 3.1.0: je Art der Inventarisierung Schlüssel, Titel und Zahl der Server.
             inventory_buttons=[
-                (key, INVENTORY_TITLES[mode], len(view.inventory_ids.get(key, ())))
+                (key, INVENTORY_TITLES[mode], count(view.inventory_ids.get(key, ())))
                 for key, mode in INVENTORY_FILTERS.items()
             ],
-            external_count=len(view.external_ids),
+            external_count=count(view.external_ids),
             check_flags=view.check_flags,
             forecast_warn_days=settings.systems_forecast_warn_days,
             disk_full_percent=DISK_FULL_PERCENT,
@@ -258,7 +318,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
 
     @router.get("/systems.csv")
     def system_export(
-        session: SessionDep, q: str = "", status: str = "", tenant: str = "", mine: str = ""
+        session: SessionDep,
+        q: str = "",
+        status: str = "",
+        tenant: str = "",
+        mine: str = "",
+        band: str = "",
+        sort: str = "",
+        direction: Annotated[str, Query(alias="dir")] = "",
     ) -> Response:
         """Die Serverliste mit Suche und Statusfilter der Übersicht als CSV (seit 1.43.0; der
         Statusfilter seit 1.45.0, der Mandant seit 3.42.0)."""
@@ -268,12 +335,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         environments = repository.environments()
         tenants = repository.tenants()
         owners = OwnerStore(repository.database).all()
+        ratings = ratings_of(ctx, view)
 
         def row(system: SystemRecord) -> tuple[object, ...]:
             disk = system.fullest_disk
             state = states.get(system.id)
             condition = view.health.get(system.id)
             soonest = condition.soonest if condition else None
+            rating = ratings[system.id]
             return (
                 system.name,
                 system.os_label,
@@ -299,6 +368,8 @@ def create_router(ctx: SystemsContext) -> APIRouter:
                 ", ".join(tenants.get(system.id, ())),
                 owners[system.id].owner if system.id in owners else "",
                 owners[system.id].deputy if system.id in owners else "",
+                "" if rating.score is None else rating.score,
+                rating.band,
             )
 
         return csvexport.response(
@@ -328,12 +399,23 @@ def create_router(ctx: SystemsContext) -> APIRouter:
                 # Seit 3.66.0.
                 "Verantwortlich",
                 "Vertretung",
+                "Reifegrad (%)",
+                "Stufe",
             ),
             (
                 row(system)
-                for system in only_mine(
-                    with_tenant(view.systems, tenants, tenant[:200]),
-                    mine_ids(ctx, session.user.id, mine),
+                for system in sorted_systems(
+                    in_band(
+                        only_mine(
+                            with_tenant(view.systems, tenants, tenant[:200]),
+                            mine_ids(ctx, session.user.id, mine),
+                        ),
+                        ratings,
+                        valid_band(band),
+                    ),
+                    ratings,
+                    sort,
+                    direction == "desc",
                 )
             ),
         )

@@ -3,7 +3,8 @@
 Ein Server ist beschrieben, wenn ein Dokument mit ``#systems/…`` oder ``#firewall/servers/…`` auf
 ihn verweist. Ein Produkt ist beschrieben, wenn es seine Seite unter „Produkte“ gibt, ein Dokument
 auf das gleichnamige Software-Produkt verweist oder auf einen der Server mit dem Produkt. Es zählen
-die Dokumente aller Teams, archivierte und fehlende nicht. Nur eine Anzeige der Pflegeliste.
+die Dokumente aller Teams, archivierte und fehlende nicht. Die Pflegeliste zeigt die Lücken, der
+Reifegrad fragt nach dem Gegenteil (:func:`documented_systems`).
 """
 
 from __future__ import annotations
@@ -64,6 +65,25 @@ class Gaps:
     @property
     def count(self) -> int:
         return len(self.servers) + len(self.products)
+
+
+def documented_systems(
+    inventory: Inventory, referenced: frozenset[Ref], pages: frozenset[str]
+) -> frozenset[int]:
+    """Systeme, die selbst oder über eines ihrer Produkte beschrieben sind, nach denselben Regeln
+    wie :func:`find_gaps`. Nur Nummern: Welches Dokument es ist, erfährt der Aufrufer nicht."""
+    gaps = find_gaps(inventory, referenced, pages)
+    bare = {server.system_id for server in gaps.servers}
+    missing = {product.name.casefold() for product in gaps.products}
+    return frozenset(
+        server.system_id
+        for server in inventory.servers
+        if server.system_id is not None
+        and (
+            server.system_id not in bare
+            or any(name.casefold() not in missing for name in split_list(server.products))
+        )
+    )
 
 
 def _spelled(values: Iterable[str]) -> dict[str, str]:
