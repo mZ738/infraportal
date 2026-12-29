@@ -369,7 +369,7 @@ def test_windows_script_reads_counters_in_both_runs() -> None:
     ):
         assert needle in inv.SCRIPT, needle
     # Die Messung steht außerhalb der Teile, die der kurze Lauf überspringt.
-    block = inv.SCRIPT[inv.SCRIPT.index("# Auslastung (seit 3.60.0)") :]
+    block = inv.SCRIPT[inv.SCRIPT.index("# Auslastung") :]
     assert "$stateOnly" not in block[: block.index("$fqdn = if ($domain)")]
 
 

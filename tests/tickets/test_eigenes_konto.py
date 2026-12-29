@@ -521,33 +521,22 @@ def test_stored_token_names_its_user_and_is_refused_in_another_row(
     assert store.own_client(erika, Renewing()).pat == OWN
 
 
-def test_tokens_from_before_are_bound_once_and_unbound_ones_refused_afterwards(
+def test_unbound_tokens_are_refused(
     client: TestClient,  # noqa: F811
     settings: Settings,  # noqa: F811
 ) -> None:
+    """Ein Wert ohne Bindung an seine Zeile, etwa das gemeinsame Token, gilt nicht."""
     as_user(client, settings, "erika", ROLE_USER, pat=False)
-    Repository(Database(settings.database_path)).create_user("otto", OTHER, ROLE_USER)
-    erika, otto = user_id(settings, "erika"), user_id(settings, "otto")
+    erika = user_id(settings, "erika")
     store, box = store_of(settings)
-
-    def insert(uid: int, plain: str) -> None:
-        with Database(settings.database_path).transaction() as conn:
-            conn.execute(
-                "INSERT INTO user_devops_tokens (user_id, secret, url, updated_at)"
-                " VALUES (?, ?, ?, '2026-12-01T08:00:00+00:00')",
-                (uid, box.encrypt(plain), BASE),
-            )
-
-    # Stand von vor 4.10.0: nur das Token, ohne Bindung.
-    insert(erika, OWN)
-    assert store.own_client(erika, Renewing()).pat == OWN
-    (secret,) = tokens(settings)
-    assert box.decrypt(secret) == f"azdo-pat|{erika}|{BASE}|{OWN}"
-
-    # Danach taucht ein ungebundener Wert auf, etwa das gemeinsame Token: gilt nicht.
-    insert(otto, "p" * 52)
+    with Database(settings.database_path).transaction() as conn:
+        conn.execute(
+            "INSERT INTO user_devops_tokens (user_id, secret, url, updated_at)"
+            " VALUES (?, ?, ?, '2026-12-01T08:00:00+00:00')",
+            (erika, box.encrypt("p" * 52), BASE),
+        )
     with pytest.raises(AzureDevOpsError, match="neu eintragen"):
-        store.own_client(otto, Renewing())
+        store.own_client(erika, Renewing())
 
 
 def test_personal_tokens_need_https(tmp_path: Path) -> None:
