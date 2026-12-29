@@ -136,6 +136,7 @@ def _merge_into(conn: sqlite3.Connection, keep: int, drop: int) -> None:
     )
     conn.execute("DELETE FROM certificate_systems WHERE system_id = ?", (drop,))
     conn.execute("UPDATE system_changes SET system_id = ? WHERE system_id = ?", (keep, drop))
+    conn.execute("UPDATE system_journal SET system_id = ? WHERE system_id = ?", (keep, drop))
     # Seit 3.51.0: Einstellungen zum automatischen Start ziehen mit, wo es noch keine gibt.
     conn.execute(
         "UPDATE OR IGNORE service_autostart SET system_id = ? WHERE system_id = ?", (keep, drop)

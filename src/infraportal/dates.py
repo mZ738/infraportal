@@ -9,11 +9,13 @@ gültig bleiben.
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 
 DAY_ERROR = "Datum als TT.MM.JJJJ"
+MOMENT_ERROR = "Datum und Uhrzeit als TT.MM.JJJJ HH:MM"
 
 _GERMAN = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
+_MOMENT = re.compile(r"(\S+)(?:\s+|T)(\d{1,2}):(\d{2})", re.ASCII)
 _ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -30,6 +32,18 @@ def parse_day(raw: str) -> date:
     except ValueError:
         pass
     raise ValueError(DAY_ERROR)
+
+
+def parse_moment(raw: str) -> datetime:
+    """„TT.MM.JJJJ HH:MM“ (Eingabe) oder „JJJJ-MM-TTTHH:MM“; Ortszeit ohne Zeitzone."""
+    match = _MOMENT.fullmatch(raw.strip())
+    if match:
+        try:
+            day = parse_day(match[1])
+            return datetime(day.year, day.month, day.day, int(match[2]), int(match[3]))
+        except ValueError:
+            pass
+    raise ValueError(MOMENT_ERROR)
 
 
 def format_day(value: date | None) -> str:

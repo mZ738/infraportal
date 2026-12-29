@@ -1224,7 +1224,7 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         _SYSTEMS,
         "365",
         "Ältere Einträge des Verlaufs entfernt das Portal beim Eingang der nächsten Meldung. "
-        "30 bis 3650.",
+        "Von Hand eingetragene Änderungen bleiben. 30 bis 3650.",
         kind="int",
         app=SYSTEMS_APP,
     ),

@@ -7,7 +7,7 @@
   <h1>Server löschen?</h1>
   <p><strong>{{ system.name }}</strong><br>
   <span class="muted">{{ system.os_label }} · {{ system.software_count }} {% if system.software_count == 1 %}Anwendung{% else %}Anwendungen{% endif %}</span></p>
-  <p>Der Server, seine Adressen, die Liste der Anwendungen und der Verlauf werden endgültig gelöscht. Meldet er sich erneut, entsteht er neu, ohne den bisherigen Verlauf.</p>
+  <p>Der Server, seine Adressen, die Liste der Anwendungen und der Verlauf samt den eingetragenen Änderungen werden endgültig gelöscht. Meldet er sich erneut, entsteht er neu, ohne den bisherigen Verlauf.</p>
   {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
   {{ followups_notice(followup) }}
   {{ delete_actions(prefix ~ "/systems/" ~ system.id ~ "/delete", prefix ~ "/systems/" ~ system.id) }}

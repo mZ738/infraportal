@@ -40,6 +40,7 @@ from ..control import ServerControl
 from ..dependencies import DependencyReader
 from ..health import HealthService, HealthSettings
 from ..inventory import InventoryService
+from ..journal import JournalStore
 from ..models import INVENTORY_AUTO, SystemRecord
 from ..owners import OwnerStore
 from ..patchstate import STATE_MISSING
@@ -49,6 +50,7 @@ from ..suggestion_field import SystemSuggestionField
 from ..watch import WatchStore
 from . import bulk, changes, control, dependencies, detail, lists, maturity, patches, patchsearch
 from . import cleared as cleared_web
+from . import journal as journal_web
 from . import runtimes as runtimes_web
 from .common import (
     _FLASH,
@@ -176,6 +178,9 @@ def create_app(
 
     templates.env.globals["days_since"] = days_since
     templates.env.globals["stale_days"] = STALE_DAYS
+    # Eine Ticket-Nr. aus Ziffern im Verlauf verlinkt das Arbeitselement in Azure DevOps.
+    devops = settings.azure_devops
+    templates.env.globals["ticket_url"] = devops.work_item_url_without_project if devops else None
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
 
     install_security(app, PREFIX, _MAX_BODY_BYTES)
@@ -439,4 +444,6 @@ def create_app(
     )
     app.include_router(detail.create_router(ctx))
     app.include_router(changes.create_router(ctx))
+    # Von Hand eingetragene Änderungen im Verlauf.
+    app.include_router(journal_web.create_router(ctx, JournalStore(database)))
     return app

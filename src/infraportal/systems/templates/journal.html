@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_form.html" import error_summary, field_error, invalid %}
+{% set heading = "Eintrag bearbeiten" if entry else "Änderung eintragen" %}
+{% set back = prefix ~ "/systems/" ~ system.id ~ "#changes" %}
+{% set action = prefix ~ "/systems/" ~ system.id ~ "/journal/" ~ (entry.id if entry else "new") %}
+{% block title %}{% if error %}Fehler: {% endif %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ heading }}</h1>
+  <p><strong>{{ system.name }}</strong></p>
+  <p class="muted">Steht im Verlauf des Servers für alle, die ihn sehen.</p>
+  {{ error_summary(error, titles={"at": "Zeitpunkt", "text": "Änderung", "details": "Einzelheiten", "ticket_reference": "Ticket-Nr."}) }}
+  <form method="post" action="{{ action }}{% if entry %}/edit{% endif %}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="field-at"><span>Zeitpunkt <span class="hint">TT.MM.JJJJ HH:MM, auch rückwirkend</span>{{ field_error(error, "at") }}</span>
+      <input type="text" id="field-at" name="at" value="{{ values.at }}" maxlength="16" required autocomplete="off" placeholder="TT.MM.JJJJ HH:MM"{{ invalid(error, "at") }}>
+    </label>
+    <label for="field-text"><span>Was wurde geändert?{{ field_error(error, "text") }}</span>
+      <input type="text" id="field-text" name="text" value="{{ values.text }}" maxlength="200" required autocomplete="off" placeholder="z. B. Arbeitsspeicher auf 32 GB erhöht"{{ invalid(error, "text") }}>
+    </label>
+    <label for="field-details"><span>Einzelheiten <span class="optional">(optional)</span>{{ field_error(error, "details") }}</span>
+      <textarea id="field-details" name="details" rows="5" maxlength="4000"{{ invalid(error, "details") }}>{{ values.details }}</textarea>
+    </label>
+    <label for="field-ticket_reference"><span>Ticket-Nr. <span class="optional">(optional)</span>{{ field_error(error, "ticket_reference") }}</span>
+      <input type="text" id="field-ticket_reference" name="ticket_reference" value="{{ values.ticket_reference }}" maxlength="50" class="mono" placeholder="z. B. 123456" autocomplete="off"{{ invalid(error, "ticket_reference") }}>
+    </label>
+    <div class="actions">
+      <button type="submit" class="button primary">{% if entry %}Speichern{% else %}Eintragen{% endif %}</button>
+      <a class="button" href="{{ back }}">Abbrechen</a>
+    </div>
+  </form>
+  {% if entry %}
+  <details class="confirm-delete">
+    <summary class="button danger">Löschen</summary>
+    <form method="post" action="{{ action }}/delete">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="checkbox"><input type="checkbox" name="confirm" value="1" required> „{{ entry.text }}“ endgültig löschen</label>
+      <button type="submit" class="button danger">Löschen</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}
