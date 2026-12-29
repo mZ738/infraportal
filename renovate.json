@@ -11,7 +11,9 @@
   "labels": [
     "dependencies"
   ],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "prCreation": "immediate",
   "dependencyDashboardApproval": false,
   "osvVulnerabilityAlerts": true,
