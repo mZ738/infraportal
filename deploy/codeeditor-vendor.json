@@ -59,7 +59,7 @@
     },
     {
       "name": "@codemirror/view",
-      "version": "6.44.4",
+      "version": "6.44.5",
       "lizenz": "MIT",
       "datei": "dist/index.js",
       "integrity": "sha512-maYm2JmzsFS2M48pVUJrWpUFb3DSt8NrmQXOhkov0poun+2ZWfVMm+46DhBmafTW1vK52pxXD7CMBZfhNMr8lA==",
