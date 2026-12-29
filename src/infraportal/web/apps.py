@@ -82,7 +82,7 @@ from .doc_bridge import DocTaskBridge, doc_sender
 from .followups import DeletionFollowups
 from .git_bridge import account_check, git_sender
 from .own_tickets import own_reader
-from .server_bridge import ServerBulk, server_form, server_of
+from .server_bridge import ServerBulk, server_form, server_of, server_parts
 from .task_notifications import task_sender
 from .ticket_bridge import TaskTicketBridge
 from .vuln_bridge import critical_announcer, event_notifier
@@ -275,6 +275,7 @@ def create_apps(
             server_of=partial(server_of, system_repository, firewall_repository),
             server_bulk=ServerBulk(firewall_repository),
             server_form=server_form(firewall_repository, system_repository),
+            server_parts=partial(server_parts, system_repository, firewall_repository),
             firewall_server_id=(
                 firewall_repository.find_server_id_by_name if firewall_app is not None else None
             ),

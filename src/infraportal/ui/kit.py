@@ -396,6 +396,16 @@ def can_write(request: Request) -> bool:
     return bool(nav is not None and nav.can_write)
 
 
+def may_write_in(request: Request, app_id: str) -> bool:
+    """Schreibrecht der angemeldeten Person in einer anderen Anwendung, für Links dorthin."""
+    session = request.scope.get(SESSION_SCOPE_KEY)
+    return (
+        isinstance(session, Session)
+        and session.user.can_use(app_id)
+        and session.user.within(app_id).can_write
+    )
+
+
 def require_write(request: Request) -> None:
     if not can_write(request):
         raise StarletteHTTPException(status_code=403)

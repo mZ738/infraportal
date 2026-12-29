@@ -26,13 +26,20 @@ from ...security import tokens_equal
 from ...suggestions import SuggestionStore
 from ...systems.repositories import SystemRepository
 from ...systems.web.context import MonitorView
-from ...ui.kit import install_error_page, install_security, make_templates, page_context, sees
+from ...ui.kit import (
+    install_error_page,
+    install_security,
+    make_templates,
+    may_write_in,
+    page_context,
+    sees,
+)
 from ..models import RuleRecord, ServerRecord, net_locked, nets_locked
 from ..portcheck import PortCheckService
 from ..repository import Repository
 from ..tickets import RuleTicketService
 from ..validation import Protocol, ServerRole, format_ports, is_address
-from . import bulk, listing, matrix, ports, rules, serverform, servers
+from . import bulk, listing, matrix, ports, rules, rulestart, serverform, servers
 from .common import (
     _FLASH_MESSAGES,
     _FORM_PART_BYTES,
@@ -131,6 +138,9 @@ def create_app(
     env.globals["prefix"] = PREFIX
     env.globals["certificates_app"] = CERTIFICATES_APP
     env.globals["systems_app"] = SYSTEMS_APP
+    # Ohne Server / Systeme pflegt diese Anwendung auch die Stammdaten der Server.
+    env.globals["servers_here"] = not server_form
+    env.globals["servers_app_title"] = "Server / Systeme" if server_form else "Firewall-Management"
     env.globals["port_check_enabled"] = port_check is not None
 
     env.globals["ticket_url"] = None
@@ -192,6 +202,9 @@ def create_app(
                 # Querverweise nur, wenn der Benutzer die andere Anwendung sieht (seit 1.42.0).
                 "sees_certificates": sees(request, CERTIFICATES_APP),
                 "sees_systems": sees(request, SYSTEMS_APP),
+                "may_edit_servers": may_write_in(
+                    request, SYSTEMS_APP if server_form else FIREWALL_APP
+                ),
                 **context,
             },
             status_code=status_code,
@@ -268,5 +281,6 @@ def create_app(
         app.include_router(ports.create_router(ctx, port_check))
     app.include_router(matrix.create_router(ctx))
     app.include_router(servers.create_router(ctx))
+    app.include_router(rulestart.create_router(ctx))
     app.include_router(rules.create_router(ctx))
     return app

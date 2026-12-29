@@ -39,6 +39,7 @@ FOLDERS = {"certmanager": "certificates"}
 NOT_OFFERED = {
     # Legen etwas an: eine Aktion, keine Seite zum Ankommen.
     ("certmanager", "/certificates/new"),
+    ("firewall", "/rules/new"),
     ("firewall", "/servers/new"),
     ("firewall", "/networks/new"),
     ("systems", "/servers/new"),

@@ -141,11 +141,11 @@ def test_firewall_actions_are_logged_by_name(client: TestClient, settings: Setti
         follow_redirects=False,
     )
     assert done.status_code == 303
-    confirm = client.get("/firewall/servers/1/delete")
-    client.post("/firewall/servers/1/delete", data={"csrf_token": csrf_from(confirm.text)})
+    confirm = client.get("/systems/systems/1/delete")
+    client.post("/systems/systems/1/delete", data={"csrf_token": csrf_from(confirm.text)})
     logged = actions(settings, "admin")
     assert ("Server anlegen", "web01.firma.example") in logged
-    assert ("Server löschen", "web01.firma.example mit 0 Regel(n)") in logged
+    assert ("Server löschen (Inventar)", "web01.firma.example") in logged
     assert not any(a.startswith("POST /firewall/servers") for a, _ in logged)
 
 

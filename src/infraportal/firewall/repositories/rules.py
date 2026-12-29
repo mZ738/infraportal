@@ -181,6 +181,12 @@ class RulesMixin:
                 result.append(SavedRule(before=before, after=_row_to_rule(row)))
         return result
 
+    def delete_rules(self, server_id: int) -> int:
+        """Alle Regeln eines Servers; seine Stammdaten bleiben. Liefert ihre Zahl."""
+        with self._db.transaction() as conn:
+            cursor = conn.execute("DELETE FROM firewall_rules WHERE server_id = ?", (server_id,))
+        return cursor.rowcount
+
     def delete_rule(self, server_id: int, rule_id: int) -> bool:
         with self._db.transaction() as conn:
             cursor = conn.execute(

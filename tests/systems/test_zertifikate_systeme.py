@@ -285,7 +285,7 @@ def test_renaming_two_servers_into_one_is_refused_in_the_list(
     for name, ip in (("a.firma.example", "192.0.2.10"), ("b.firma.example", "192.0.2.11")):
         firewall.create_server(ServerInput(name=name, ip_address=ip).validated(), actor(settings))
     store = system_suggestion_store(database, settings.enabled_apps)
-    with pytest.raises(ValueError, match="Firewall-Management"):
+    with pytest.raises(ValueError, match="beide Server haben Stammdaten"):
         store.rename("system", "a.firma.example", "b.firma.example", apply_to_records=True)
     assert isinstance(SystemConflictError("x"), ValueError)
     assert SystemRepository(database).count_systems() == 2

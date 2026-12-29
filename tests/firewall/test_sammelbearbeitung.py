@@ -1,4 +1,8 @@
-"""Seit 3.46.0: Sammelbearbeitung im Firewall-Management (Server, Client-Netze, Regeln; Stufe 3)."""
+"""Sammelbearbeitung im Firewall-Management: Client-Netze, Regeln und Stammdaten der Server.
+
+Die Stammdaten ändert das Firewall-Management nur ohne Server / Systeme; so laufen diese Tests.
+Mit Server / Systeme: test_server_nur_in_systeme.py.
+"""
 
 from __future__ import annotations
 
@@ -27,7 +31,8 @@ def test_parse_network_and_vlan() -> None:
 
 
 @pytest.fixture
-def seeded(logged_in: PrefixedClient, repository: Repository):
+def seeded(without_systems: PrefixedClient, repository: Repository):
+    logged_in = without_systems
     web = server_id_from(create_server(logged_in, name="web01.example.org", ip_address="10.0.10.5"))
     db = server_id_from(
         create_server(

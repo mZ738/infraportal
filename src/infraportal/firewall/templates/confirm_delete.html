@@ -11,11 +11,17 @@
   <p>Die Regel wird endgültig entfernt.</p>
   {% set action = "/servers/" ~ server.id ~ "/rules/" ~ rule.id ~ "/delete" %}
   {% set cancel = "/servers/" ~ server.id ~ "#rules" %}
+  {% elif all_rules %}
+  <h1>Alle Regeln löschen?</h1>
+  <p><strong>{{ server.name }}</strong></p>
+  <p>{% if all_rules|length == 1 %}Die Firewall-Regel dieses Servers wird{% else %}Alle {{ all_rules|length }} Firewall-Regeln dieses Servers werden{% endif %} endgültig entfernt. Der Server und seine Stammdaten bleiben.</p>
+  {% set action = "/servers/" ~ server.id ~ "/rules/delete" %}
+  {% set cancel = "/servers/" ~ server.id ~ "#rules" %}
   {% else %}
-  <h1>Server löschen?</h1>
+  <h1>{{ "Client-Netz" if server.is_client_net else "Server" }} löschen?</h1>
   <p><strong>{{ server.name }}</strong><br>
   {% for a in server.addresses %}<span class="muted mono">{{ a.label }}</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted mono">{{ server.ip_address }}</span>{% endfor %}</p>
-  <p>Der Server und {% if server.rule_count == 1 %}seine Firewall-Regel{% else %}alle {{ server.rule_count }} Firewall-Regeln{% endif %} werden endgültig entfernt.</p>
+  <p>{{ "Das Client-Netz" if server.is_client_net else "Der Server" }} und {% if server.rule_count == 1 %}seine Firewall-Regel{% else %}alle {{ server.rule_count }} Firewall-Regeln{% endif %} werden endgültig entfernt.</p>
   {% set action = "/servers/" ~ server.id ~ "/delete" %}
   {% set cancel = "/servers/" ~ server.id %}
   {% endif %}

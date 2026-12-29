@@ -345,6 +345,7 @@ def test_read_only_users_do_not_delete_and_others_need_a_role(
     )
     assert done.headers["location"] == "/systems/?msg=deleted"
     assert (
-        "Der Server und sein Verlauf wurden gelöscht." in client.get(done.headers["location"]).text
+        "Der Server, seine Stammdaten und sein Verlauf wurden gelöscht."
+        in client.get(done.headers["location"]).text
     )
     assert client.get("/api/v1/systems", headers=READ_AUTH).json() == []

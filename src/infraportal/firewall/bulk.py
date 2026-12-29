@@ -56,6 +56,11 @@ def server_fields(choices: Choices, *, client_nets: bool = True) -> tuple[BulkFi
     return tuple(fields)
 
 
+def net_fields(choices: Choices) -> tuple[BulkField, ...]:
+    """Felder der Client-Netze: Die Server bearbeitet dann die Übersicht in Server / Systeme."""
+    return tuple(field for field in server_fields(choices) if field.key not in SERVER_ONLY)
+
+
 def rule_fields(choices: Choices) -> tuple[BulkField, ...]:
     return (BulkField(TENANTS, "Mandant", multi=True, choices=lambda: choices("tenants")),)
 

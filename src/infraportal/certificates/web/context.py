@@ -56,6 +56,8 @@ class WebContext:
     known_system: Callable[[str], bool] | None = None
     """Gibt es diesen Server schon? Gesetzt, wenn eine Anwendung Server anlegen kann (2.5.0):
     Dann nimmt „Server / System“ nur vorhandene Server, angelegt wird in Server / Systeme."""
+    servers_app_title: str = "Server / Systeme"
+    """Anwendung, in der man Server anlegt."""
     followups: Followups | None = None
     """Verweise vor dem Löschen zeigen, danach Aufgaben anlegen (seit 3.65.0)."""
     server_csr: ServerCsr | None = None
@@ -76,7 +78,7 @@ class WebContext:
             if unknown:
                 listed = ", ".join(f"„{name}“" for name in unknown)
                 raise HostnameError(
-                    f"Server / System: {listed} gibt es noch nicht. Angelegt werden Server über"
-                    " „Server anlegen“ (öffnet Server / Systeme), danach hier eintragen."
+                    f"Server / System: {listed} gibt es noch nicht. Server anlegen darf, wer in"
+                    f" {self.servers_app_title} die Rolle „Benutzer“ hat; danach hier eintragen."
                 )
         return replace(metadata, system=", ".join(names))
