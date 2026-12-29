@@ -21,6 +21,6 @@ Release-Notizen nennt sie.
 ## Was automatisch geprüft wird
 
 Statische Prüfung, Secrets, Abhängigkeiten, Image und ein Scan von außen laufen als Workflow
-und vor jedem Release: [docs/entwicklung.md](docs/entwicklung.md#sicherheits-scans-seit-2026-12-28).
+und vor jedem Release: [docs/entwicklung.md](docs/entwicklung.md#sicherheits-scans).
 
 Wie das Portal abgesichert ist: [docs/sicherheit.md](docs/sicherheit.md).
