@@ -36,11 +36,13 @@ from infraportal import (  # noqa: E402
     security,
     setup_code,
 )
+from infraportal.adcompare import people as adcompare_people  # noqa: E402
 from infraportal.certificates import certparse, monitoring  # noqa: E402
 from infraportal.certificates import repository as certificates  # noqa: E402
 from infraportal.firewall import validation as firewall  # noqa: E402
 from infraportal.integrations.azuredevops import config as azuredevops  # noqa: E402
 from infraportal.integrations.winrm.powershell import PS_QUOTES, ps_literal  # noqa: E402
+from infraportal.licenses import accounts as license_accounts  # noqa: E402
 from infraportal.licenses import forms as license_forms  # noqa: E402
 from infraportal.monitoring.alertfilter import AlertFilter  # noqa: E402
 from infraportal.monitoring.web.alerts_bulk import parse_choice  # noqa: E402
@@ -106,7 +108,9 @@ TEXT_TARGETS: dict[str, Callable[[str], object]] = {
     "env.parse_base_url": env.parse_base_url,
     "dnslookup.parse_suffixes": dnslookup.parse_suffixes,
     "config.parse_app_order": config.parse_app_order,
+    "adcompare.parse_people": adcompare_people.parse_people,
     "changelog.parse": changelog.parse,
+    "licenses.parse_account": license_accounts.parse_account,
     "changelog.render_text": changelog.render_text,
     "news.clean_title": news.clean_title,
     "news.clean_body": news.clean_body,

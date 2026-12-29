@@ -8,6 +8,8 @@
   {% if folders %}
   <form method="post" action="{{ prefix }}/new" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if ref %}<input type="hidden" name="ref" value="{{ ref.text }}">
+    <p class="flash info" role="status">Das neue Dokument verweist auf {{ ref.label }} „{{ ref.name }}“.</p>{% endif %}
     <label for="field-folder"><span>Ordner</span></label>
     <select id="field-folder" name="folder" required>
       {% for item in folders %}<option value="{{ item }}"{% if item == folder %} selected{% endif %}>{{ item }}</option>

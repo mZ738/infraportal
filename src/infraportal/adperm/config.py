@@ -44,4 +44,5 @@ def load_ad_settings(env: dict[str, str]) -> AdSettings:
         timeout_seconds=env_int(env, "AD_TIMEOUT_SECONDS", 10, 1, 120),
         csv_add_path=add,
         csv_remove_path=remove,
+        order_late_hours=env_int(env, "AD_ORDER_LATE_HOURS", 24, 0, 240),
     )

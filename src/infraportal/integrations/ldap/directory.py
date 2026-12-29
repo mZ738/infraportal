@@ -23,6 +23,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal, Protocol
 
 with warnings.catch_warnings():
@@ -58,6 +59,10 @@ _FSP = re.compile(r"^CN=(S-1-5-[0-9-]+),", re.IGNORECASE)
 _SID = re.compile(r"^S-1-(\d+)((?:-\d+)+)$")
 _ATTRS = ["objectClass", "sAMAccountName", "displayName", "distinguishedName", "objectSid"]
 _GROUP_ATTRS = [*_ATTRS, "member"]
+_MEMBER_ATTRS = [*_ATTRS, "userAccountControl", "lastLogonTimestamp"]
+"""Beide stehen auch im Global Catalog, den :meth:`LdapDirectory._lookup_member` zuerst fragt."""
+_UAC_DISABLED = 0x2
+_FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
 _MEMBER_BATCH = 20
 """So viele ``member=``-Bedingungen in einem Filter (Gruppen eines Benutzers, Ebene für Ebene)."""
 
@@ -94,6 +99,11 @@ class AdUser:
     """Bei Mitgliedern einer Gruppe: verschachtelte Gruppe(n) mit Domäne, über die der Benutzer
     Mitglied ist, z. B. "Gruppe-Unter (firma.example)"; leer = direktes Mitglied. Solche Mitglieder
     lassen sich über die Gruppe selbst nicht entfernen."""
+    disabled: bool | None = field(default=None, compare=False)
+    """Nur bei Mitgliedern einer Gruppe: Konto deaktiviert? None = nicht gelesen."""
+    last_logon: date | None = field(default=None, compare=False)
+    """Nur bei Mitgliedern einer Gruppe: Tag aus ``lastLogonTimestamp``; die letzte Anmeldung
+    kann bis zu 14 Tage jünger sein. None = kein Wert."""
 
     @property
     def label(self) -> str:
@@ -144,6 +154,8 @@ class Directory(Protocol):
 
     def members(self, group: str, domain: str) -> list[AdUser]: ...
 
+    def find_group(self, name: str, domain: str) -> AdGroup | None: ...
+
 
 class SearchDirectory(Directory, Protocol):
     """Dazu Suche und Gruppen eines Kontos, für den AD-Vergleich."""
@@ -152,9 +164,9 @@ class SearchDirectory(Directory, Protocol):
 
     def search_groups(self, term: str, domain: str, limit: int = 10) -> list[AdGroup]: ...
 
-    def find_group(self, name: str, domain: str) -> AdGroup | None: ...
-
     def user_groups(self, sam: str, domain: str) -> UserGroups | None: ...
+
+    def first_members(self, group: str, domain: str, limit: int) -> list[AdUser]: ...
 
 
 def escape_filter(value: str) -> str:
@@ -225,6 +237,27 @@ def _dn_name(dn: str) -> str:
 def _to_user(entry) -> AdUser:
     sam = _value(entry, "sAMAccountName")
     return AdUser(sam=sam, display_name=_value(entry, "displayName").strip() or "Unbekannt")
+
+
+def _number(entry, name: str) -> int | None:
+    raw = _value(entry, name)
+    return int(raw) if raw.isascii() and raw.isdigit() else None
+
+
+def _to_member(entry, via: str) -> AdUser:
+    """Mitglied einer Gruppe, dazu der Stand des Kontos, soweit das AD ihn nennt."""
+    control, ticks = _number(entry, "userAccountControl"), _number(entry, "lastLogonTimestamp")
+    try:
+        # 100-ns-Schritte seit 1601; 0 heißt: kein Wert.
+        logon = (_FILETIME_EPOCH + timedelta(microseconds=ticks // 10)).date() if ticks else None
+    except OverflowError:
+        logon = None
+    return replace(
+        _to_user(entry),
+        via=via,
+        disabled=None if control is None else bool(control & _UAC_DISABLED),
+        last_logon=logon,
+    )
 
 
 ConnectionFactory = Callable[[str, bool], Connection]
@@ -525,11 +558,17 @@ class LdapDirectory:
 
     def members(self, group: str, domain: str) -> list[AdUser]:
         """Alle Benutzer, verschachtelt. Direkte Mitgliedschaft geht vor (Breitensuche)."""
+        return self.first_members(group, domain, 0)
+
+    def first_members(self, group: str, domain: str, limit: int) -> list[AdUser]:
+        """Wie :meth:`members`, hört aber nach ``limit`` Benutzern auf (0: ohne Grenze): Jedes
+        Mitglied kostet eine Abfrage, und wer nur wissen will, ob es zu viele sind, braucht
+        nicht alle."""
         found: dict[str, AdUser] = {}
-        for entry, via in self._member_entries(group, domain):
-            user = _to_user(entry)
+        for entry, via in self._member_entries(group, domain, limit=limit):
+            user = _to_member(entry, via)
             if user.sam:
-                found.setdefault(user.sam.lower(), replace(user, via=via))
+                found.setdefault(user.sam.lower(), user)
         return sorted(found.values(), key=lambda u: u.sam.lower())
 
     def member_sids(self, group: str, domain: str) -> frozenset[str]:
@@ -544,11 +583,12 @@ class LdapDirectory:
         return frozenset(sids | set(unresolved))
 
     def _member_entries(
-        self, group: str, domain: str, unresolved: list[str] | None = None
+        self, group: str, domain: str, unresolved: list[str] | None = None, *, limit: int = 0
     ) -> list[tuple[object, str]]:
         """(Eintrag, Weg) je Benutzer; der Weg nennt die verschachtelten Gruppen, leer = direkt."""
         base = domain_dn(domain)
         found: list[tuple[object, str]] = []
+        names: set[str] = set()
         with self._session(domain, False) as conn, self._session(domain, True) as gc:
             queue: deque[tuple[str, str]] = deque([(group, "")])
             seen: set[str] = set()
@@ -573,6 +613,9 @@ class LdapDirectory:
                         queue.append((dn, f"{path} > {step}" if path else step))
                     elif kind == "user":
                         found.append((entry, path))
+                        names.add(_value(entry, "sAMAccountName").lower())
+                        if limit and len(names) >= limit:
+                            return found
         return found
 
     # -- Intern --
@@ -618,10 +661,19 @@ class LdapDirectory:
                 value = sid_filter_value(fsp.group(1))
             except ValueError:
                 return None
-            hits = self._search(gc, self._gc_base, f"(objectSid={value})", limit=1)
+            hits = self._search(
+                gc, self._gc_base, f"(objectSid={value})", limit=1, attributes=_MEMBER_ATTRS
+            )
             return hits[0] if hits else None
         for connection in (gc, conn):
-            hits = self._search(connection, member_dn, "(objectClass=*)", scope=BASE, limit=1)
+            hits = self._search(
+                connection,
+                member_dn,
+                "(objectClass=*)",
+                scope=BASE,
+                limit=1,
+                attributes=_MEMBER_ATTRS,
+            )
             if hits:
                 return hits[0]
         return None

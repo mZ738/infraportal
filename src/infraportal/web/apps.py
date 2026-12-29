@@ -74,11 +74,13 @@ from ..tickets.web import create_app as create_tickets_app
 from ..vulnerabilities.repository import VulnerabilityRepository
 from ..vulnerabilities.web import create_app as create_vulnerabilities_app
 from . import server_bridge
+from .account_bridge import account_inventory
 from .akte_bridge import server_akte
 from .automic_bridge import automic_links
-from .connection_accounts import connection_accounts
+from .connection_accounts import connection_accounts, home_domains
 from .devops_reminder import reminder_sender
 from .doc_bridge import DocTaskBridge, doc_sender
+from .doc_inventory import doc_inventory
 from .followups import DeletionFollowups
 from .git_bridge import account_check, git_sender
 from .install_maintenance import install_maintenance
@@ -453,15 +455,12 @@ def create_apps(
             azure_devops=settings.azure_devops,
             # Auch die AD-Konten der Anbindungen des Portals.
             connections=connection_accounts(settings),
-            home_domains=tuple(
-                [settings.ad.bind_user.rsplit("@", 1)[1].lower()]
-                if settings.ad.bind_user and "@" in settings.ad.bind_user
-                else []
-            ),
+            home_domains=home_domains(settings),
             team_choices=lambda: suggestion_store.for_forms().get("team", []),
             tenant_choices=lambda: suggestion_store.for_forms().get("tenants", []),
             task_backlinks=task_backlinks,
             followups=followups,
+            inventory=account_inventory(settings, database),
         )
 
     tasks_app: FastAPI | None = None
@@ -509,6 +508,7 @@ def create_apps(
             # Produkte der Server für die Seiten je Produkt; die Tabelle gibt es auch, wenn das
             # Firewall-Management ausgeschaltet ist.
             server_products=lambda: products_by_team(database),
+            inventory=doc_inventory(database),
             audit=audit,
             task_backlinks=task_backlinks,
             # Seit 3.52.0: Aufgabe zur fälligen Prüfung; nur mit der Anwendung Aufgaben.

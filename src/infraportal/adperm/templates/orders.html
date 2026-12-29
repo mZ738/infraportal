@@ -3,19 +3,26 @@
 {% block content %}
 <section class="card">
   <h1>Aufträge</h1>
-  <p class="muted">Die letzten 200. Umgesetzt werden sie von der Anwendung, die die CSV-Dateien abholt; hier steht nur, was beantragt wurde.</p>
+  <p class="muted">Die letzten 200. Umgesetzt werden sie von der Anwendung, die die CSV-Dateien abholt.{% if late_hours %} Ob das AD die Änderung schon zeigt, prüft das Portal im Hintergrund, bis 14 Tage nach dem Senden.{% endif %}</p>
+  {% if last_run %}<p class="muted small" role="status">Letzte Prüfung: {{ last_run.finished_at|localdt }} · {{ last_run.summary }}{% if not last_run.ok %}. Nicht gelesene Gruppen behalten ihren alten Stand{% endif %}.</p>{% endif %}
   {% if orders %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Aufträge</caption>
-    <thead><tr><th>Zeit</th><th>Aktion</th><th>Benutzer</th><th>Mandant</th><th>AD-Gruppe</th><th>Ausgelöst von</th><th>Datei</th></tr></thead>
+    <thead><tr><th>Zeit</th><th>Aktion</th><th>Benutzer</th><th>Mandant</th><th>AD-Gruppe</th>{% if late_hours %}<th>Stand im AD</th>{% endif %}<th>Ausgelöst von</th><th>Datei</th></tr></thead>
     <tbody>
-    {% for o in orders %}
+    {% for o, s in orders %}
       <tr>
         <td data-label="Zeit" class="nowrap">{{ o.created_at|localdt }}</td>
         <td data-label="Aktion">{{ 'Hinzufügen' if o.action == 'ADD' else 'Entfernen' }}</td>
         <td data-label="Benutzer"><span class="mono">{{ o.username }}</span> {{ o.display_name }}</td>
         <td data-label="Mandant">{{ o.tenant }} ({{ o.tenant_number }})</td>
         <td data-label="AD-Gruppe" class="mono">{{ o.ad_group }}</td>
+        {% if late_hours %}<td data-label="Stand im AD">
+          {%- if s.state == "done" %}<span class="pill done">umgesetzt</span> <span class="small">am {{ o.done_at|localdt }}</span>
+          {%- elif s.state == "late" %}<span class="pill late">nach {{ late_hours }} Stunden nicht umgesetzt</span> <span class="muted small">geprüft {{ o.checked_at|localdt }}</span>
+          {%- elif s.state == "unknown" %}<span class="pill">nicht prüfbar</span> <span class="muted small">{{ s.reason }}</span>
+          {%- else %}offen <span class="muted small">{% if o.checked_at %}geprüft {{ o.checked_at|localdt }}{% else %}noch nicht geprüft{% endif %}</span>{% endif -%}
+        </td>{% endif %}
         <td data-label="Ausgelöst von">{{ o.actor|person }} <span class="muted">({{ o.start_user }})</span></td>
         <td data-label="Datei" class="mono small">{{ o.csv_file }}</td>
       </tr>

@@ -182,6 +182,7 @@ class OrderService:
                     "username": user.sam,
                     "display_name": user.display_name,
                     "csv_file": path,
+                    "domain": tenant.domain,
                 }
                 for user in result.changed
             ]

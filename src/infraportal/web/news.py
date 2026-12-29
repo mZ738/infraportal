@@ -109,7 +109,7 @@ def install(app: FastAPI, ctx: PortalContext) -> Callable[[User], int]:
     @router.post("/news/panel", response_class=HTMLResponse)
     async def news_panel(request: Request) -> Response:
         """Inhalt der Leiste als HTML-Fragment; merkt danach „gesehen“. POST mit CSRF-Token,
-        weil der Aufruf etwas ändert. Jede Rolle darf das, auch „Nur-Lesen“ (_READ_ONLY_POSTS)."""
+        weil der Aufruf etwas ändert. Jede Rolle darf das, auch „Nur-Lesen“ (READ_ONLY_POSTS)."""
         session = await run_in_threadpool(current_session, request)
         if session is None:
             return ctx.login_redirect("/news")

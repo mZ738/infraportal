@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from ..adperm.verify import run_order_check
 from ..adwatch.sync import run_watch_scheduler
 from ..automic.sync import run_automic_scheduler
 from ..autoupdateplan import run_auto_update
@@ -194,6 +195,9 @@ def make_lifespan(
         if apps.adwatch is not None and apps.adwatch.state.sync is not None and start_scheduler:
             # Seit 3.25.0: Prüfung der beobachteten AD-Gruppen; ohne AD-Zugang gibt es keine.
             tasks.append(asyncio.create_task(run_watch_scheduler(apps.adwatch.state.sync)))
+        if apps.adperm is not None and apps.adperm.state.order_check and start_scheduler:
+            # Rückmeldung zu offenen AD-Aufträgen; ohne AD-Zugang gibt es keine.
+            tasks.append(asyncio.create_task(run_order_check(apps.adperm.state.order_check)))
         if apps.vulnerabilities is not None and start_scheduler:
             # Seit 3.5.0: Abruf aus dem Security Center; ohne Adresse und Schlüssel tut er nichts.
             tasks.append(

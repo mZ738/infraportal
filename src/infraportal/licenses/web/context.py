@@ -17,6 +17,7 @@ from ...followups import Followups
 from ...repository import Session
 from ...ui.kit import recorded
 from .. import forms
+from ..accounts import InventorySource
 from ..config import LicenseSettings
 from ..evaluate import Evaluation
 from ..repository import LicenseRepository
@@ -48,6 +49,8 @@ class WebContext:
     """Vorschläge für den Mandanten einer Lizenz (seit 3.46.0)."""
     followups: Followups | None = None
     """Verweise vor dem Löschen zeigen, danach Aufgaben anlegen (seit 3.65.0)."""
+    inventory: InventorySource | None = None
+    """Dienste und Aufgaben mit ihren Konten; None ohne „Server / Systeme“."""
 
     @property
     def defaults(self) -> tuple[int, int]:

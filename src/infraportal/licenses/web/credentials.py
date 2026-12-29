@@ -10,7 +10,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import csvexport
+from ... import csvexport, teamscope
+from ...config import SYSTEMS_APP
 from ...dates import format_day
 from ...fielderrors import FormError
 from ...followups import Gone
@@ -18,10 +19,11 @@ from ...followups import after_delete as followup_after
 from ...followups import preview as followup_preview
 from ...repository import Session
 from ...runtime_settings import SettingsStore
-from ...ui.kit import SessionDep, posted, require_write
+from ...ui.kit import SessionDep, posted, require_write, sees
 from .. import forms, lists
+from ..accounts import names_account, uses_of
 from ..evaluate import LEVEL_TITLES
-from ..models import DETAIL_BY_HAND, SOURCES, Credential
+from ..models import CRED_SERVICE, DETAIL_BY_HAND, SOURCES, Credential
 from .common import _EXPIRY_SETTINGS, PREFIX
 from .context import WebContext
 
@@ -99,6 +101,15 @@ def create_router(ctx: WebContext) -> APIRouter:
         values: dict[str, str],
         error: Exception | None = None,
     ) -> Response:
+        # Unter welchen Diensten und Aufgaben das Konto läuft: nur, wer auch das Inventar sieht.
+        inventory = (
+            ctx.inventory()
+            if item is not None
+            and ctx.inventory is not None
+            and names_account(item)
+            and sees(request, SYSTEMS_APP)
+            else None
+        )
         return ctx.render(
             request,
             "credential_form.html",
@@ -109,6 +120,9 @@ def create_router(ctx: WebContext) -> APIRouter:
             choices=ctx.system_choices(),
             expiry_editable=item is not None and sync.expiry_editable(item),
             pat_from_api=sync.pat_from_api,
+            inventory=inventory,
+            uses=uses_of(item, inventory) if item is not None and inventory is not None else [],
+            restricted=teamscope.current() is not None,
             form_action=(
                 f"{PREFIX}/credentials/{item.id}" if item else f"{PREFIX}/credentials/new"
             ),
@@ -116,9 +130,15 @@ def create_router(ctx: WebContext) -> APIRouter:
         )
 
     @router.get("/credentials/new", response_class=HTMLResponse)
-    def credential_new(request: Request, session: SessionDep) -> Response:
+    def credential_new(
+        request: Request, session: SessionDep, konto: str = "", server: str = ""
+    ) -> Response:
+        """``konto`` und ``server`` belegen das Formular vor (Seite „Konten ohne Zugang“)."""
         require_write(request)
-        return credential_form(request, session, None, forms.credential_values(None))
+        values = forms.credential_values(None)
+        if konto:
+            values |= {"name": konto[:200], "kind": CRED_SERVICE, "systems": server[:200]}
+        return credential_form(request, session, None, values)
 
     @router.post("/credentials/new", response_class=HTMLResponse)
     async def credential_create(request: Request, session: SessionDep) -> Response:

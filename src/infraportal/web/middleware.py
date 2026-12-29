@@ -17,7 +17,6 @@ from ..repository import Session
 from ..scope import NAV_SCOPE_KEY, SESSION_SCOPE_KEY, PortalNav
 from .common import (
     _PASSWORD_CHANGE_PATHS,
-    _READ_ONLY_POSTS,
     _SAFE_METHODS,
     _SELF_AUDITED_PATHS,
     _STATIC_PREFIX,
@@ -29,6 +28,7 @@ from .common import (
     own_account_post,
     reader_post,
 )
+from .read_only_posts import READ_ONLY_POSTS
 
 
 class PasswordChangeGate:
@@ -126,7 +126,7 @@ class AccessGuard:
             await self._app(scope, receive, send)
             return
         path = scope["path"]
-        if path in _SELF_AUDITED_PATHS or path in _READ_ONLY_POSTS:
+        if path in _SELF_AUDITED_PATHS or path in READ_ONLY_POSTS:
             await self._app(scope, receive, send)
             return
         request = Request(scope, receive)

@@ -26,6 +26,8 @@ class AdSettings:
     csv_add_path: str | None = None
     """Vorlage für den Dateinamen; ein UNC-Pfad wird per SMB mit dem AD-Benutzer beschrieben."""
     csv_remove_path: str | None = None
+    order_late_hours: int = 24
+    """Ab wann ein Auftrag als nicht umgesetzt gilt; 0 = Aufträge nicht prüfen."""
 
     @property
     def configured(self) -> bool:

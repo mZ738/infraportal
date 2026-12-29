@@ -19,10 +19,31 @@ Zeitpunkt im AD. Wer zwischen zwei Prüfungen aufgenommen und wieder entfernt wu
 nicht auf; ein kürzerer Abstand macht das Fenster kleiner. Wer die Änderung vorgenommen hat,
 weiß der Wächter nicht.
 
+## Deaktivierte und lange nicht angemeldete Konten
+
+Die Seite einer Gruppe zeigt an jedem Mitglied, was das AD über das Konto sagt, und filtert danach:
+
+| Anzeige | Bedeutung |
+|---|---|
+| deaktiviert | das Konto ist im AD gesperrt (`userAccountControl`, Bit 0x2) |
+| über 90 Tage nicht angemeldet | die letzte Anmeldung liegt weiter zurück als die eingestellte Grenze (`ADWATCH_IDLE_DAYS`) |
+| Kontostand unbekannt, Anmeldung unbekannt | das AD nennt keinen Wert. Bei der Anmeldung heißt das auch: noch nie angemeldet. Als aktiv gibt der Wächter so ein Konto nie aus |
+
+- Es ist nur eine Anzeige: keine Frist, kein Alarm, keine Nachricht. Ein deaktiviertes Konto ist
+  auch keine Änderung der Gruppe.
+- **Der Zeitpunkt der Anmeldung ist ungenau.** Er stammt aus `lastLogonTimestamp`. Diesen Wert
+  schreibt der Domänencontroller nur fort, wenn der alte älter als etwa 14 Tage ist
+  ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/adschema/a-lastlogontimestamp)).
+  Die Markierung kommt deshalb erst 14 Tage nach der Grenze: Bei 90 Tagen ist der Wert dann
+  älter als 104 Tage. Ist das Intervall der Domäne (`msDS-LogonTimeSyncInterval`) größer
+  eingestellt, reicht dieser Abstand nicht.
+- Gelesen wird der Stand mit den Mitgliedern bei jeder Prüfung.
+
 ## Was gespeichert wird
 
 Der Wächter speichert **Personendaten**: Konto und Name der Mitglieder der beobachteten
-Gruppen und ihre Änderungen.
+Gruppen und ihre Änderungen, dazu ob das Konto deaktiviert ist und den Tag der letzten bekannten
+Anmeldung (nur den jeweils letzten Stand, ohne Verlauf).
 
 - Nur für Gruppen aus der Liste. Nimmt man eine Gruppe heraus, löscht die nächste Prüfung ihre
   Mitglieder und Änderungen.
@@ -33,7 +54,7 @@ Gruppen und ihre Änderungen.
 | Rolle in der Anwendung | Sieht |
 |---|---|
 | Nur-Lesen | Gruppen, Zahl der Mitglieder, Zahl der Änderungen, Zustand der Prüfung |
-| Benutzer | zusätzlich Namen: die Änderungen, die Mitglieder je Gruppe, CSV-Export, „Jetzt prüfen“; setzt das Team einer Gruppe |
+| Benutzer | zusätzlich Namen: die Änderungen, die Mitglieder je Gruppe mit dem Stand ihrer Konten, CSV-Export, „Jetzt prüfen“; setzt das Team einer Gruppe |
 
 Der Aufruf einer Gruppe, der Export, „Jetzt prüfen“ und das Setzen des Teams stehen im
 Änderungsprotokoll.
@@ -105,6 +126,7 @@ hat (für Abonnements und eingeschränkte Benutzer).
 | Änderungen als Warnung melden (`ADWATCH_ALERT`) | an | |
 | Warnung bleibt stehen (`ADWATCH_ALERT_HOURS`) | 24 | Stunden |
 | Änderungen aufbewahren (`ADWATCH_KEEP_DAYS`) | 400 | Tage |
+| Konto gilt als lange nicht angemeldet nach (`ADWATCH_IDLE_DAYS`) | 90 | Tage, 1 bis 3650; nur Anzeige |
 
 Der Zugang zum AD ist der unter Verwaltung → Anbindungen, Abschnitt „AD-Zugang“. Ein Name mit
 Komma lässt sich nicht eintragen, weil das Portal Listen mit Komma speichert.
@@ -119,4 +141,6 @@ Verzeichnisses hängt ab und ist nach der Einrichtung zu prüfen:
 - Stimmt die Zahl der Mitglieder mit der AD-Verwaltung überein (Benutzerkonten, mit bzw. ohne
   verschachtelte Gruppen)?
 - Wie lange dauert die Prüfung bei großen Gruppen?
+- Liefert das AD `userAccountControl` und `lastLogonTimestamp`? Steht überall „unbekannt“, fehlt dem
+  Dienstkonto das Leserecht auf diese Attribute.
 - Kommt nach einer Probeänderung die Warnung bei den Zielen des Monitorings an?

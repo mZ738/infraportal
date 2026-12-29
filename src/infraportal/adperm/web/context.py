@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from starlette.datastructures import FormData
 
 from ...audit import AuditLog
+from ...db import Database
 from ...integrations.ldap.settings import AdSettings
 from ..orders import OrderService
 from ..repository import AdRepository
@@ -20,6 +21,7 @@ class AdpermContext:
     """Dienste und Helfer aus create_app; jedes Modul nimmt sich, was es braucht."""
 
     ad: AdSettings
+    database: Database
     repository: AdRepository
     service: OrderService
     render: Callable[..., Response]

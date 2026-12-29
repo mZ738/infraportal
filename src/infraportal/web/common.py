@@ -91,13 +91,6 @@ _SELF_AUDITED_PATHS = frozenset(
 )
 
 
-# POST nur, weil die Eingabe nicht in die Adresse gehört; ändert nichts, ohne Protokoll.
-# Wer die Anwendung nicht nutzen darf, scheitert trotzdem an ihrer Anmeldung (SessionGate).
-# /news/panel liefert die Leiste der Neuigkeiten und merkt nur beim Aufrufer selbst, dass er
-# sie gesehen hat (web/news.py): für jede Rolle, ohne Zeile im Protokoll je Öffnen.
-_READ_ONLY_POSTS = frozenset({"/adperm/resolve", "/news/panel"})
-
-
 # Seit 3.47.0: An Aufgaben, für die er verantwortlich ist, darf
 # „Nur-Lesen“ den Status ändern; dort und an Aufgaben, an denen er mitwirkt, Punkte abhaken,
 # kommentieren und den Fortschritt setzen. Der AccessGuard lässt genau diese Wege mit Nur-Lesen

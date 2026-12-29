@@ -30,7 +30,7 @@ from ..compare import SAME, align, counts
 from ..members import GroupSide, align_members, member_counts
 from ..targets import TargetStore
 from . import groups as group_pages
-from . import suggest, targets
+from . import people, suggest, targets
 from . import users as user_pages
 from .common import (
     _MAX_BODY_BYTES,
@@ -245,10 +245,12 @@ def create_app(
         ticket_client=ticket_client,
         has_pat=has_pat,
         target_view=targets.create_view(store) if store is not None else None,
+        domains=known_domains,
     )
     # Die Sollvorlagen (seit 3.69.0) kommen wie bisher vor den Seiten „Benutzer“ und „Gruppen“.
     if store is not None:
         app.include_router(targets.create_router(ctx))
+        app.include_router(people.create_router(ctx))
     app.include_router(user_pages.create_router(ctx))
     app.include_router(group_pages.create_router(ctx))
     app.include_router(suggest.create_router(ctx))

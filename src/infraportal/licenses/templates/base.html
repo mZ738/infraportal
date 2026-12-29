@@ -5,5 +5,6 @@
       <a class="button" href="{{ prefix }}/licenses"{% if request.url.path.startswith(prefix ~ "/licenses") %} aria-current="page"{% endif %}>Lizenzen</a>
       <a class="button" href="{{ prefix }}/pools"{% if request.url.path.startswith(prefix ~ "/pools") %} aria-current="page"{% endif %}>Pools</a>
       <a class="button" href="{{ prefix }}/credentials"{% if request.url.path.startswith(prefix ~ "/credentials") %} aria-current="page"{% endif %}>Zugänge</a>
+      {% if accounts_enabled and systems_link %}<a class="button" href="{{ prefix }}/konten"{% if request.url.path.startswith(prefix ~ "/konten") %} aria-current="page"{% endif %}>Konten ohne Zugang</a>{% endif %}
       <a class="button" href="{{ prefix }}/fetches"{% if request.url.path.startswith(prefix ~ "/fetches") %} aria-current="page"{% endif %}>Abrufe</a>
 {% endblock %}

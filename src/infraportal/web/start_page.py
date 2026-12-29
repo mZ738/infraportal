@@ -129,6 +129,7 @@ SUB_PAGES: dict[str, tuple[SubPage, ...]] = {
         SubPage("/licenses", "Lizenzen"),
         SubPage("/pools", "Pools"),
         SubPage("/credentials", "Zugänge"),
+        SubPage("/konten", "Konten ohne Zugang", with_app=SYSTEMS_APP),
         SubPage("/fetches", "Abrufe"),
     ),
     # „Meine Aufgaben“ ist die Anwendung selbst.
