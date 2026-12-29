@@ -121,7 +121,8 @@ mit `day` statt `week` und dazu `links`.
 
 Wer an einem Server als verantwortliche Person oder Vertretung eingetragen ist
 ([systeme.md](systeme.md), „Verantwortliche“), bekommt dessen Alarme an das **Standardziel**,
-ohne Abonnement und zusätzlich zu allen Abonnements: kritisch und Warnung. Unter Mein Konto →
+ohne Abonnement und zusätzlich zu allen Abonnements: kritisch und Warnung. Trifft ein Abonnement
+an dasselbe Ziel denselben Alarm, kommt er trotzdem nur einmal. Unter Mein Konto →
 Benachrichtigungen stellt jede Person im Abschnitt **„Alarme meiner Server“** ein, ob kritisch
 und Warnung (Vorgabe), **nur kritisch** oder keine; Admins können das unter „Für andere“ für
 einen Benutzer einstellen. Der Abschnitt erscheint nur für Benutzer, die die Anwendung Server /
@@ -285,16 +286,22 @@ Die Glocke steht an Lizenzen, Pools und Zugängen (Liste und Seite), Zertifikate
 ## Wie es im Alertmanager aussieht
 
 Je eigenes Ziel ein Empfänger `benutzer-<Benutzer>-ziel-<Ziel>` (und `…-test` für die
-Testnachricht), je Abonnement „sofort“ eine Route je Schweregrad, vor den Routen der Ziele der
-Verwaltung und mit `continue: true`. Die Matcher nutzen die Labels der Alarme
+Testnachricht). Je Ziel mit Routen gibt es einen Block, vor den Routen der Ziele der Verwaltung:
+eine Route mit `source="portal"` und `continue: true` an den Empfänger `keiner` (stellt nichts
+zu), darunter die Routen des Ziels ohne `continue`. Im Block gewinnt die erste passende Route,
+**jeder Alarm kommt je Ziel einmal**; danach läuft er weiter zu den übrigen Zielen. Passt keine,
+endet er im Block ohne Nachricht. Ein Ziel der Verwaltung mit Abonnements hat denselben Aufbau.
+
+Im Block steht je Abonnement „sofort“ eine Route je Schweregrad. Die Matcher nutzen die Labels der Alarme
 ([monitoring.md](monitoring.md), „Alarme und Schwellen“): `bereich`, `sachgebiet`, `mandanten`
 und die Kennung des Eintrags (`objekt`, `pool`, `certificate_id`, `server_id`, `name`, `id`,
 `collector`, `domain` und `group`). Werte kommen nur aus den Tabellen des Portals, Zeichen mit
 Bedeutung im regulären Ausdruck sind maskiert.
 
 Dazu je verantwortlicher Person, Server und Schweregrad eine Route an das Standardziel mit den
-Matchern `source="portal"`, `server_id="<Nummer>"` und `severity`, ebenfalls mit `continue: true`
-und vor den Abonnements.
+Matchern `source="portal"`, `server_id="<Nummer>"` und `severity`, im selben Block vor den
+Abonnements. Alle Routen eines Blocks erinnern je Schweregrad im selben Abstand; welche zuerst
+passt, ändert an der Nachricht nichts.
 
 ## Änderungsprotokoll
 
@@ -317,8 +324,10 @@ und vor den Abonnements.
 - Alarme ohne `bereich` (Betrieb des Portals) laufen nie über Abonnements.
 - Der Bereich „Schwachstellen“ kennt nur das Ereignis „neuer kritischer Fund“. Der Alarm
   „SchwachstellenAbrufScheitert“ gehört zum Betrieb und bleibt bei den Zielen der Verwaltung.
-- Wer für einen Server verantwortlich ist **und** ihn über ein Abonnement an dasselbe Ziel
-  bekommt, erhält jeden Alarm zweimal: Der Alertmanager schickt je passender Route.
+- „Einmal je Ziel“ gilt für die Alarme „sofort“. Dieselbe Adresse in zwei Zielen sind zwei Ziele.
+  Ein Alarm, der sofort kam und noch offen ist, steht mit einem Abonnement „wöchentlich“ auch in der
+  Wochenübersicht. Ändert sich, welche Route zuerst passt (Abonnement gelöscht, Verantwortung
+  übergeben), meldet der Alertmanager offene Alarme noch einmal.
 - Die Wochenübersicht zeigt Fehler von Automic und gemeldeten Prüfungen der Woche nur, solange sie als
   Alarm offen sind; einen Verlauf behobener Alarme gibt es nicht. Ebenso Support-Ende und Patchday
   nur im Rahmen ihrer Alarme, nicht mit eigenem Vorlauf.
