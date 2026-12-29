@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from ..monthrules import patchday
+
 if TYPE_CHECKING:
     from .models import SystemRecord
     from .updates import UpdateCount
@@ -29,12 +31,6 @@ STATE_TITLES = {
     STATE_CURRENT: "aktuell",
     STATE_UNKNOWN: "nicht beurteilbar",
 }
-
-
-def patchday(year: int, month: int) -> date:
-    """Zweiter Dienstag des Monats."""
-    first = date(year, month, 1)
-    return first + timedelta(days=(1 - first.weekday()) % 7 + 7)
 
 
 def due_patchday(today: date, grace_days: int) -> date:

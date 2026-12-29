@@ -2,6 +2,7 @@
     Die Karte ist in allen Ansichten gleich: Titel, Nummer, Fälligkeit, verantwortliche Person,
     Mandant, Checkliste, Fortschritt und Mitwirkende. -#}
 {%- from "_icons.html" import ui_icon -%}
+{%- from "_form.html" import field_error, invalid -%}
 
 {#- Seit 4.2.0: die Nummer der Aufgabe hinter dem Titel. Nur Anzeige: Der Verweis heißt
     „#tasks/12“, und der Text hier läuft nie durch ref_html oder ref_plain. -#}
@@ -52,6 +53,20 @@
 {%- if notify_on and person_id is not none and person_id not in channels %} – erhält keine Benachrichtigung{% endif -%}
 {%- endmacro %}
 
+{#- Wen man in einem Kommentar mit „@“ erwähnen kann: Hilfe zum Tippen von Hand und Vorschläge
+    für refs.js (data-mentions am Textfeld nennt diese Liste). -#}
+{% macro mention_help(people, handles) -%}
+<details class="ref-help" id="mention-people">
+  <summary>Erwähnen mit @</summary>
+  <p class="muted small">„@“ und der Name erwähnen eine Person; sie bekommt sofort eine Nachricht, ohne den Text des Kommentars. Zur Auswahl steht, wer im {{ TERM.one }} der Aufgabe wählbar ist.</p>
+  <ul>
+    {% for person in people if not user or person.id != user.id %}<li data-token="{{ handles[person.id] }}" data-name="{{ person.label }}" data-detail="{{ no_channel_text(person.id)|replace(" – ", "") }}"><span class="mono">@{{ handles[person.id] }}</span>{% if handles[person.id] != person.label %} {{ person.label }}{% endif %} {{ no_channel(person.id) }}</li>
+    {% else %}<li>Zurzeit niemand.</li>
+    {% endfor %}
+  </ul>
+</details>
+{%- endmacro %}
+
 {% macro due(task) -%}
 {%- if task.due_on -%}
 {%- if task.overdue(today) -%}<span class="due overdue"><strong>überfällig</strong> seit {{ task.due_on|day }}</span>
@@ -65,6 +80,29 @@
     schon, steht das Zeichen nur noch an der Folgeaufgabe. -#}
 {% macro recurs(task) -%}
 {%- if task.recurrence and not task.recurred_at %}<span class="recurs" title="Wiederholung: {{ task.recurrence_title }}. Beim Erledigen entsteht die Folgeaufgabe.">{{ ui_icon("repeat") }}{{ task.recurrence_title }}</span>{% endif -%}
+{%- endmacro %}
+
+{#- Angaben zu den Takten mit eigener Regel. Ohne :has() sind sie immer sichtbar und nennen den
+    Takt, zu dem sie gehören; sonst zeigt sie style.css nur beim gewählten. -#}
+{% macro recurrence_field(values, error, hint) -%}
+<div class="field recur-field">
+  <label for="field-recurrence"><span>Wiederholung<span class="hint">{{ hint }}</span>{{ field_error(error, "recurrence") }}</span></label>
+  <select id="field-recurrence" name="recurrence"{{ invalid(error, "recurrence") }}>
+    {% for key, title in recurrence_titles.items() %}<option value="{{ key }}"{% if values.recurrence == key %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+</div>
+<fieldset class="recur-rule recur-nth">
+    <legend>Tag im Monat <span class="hint">bei „{{ recurrence_titles.wochentag }}“</span></legend>
+    <label for="field-recurrence_nth" class="visually-hidden">Woche im Monat</label>
+    <select id="field-recurrence_nth" name="recurrence_nth">{% for n, title in nth_titles.items() %}<option value="{{ n }}"{% if values.recurrence_nth == n|string %} selected{% endif %}>am {{ title }}</option>{% endfor %}</select>
+    <label for="field-recurrence_weekday" class="visually-hidden">Wochentag</label>
+    <select id="field-recurrence_weekday" name="recurrence_weekday">{% for name in weekday_titles %}<option value="{{ loop.index0 }}"{% if values.recurrence_weekday == loop.index0|string %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+</fieldset>
+<fieldset class="recur-rule recur-patchday">
+    <legend>Abstand <span class="hint">bei „{{ recurrence_titles.patchday }}“</span></legend>
+    <label for="field-recurrence_offset">Tage nach dem Patchday (zweiter Dienstag im Monat), 0 bis {{ max_offset }}</label>
+    <input type="number" id="field-recurrence_offset" name="recurrence_offset" min="0" max="{{ max_offset }}" value="{{ values.recurrence_offset }}">
+</fieldset>
 {%- endmacro %}
 
 {#- Aufgabe aus einem Ablauf (tasks/expiry.py): Marke als Wort, nie nur Farbe. -#}
@@ -154,6 +192,7 @@
 <span class="view-switch" role="group" aria-label="Darstellung">
   <a class="button" href="{{ prefix }}/board?team={{ team|urlencode }}"{% if current == "zeilen" %} aria-current="page"{% endif %}>Zeilen je Person</a>
   <a class="button" href="{{ prefix }}/board?team={{ team|urlencode }}&amp;view=kanban"{% if current == "kanban" %} aria-current="page"{% endif %}>Kanban</a>
+  <a class="button" href="{{ prefix }}/list?team={{ team|urlencode }}"{% if current == "liste" %} aria-current="page"{% endif %}>Liste</a>
   <a class="button" href="{{ prefix }}/timeline?team={{ team|urlencode }}"{% if current == "zeitstrahl" %} aria-current="page"{% endif %}>Zeitstrahl</a>
   <a class="button" href="{{ prefix }}/calendar?team={{ team|urlencode }}"{% if current == "kalender" %} aria-current="page"{% endif %}>Kalender</a>
   {% if may_load %}<a class="button" href="{{ prefix }}/load?team={{ team|urlencode }}"{% if current == "auslastung" %} aria-current="page"{% endif %}>Auslastung</a>{% endif %}

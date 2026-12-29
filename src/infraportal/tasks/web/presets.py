@@ -35,7 +35,7 @@ from ..presets import (
     TaskPreset,
     TaskPresetInput,
 )
-from ..recurrence import RECURRENCE_TITLES
+from ..recurrence import RULE_FIELDS, recurrence_fields, recurrence_from, sets_day
 from .common import PREFIX, digits, recorded
 from .context import TasksContext
 
@@ -62,6 +62,7 @@ _TASK_FIELDS = (
     "priority",
     "tenants",
     "recurrence",
+    *RULE_FIELDS,
     "due_days",
     "checklist",
 )
@@ -205,14 +206,16 @@ def create_router(ctx: TasksContext) -> APIRouter:
             if len(tenants) > MAX_TENANTS:
                 raise ValueError(f"Höchstens {MAX_TENANTS} Zeichen.")
         priority = fields["priority"] if fields["priority"] in PRIORITY_TITLES else PRIORITY_NORMAL
-        recurrence = fields["recurrence"] if fields["recurrence"] in RECURRENCE_TITLES else ""
+        recurrence = ""
+        with collector.field("recurrence"):
+            recurrence = recurrence_from(fields)
         with collector.field("due_days"):
             raw = fields["due_days"].strip()
             if raw:
                 due_days = digits(raw)
                 if due_days is None or due_days > MAX_DUE_DAYS:
                     raise ValueError(f"Bitte eine ganze Zahl von 0 bis {MAX_DUE_DAYS} angeben.")
-            elif recurrence:
+            elif recurrence and not sets_day(recurrence):
                 raise ValueError(
                     "Eine wiederkehrende Aufgabe braucht eine Fälligkeit: bitte die Tage"
                     " angeben oder die Wiederholung auf „keine“ stellen."
@@ -249,7 +252,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
             "description": preset.description,
             "priority": preset.priority,
             "tenants": preset.tenants,
-            "recurrence": preset.recurrence,
+            **recurrence_fields(preset.recurrence),
             "due_days": "" if preset.due_days is None else str(preset.due_days),
             "checklist": "" if preset.checklist_id is None else str(preset.checklist_id),
         }
@@ -284,7 +287,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
     def task_new_form(request: Request, session: SessionDep, team: str = "") -> Response:
         require_lead(request, session)
         values: dict[str, str] = dict.fromkeys(_TASK_FIELDS, "")
-        values.update(team=known_team(team), priority=PRIORITY_NORMAL)
+        values.update(team=known_team(team), priority=PRIORITY_NORMAL, **recurrence_fields(""))
         return task_page(request, session, preset=None, values=values)
 
     @router.post("/templates/tasks/new", response_class=HTMLResponse)

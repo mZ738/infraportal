@@ -17,6 +17,7 @@ from ...tasklinks import AFTER_FORM_CHOICES, ref_from
 from ...team_term import TERM
 from ...teams import check_team
 from ...ui.kit import SessionDep, can_write, posted, require_write
+from .. import mentions
 from ..models import (
     AFTER_TITLES,
     MAX_CONTRIBUTORS,
@@ -31,7 +32,7 @@ from ..models import (
     Task,
     TaskInput,
 )
-from ..recurrence import RECUR_NONE, RECURRENCE_TITLES
+from ..recurrence import RULE_FIELDS, first_due, recurrence_fields, recurrence_from, sets_day
 from .common import FIELD_TITLES, PREFIX, digits, recorded
 from .context import TasksContext
 
@@ -47,6 +48,7 @@ _FIELDS = (
     "priority",
     "tenants",
     "recurrence",
+    *RULE_FIELDS,
     "template",
 )
 MAX_TENANTS = 2000
@@ -158,7 +160,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
             "start_on": format_day(task.start_on),
             "priority": task.priority,
             "tenants": task.tenants,
-            "recurrence": task.recurrence,
+            **recurrence_fields(task.recurrence),
             "template": "",
         }
 
@@ -215,9 +217,13 @@ def create_router(ctx: TasksContext) -> APIRouter:
             waiting = " ".join(fields["waiting_for"].split())
             if len(waiting) > MAX_WAITING:
                 raise ValueError(f"Höchstens {MAX_WAITING} Zeichen.")
-        recurrence = fields["recurrence"] if fields["recurrence"] in RECURRENCE_TITLES else ""
+        recurrence = ""
+        with collector.field("recurrence"):
+            recurrence = recurrence_from(fields)
         with collector.field("due_on"):
             due = parse_day(fields["due_on"]) if fields["due_on"].strip() else None
+            if due is None and sets_day(recurrence):
+                due = first_due(recurrence, ctx.today())
             if recurrence and due is None:
                 raise ValueError(
                     "Eine wiederkehrende Aufgabe braucht eine Fälligkeit: bitte ein Datum"
@@ -278,7 +284,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
         preset = allowed.get(wanted.casefold(), wanted if teamscope.allows(wanted) else "")
         values: dict[str, str] = dict.fromkeys(_FIELDS, "")
         values.update(
-            team=preset, status=STATUS_OPEN, priority=PRIORITY_NORMAL, recurrence=RECUR_NONE
+            team=preset, status=STATUS_OPEN, priority=PRIORITY_NORMAL, **recurrence_fields("")
         )
         # „Aufgabe anlegen“ auf der Seite eines Eintrags (Stufe 3): Verweis in der Beschreibung.
         # Nur ein gültiger Verweis; den Namen zeigt die Aufgabe erst dem, der ihn sehen darf.
@@ -296,13 +302,15 @@ def create_router(ctx: TasksContext) -> APIRouter:
                 title=found.title,
                 priority=found.priority,
                 tenants=found.tenants,
-                recurrence=found.recurrence,
+                **recurrence_fields(found.recurrence),
                 template=str(found.id),
             )
             if found.description:
                 values["description"] = found.description
             if found.due_days is not None:
                 values["due_on"] = format_day(ctx.today() + timedelta(days=found.due_days))
+            elif found.due_from_rule:
+                values["due_on"] = format_day(first_due(found.recurrence, ctx.today()))
         # Vorgabe: Verantwortlich ist, wer anlegt, wenn er dort
         # wählbar ist. Sonst bleibt die Wahl offen und das Formular verlangt sie.
         if any(person.id == session.user.id for person in choices_for(preset)):
@@ -405,6 +413,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
             comments=repository.comments(task.id),
             events=repository.events(task.id),
             people=people,
+            handles=mentions.handles(people),
             # Seit 3.63.0: Checklisten-Vorlagen des Sachgebiets zum Einfügen.
             checklist_presets=ctx.presets.checklists(task.team),
             previous=previous,

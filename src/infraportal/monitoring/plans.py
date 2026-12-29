@@ -25,7 +25,6 @@ es nicht mehr gibt.
 
 from __future__ import annotations
 
-import calendar
 import logging
 import sqlite3
 import threading
@@ -36,6 +35,16 @@ from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from .. import teamscope
 from ..dates import format_clock, format_day, parse_clock, parse_day
 from ..db import Database, from_db_timestamp, to_db_timestamp, utc_now
+from ..monthrules import (
+    MAX_OFFSET_DAYS,
+    NTH,
+    months,
+    nth_text,
+    nth_weekday,
+    patchday,
+    patchday_text,
+    previous_month,
+)
 from ..shared import keep
 from ..team_term import TERM
 from .alertmanager import AlertmanagerClient, BundleError, Silence
@@ -49,12 +58,9 @@ RHYTHMS = {
     "monthly": "Monatlich",
     "patchday": "Patchday",
 }
-WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
 WEEKDAYS_SHORT = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
-NTH = {1: "ersten", 2: "zweiten", 3: "dritten", 4: "vierten", 5: "letzten"}
 STEP_MINUTES = 15
 MAX_MINUTES = 24 * 60
-MAX_OFFSET_DAYS = 27
 MAX_PLANS_PER_SERVER = 10
 """Auch je Sachgebiet und für „alle Server“ (seit 4.6.0)."""
 LOOKAHEAD = timedelta(days=7)
@@ -64,34 +70,6 @@ KEEP_DAYS = 40
 COMMENT_PREFIX = "Wartungsfenster: "
 SAME_TIME = timedelta(minutes=1)
 """Zeiten im Alertmanager und im Plan gelten bis zu diesem Abstand als gleich."""
-PATCHDAY_WEEK = 2
-"""Patchday ist der zweite Dienstag eines Monats (Microsoft „Update Tuesday“)."""
-
-
-def nth_weekday(year: int, month: int, nth: int, weekday: int) -> date | None:
-    """n-ter Wochentag (0 = Montag) eines Monats; 5 heißt der letzte. None: gibt es nicht."""
-    days = [
-        date(year, month, d)
-        for d in range(1, calendar.monthrange(year, month)[1] + 1)
-        if date(year, month, d).weekday() == weekday
-    ]
-    if nth == 5:
-        return days[-1]
-    return days[nth - 1] if 1 <= nth <= len(days) else None
-
-
-def patchday(year: int, month: int) -> date:
-    # Jeder Monat hat einen zweiten Dienstag.
-    return nth_weekday(year, month, PATCHDAY_WEEK, 1) or date(year, month, 8)
-
-
-def _months(first: date, last: date) -> Iterator[tuple[int, int]]:
-    year, month = first.year, first.month
-    while (year, month) <= (last.year, last.month):
-        yield year, month
-        month += 1
-        if month == 13:
-            year, month = year + 1, 1
 
 
 @dataclass(frozen=True)
@@ -131,8 +109,7 @@ class Plan:
             return
         # Monatliche Regeln: Der Patchday plus Versatz kann in den Folgemonat fallen, deshalb
         # ab dem Vormonat rechnen.
-        start = (first.replace(day=1) - timedelta(days=1)).replace(day=1)
-        for year, month in _months(start, last):
+        for year, month in months(previous_month(first), last):
             if self.rhythm == "monthly":
                 found = nth_weekday(year, month, self.nth, self.weekday)
             else:
@@ -205,11 +182,9 @@ class Plan:
         elif self.rhythm == "weekly":
             text = "Wöchentlich " + ", ".join(WEEKDAYS_SHORT[d] for d in self.weekdays)
         elif self.rhythm == "monthly":
-            text = f"Am {NTH[self.nth]} {WEEKDAYS[self.weekday]} im Monat"
-        elif self.offset_days:
-            text = f"Patchday + {self.offset_days} {'Tag' if self.offset_days == 1 else 'Tage'}"
+            text = f"Am {nth_text(self.nth, self.weekday)}"
         else:
-            text = "Am Patchday"
+            text = patchday_text(self.offset_days) if self.offset_days else "Am Patchday"
         return f"{text}, {clock}, {self.duration_text}"
 
     @property

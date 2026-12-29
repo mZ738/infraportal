@@ -27,6 +27,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import fielderrors, teamscope
 from ...dates import field_moment, parse_moment
+from ...monthrules import NTH, WEEKDAYS
 from ...repository import Session
 from ...ui.kit import SessionDep, can_write, posted, require_write
 from ..alertfilter import CLAIMS, AlertFilter, choices
@@ -40,7 +41,7 @@ from ..maintenance_scope import (
     resolve,
     wants_broad,
 )
-from ..plans import NTH, RHYTHMS, WEEKDAYS, PlanRepository, default_plan_values
+from ..plans import RHYTHMS, PlanRepository, default_plan_values
 from ..texts import FIELD_TITLES
 from .context import MonitoringContext
 

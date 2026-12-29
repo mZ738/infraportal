@@ -70,6 +70,10 @@ def test_titles_and_order_of_the_selection() -> None:
         (RECUR_WEEKLY, "wöchentlich"),
         (RECUR_BIWEEKLY, "alle zwei Wochen"),
         (RECUR_MONTHLY, "monatlich"),
+        ("wochentag", "monatlich an einem Wochentag"),
+        ("patchday", "monatlich nach dem Patchday"),
+        ("vierteljaehrlich", "vierteljährlich"),
+        ("halbjaehrlich", "halbjährlich"),
         (RECUR_YEARLY, "jährlich"),
     ]
     assert (RECUR_WEEKDAYS, RECUR_BIWEEKLY, RECUR_YEARLY) == (
@@ -218,9 +222,11 @@ def test_yearly_from_the_29th_of_february() -> None:
 
 def test_every_rhythm_lands_after_today_and_unknown_ones_fail() -> None:
     now = date(2026, 12, 7)
-    for recurrence in RECURRENCE_TITLES:
-        if not recurrence:
+    rules = {"wochentag": "wochentag:2:1", "patchday": "patchday:3"}
+    for key in RECURRENCE_TITLES:
+        if not key:
             continue
+        recurrence = rules.get(key, key)
         for back in (0, 1, 6, 7, 13, 14, 15, 27, 28, 31, 365, 366, 800):
             assert next_due(now - timedelta(days=back), recurrence, now) > now, (recurrence, back)
     for unknown in ("", "stuendlich", "Jaehrlich"):
@@ -318,6 +324,10 @@ def test_form_offers_the_new_rhythms(world) -> None:
         '<option value="woechentlich">wöchentlich</option>',
         '<option value="zweiwoechentlich">alle zwei Wochen</option>',
         '<option value="monatlich">monatlich</option>',
+        '<option value="wochentag">monatlich an einem Wochentag</option>',
+        '<option value="patchday">monatlich nach dem Patchday</option>',
+        '<option value="vierteljaehrlich">vierteljährlich</option>',
+        '<option value="halbjaehrlich">halbjährlich</option>',
         '<option value="jaehrlich">jährlich</option>',
     ]
     assert "".join(options) in form
