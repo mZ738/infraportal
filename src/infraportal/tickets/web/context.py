@@ -17,6 +17,7 @@ from ...config import TASKS_APP
 from ...integrations.azuredevops.client import AzureDevOpsError
 from ...integrations.azuredevops.config import AzureDevOpsConfig
 from ...repository import Session
+from ...tasklinks import TicketFactsReader
 from ...ui.kit import can_write, current_session, sees
 from ..config import TicketAppSettings
 from ..epics import EpicChoice, EpicRepository, choose
@@ -73,6 +74,7 @@ class TicketsContext:
     gemeinsame."""
     ticket_writer: Callable[[int], TicketClient | None] | None = None
     """Zugang einer Person zum Anlegen: nur ihr eigenes Token, sonst ``OwnTokenRequired``."""
+    ticket_facts: TicketFactsReader | None = None
     due_known: dict[str, tuple[float, bool]] = field(default_factory=dict)
     """Gemerkt je Projekt: (gültig bis, Fälligkeit verlangt); „Neu lesen“ leert es."""
 

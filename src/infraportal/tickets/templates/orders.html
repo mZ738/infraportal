@@ -2,21 +2,24 @@
 {% block title %}Angelegt{% endblock %}
 {% block content %}
 <h1>Angelegte Aufgaben</h1>
-<p class="muted">Was über das Portal in Azure DevOps angelegt wurde, die neuesten zuerst. Den heutigen Stand einer Aufgabe zeigt Azure DevOps.</p>
+<p class="muted">Was über das Portal in Azure DevOps angelegt wurde, die neuesten zuerst.</p>
 {% if own_only %}<p class="muted">Du siehst die Tickets, die du selbst angelegt hast.</p>{% endif %}
 {% if orders %}
+{% if facts_failed %}<p class="flash warning small" role="status">Der Status ist gerade nicht lesbar: Azure DevOps antwortet nicht. „Zugewiesen an“ zeigt den Stand beim Anlegen. Das Portal versucht es beim nächsten Öffnen nach einer Minute erneut.</p>
+{% elif facts_on %}<p class="muted small">Status und Zuweisung liest das Portal beim Öffnen aus Azure DevOps (Stand höchstens zwei Minuten alt). „—“: Azure DevOps liefert das Ticket nicht, es gibt es nicht mehr oder das Token sieht es nicht.</p>{% endif %}
 <div class="table-wrap">
 <table class="data"><caption class="visually-hidden">Über das Portal angelegte Aufgaben</caption>
-  <thead><tr><th>Angelegt</th>{% if not own_only %}<th>Angelegt von</th>{% endif %}<th>Aufgabe</th><th>Mandant</th><th>Unter</th><th>Zugewiesen an</th></tr></thead>
+  <thead><tr><th>Angelegt</th>{% if not own_only %}<th>Angelegt von</th>{% endif %}<th>Aufgabe</th>{% if facts_on %}<th>Status</th>{% endif %}<th>Mandant</th><th>Unter</th><th>Zugewiesen an</th></tr></thead>
   <tbody>
-  {% for o in orders %}
+  {% for o in orders %}{% set f = ticket_facts.get(o.work_item_id) %}
     <tr>
       <td data-label="Angelegt">{{ o.created_at|localdt }}</td>
       {% if not own_only %}<td data-label="Angelegt von">{{ o.username|person }}</td>{% endif %}
       <td data-label="Aufgabe"><a href="{{ work_item_url(o.project, o.work_item_id) }}" target="_blank" rel="noopener noreferrer">#{{ o.work_item_id }}</a> {{ o.title }}</td>
+      {% if facts_on %}<td data-label="Status">{{ f.state if f and f.state else "—" }}</td>{% endif %}
       <td data-label="Mandant">{{ o.tenants|join(", ") }}</td>
       <td data-label="Unter" class="wrap">{{ o.path }}</td>
-      <td data-label="Zugewiesen an">{{ o.assigned_to }}</td>
+      <td data-label="Zugewiesen an">{% if not facts_on %}{{ o.assigned_to or "niemand" }}{% elif f %}{{ f.assigned_to or "niemand" }}{% else %}—{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

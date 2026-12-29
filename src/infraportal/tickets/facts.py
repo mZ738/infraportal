@@ -1,7 +1,7 @@
-"""Angaben zu Tickets für die Anwendung Aufgaben (seit 3.55.0): Typ, Status, Mandant und wem das
-Ticket zugewiesen ist, wie die Anwendung Tickets sie zeigt.
+"""Angaben zu Tickets für die Anwendung Aufgaben und die Seite „Angelegt“: Typ, Status, Mandant
+und wem das Ticket zugewiesen ist.
 
-Gelesen wird beim Öffnen einer Aufgabe, nur für deren Tickets, und nichts davon gespeichert. Ein
+Gelesen wird beim Öffnen der Seite, nur für deren Tickets, und nichts davon gespeichert. Ein
 kurzer Zwischenspeicher hält die Angaben zwei Minuten; nach einem Fehler fragt das Portal eine
 Minute lang nicht erneut, damit die Seite nicht jedes Mal auf das Zeitlimit wartet.
 

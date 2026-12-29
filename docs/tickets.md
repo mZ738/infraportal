@@ -168,6 +168,13 @@ Nummer des Eintrags steht in der Adresse; eine fremde wirkt wie eine unbekannte)
 über alle Anwendungen. Der Abschnitt „Tickets“ an einer Aufgabe nennt ihre Tickets weiter jedem, der
 die Aufgabe sieht.
 
+**Status** und **Zugewiesen an** liest die Seite beim Öffnen aus Azure DevOps, in einer Anfrage für
+alle gezeigten Tickets (höchstens 200, die neuesten) und mit dem Zugang der Anbindung. Der Stand ist
+höchstens zwei Minuten alt, gespeichert wird er nicht. „—“ heißt: Azure DevOps liefert das Ticket
+nicht. Antwortet Azure DevOps nicht, bleibt die Liste vollständig: Ein Hinweis steht darüber, die
+Spalte Status entfällt, und „Zugewiesen an“ zeigt den Stand beim Anlegen. Eine Minute lang fragt das
+Portal dann nicht erneut.
+
 ## Spezialfunktionen
 
 Der Knopf **Spezialfunktionen** steht oben in der Anwendung, für alle, die anlegen dürfen. Beide

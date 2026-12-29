@@ -363,12 +363,21 @@ def create_apps(
         )
 
     ticket_bridge = TaskTicketBridge(settings, database, task_repository)
+    # Typ, Status, Mandant und Zuweisung der Tickets, beim Öffnen aus Azure DevOps gelesen: ein
+    # Zwischenspeicher für Tickets und Aufgaben. Ein Client, der nur anlegen kann, reicht nicht.
+    ticket_facts = (
+        TicketFactsCache(
+            work_items,  # type: ignore[arg-type]
+            lambda: suggestion_store.for_forms().get("tenants", []),
+        )
+        if hasattr(work_items, "work_items")
+        else None
+    )
     tickets_app: FastAPI | None = None
     if settings.is_enabled(TICKETS_APP):
         tickets_app = create_tickets_app(
             settings,
             database,
-            # Die Tickets-App liest auch; ein Client, der nur anlegen kann, reicht ihr nicht.
             client=work_items if hasattr(work_items, "work_items") else None,  # type: ignore[arg-type]
             tenants=lambda: suggestion_store.for_forms().get("tenants", []),
             audit=audit,
@@ -380,6 +389,7 @@ def create_apps(
             ticket_writer=ticket_writer,  # type: ignore[arg-type]
             has_pat=devops_accounts.has if devops_accounts is not None else None,
             pat_notice=devops_accounts.notice if devops_accounts is not None else None,
+            ticket_facts=ticket_facts,
         )
 
     adcompare_app: FastAPI | None = None
@@ -468,16 +478,6 @@ def create_apps(
 
     tasks_app: FastAPI | None = None
     if settings.is_enabled(TASKS_APP):
-        # Seit 3.55.0: Typ, Status, Mandant und Zuweisung der Tickets einer Aufgabe, beim
-        # Öffnen aus Azure DevOps gelesen. Wie bei Tickets reicht ein Client, der nur anlegt, nicht.
-        ticket_facts = (
-            TicketFactsCache(
-                work_items,  # type: ignore[arg-type]
-                lambda: suggestion_store.for_forms().get("tenants", []),
-            )
-            if hasattr(work_items, "work_items")
-            else None
-        )
         # Seit 3.47.0. Benachrichtigungen gehen an das Standardziel der Person unter
         # Mein Konto; die persönlichen Ziele gibt es nur mit Monitoring, sonst geht nichts raus.
         tasks_app = create_tasks_app(
