@@ -249,10 +249,14 @@ class VulnerabilityRepository:
         with self._db.transaction() as conn:
             # Stand vor dem Abruf, für „neu“ und „geschlossen“ (seit 3.7.0). Der allererste
             # Abruf ist der Ausgangsstand: Sonst gälte an dem Tag jeder Fund als neu.
-            before: dict[tuple[str, int, int, str], int] = {
-                (row["key"], row["plugin_id"], row["port"], row["protocol"]): row["severity"]
+            # Akzeptierte bleiben im Vergleich, zählen aber weder als neu noch als geschlossen.
+            before: dict[tuple[str, int, int, str], tuple[int, bool]] = {
+                (row["key"], row["plugin_id"], row["port"], row["protocol"]): (
+                    row["severity"],
+                    bool(row["accepted"]),
+                )
                 for row in conn.execute(
-                    "SELECT h.key, f.plugin_id, f.port, f.protocol, f.severity"
+                    "SELECT h.key, f.plugin_id, f.port, f.protocol, f.severity, f.accepted"
                     " FROM vuln_findings f JOIN vuln_hosts h ON h.id = f.host_id"
                     " WHERE f.state = ?",
                     (STATE_OPEN,),
@@ -262,7 +266,7 @@ class VulnerabilityRepository:
                 conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()  # noqa: S608
                 for table in ("vuln_findings", "vuln_changes")
             )
-            after: dict[tuple[str, int, int, str], int] = {}
+            after: dict[tuple[str, int, int, str], tuple[int, bool]] = {}
             conn.execute("DELETE FROM vuln_findings WHERE state = ?", (STATE_OPEN,))
             hosts: dict[str, int] = {
                 row["key"]: row["id"] for row in conn.execute("SELECT id, key FROM vuln_hosts")
@@ -306,7 +310,8 @@ class VulnerabilityRepository:
                     counts[position] += 1
                     if state == STATE_OPEN:
                         after[(_host_key(row), row.plugin_id, row.port, row.protocol)] = (
-                            row.severity
+                            row.severity,
+                            row.accepted,
                         )
             cutoff = to_db_timestamp(moment - timedelta(days=settings.keep_fixed_days))
             conn.execute(
@@ -326,17 +331,17 @@ class VulnerabilityRepository:
             conn.execute(
                 "INSERT INTO vuln_daily (day, severity, automatic, open_count)"
                 " SELECT ?, f.severity, p.automatic, COUNT(*) FROM vuln_findings f"
-                " JOIN vuln_plugins p ON p.plugin_id = f.plugin_id WHERE f.state = ?"
-                " GROUP BY f.severity, p.automatic",
+                " JOIN vuln_plugins p ON p.plugin_id = f.plugin_id"
+                " WHERE f.state = ? AND f.accepted = 0 GROUP BY f.severity, p.automatic",
                 (day, STATE_OPEN),
             )
             changed = {level: [0, 0] for level in (1, 2, 3, 4)}
             if not first:
-                for key, level in after.items():
-                    if key not in before:
+                for key, (level, accepted) in after.items():
+                    if key not in before and not accepted:
                         changed.setdefault(level, [0, 0])[0] += 1
-                for key, level in before.items():
-                    if key not in after:
+                for key, (level, accepted) in before.items():
+                    if key not in after and not accepted:
                         changed.setdefault(level, [0, 0])[1] += 1
             # Mehrere Abrufe an einem Tag zählen zusammen; die Nullen halten fest, dass es an
             # dem Tag einen Abruf gab.
@@ -359,8 +364,10 @@ class VulnerabilityRepository:
                 if first
                 else {
                     key
-                    for key, level in after.items()
-                    if level == SEVERITY_CRITICAL and before.get(key) != SEVERITY_CRITICAL
+                    for key, (level, accepted) in after.items()
+                    if level == SEVERITY_CRITICAL
+                    and not accepted
+                    and before.get(key, (0, False))[0] != SEVERITY_CRITICAL
                 }
             )
             new_critical = self._new_critical(conn, fresh) if fresh else ()
@@ -519,8 +526,9 @@ class VulnerabilityRepository:
         """Funde nach den Filtern, die dringendsten zuerst.
 
         ``text`` sucht in Name, CVE, Rechner und in der Ausgabe des Plugins (dort steht der Pfad).
+        Offene, deren Risiko im Security Center akzeptiert ist, fehlen wie in jeder Zählung.
         """
-        clauses: list[str] = []
+        clauses: list[str] = ["NOT (f.state = 'open' AND f.accepted = 1)"]
         params: list[object] = []
         for column, value in (
             ("f.state", state),
@@ -544,7 +552,7 @@ class VulnerabilityRepository:
                 " OR f.output LIKE ? ESCAPE '!')"
             )
             params.extend([f"%{escaped}%"] * 4)
-        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        where = " WHERE " + " AND ".join(clauses)
         # where besteht nur aus den festen Texten oben.
         sql = (
             _FINDING_SQL
@@ -592,7 +600,16 @@ class VulnerabilityRepository:
     def count(self, state: str = STATE_OPEN) -> int:
         with self._db.connect() as conn:
             return conn.execute(
-                "SELECT COUNT(*) FROM vuln_findings WHERE state = ?", (state,)
+                "SELECT COUNT(*) FROM vuln_findings WHERE state = ?"
+                " AND NOT (state = 'open' AND accepted = 1)",
+                (state,),
+            ).fetchone()[0]
+
+    def accepted_count(self) -> int:
+        """Offene Funde, deren Risiko im Security Center akzeptiert ist; sonst nirgends gezählt."""
+        with self._db.connect() as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM vuln_findings WHERE state = 'open' AND accepted = 1"
             ).fetchone()[0]
 
     def hosts(self) -> list[HostRow]:
@@ -600,7 +617,7 @@ class VulnerabilityRepository:
             counts: dict[int, dict[int, int]] = {}
             for row in conn.execute(
                 "SELECT host_id, severity, COUNT(*) AS n FROM vuln_findings WHERE state = ?"
-                " GROUP BY host_id, severity",
+                " AND accepted = 0 GROUP BY host_id, severity",
                 (STATE_OPEN,),
             ):
                 counts.setdefault(row["host_id"], {})[row["severity"]] = row["n"]
@@ -628,7 +645,7 @@ class VulnerabilityRepository:
         with self._db.connect() as conn:
             rows = conn.execute(
                 "SELECT p.*, (SELECT COUNT(*) FROM vuln_findings f WHERE f.plugin_id ="
-                " p.plugin_id AND f.state = ?) AS hosts FROM vuln_plugins p"
+                " p.plugin_id AND f.state = ? AND f.accepted = 0) AS hosts FROM vuln_plugins p"
                 " ORDER BY p.severity DESC, hosts DESC, p.name COLLATE NOCASE",
                 (STATE_OPEN,),
             ).fetchall()
@@ -720,7 +737,8 @@ class VulnerabilityRepository:
             for row in conn.execute(
                 "SELECT h.system_id, f.severity, COUNT(*) AS n FROM vuln_findings f"
                 " JOIN vuln_hosts h ON h.id = f.host_id"
-                " WHERE f.state = ? AND h.system_id IS NOT NULL GROUP BY h.system_id, f.severity",
+                " WHERE f.state = ? AND f.accepted = 0 AND h.system_id IS NOT NULL"
+                " GROUP BY h.system_id, f.severity",
                 (STATE_OPEN,),
             ):
                 found.setdefault(row["system_id"], {})[row["severity"]] = row["n"]
