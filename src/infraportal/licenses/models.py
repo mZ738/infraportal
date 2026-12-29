@@ -24,11 +24,6 @@ CREDENTIAL_KINDS = {
     CRED_PASSWORD: "Passwort mit Ablauf",
 }
 SOURCE_MANUAL, SOURCE_AD, SOURCE_AZDO = "manual", "ad", "azdo"
-SOURCE_AUTOMIC = "automic"
-"""Nur noch für die Übernahme (adopt_automic_token): Bis 3.41.0 legte der Abruf das Token der
-Automic-Anbindung als Zugang an; seit 3.41.1 ist es ein normaler Zugang von Hand. Der Wert bleibt
-im CHECK der Tabelle credentials (Migration 56), weil ihn zu entfernen die Tabelle neu anlegen
-hieße."""
 DETAIL_FROM_API = "Ablauf aus der PAT-Lifecycle-API"
 DETAIL_BY_HAND = "Ablauf von Hand eingetragen"
 SOURCES = {

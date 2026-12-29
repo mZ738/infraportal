@@ -2130,7 +2130,7 @@ def licenses() -> dict:
             total("portal_licenses_locked_accounts"),
             (21, 1, 3, 4),
             ZERO_GOOD,
-            "AD-Konten, gesperrt nach zu vielen falschen Kennwörtern (seit 3.42.0; Alarm"
+            "AD-Konten, gesperrt nach zu vielen falschen Kennwörtern (Alarm"
             " ZugangGesperrt). Geprüft alle paar Minuten.",
         ),
         row("Betroffen", 5),
@@ -2165,7 +2165,7 @@ def licenses() -> dict:
                 ("responsible", "Zuständig"),
             ],
             "Lizenzen und Lizenzpools ab der Warnschwelle (Vorgabe 90 %); critical heißt überbucht."
-            " Spalte Pool: „pool“ bei einem Lizenzpool (seit 3.43.0), dessen Mitglieder hier nicht"
+            " Spalte Pool: „pool“ bei einem Lizenzpool, dessen Mitglieder hier nicht"
             " einzeln stehen. Die Zahlen gekauft und genutzt stehen im Verlauf darunter.",
             sort=("genutzt %", True),
         ),
@@ -2174,7 +2174,7 @@ def licenses() -> dict:
             (0, 22, 24, 5),
             [instant("max by (name, responsible, servers) (portal_licenses_locked)")],
             [("name", "Konto"), ("responsible", "Besitzer"), ("servers", "Server/Systeme")],
-            "Gesperrte AD-Konten (seit 3.42.0). Ursache meist ein altes Kennwort in einem Dienst"
+            "Gesperrte AD-Konten. Ursache meist ein altes Kennwort in einem Dienst"
             " oder einer Aufgabe; entsperren im AD.",
         ),
         row("Verlauf", 27),
@@ -2190,7 +2190,7 @@ def licenses() -> dict:
                 ),
             ],
             "Gekauft und genutzt je Lizenz und je Lizenzpool (Auswahl oben; ein Pool zählt genutzt"
-            " seiner Mitglieder zusammen, seit 3.43.0). Prometheus hält 40 Tage; den vollständigen"
+            " seiner Mitglieder zusammen). Prometheus hält 40 Tage; den vollständigen"
             " Verlauf zeigt das Portal auf der Seite der Lizenz bzw. des Pools.",
         ),
         row("Quellen", 37),
@@ -2200,7 +2200,7 @@ def licenses() -> dict:
             [instant("max by (source) (portal_licenses_fetch_failures)")],
             [("source", "Quelle"), ("Value", "in Folge gescheitert")],
             "ad: Dienstkonten aus dem AD; azdo: PAT der Azure-DevOps-Anbindung; adlock: Prüfung auf"
-            " Sperre der AD-Konten (seit 3.42.0). Ab der"
+            " Sperre der AD-Konten. Ab der"
             " eingestellten Zahl meldet ZugangQuelleScheitert.",
         ),
     ]

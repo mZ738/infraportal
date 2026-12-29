@@ -1,6 +1,6 @@
 # Schwachstellen
 
-Anwendung unter `/vulnerabilities/` (seit 3.5.0): Das Portal holt täglich zu einer festen Uhrzeit die Funde aus
+Anwendung unter `/vulnerabilities/`: Das Portal holt täglich zu einer festen Uhrzeit die Funde aus
 Tenable Security Center und zeigt sie je Server und je Schwachstelle.
 
 ## Einrichten
@@ -10,8 +10,9 @@ Tenable Security Center und zeigt sie je Server und je Schwachstelle.
    5.13 und müssen dort eingeschaltet sein).
 2. **Im Portal** unter Verwaltung → Anwendungen „Schwachstellen“ einschalten und den Benutzern
    zuweisen.
-3. **Verwaltung → Anbindungen → Verbindung zum Security Center** (bis 3.35 unter Verwaltung →
-   Schwachstellen): Adresse des Security Center (`https://…`) und die beiden Schlüssel eintragen. Die Schlüssel liegen verschlüsselt in der Datenbank.
+3. **Verwaltung → Anbindungen → Verbindung zum Security Center**: Adresse des Security Center
+   (`https://…`) und die beiden Schlüssel eintragen. Die Schlüssel liegen verschlüsselt in der
+   Datenbank.
 4. **Schwachstellen → Abrufe → „Verbindung prüfen“:** Das Portal stellt eine Probeabfrage und
    meldet die Zahl der offenen Funde oder den Grund des Scheiterns.
 5. **„Jetzt abrufen“** holt den ersten Stand. Danach läuft der Abruf von selbst, täglich um
@@ -85,7 +86,7 @@ Die Frist läuft ab der ersten Sichtung und richtet sich nach dem Schweregrad:
 - Ein offener Fund nach Ablauf der Frist ist **überfällig** und in den Listen so markiert.
 
 **Extern erreichbar** ist ein Kennzeichen am Server: Server / Systeme → Server → „Bearbeiten“ →
-„Extern erreichbar“ ja oder nein (seit 3.51.0 dort, vorher direkt auf der Seite des Servers). Die Serverliste dort hat dafür einen Filter. Das Kennzeichen wirkt nur
+„Extern erreichbar“ ja oder nein. Die Serverliste dort hat dafür einen Filter. Das Kennzeichen wirkt nur
 bei Rechnern, die einem Server des Portals zugeordnet sind.
 
 ## Zuordnung zum Server
@@ -114,7 +115,7 @@ auf mehrere Server, bleibt der Rechner ohne Zuordnung („mehrdeutig“).
 
 ## Testskript für die API des Security Center
 
-`deploy/skripte/securitycenter-test.ps1` (im Windows-Paket unter `skripte`, seit 3.8.0) stellt
+`deploy/skripte/securitycenter-test.ps1` (im Windows-Paket unter `skripte`) stellt
 dieselben Anfragen wie das Portal und zeigt, was zurückkommt. Es braucht das Portal nicht, liest
 nur und läuft mit Windows PowerShell 5.1 oder PowerShell 7 auf jedem Rechner, der das Security
 Center erreicht.
@@ -141,7 +142,7 @@ Center erreicht.
 Siehe „Bekannte Grenzen“ am Ende; das Testskript oben beantwortet die meisten Punkte vor dem ersten
 Abruf.
 
-## Messwerte und Grafana (seit 3.6.0)
+## Messwerte und Grafana
 
 Läuft das Monitoring des Portals, gehen die Schwachstellen als Messwerte an Prometheus. Das
 Dashboard „Portal: Schwachstellen“ (`deploy/grafana/portal-schwachstellen.json`, Einrichtung in
@@ -162,27 +163,25 @@ Behebung“, „Automatische Behebung“ und „Behoben“.
   Schweregrad und der frühesten Frist, bei den behobenen die zuletzt behobenen.
   `portal_vulnerabilities_listed` nennt, wie viele es sind. Die vollständige Liste steht immer
   im Portal und im CSV-Export.
-- **Der Verlauf beginnt mit dem Update auf 3.6.0** und reicht so weit zurück, wie Prometheus
-  speichert. Die Kacheln „Starttag“ zeigen 0, wenn es am Anfang des gewählten Zeitraums noch
-  keine Messwerte gab.
-- **Neu, geschlossen, unverändert je Tag (seit 3.7.0):** Bei jedem Abruf vergleicht das Portal
+- **Der Verlauf** reicht so weit zurück, wie Prometheus speichert. Die Kacheln „Starttag“ zeigen 0,
+  wenn es am Anfang des gewählten Zeitraums noch keine Messwerte gab.
+- **Neu, geschlossen, unverändert je Tag:** Bei jedem Abruf vergleicht das Portal
   den neuen Stand der offenen Funde mit dem vorherigen. „Neu“ ist ein Fund, den der Abruf
   erstmals bringt; „geschlossen“ einer, den er nicht mehr als offen führt (behoben oder im
   Security Center entfallen); „unverändert“ sind die offenen Funde, die an dem Tag nicht neu
   waren. Gezählt wird je Schweregrad, mehrere Abrufe eines Tages zählen zusammen, der
   allererste Abruf ist der Ausgangsstand und zählt nicht als neu. Die Übersicht im Portal zeigt
   „Neu“ und „Geschlossen“ je Tag, das Dashboard drei Balkendiagramme
-  (`portal_vulnerabilities_today`). Die Balken beginnen mit dem Update auf 3.7.0; Tage rechnet
-  Prometheus in UTC, ein Abruf kurz nach Mitternacht Ortszeit steht deshalb beim Vortag.
+  (`portal_vulnerabilities_today`). Tage rechnet Prometheus in UTC, ein Abruf kurz nach Mitternacht
+  Ortszeit steht deshalb beim Vortag.
 - Das Portal liest den Stand für die Messwerte höchstens alle fünf Minuten neu aus seiner
   Datenbank; ein neuer Abruf erscheint in Grafana also mit bis zu fünf Minuten Verzug.
 - Die Ausgabe der Plugins (Pfade) geht nicht an Prometheus.
 
-## Wann abgerufen wird (seit 3.14.0)
+## Wann abgerufen wird
 
 Verwaltung → Schwachstellen, „Abrufen um (Uhrzeit)“: Vorgabe `06:00`. Mehrere Uhrzeiten stehen
-mit Komma hintereinander, etwa `06:00, 14:00`. Bis 3.13 gab es stattdessen einen Abstand in
-Stunden; damit hing der Zeitpunkt am letzten Abruf und war nicht vorherzusehen.
+mit Komma hintereinander, etwa `06:00, 14:00`.
 
 - Die Uhrzeit gilt in der Zeitzone der Anzeige (Verwaltung → Allgemein), auch über die
   Zeitumstellung hinweg.
@@ -192,7 +191,7 @@ Stunden; damit hing der Zeitpunkt am letzten Abruf und war nicht vorherzusehen.
 - Lief das Portal zur Uhrzeit nicht, holt es den Abruf nach dem Start einmal nach.
 - Scheitert ein Abruf, folgt der nächste Versuch zur nächsten Uhrzeit oder von Hand.
 
-## Alarm: Abruf gelingt nicht (seit 3.8.0)
+## Alarm: Abruf gelingt nicht
 
 Läuft das Monitoring des Portals, meldet es die Warnung „SchwachstellenAbrufScheitert“, wenn
 seit mehr als zwei Tagen kein Abruf aus dem Security Center gelang. Die Zahl der Tage steht
@@ -204,7 +203,7 @@ ab.
 - Der Alarm geht von selbst weg, sobald wieder ein Abruf gelingt (mit bis zu fünf Minuten
   Verzug). Ziele und Quittieren wie bei allen Alarmen: [monitoring.md](monitoring.md).
 
-## Alarm: neuer kritischer Fund (seit 3.72.0)
+## Alarm: neuer kritischer Fund
 
 Bringt ein Abruf kritische Funde, die es vorher nicht gab, verschickt das Portal je Team
 eine Sammelmeldung an alle, die den Bereich „Schwachstellen“ abonniert haben: Mein Konto →
@@ -219,9 +218,8 @@ die Anwendung Monitoring gibt es weder Ziele noch Abonnements.
   wird ein Fund an Rechner, Plugin, Port und Protokoll, wie bei „Neu“ in der Übersicht.
 - Als neu gilt damit auch ein Fund, der von Hoch auf Kritisch steigt, und einer, der verschwand
   und wiederkommt, etwa nach einem Rückbau des Patches.
-- **Der allererste Abruf meldet nichts**; er ist der Ausgangsstand. Nach dem Update auf 3.72.0
-  ist der gespeicherte Stand der Vergleich: Der erste Abruf danach meldet nur, was seit dem
-  letzten Abruf dazukam, nicht den Bestand.
+- **Der allererste Abruf meldet nichts**; er ist der Ausgangsstand. Jeder weitere meldet nur, was
+  seit dem letzten Abruf dazukam, nicht den Bestand.
 - **Eine Meldung je Abruf und Team** mit der Zahl der Funde und der Server, den ersten
   zehn Funden (Server und Schwachstelle, nach Server geordnet, jeder mit Link zur Seite des
   Rechners), „… und N weitere“ und dem Link zur Liste der kritischen Funde je Reiter. Das

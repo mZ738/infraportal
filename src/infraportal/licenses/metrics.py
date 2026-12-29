@@ -50,7 +50,7 @@ def license_families(evaluation: Evaluation, now: datetime | None = None) -> lis
     failures = Family(
         "portal_licenses_fetch_failures",
         "Gescheiterte Abrufe einer automatischen Quelle in Folge (source: ad, azdo; adlock ="
-        " Prüfung auf Sperre, seit 3.42.0)",
+        " Prüfung auf Sperre)",
     )
     # Seit 3.42.0 für alle Lizenzen, mit festen Labels (id, name): Daraus zeichnet Grafana den
     # Verlauf. Eine Lizenz ohne die Zahl hat keine Reihe.

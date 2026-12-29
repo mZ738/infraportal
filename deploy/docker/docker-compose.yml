@@ -1,5 +1,5 @@
-# Infrastruktur-Portal: Portal, dazu seit 3.0.0 Prometheus und Alertmanager für das Monitoring
-# und seit 3.9.0 der Blackbox Exporter für die aktiven Prüfungen der Erreichbarkeit. Seit 3.38.0
+# Infrastruktur-Portal: Portal, dazu Prometheus und Alertmanager für das Monitoring
+# und der Blackbox Exporter für die aktiven Prüfungen der Erreichbarkeit,
 # auf Wunsch Grafana mit Anmeldung über das Portal (Profil "grafana", siehe beim Dienst).
 #
 #   cp portal.env.example portal.env && chmod 600 portal.env
@@ -25,7 +25,7 @@ x-hardened: &hardened
 
 services:
   portal:
-    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-5.0.0}
+    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-6.0.0}
     container_name: portal
     restart: unless-stopped
     read_only: true
@@ -41,7 +41,7 @@ services:
     networks:
       - apps
     env_file: portal.env
-    # Ticket-Vorlagen bearbeitet ein Admin seit 1.16.0 im Portal, nicht mehr als Datei.
+    # Ticket-Vorlagen bearbeitet ein Admin im Portal.
     environment:
       # Reverse Proxy auf dem Host = Gateway des Netzes "apps".
       FORWARDED_ALLOW_IPS: ${APPS_GATEWAY:-172.31.250.1}
@@ -50,7 +50,7 @@ services:
       MONITORING_ALERTMANAGER_URL: http://alertmanager:9093
       MONITORING_SCRAPE_URL: http://portal:8080/api/v1/monitoring/metrics
       MONITORING_BLACKBOX_URL: http://blackbox:9115
-      # Seit 3.38.0: Grafana. Ohne GRAFANA_PUBLIC_URL (HTTPS-Adresse am Proxy) bleibt es aus.
+      # Grafana: Ohne GRAFANA_PUBLIC_URL (HTTPS-Adresse am Proxy) bleibt es aus.
       MONITORING_GRAFANA_URL: http://grafana:3000
       MONITORING_GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-}
     ports:
@@ -63,11 +63,11 @@ services:
         condition: service_completed_successfully
 
   # Einmal beim Start: Volumes dem Konto 10001 geben (neue Volumes gehören root). Nutzt das Image
-  # des Portals, damit kein weiteres Image dazukommt. Seit 3.38.2 /grafana nur den Ordner selbst:
+  # des Portals, damit kein weiteres Image dazukommt. Unter /grafana nur den Ordner selbst:
   # Grafana legt darin Ordner an, die nur sein Konto lesen darf. root ohne DAC_READ_SEARCH kommt
   # dort nicht hinein, "chown -R" endete mit Exit 1, und das Portal startete nicht mehr.
   monitoring-init:
-    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-5.0.0}
+    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-6.0.0}
     user: "0:0"
     entrypoint:
       - sh
@@ -99,7 +99,7 @@ services:
       - --storage.tsdb.retention.time=40d
       - --web.enable-lifecycle
       - --web.listen-address=:9090
-      # Seit 3.3.0: Anmeldung mit Benutzer "portal"; das Passwort erzeugt das Portal
+      # Anmeldung mit Benutzer "portal"; das Passwort erzeugt das Portal
       # (monitoring-config, secrets/prometheus-password), hier steht nur sein Hash.
       - --web.config.file=/monitoring/prometheus/web.yml
     mem_limit: 1g
@@ -128,7 +128,7 @@ services:
       monitoring-init:
         condition: service_completed_successfully
 
-  # Seit 3.9.0: prüft Heartbeat, Ports, HTTP(S) und Ping der Server mit Inventarisierung
+  # Prüft Heartbeat, Ports, HTTP(S) und Ping der Server mit Inventarisierung
   # "automatisch". Ziele und Module schreibt das Portal. Ping geht ohne zusätzliche Rechte:
   # Docker erlaubt unprivilegierte ICMP-Sockets (net.ipv4.ping_group_range), auch mit
   # cap_drop ALL und einem Konto ohne Rechte.
@@ -146,12 +146,12 @@ services:
       monitoring-init:
         condition: service_completed_successfully
 
-  # Seit 3.38.0: Grafana mit den Dashboards des Portals, Datenquellen Prometheus und
+  # Grafana mit den Dashboards des Portals, Datenquellen Prometheus und
   # Alertmanager und Anmeldung über das Portal (jede Person ist Viewer). Konfiguration, Datenquellen
   # und Dashboards schreibt das Portal nach monitoring-config/grafana; die Dashboards kommen so mit
   # jedem Update. Einschalten: in .env COMPOSE_PROFILES=grafana und GRAFANA_PUBLIC_URL=https://…
   # setzen; der Proxy auf dem Host leitet diese Adresse an 127.0.0.1:${GRAFANA_PORT:-3000} weiter.
-  # Seit 3.39.0 auch als Unterseite (https://<Portal>/grafana): Der Proxy reicht /grafana/
+  # Auch als Unterseite (https://<Portal>/grafana): Der Proxy reicht /grafana/
   # unverändert weiter, ohne den Pfad abzuschneiden.
   # Ändert sich grafana.ini (Seite Zustand), "docker compose restart grafana".
   grafana:

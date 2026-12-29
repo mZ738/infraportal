@@ -3,7 +3,6 @@ Daten zu verändern; die Einstellungen lesen die kommafreie Auswahl der Dienstko
 
 from __future__ import annotations
 
-import logging
 import sqlite3
 from contextlib import closing
 from datetime import date
@@ -13,7 +12,6 @@ import pytest
 
 from infraportal.db import _MIGRATIONS, Database, _split_statements
 from infraportal.env import ConfigError
-from infraportal.licenses import config
 from infraportal.licenses.config import load_license_settings
 from infraportal.licenses.models import LicenseInput
 from infraportal.licenses.repository import LicenseRepository
@@ -94,17 +92,6 @@ def test_invalid_settings(key: str, value: str, message: str) -> None:
         load_license_settings({key: value})
 
 
-def test_connections_and_the_dropped_automic_setting(caplog: pytest.LogCaptureFixture) -> None:
+def test_connections_can_be_switched_off() -> None:
     assert load_license_settings({}).ad_connections is True
-    # Seit 3.41.1 entfällt „Token läuft ab am“: Ein alter Wert in portal.env bricht nichts und
-    # steht höchstens einmal im Log.
-    config._dropped_noted = False
-    with caplog.at_level(logging.INFO, logger="infraportal.licenses"):
-        settings = load_license_settings(
-            {"LICENSES_AD_CONNECTIONS": "false", "LICENSES_AUTOMIC_EXPIRES": "2027-03-01"}
-        )
-        load_license_settings({"LICENSES_AUTOMIC_EXPIRES": "kaputt"})
-    assert settings.ad_connections is False
-    assert not hasattr(settings, "automic_token_expires")
-    notes = [r for r in caplog.records if "LICENSES_AUTOMIC_EXPIRES" in r.getMessage()]
-    assert len(notes) == 1
+    assert load_license_settings({"LICENSES_AD_CONNECTIONS": "false"}).ad_connections is False

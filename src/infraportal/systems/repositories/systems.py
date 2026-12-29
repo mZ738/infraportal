@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 
 from ...db import from_db_timestamp
-from ...hostnames import is_fqdn, normalize
+from ...hostnames import normalize
 from ...lists import split_list
 from ..models import (
     INVENTORY_AUTO,
@@ -253,26 +253,6 @@ class SystemsMixin(RepositoryBase):
         Systems, das den Namen danach trägt. Siehe rename_system_row."""
         with self._db.transaction() as conn:
             return rename_system_row(conn, system_id, new_name)
-
-    def lowercase_names(self) -> list[tuple[str, str]]:
-        """Schreibt FQDN klein, die nur an Großbuchstaben scheitern (seit 2.4.1).
-
-        Altbestand vor 1.33.0 trägt Namen wie eingegeben. Geändert wird nur die Schreibweise,
-        über rename_system_row, damit Server und Zertifikate mitziehen. Einen zweiten Server mit
-        dem klein geschriebenen Namen gibt es nicht (``UNIQUE COLLATE NOCASE``). Liefert die
-        Paare aus bisherigem und neuem Namen.
-        """
-        done: list[tuple[str, str]] = []
-        with self._db.transaction() as conn:
-            rows = conn.execute("SELECT id, name FROM systems ORDER BY id").fetchall()
-            for row in rows:
-                name = row["name"]
-                lower = name.lower()
-                if name == lower or not is_fqdn(lower):
-                    continue
-                rename_system_row(conn, row["id"], lower)
-                done.append((name, lower))
-        return done
 
     def set_inventory(self, system_id: int, inventory: str) -> bool:
         if inventory not in INVENTORY_TITLES:

@@ -500,7 +500,7 @@
         "w": 3,
         "h": 4
       },
-      "description": "AD-Konten, gesperrt nach zu vielen falschen Kennwörtern (seit 3.42.0; Alarm ZugangGesperrt). Geprüft alle paar Minuten.",
+      "description": "AD-Konten, gesperrt nach zu vielen falschen Kennwörtern (Alarm ZugangGesperrt). Geprüft alle paar Minuten.",
       "targets": [
         {
           "refId": "A",
@@ -684,7 +684,7 @@
         "w": 24,
         "h": 7
       },
-      "description": "Lizenzen und Lizenzpools ab der Warnschwelle (Vorgabe 90 %); critical heißt überbucht. Spalte Pool: „pool“ bei einem Lizenzpool (seit 3.43.0), dessen Mitglieder hier nicht einzeln stehen. Die Zahlen gekauft und genutzt stehen im Verlauf darunter.",
+      "description": "Lizenzen und Lizenzpools ab der Warnschwelle (Vorgabe 90 %); critical heißt überbucht. Spalte Pool: „pool“ bei einem Lizenzpool, dessen Mitglieder hier nicht einzeln stehen. Die Zahlen gekauft und genutzt stehen im Verlauf darunter.",
       "targets": [
         {
           "refId": "A",
@@ -788,7 +788,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Gesperrte AD-Konten (seit 3.42.0). Ursache meist ein altes Kennwort in einem Dienst oder einer Aufgabe; entsperren im AD.",
+      "description": "Gesperrte AD-Konten. Ursache meist ein altes Kennwort in einem Dienst oder einer Aufgabe; entsperren im AD.",
       "targets": [
         {
           "refId": "A",
@@ -893,7 +893,7 @@
         "w": 24,
         "h": 9
       },
-      "description": "Gekauft und genutzt je Lizenz und je Lizenzpool (Auswahl oben; ein Pool zählt genutzt seiner Mitglieder zusammen, seit 3.43.0). Prometheus hält 40 Tage; den vollständigen Verlauf zeigt das Portal auf der Seite der Lizenz bzw. des Pools.",
+      "description": "Gekauft und genutzt je Lizenz und je Lizenzpool (Auswahl oben; ein Pool zählt genutzt seiner Mitglieder zusammen). Prometheus hält 40 Tage; den vollständigen Verlauf zeigt das Portal auf der Seite der Lizenz bzw. des Pools.",
       "targets": [
         {
           "refId": "A",
@@ -978,7 +978,7 @@
         "w": 12,
         "h": 5
       },
-      "description": "ad: Dienstkonten aus dem AD; azdo: PAT der Azure-DevOps-Anbindung; adlock: Prüfung auf Sperre der AD-Konten (seit 3.42.0). Ab der eingestellten Zahl meldet ZugangQuelleScheitert.",
+      "description": "ad: Dienstkonten aus dem AD; azdo: PAT der Azure-DevOps-Anbindung; adlock: Prüfung auf Sperre der AD-Konten. Ab der eingestellten Zahl meldet ZugangQuelleScheitert.",
       "targets": [
         {
           "refId": "A",

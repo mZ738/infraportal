@@ -5,7 +5,7 @@
 Ein Programm mit einer Anmeldung und einer Datenbank für die Infrastruktur-Verwaltung: 19
 Anwendungen für Inventar, Sicherheit und Betrieb, Aufträge, Berichte und Dokumentation, je einzeln
 ein- und ausschaltbar ([docs/konfiguration.md](docs/konfiguration.md)). Das Wort „Team“ ist
-[einstellbar](docs/konfiguration.md#bezeichnung-für-ein-team-seit-500); technische Namen heißen `sachgebiet`. English: [README.md](README.md).
+[einstellbar](docs/konfiguration.md#bezeichnung-für-ein-team); technische Namen heißen `sachgebiet`. English: [README.md](README.md).
 
 | Anwendung | Adresse | Beschreibung |
 |---|---|---|

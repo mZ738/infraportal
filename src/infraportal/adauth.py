@@ -204,8 +204,7 @@ class AdLogin:
             return None
         except ValueError:
             # Gespeicherte SID unbrauchbar: Sitzung läuft weiter wie bei "AD nicht erreichbar",
-            # statt jede Seite mit HTTP 500 abzubrechen. Die Datenbank-Reparatur beim Start
-            # (db.repair_ad_sids) behebt die bekannte Ursache.
+            # statt jede Seite mit HTTP 500 abzubrechen.
             logger.warning("Nachprüfung übersprungen: gespeicherte SID ist keine SID")
             return None
         with self._lock:

@@ -22,7 +22,7 @@ from infraportal.repository import ROLE_USER, Repository
 from infraportal.vulnerabilities.client import parse_row
 from infraportal.vulnerabilities.repository import VulnerabilityRepository
 
-from ..conftest import base_env, load_settings_api, login, make_client
+from ..conftest import base_env, load_settings_api, login, make_client, only_apps
 from ..vulnerabilities.test_schwachstellen_kern import NOW, SETTINGS, row
 from .conftest import AUTH, REPORT, TOKEN, report
 
@@ -241,7 +241,7 @@ def test_tabs_follow_the_apps_a_user_may_see(
 
 
 def test_a_switched_off_app_has_no_tab(tmp_path: Path) -> None:
-    env = {**base_env(tmp_path), "API_TOKEN": TOKEN, "ENABLED_APPS": "systems,licenses"}
+    env = {**base_env(tmp_path), "API_TOKEN": TOKEN, **only_apps("systems", "licenses")}
     settings = load_settings_api(env)
     with make_client(settings) as client:
         system = _fill(client, settings)

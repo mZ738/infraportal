@@ -142,24 +142,19 @@ def test_startup_values_keep_running_state(admin: TestClient, env_file: Path) ->
     assert host.env["COOKIE_SECURE"] == "true"
 
 
-def test_enabled_apps_in_the_file_is_ignored_after_import(
-    admin: TestClient, env_file: Path
-) -> None:
-    # Seit 1.40.0 zählt die Auswahl im Portal; ENABLED_APPS in portal.env wird nur gemeldet.
-    append(env_file, "ENABLED_APPS=certmanager")
+def test_a_setting_of_the_portal_in_the_file_is_ignored(admin: TestClient, env_file: Path) -> None:
+    append(env_file, "SMTP_HOST=mail.example.test")
     checked = check(admin)
     assert "Ignoriert, gilt nur im Portal" in checked.text
-    assert "ENABLED_APPS" in checked.text
-    assert admin.get("/firewall/", follow_redirects=False).status_code != 404
+    assert "SMTP_HOST" in checked.text
 
 
 def test_environment_beats_file(env_file: Path) -> None:
-    with start(env_file, {"ENABLED_APPS": "certmanager"}) as client:
+    with start(env_file, {"LOG_LEVEL": "INFO"}) as client:
         login(client)
-        append(env_file, "ENABLED_APPS=firewall")
+        append(env_file, "LOG_LEVEL=DEBUG")
         checked = check(client)
         assert "entspricht der laufenden Konfiguration" in checked.text
-        assert client.get("/firewall/", follow_redirects=False).status_code == 404
 
 
 def test_without_env_file_there_is_nothing_to_reload(tmp_path: Path) -> None:

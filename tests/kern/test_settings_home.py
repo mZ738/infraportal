@@ -26,7 +26,7 @@ from infraportal.runtime_settings import (
 )
 
 from ..certificates.conftest import make_bundle
-from ..conftest import TEST_PASSWORD, base_env, csrf_from, login, settings_page_of
+from ..conftest import TEST_PASSWORD, base_env, csrf_from, login, only_apps, settings_page_of
 
 OTHER_PASSWORD = "ein-zweites-langes-passwort"
 
@@ -248,14 +248,6 @@ def test_invalid_stored_value_keeps_the_other_stored_values(
 def test_invalid_start_value_still_stops_start(env: dict[str, str]) -> None:
     with pytest.raises(ConfigError):
         resolve_settings({**env, "COOKIE_SECURE": "vielleicht"})
-
-
-def test_invalid_enabled_apps_is_not_imported_and_does_not_stop_start(
-    env: dict[str, str],
-) -> None:
-    settings, _problem = resolve_settings({**env, "ENABLED_APPS": "gibtsnicht"})
-    assert "firewall" in settings.enabled_apps
-    assert "certmanager" in settings.enabled_apps
 
 
 def test_invalid_imported_value_does_not_block_start(env: dict[str, str]) -> None:
@@ -493,7 +485,9 @@ def test_home_shows_only_the_apps(env: dict[str, str], admin: TestClient) -> Non
 
 
 def test_home_respects_enabled_apps(env: dict[str, str]) -> None:
-    with host_client({**env, "ENABLED_APPS": "firewall"}) as client:
+    resolve_settings(env)
+    store(env).replace(only_apps("firewall"), "test")
+    with host_client(env) as client:
         login(client)
         home = client.get("/")
     main_part = home.text.split("<main", 1)[1]

@@ -52,9 +52,7 @@ class FolderItem(BaseModel):
     complete: bool = Field(
         description="false: Ein Teil war nicht lesbar oder die Zeit lief ab; Mindestwert"
     )
-    reason: str = Field(
-        description="Wenn nicht vollständig: time oder access; leer = unbekannt (seit 2.12.0)"
-    )
+    reason: str = Field(description="Wenn nicht vollständig: time oder access; leer = unbekannt")
 
 
 class SystemItem(BaseModel):
@@ -79,12 +77,12 @@ class SystemItem(BaseModel):
     cpu_logical: int | None = Field(description="Logische Prozessoren")
     memory_bytes: int | None = Field(description="Arbeitsspeicher in Byte")
     disks: list[DiskItem] = Field(description="Feste Laufwerke mit Größe und freiem Platz")
-    folders: list[FolderItem] = Field(description="Größe ausgewählter Ordner (seit 2.11.0)")
+    folders: list[FolderItem] = Field(description="Größe ausgewählter Ordner")
     first_report_at: datetime = Field(description="Erste Meldung (UTC)")
     last_report_at: datetime = Field(description="Letzte Meldung (UTC)")
     tenants: list[str] = Field(
         default_factory=list,
-        description="Mandanten, wie am Server eingetragen (seit 3.42.0; nur lesend)",
+        description="Mandanten, wie am Server eingetragen (nur lesend)",
     )
 
 
@@ -104,7 +102,7 @@ class HealthItem(BaseModel):
     uptime_days: int | None = Field(description="Tage seit dem letzten Neustart")
     last_update: str = Field(description="Datum des zuletzt installierten Updates")
     patch_state: str = Field(
-        description="missing, reboot, pending (seit 3.59.0: Updates offen), current oder unknown"
+        description="missing, reboot, pending (Updates offen), current oder unknown"
     )
     patch_title: str = Field(description="Patch-Stand in Worten")
     patch_reasons: str = Field(description="Begründung des Patch-Stands")
@@ -119,25 +117,25 @@ class HealthItem(BaseModel):
     inventory_error: str = Field(description="Grund einer fehlgeschlagenen Abfrage")
     inventory_failed: bool = Field(description="Die letzte Abfrage durch das Portal schlug fehl")
     service_stopped: bool = Field(
-        description="Ein Dienst mit Start „automatisch“ steht (ohne Windows-Dienste; seit 2.15.0)"
+        description="Ein Dienst mit Start „automatisch“ steht (ohne Windows-Dienste)"
     )
     stopped_services: str = Field(description="Diese Dienste, durch Komma getrennt")
     support_end: date | None = Field(
-        description="Letzter Patchday des Betriebssystems; null = nicht bekannt (seit 2.15.0)"
+        description="Letzter Patchday des Betriebssystems; null = nicht bekannt"
     )
     support_state: str = Field(description="ended, ending, ok oder leer (nicht bekannt)")
     support_flag: bool = Field(description="Support beendet oder endet innerhalb der Warnfrist")
     cert_expiring: bool = Field(
         description="Ein Zertifikat mit privatem Schlüssel läuft in höchstens 30 Tagen ab"
-        " (ohne selbstsignierte; seit 2.15.0)"
+        " (ohne selbstsignierte)"
     )
-    task_failed: bool = Field(description="Eine geplante Aufgabe endete mit Fehler (seit 2.15.0)")
+    task_failed: bool = Field(description="Eine geplante Aufgabe endete mit Fehler")
     failed_tasks: str = Field(description="Diese Aufgaben (Pfad), durch Komma getrennt")
     unexpected_restarts: int = Field(
-        description="Unerwartete Neustarts in 7 Tagen (Ereignis 41 und 6008; seit 2.15.0)"
+        description="Unerwartete Neustarts in 7 Tagen (Ereignis 41 und 6008)"
     )
     defender_problem: bool = Field(
-        description="Defender: Echtzeitschutz aus oder Signaturen zu alt (seit 2.15.0)"
+        description="Defender: Echtzeitschutz aus oder Signaturen zu alt"
     )
     defender_issues: str = Field(description="Gründe für defender_problem")
     attention: bool = Field(description="true, wenn eines der Kennzeichen gesetzt ist")
@@ -387,7 +385,7 @@ def create_write_router(
         response_model=StateResultModel,
         summary="Kurzer Lauf eines Systems: Neustart, Laufwerke, Dienste, geplante Aufgaben",
         description=(
-            "Seit 3.2.0. Dasselbe JSON wie bei /report, aus einem Lauf des Sammelskripts mit "
+            "Dasselbe JSON wie bei /report, aus einem Lauf des Sammelskripts mit "
             "-State (Windows) bzw. --state (Linux). Übernommen werden nur Neustart, Laufwerke, "
             "Dienste, geplante Aufgaben und unerwartete Neustarts; alles andere bleibt, wie die "
             "letzte volle Meldung es gesetzt hat. Das System muss bekannt sein. "
@@ -507,7 +505,7 @@ def create_read_router(
         description=(
             "Eine Zeile je Server mit denselben Kennzeichen wie die Liste im Portal, für "
             "Dashboards. attention ist true, wenn eines gesetzt ist; issues nennt sie in Worten. "
-            "Braucht ein Token mit Leserecht (seit 2.14.0)."
+            "Braucht ein Token mit Leserecht."
         ),
         responses=_RESPONSES,
     )
@@ -524,7 +522,7 @@ def create_read_router(
         description=(
             "Eine Zeile je Laufwerk, das vollste zuerst. forecast_days ist die Zahl der Tage, "
             "bis das Laufwerk bei gleichem Wachstum voll ist; ohne Prognose null, forecast_note "
-            "nennt den Grund. Braucht ein Token mit Leserecht (seit 2.14.0)."
+            "nennt den Grund. Braucht ein Token mit Leserecht."
         ),
         responses=_RESPONSES,
     )
@@ -560,7 +558,7 @@ def create_read_router(
             "Messungen der letzten Tage oder zwischen from und to, älteste zuerst, für eine "
             "Verlaufskurve. Mit system nur "
             f"ein Server (Name wie im Portal). Höchstens {MAX_HISTORY_ROWS} Zeilen, bei mehr "
-            "die neuesten. Braucht ein Token mit Leserecht (seit 2.14.0)."
+            "die neuesten. Braucht ein Token mit Leserecht."
         ),
         responses=_RESPONSES,
     )
@@ -624,8 +622,7 @@ def create_read_router(
         response_model=list[FolderRow],
         summary="Ordnergrößen aller Server",
         description=(
-            "Eine Zeile je Ordner und Server, der größte zuerst. "
-            "Braucht ein Token mit Leserecht (seit 2.14.0)."
+            "Eine Zeile je Ordner und Server, der größte zuerst. Braucht ein Token mit Leserecht."
         ),
         responses=_RESPONSES,
     )

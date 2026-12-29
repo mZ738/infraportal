@@ -54,7 +54,7 @@ def create_write_router(repository: SapRepository, settings: SapSettings) -> API
         response_model=SapStoredModel,
         summary="Zustand von HANA-Datenbanken melden",
         description=(
-            "Seit 3.13.0. Bericht des Skripts hana-abfrage.py: collector, script_version und "
+            "Bericht des Skripts hana-abfrage.py: collector, script_version und "
             "databases; je Datenbank label, sid, kind (system oder tenant), method und queries "
             "mit rows oder error je Abfrage. Legt SAP-System und Datenbank beim ersten Bericht "
             "an und ersetzt sonst den Stand. Höchstens 2 MB und 200 Datenbanken. "
@@ -90,7 +90,7 @@ def create_read_router(repository: SapRepository, settings: SapSettings) -> APIR
         "/databases",
         response_model=list[DatabaseModel],
         summary="HANA-Datenbanken mit ihrem Zustand",
-        description="Seit 3.13.0. Eine Zeile je Datenbank, wie die Übersicht der Anwendung SAP.",
+        description="Eine Zeile je Datenbank, wie die Übersicht der Anwendung SAP.",
         responses=_RESPONSES,
     )
     def databases() -> list[DatabaseModel]:

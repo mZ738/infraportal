@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 JOB_BACKUP = "backup"
 JOB_CERTIFICATE_TICKETS = "certificate_tickets"
-JOB_NOTIFICATIONS = "notifications"
 JOB_MONITORING = "monitoring"
 JOB_INVENTORY = "inventory"
 JOB_MONITORING_SYNC = "monitoring_sync"
@@ -44,7 +43,6 @@ JOB_BUNDLE_WATCHDOG = "monitoring_watchdog"
 JOB_TITLES = {
     JOB_BACKUP: "Backup",
     JOB_CERTIFICATE_TICKETS: "Tickets für Zertifikate",
-    JOB_NOTIFICATIONS: "Benachrichtigungen (bis 2.17)",
     JOB_MONITORING: "Überwachung der Adressen",
     JOB_INVENTORY: "Inventarisierung der Systeme",
     JOB_MONITORING_SYNC: "Abgleich des Monitorings",

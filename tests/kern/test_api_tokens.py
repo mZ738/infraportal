@@ -578,12 +578,12 @@ def test_page_points_out_adopted_and_expiring_tokens(tmp_path: Path) -> None:
         login(client)
         text = client.get("/api?tab=tokens").text
         assert "übernommen (API_TOKEN)" in text
-        assert "Übernommen aus 3.x" in text
+        assert "Übernommene Tokens:" in text
         assert "läuft in 5 Tagen ab" in text
         assert "laeuft-bald-ab" in text
         # Der Hinweis steht für Admins schon auf dem ersten Reiter.
         first = client.get("/api").text
-        assert "Aus 3.x übernommene Tokens: 1." in first
+        assert "Übernommene Tokens ohne eigenen Client: 1." in first
         assert "in den nächsten 14 Tagen ablaufen: 1." in first
         for value in (OLD_FULL, VALUE, OTHER):
             assert value not in text

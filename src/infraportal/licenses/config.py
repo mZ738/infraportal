@@ -129,22 +129,6 @@ def ou_dn(domain: str, path: tuple[str, ...]) -> str:
 
 # Bis 3.41.0 „Token läuft ab am“ der Automic-Anbindung; seit 3.41.1 ein normaler Zugang von Hand.
 # Ein alter Wert in portal.env bricht nichts, er wird einmal im Log genannt.
-DROPPED_AUTOMIC_KEY = "LICENSES_AUTOMIC_EXPIRES"
-_dropped_noted = False
-
-
-def _note_dropped_automic_setting(env: Mapping[str, str]) -> None:
-    global _dropped_noted
-    if _dropped_noted or not env.get(DROPPED_AUTOMIC_KEY, "").strip():
-        return
-    _dropped_noted = True
-    logger.info(
-        "%s wird seit 3.41.1 nicht mehr gelesen: Der Ablauf des Automic-Tokens ist ein Zugang von"
-        " Hand in „Lizenzen und Zugänge“. Die Zeile kann aus portal.env entfernt werden.",
-        DROPPED_AUTOMIC_KEY,
-    )
-
-
 def _day(raw: str | None, key: str) -> date | None:
     if raw is None or not raw.strip():
         return None
@@ -156,7 +140,6 @@ def _day(raw: str | None, key: str) -> date | None:
 
 def load_license_settings(source: Mapping[str, str]) -> LicenseSettings:
     env = dict(source)
-    _note_dropped_automic_setting(env)
     warn = env_int(env, "LICENSES_WARN_DAYS", 60, 1, 3650)
     critical = env_int(env, "LICENSES_CRITICAL_DAYS", 14, 0, 3650)
     if critical > warn:

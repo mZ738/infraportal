@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Objekte starten</h1>
 {% if result %}<p class="flash {{ "success" if result[0] else "error" }}" role="status">{{ result[1] }}</p>{% endif %}
-<p class="muted">Aus dem Portal lassen sich nur die Objekte der Freigabeliste starten, sofort und ohne Eingaben. Abbrechen und Neustart gehen seit 3.67.0 auf der Seite eines Laufs. Jeder Start steht im Änderungsprotokoll.</p>
+<p class="muted">Aus dem Portal lassen sich nur die Objekte der Freigabeliste starten, sofort und ohne Eingaben. Abbrechen und Neustart gehen auf der Seite eines Laufs. Jeder Start steht im Änderungsprotokoll.</p>
 {% if is_admin and startable %}<p class="muted small">Als Admin tragen Sie hier je Objekt eine Beschreibung ein, die alle sehen; leer gespeichert entfernt sie.</p>{% endif %}
 {% if startable %}
 <div class="table-wrap">

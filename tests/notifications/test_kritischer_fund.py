@@ -27,7 +27,7 @@ from infraportal.vulnerabilities.client import SOURCE_FIXED, SOURCE_OPEN
 from infraportal.vulnerabilities.sync import VulnerabilitySync
 from infraportal.web.vuln_bridge import critical_announcer
 
-from ..conftest import HeldThreads, base_env, csrf_from, login
+from ..conftest import HeldThreads, base_env, csrf_from, login, only_apps
 from ..vulnerabilities.test_kritischer_fund import critical, server
 from ..vulnerabilities.test_schwachstellen_kern import SETTINGS, transport
 from .test_benachrichtigungen_3440 import HOOK, OTHER, Stores, portal, subscription  # noqa: F401
@@ -175,7 +175,7 @@ def test_targets_of_the_administration_and_failures(stores: Stores, tmp_path: Pa
 def test_nothing_is_sent_when_the_application_is_off(stores: Stores, tmp_path: Path) -> None:
     subscriber(stores, "alle")
     sent = Sent()
-    off = notifier(stores, tmp_path, sent, ENABLED_APPS="systems,monitoring")
+    off = notifier(stores, tmp_path, sent, **only_apps("systems", "monitoring"))
     assert off.deliver([event("Team A")]) == (0, 0)
     assert sent.calls == []
 

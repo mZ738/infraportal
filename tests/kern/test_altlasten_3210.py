@@ -1,8 +1,8 @@
 """Seit 3.21.0: zwei Übernahmen aus alten Versionen sind entfernt.
 
 Entfallen sind die Ticket-Vorlage als Datei (1.15) und Empfänger/Webhook als
-Ziele des Monitorings (2.x) samt der drei Schlüssel ohne Wirkung. Die Erstausstattung aus
-portal.env und ENABLED_APPS bleiben, weil sie auch ein frisches Portal einrichten.
+Ziele des Monitorings (2.x) samt der drei Schlüssel ohne Wirkung. Die Ersteinrichtung aus
+portal.env bleibt, weil sie auch ein frisches Portal einrichtet.
 """
 
 from __future__ import annotations
@@ -33,7 +33,6 @@ def test_the_dead_settings_and_their_importers_are_gone() -> None:
     assert not hasattr(service.MonitoringService, "import_old_targets")
     # Was bleibt, weil es auch ein frisches Portal einrichtet.
     assert hasattr(runtime_settings, "import_env_settings")
-    assert hasattr(runtime_settings, "import_enabled_apps")
 
 
 def test_the_update_removes_stored_values_without_effect(tmp_path: Path) -> None:

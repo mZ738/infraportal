@@ -19,7 +19,14 @@ from infraportal.suggestions import SuggestionStore
 from infraportal.web import create_app
 
 from ..certificates.conftest import make_bundle
-from ..conftest import FakeWorkItems, base_env, load_settings_api, login, system_suggestion_store
+from ..conftest import (
+    FakeWorkItems,
+    base_env,
+    load_settings_api,
+    login,
+    only_apps,
+    system_suggestion_store,
+)
 
 TOKEN = "t" * 40
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -138,7 +145,7 @@ def test_run_tickets_without_azure_devops(tmp_path: Path) -> None:
 
 
 def test_disabled_app_has_no_endpoints(tmp_path: Path) -> None:
-    settings = _settings(tmp_path, API_TOKEN=TOKEN, ENABLED_APPS="firewall", **AZDO_ENV)
+    settings = _settings(tmp_path, API_TOKEN=TOKEN, **only_apps("firewall"), **AZDO_ENV)
     with _client(settings, FakeWorkItems()) as client:
         assert client.post(RUN, headers=AUTH).status_code == 404
         assert login(client).status_code == 303
@@ -322,7 +329,7 @@ def test_import_encodings_and_limits(tmp_path: Path) -> None:
 
 
 def test_import_needs_token_and_known_list(tmp_path: Path) -> None:
-    settings = _settings(tmp_path, API_TOKEN=TOKEN, ENABLED_APPS="firewall")
+    settings = _settings(tmp_path, API_TOKEN=TOKEN, **only_apps("firewall"))
     with _client(settings) as client:
         assert client.post(IMPORT, content=b"web01").status_code == 401
         # Art gehört zum Zertifikatsinventar, das hier abgewählt ist.

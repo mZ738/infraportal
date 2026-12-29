@@ -494,7 +494,6 @@ def install_api(
         session = current_session(request)
         if session is None:
             return login_redirect("/api")
-        # Alte Adressen (?tab=monitoring, bis 3.x) landen bei den Endpunkten.
         current = tab if tab in (TAB_TOKENS, TAB_START) else TAB_ENDPOINTS
         return page(request, session, tab=current, open_all=open == "all")
 

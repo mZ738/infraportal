@@ -153,7 +153,7 @@ def test_the_page_shows_switch_members_and_effect(world: World) -> None:
     page = world.client.get(PAGE).text
     assert "<h2>Sachgebiete</h2>" in page
     assert 'href="/admin/teams" aria-current="page"' in page
-    assert "beim Update sind alle Sachgebiete offen" in page
+    assert "Neue Sachgebiete sind offen" in page
     rows = page.split("<tbody>")[1].split("</tbody>")[0].split("</tr>")[:-1]
     assert len(rows) == 2
     netz, team_a = rows

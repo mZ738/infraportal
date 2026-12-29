@@ -470,36 +470,15 @@ def parse_app_order(raw: str | None) -> tuple[str, ...]:
 def _parse_apps(source: Mapping[str, str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(eingeschaltete, alle) in der eingestellten Reihenfolge.
 
-    Seit 1.40.0 sind immer alle Anwendungen installiert; ausgeschaltet wird im Portal
-    (APPS_DISABLED). Eine neue Anwendung ist damit nach dem Update eingeschaltet.
-    ENABLED_APPS zählt nur noch, wenn es direkt übergeben wird (Tests, einmalige Übernahme).
+    Installiert sind immer alle Anwendungen; ausgeschaltet wird im Portal (APPS_DISABLED). Eine
+    neue Anwendung ist damit nach dem Update eingeschaltet.
     """
     order = parse_app_order(env_str(source, APPS_ORDER_KEY))
-    raw = env_str(source, "ENABLED_APPS", None)
-    if raw is not None:
-        chosen = set(parse_enabled_apps(raw))
-    else:
-        disabled = set(_ids(env_str(source, APPS_DISABLED_KEY)))
-        chosen = {app_id for app_id in order if app_id not in disabled}
-        if not chosen:
-            raise ConfigError("APPS_DISABLED: mindestens eine Anwendung muss eingeschaltet bleiben")
-    return tuple(app_id for app_id in order if app_id in chosen), order
-
-
-def parse_enabled_apps(raw: str | None) -> tuple[str, ...]:
-    """ENABLED_APPS bis 1.39 (portal.env): welche Anwendungen laufen; ohne Angabe alle."""
-    known = [app.id for app in KNOWN_APPS]
-    if raw is None:
-        return tuple(known)
-    chosen = [part.strip() for part in raw.split(",") if part.strip()]
-    unknown = [app_id for app_id in chosen if app_id not in known]
-    if unknown:
-        raise ConfigError(
-            f"ENABLED_APPS: unbekannt {', '.join(unknown)}; möglich sind {', '.join(known)}"
-        )
+    disabled = set(_ids(env_str(source, APPS_DISABLED_KEY)))
+    chosen = {app_id for app_id in order if app_id not in disabled}
     if not chosen:
-        raise ConfigError(f"ENABLED_APPS braucht mindestens eine von {', '.join(known)}")
-    return tuple(app_id for app_id in known if app_id in chosen)
+        raise ConfigError("APPS_DISABLED: mindestens eine Anwendung muss eingeschaltet bleiben")
+    return tuple(app_id for app_id in order if app_id in chosen), order
 
 
 def _load_backup(source: dict[str, str]) -> BackupSettings:

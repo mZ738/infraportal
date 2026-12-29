@@ -42,12 +42,11 @@ from .config import (
     VULNERABILITIES_APP,
     Settings,
     load_settings,
-    parse_enabled_apps,
 )
-from .db import Database, to_db_timestamp, utc_now
+from .db import Database, check_update_base, to_db_timestamp, utc_now
 from .env import ConfigError, env_str
 from .secretstore import PREFIX, SecretBox, SecretError
-from .setting_values import DEFAULT_AUTO_PATTERNS, MONITOR_NOTIFY_OLD
+from .setting_values import DEFAULT_AUTO_PATTERNS
 from .team_term import DEFAULT_TERM, TERMS, Titles, filled, written
 
 logger = logging.getLogger(__name__)
@@ -367,7 +366,7 @@ def _automic_definitions() -> tuple[SettingDefinition, ...]:
             "{TERM.one} nach Objektname (eine Regel je Zeile)",
             _AUTOMIC_ALERT,
             "",
-            "Seit 3.45.0: Zuordnungsregeln „Muster = {TERM.one}“, z. B. „JOBS.FI.* = Finanzen“; *"
+            "Zuordnungsregeln „Muster = {TERM.one}“, z. B. „JOBS.FI.* = Finanzen“; *"
             " steht für beliebigen Text, Groß- und Kleinschreibung zählen nicht, die erste"
             " passende Regel gilt. Läufe haben kein eigenes {TERM.one}: Es ergibt sich bei jeder"
             " Anzeige und jedem Alarm neu aus diesen Regeln. Objekte ohne passende Regel stehen"
@@ -381,7 +380,7 @@ def _automic_definitions() -> tuple[SettingDefinition, ...]:
             "Teile vor dem Servernamen",
             _AUTOMIC_AGENT,
             "0",
-            "Seit 5.0.0. Der Name eines Agenten wird am Trennzeichen geteilt; so viele Teile vorn"
+            "Der Name eines Agenten wird am Trennzeichen geteilt; so viele Teile vorn"
             " gehören nicht zum Namen des Servers. 0 bis 9; 0 = der ganze Name des Agenten ist der"
             " Servername. Beispiel mit 1 und dem Trennzeichen _: Der Agent"
             " AGENT_APP01.EXAMPLE.COM gehört zum Server app01.example.com. Verglichen wird der"
@@ -393,7 +392,7 @@ def _automic_definitions() -> tuple[SettingDefinition, ...]:
             "Trennzeichen im Namen des Agenten",
             _AUTOMIC_AGENT,
             "_",
-            "Seit 5.0.0. 1 bis 5 Zeichen ohne Leerzeichen, z. B. _ oder -. Zählt nur, wenn"
+            "1 bis 5 Zeichen ohne Leerzeichen, z. B. _ oder -. Zählt nur, wenn"
             " „Teile vor dem Servernamen“ größer als 0 ist; weitere Trennzeichen danach gehören"
             " zum Namen des Servers.",
             app=AUTOMIC_APP,
@@ -450,7 +449,7 @@ def _license_definitions() -> tuple[SettingDefinition, ...]:
             "Verlauf der Nutzung aufbewahren (Tage)",
             _LIC_ALERT,
             "0",
-            "Änderungen von „Anzahl gekauft“ und „Anzahl genutzt“ je Lizenz (seit 3.42.0)."
+            "Änderungen von „Anzahl gekauft“ und „Anzahl genutzt“ je Lizenz."
             " 0 = unbegrenzt. Der letzte Stand vor der Grenze bleibt immer.",
         ),
         number(
@@ -458,7 +457,7 @@ def _license_definitions() -> tuple[SettingDefinition, ...]:
             "Gemeldete Lizenz veraltet nach (Minuten)",
             _LIC_ALERT,
             "1440",
-            "Lizenzen, die ein Skript per API meldet (seit 3.42.0): Kommt so lange keine Meldung,"
+            "Lizenzen, die ein Skript per API meldet: Kommt so lange keine Meldung,"
             " gilt der Stand als veraltet und es gibt eine Warnung. Etwas länger als der Takt des"
             " Skripts wählen. 0 = nie veraltet.",
         ),
@@ -475,7 +474,7 @@ def _license_definitions() -> tuple[SettingDefinition, ...]:
             "Sperre der AD-Konten prüfen alle (Minuten)",
             _LIC_FETCH,
             "5",
-            "Eigener kurzer Lauf (seit 3.42.0) nur für die schon bekannten AD-Konten: gesperrt"
+            "Eigener kurzer Lauf nur für die schon bekannten AD-Konten: gesperrt"
             " nach zu vielen falschen Kennwörtern? Gesperrt ist ein kritischer Alarm. 0 = aus.",
         ),
         lines(
@@ -537,7 +536,7 @@ def _license_definitions() -> tuple[SettingDefinition, ...]:
             _LIC_AZDO,
             "",
             "TT.MM.JJJJ. Gilt, wenn die API keinen Ablauf liefert (z. B. eigener Azure DevOps"
-            " Server). Seit 3.41.1 auch im Eintrag „PAT der Azure-DevOps-Anbindung“ pflegbar;"
+            " Server). Auch im Eintrag „PAT der Azure-DevOps-Anbindung“ pflegbar;"
             " beides ist dieselbe Angabe. Nach dem Erneuern des PAT mitändern.",
             app=LICENSES_APP,
             gui_only=True,
@@ -931,7 +930,7 @@ def _monitoring_definitions() -> tuple[SettingDefinition, ...]:
             "Gemeldete Prüfungen melden sich alle (Minuten)",
             _MON_NOTIFY,
             "1440",
-            "Erwarteter Abstand einer gemeldeten Prüfung (seit 3.42.0), die per API keinen eigenen"
+            "Erwarteter Abstand einer gemeldeten Prüfung, die per API keinen eigenen"
             " nennt (interval_minutes). Bleibt die Meldung das Anderthalbfache davon aus, gilt die"
             " Prüfung als veraltet (Alarm PruefungVeraltet). 1 bis 525600.",
         ),
@@ -940,7 +939,7 @@ def _monitoring_definitions() -> tuple[SettingDefinition, ...]:
             "Gemeldete Prüfungen: {TERM.one} nach Name (eine Regel je Zeile)",
             _MON_NOTIFY,
             "",
-            "Seit 3.45.0: Zuordnungsregeln „Muster = {TERM.one}“, z. B. „Backup * = Betrieb“; *"
+            "Zuordnungsregeln „Muster = {TERM.one}“, z. B. „Backup * = Betrieb“; *"
             " steht für beliebigen Text, Groß- und Kleinschreibung zählen nicht, die erste"
             " passende Regel gilt. Sie greifen, wenn eine Prüfung mit ihrer ersten Meldung"
             " entsteht und die Meldung kein team nennt, und auf Knopfdruck unter Verwaltung →"
@@ -954,7 +953,7 @@ def _monitoring_definitions() -> tuple[SettingDefinition, ...]:
             "Wochenübersicht: Wochentag",
             _MON_NOTIFY,
             "0",
-            "Seit 3.44.0: Tag, an dem die Abonnements „wöchentlich“ ihre Übersicht bekommen"
+            "Tag, an dem die Abonnements „wöchentlich“ ihre Übersicht bekommen"
             " (docs/benachrichtigungen.md).",
             kind="choice",
             app=MONITORING_APP,
@@ -982,7 +981,7 @@ def _monitoring_definitions() -> tuple[SettingDefinition, ...]:
             "Ausgefallene Dienste von selbst neu starten (nur Windows)",
             _MON_BUNDLE,
             "true",
-            "Seit 4.13.0: Lauscht Prometheus, Alertmanager, Blackbox Exporter oder Grafana bei"
+            "Lauscht Prometheus, Alertmanager, Blackbox Exporter oder Grafana bei"
             " zwei Prüfungen hintereinander nicht mehr auf seinem Port, startet das Portal die"
             " geplante Aufgabe des Dienstes neu: höchstens einmal in fünf Minuten und höchstens"
             " dreimal hintereinander. Jeder Versuch steht im Änderungsprotokoll und unter"
@@ -1003,7 +1002,7 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "Bezeichnung für ein Team",
         _GENERAL,
         DEFAULT_TERM,
-        "Seit 5.0.0. So heißt auf allen Seiten und in allen Nachrichten die Gruppe, der Benutzer"
+        "So heißt auf allen Seiten und in allen Nachrichten die Gruppe, der Benutzer"
         " und Einträge zugeordnet sind. Wirkt sofort. Schon geschriebene Texte bleiben, etwa im"
         " Änderungsprotokoll. Technische Namen heißen immer „sachgebiet“: Metriken und ihre"
         " Labels, Platzhalter der Ticket-Vorlagen und Spalten der CSV-Exporte.",
@@ -1454,7 +1453,7 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "Linux: Konto für SSH",
         _INV_LINUX,
         "inventar",
-        "Seit 2.16.0 fragt das Portal Linux-Server (Debian, Red-Hat-Familie) über SSH ab. Das"
+        "Das Portal fragt Linux-Server (Debian, Red-Hat-Familie) über SSH ab. Das"
         " Konto braucht auf den Servern keine besonderen Rechte, nur den öffentlichen Schlüssel"
         " unten in authorized_keys. Anleitung: docs/systeme.md, „Linux-Server“.",
         app=SYSTEMS_APP,
@@ -1848,7 +1847,7 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "30",
         "So viele Tage vor dem Ablauf eines eigenen Zertifikats der HANA (Speicher der PSE) zeigt"
         " die Anwendung eine Warnung; abgelaufen gilt als Fehler. 0 schaltet die Warnung ab,"
-        " höchstens 365. Seit 3.45.0.",
+        " höchstens 365.",
         kind="int",
         app=SAP_APP,
         gui_only=True,
@@ -1859,7 +1858,7 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         _SAP_RULES,
         "1",
         "Ab so vielen Kurzdumps (ST22) eines Mandanten an einem Tag zeigt die Anwendung eine"
-        " Warnung. 0 zeigt nur die Zahl. Braucht schema in hana-abfrage.ini. Seit 3.45.0.",
+        " Warnung. 0 zeigt nur die Zahl. Braucht schema in hana-abfrage.ini.",
         kind="int",
         app=SAP_APP,
         gui_only=True,
@@ -1871,7 +1870,7 @@ DEFINITIONS: tuple[SettingDefinition, ...] = (
         "02,04,05,07,09,11,20,21,23,26,27,29,31,34,37,51,54,56,57,60,63,65,68",
         "Status aus zwei Ziffern; ausgehend unter 50, eingehend ab 50. Die Vorgabe stammt von"
         " einem Anbieter für EDI (ecosio), SAP selbst veröffentlicht keine solche Liste; die"
-        " Texte stehen im SAP-System unter WE47. Seit 3.45.0.",
+        " Texte stehen im SAP-System unter WE47.",
         kind="list",
         app=SAP_APP,
         gui_only=True,
@@ -2540,9 +2539,6 @@ RETIRED_KEYS = frozenset({"API_TOKEN", "API_READ_TOKEN", "AD_IMPORT_ENABLED"})
 ``AD_IMPORT_ENABLED`` bis 4.14.x. Stehen sie noch in portal.env, gelten sie nicht und werden wie
 jede andere überholte Zeile gemeldet; in der Datenbank übergeht sie ``SettingsStore.values``."""
 ENV_IMPORTED_KEY = "PORTAL_ENV_IMPORTED"
-APPS_IMPORTED_KEY = "APPS_IMPORTED"
-LEGACY_APPS_KEY = "ENABLED_APPS"
-"""Bis 1.39 in portal.env; seit 1.40.0 einmalig übernommen, danach ignoriert."""
 IMPORTED_FROM_ENV = "Übernahme aus portal.env"
 
 
@@ -2700,11 +2696,7 @@ def setting_states(
 def ignored_env_keys(env: Mapping[str, str]) -> list[str]:
     """Einstellungen in portal.env/Umgebung, die seit 1.19.0 nicht mehr gelten."""
     return sorted(
-        k
-        for k in env
-        if (k in _DEFINITION_KEYS and k not in START_KEYS)
-        or k == LEGACY_APPS_KEY
-        or k in RETIRED_KEYS
+        k for k in env if (k in _DEFINITION_KEYS and k not in START_KEYS) or k in RETIRED_KEYS
     )
 
 
@@ -2776,10 +2768,10 @@ def decrypt_values(stored: Mapping[str, str], box: SecretBox) -> tuple[dict[str,
 
 
 def import_env_settings(env: Mapping[str, str], store: SettingsStore, box: SecretBox) -> list[str]:
-    """Übernimmt Einstellungen aus portal.env einmalig in die Datenbank (Update auf 1.19.0).
+    """Ersteinrichtung: übernimmt Einstellungen aus portal.env einmalig in die Datenbank.
 
-    Der Wert aus portal.env gewinnt, denn bis 1.18 war er der wirksame (das Feld im Portal war
-    gesperrt). Secrets verschlüsselt. Erst wenn alles übernommen ist, steht der Merker in der
+    So lässt sich ein frisches Portal ohne Browser einrichten; danach gilt nur noch das Portal.
+    Secrets verschlüsselt. Erst wenn alles übernommen ist, steht der Merker in der
     Datenbank; scheitert ein Secret (Schlüsseldatei fehlt), versucht der nächste Start es erneut.
     """
     if store.meta(ENV_IMPORTED_KEY):
@@ -2789,8 +2781,6 @@ def import_env_settings(env: Mapping[str, str], store: SettingsStore, box: Secre
     failed: list[str] = []
     for key in sorted(k for k in env if k in _DEFINITION_KEYS and k not in START_KEYS):
         value = (env.get(key) or "").strip()
-        if key == "MONITOR_NOTIFY" and value.lower() in MONITOR_NOTIFY_OLD:
-            value = "on"  # bis 3.21: email, webhook, all
         if not value or stored.get(key) == value:
             continue
         try:
@@ -2804,31 +2794,6 @@ def import_env_settings(env: Mapping[str, str], store: SettingsStore, box: Secre
     if not failed:
         store.set_meta(ENV_IMPORTED_KEY, __version__)
     return sorted(imported)
-
-
-def import_enabled_apps(env: Mapping[str, str], store: SettingsStore) -> list[str]:
-    """Übernimmt ENABLED_APPS aus portal.env einmalig (Update auf 1.40.0) als ausgeschaltete
-    Anwendungen. Danach zählt nur noch die Auswahl im Portal. Gibt die ausgeschalteten zurück.
-    """
-    if store.meta(APPS_IMPORTED_KEY):
-        return []
-    raw = env.get(LEGACY_APPS_KEY)
-    disabled: list[str] = []
-    if raw is not None and raw.strip():
-        try:
-            chosen = set(parse_enabled_apps(raw))
-        except ConfigError as exc:
-            # Nicht übernehmen, aber den Start nicht verhindern: Die Auswahl geht im Portal.
-            logger.error("ENABLED_APPS nicht übernommen, alle Anwendungen bleiben an: %s", exc)
-        else:
-            disabled = [app.id for app in KNOWN_APPS if app.id not in chosen]
-            if disabled:
-                store.replace({APPS_DISABLED_KEY: ",".join(disabled)}, IMPORTED_FROM_ENV)
-                logger.info(
-                    "ENABLED_APPS ins Portal übernommen; ausgeschaltet: %s", ", ".join(disabled)
-                )
-    store.set_meta(APPS_IMPORTED_KEY, __version__)
-    return disabled
 
 
 def key_env(database_path: Path) -> dict[str, str]:
@@ -2865,13 +2830,13 @@ def resolve_settings(env: Mapping[str, str] | None = None) -> tuple[Settings, st
     """
     source = dict(os.environ) if env is None else dict(env)
     path = Path(env_str(source, "DATABASE_PATH", "data/portal.sqlite3") or "")
+    check_update_base(path)
     database = Database(path)
     _backup_before_migration(database, source)
     database.migrate()
     store = SettingsStore(database)
     box = secret_box(source, store)
     import_env_settings(source, store, box)
-    import_enabled_apps(source, store)
     stored, secret_problem = decrypt_values(store.values(), box)
     start = {k: v for k, v in source.items() if k in START_KEYS}
     try:

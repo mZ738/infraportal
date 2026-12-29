@@ -120,7 +120,7 @@ def test_settings_page_names_ignored_env_lines(env: dict[str, str]) -> None:
     with TestClient(host, base_url="https://portal.example.test") as client:
         login(client)
         page = client.get("/admin/settings").text
-        assert "seit 1.19.0 nur hier im Portal" in page
+        assert "die nur hier im Portal gelten" in page
         assert "SMTP_HOST" in page
 
 

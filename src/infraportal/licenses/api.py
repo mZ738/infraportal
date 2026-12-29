@@ -53,7 +53,7 @@ class LicensesStoredModel(BaseModel):
     tenants_unresolved: list[str] = Field(
         default_factory=list,
         description=(
-            "Seit 3.46.0: Schlüssel, deren tenant in der Vorschlagsliste Mandant keinen oder "
+            "Schlüssel, deren tenant in der Vorschlagsliste Mandant keinen oder "
             "mehr als einen Eintrag trifft; der Mandant bleibt dort leer"
         ),
     )
@@ -226,17 +226,17 @@ def create_write_router(
         response_model_exclude_defaults=True,
         summary="Lizenzzahlen melden",
         description=(
-            "Seit 3.42.0. JSON mit source (Herkunft, frei, z. B. der Name des Programms, "
+            "JSON mit source (Herkunft, frei, z. B. der Name des Programms, "
             "höchstens 200 Zeichen) und entries; je Lizenz key (Schlüssel innerhalb der "
             "Herkunft), name (Produkt beim Anlegen; ohne name der key), purchased und used "
             "(ganze Zahlen; null = nicht ermittelt, der letzte Wert bleibt). Legt eine Lizenz "
             "beim ersten Mal an; danach ändert die Meldung nur die beiden Zahlen, im Portal sind "
-            "sie dann gesperrt. Seit 3.46.0 optional je Lizenz: product, vendor, "
+            "sie dann gesperrt. Optional je Lizenz: product, vendor, "
             "license_number und ends_on (JJJJ-MM-TT) setzt jede Meldung und sperrt sie im "
             "Portal; tenant (ein Mandant, wird dem Eintrag der Vorschlagsliste Mandant "
             "zugeordnet, der ihn als ganzes Wort enthält, sonst bleibt er leer und der Schlüssel "
             f"steht in tenants_unresolved) und team ({TERM.one}) nur, solange sie leer sind. "
-            "Seit 3.50.0 optional figures: Objekt mit bis zu 10 weiteren Kennzahlen (Name → "
+            "Optional figures: Objekt mit bis zu 10 weiteren Kennzahlen (Name → "
             "ganze Zahl), die das Portal an der Lizenz samt Verlauf zeigt, ohne Alarm. "
             "Bleibt die Meldung aus, gilt die Lizenz nach der Frist unter "
             "Verwaltung als veraltet (Alarm). Ob der Lauf des Skripts geklappt hat, meldet es "

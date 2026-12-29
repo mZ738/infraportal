@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zustand von SAP-HANA-Datenbanken abfragen und an das Infrastruktur-Portal melden.
 
-Für die Anwendung „SAP“ (seit Portal 3.13.0). Das Portal erreicht die HANA-Server nicht selbst;
+Für die Anwendung „SAP“. Das Portal erreicht die HANA-Server nicht selbst;
 dieses Skript läuft dort, wo die Datenbanken erreichbar sind (auf dem HANA-Host oder auf einem
 Rechner mit dem HANA-Client), per Zeitplan alle 5 Minuten. Es liest nur. Braucht Python 3.9 oder
 neuer (docs/sap.md).
@@ -26,7 +26,7 @@ M_TABLE_LOCKS, M_BACKUP_CATALOG) und in der System-DB auf das Schema _SYS_STATIS
 Administration Guide von SAP nennt dafür das Systemrecht CATALOG READ und SELECT auf
 _SYS_STATISTICS.
 
-Seit Portal 3.45.0 (Skript-Version 2) kommen dazu, je Datenbank:
+Dazu kommen, je Datenbank:
 
     certificates   eigene Zertifikate der HANA (SYS.PSE_CERTIFICATES, SYS.CERTIFICATES) mit
                    Ablauf. Ob ohne TRUST ADMIN alle Zeilen sichtbar sind, ist nicht belegt.
@@ -36,7 +36,7 @@ Seit Portal 3.45.0 (Skript-Version 2) kommen dazu, je Datenbank:
     backup_sizes   Dauer und Größe der Voll-Backups der letzten 30 Tage
                    (SYS.M_BACKUP_CATALOG, SYS.M_BACKUP_CATALOG_FILES)
 
-Seit Portal 3.67.0 (Skript-Version 3), je Datenbank:
+Und zum Speicherplatz, je Datenbank:
 
     disks          Größe und Belegung des Dateisystems für Data und Log (SYS.M_DISKS,
                    USAGE_TYPE DATA und LOG); daraus rechnet das Portal „voll in X Tagen“.
@@ -79,7 +79,7 @@ Konfiguration (INI-Datei, Vorgabe hana-abfrage.ini neben dem Skript):
     sid = H01
     kind = tenant
     key = PORTAL_H01_TEN
-    ; schema = SAPHANADB                      ; Schema des ABAP-Systems (seit Portal 3.45.0)
+    ; schema = SAPHANADB                      ; Schema des ABAP-Systems
     ; skip = idocs                            ; Abfragen, die nicht laufen sollen
 
     ; Ohne hdbuserstore, nur mit hdbcli:
@@ -103,7 +103,7 @@ Aufruf:
     python3 hana-abfrage.py --config /pfad.ini
     python3 hana-abfrage.py --dry-run            abfragen und den Bericht ausgeben, nicht senden
     python3 hana-abfrage.py --output bericht.json   abfragen und den Bericht in eine Datei
-                                                 schreiben, nicht senden (seit Portal 3.34.0)
+                                                 schreiben, nicht senden
 
 --output ist für Rechner, die das Portal nicht erreichen: Den Bericht übergibt dann
 portal-uebergabe.ps1 (-Pack hier, -Send auf einem Rechner mit Verbindung zum Portal). [portal]
@@ -628,7 +628,7 @@ def read_config(path: Path) -> tuple[dict, list[dict]]:
 
 
 def http_failure(exc: urllib.error.HTTPError) -> str:
-    """„HTTP 401 (token_expired)“: Status und, seit Portal 4.0.0, die Kennung ``code`` aus der
+    """„HTTP 401 (token_expired)“: Status und die Kennung ``code`` aus der
     Fehlerantwort (RFC 9457). Nur eine Kennung aus Kleinbuchstaben und _, nie ein anderer Teil
     der Antwort: Das Token steht in der Anfrage."""
     code = ""

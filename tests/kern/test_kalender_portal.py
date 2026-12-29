@@ -35,7 +35,15 @@ from infraportal.web.calendar_all import MAX_PER_DAY, hidden_keys, month_grid
 from infraportal.web.calendar_sources import SOURCES, Entry
 
 from ..certificates.conftest import make_bundle
-from ..conftest import TEST_PASSWORD, base_env, csrf_from, login, make_client, undo_ticket_reference
+from ..conftest import (
+    TEST_PASSWORD,
+    base_env,
+    csrf_from,
+    login,
+    make_client,
+    only_apps,
+    undo_ticket_reference,
+)
 
 OTHER = "Anderes-Passwort-123!"
 BASE = "https://portal.example.test"
@@ -298,7 +306,7 @@ def test_source_only_with_access_to_its_application(client: TestClient, world: W
 
 
 def test_source_off_when_its_application_is_off(tmp_path: Path) -> None:
-    env = {**base_env(tmp_path), "ENABLED_APPS": "tasks,firewall"}
+    env = {**base_env(tmp_path), **only_apps("tasks", "firewall")}
     settings = load_settings(env)
     with make_client(settings) as client:
         page = _as(client, "admin").get("/calendar").text

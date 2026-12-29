@@ -101,22 +101,18 @@ class OverviewItem(BaseModel):
     systems_inventory_failed: int | None = Field(description="Abfrage durch das Portal schlug fehl")
     systems_stale: int | None = Field(description="Letzte Meldung älter als die Frist")
     systems_service_stopped: int | None = Field(
-        description="Ein Dienst mit Start „automatisch“ steht (seit 2.15.0)"
+        description="Ein Dienst mit Start „automatisch“ steht"
     )
     systems_support_end: int | None = Field(
-        description="Support des Betriebssystems beendet oder endet bald (seit 2.15.0)"
+        description="Support des Betriebssystems beendet oder endet bald"
     )
     systems_cert_expiring: int | None = Field(
-        description="Ein Zertifikat auf dem Server läuft in höchstens 30 Tagen ab (seit 2.15.0)"
+        description="Ein Zertifikat auf dem Server läuft in höchstens 30 Tagen ab"
     )
-    systems_task_failed: int | None = Field(
-        description="Eine geplante Aufgabe endete mit Fehler (seit 2.15.0)"
-    )
-    systems_unexpected_restart: int | None = Field(
-        description="Unerwarteter Neustart in 7 Tagen (seit 2.15.0)"
-    )
+    systems_task_failed: int | None = Field(description="Eine geplante Aufgabe endete mit Fehler")
+    systems_unexpected_restart: int | None = Field(description="Unerwarteter Neustart in 7 Tagen")
     systems_defender: int | None = Field(
-        description="Defender: Echtzeitschutz aus oder Signaturen zu alt (seit 2.15.0)"
+        description="Defender: Echtzeitschutz aus oder Signaturen zu alt"
     )
     software_products: int | None = Field(description="Produkte der Anwendung Software")
     software_updates: int | None = Field(description="Installationen mit älterer Version")
@@ -310,8 +306,7 @@ def create_api(
             "Der Text enthält je Zeile einen Eintrag (Content-Type text/plain). Vorhandene "
             "Einträge werden nicht verdoppelt, Groß- und Kleinschreibung zählt nicht. Es wird nur "
             "ergänzt, nichts entfernt. Bei einer ungültigen Zeile ändert sich nichts. "
-            "Liste system: Server, die so kommen, fragt das Portal automatisch ab "
-            "(seit 2.13.0). "
+            "Liste system: Server, die so kommen, fragt das Portal automatisch ab. "
             f"Listen: {', '.join(sorted(suggestion_store.fields))}."
         ),
         dependencies=[Depends(require_token)],
@@ -364,7 +359,7 @@ def create_api(
             "Zählt Zertifikate nach Restlaufzeit, Ziele der Überwachung, Server nach Kennzeichen "
             "(wie die Liste im Portal), Software-Updates, Firewall-Regeln und Aufträge. Felder "
             "einer Anwendung, die nicht läuft, sind null. Braucht ein Token mit Leserecht für "
-            "„Portal“ (seit 2.14.0)."
+            "„Portal“."
         ),
         dependencies=[Depends(require_read_token)],
         responses={
@@ -411,7 +406,7 @@ def create_api(
                 "Laufwerk, Patch-Stand, fällige Zertifikate und Zertifikatswechsel überwachter "
                 "Adressen. Das mitgelieferte Prometheus fragt mit einem eigenen Token ab (Datei "
                 "secrets/scrape-token im Ordner des Bündels); ein API-Token mit Leserecht für "
-                "Monitoring genügt ebenso (seit 3.0.0)."
+                "Monitoring genügt ebenso."
             ),
             dependencies=[Depends(require_scrape_token)],
             responses={

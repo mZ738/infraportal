@@ -20,7 +20,7 @@ from infraportal.db import utc_now
 from infraportal.repository import ROLE_USER, ROLE_VIEWER
 from infraportal.tasklinks import TARGETS, Ref, RefNames, parse, ref_from
 
-from ..conftest import base_env, make_client
+from ..conftest import base_env, make_client, only_apps
 from ..kern.test_suche import insert
 from .helpers import OTHER, World, add_task, as_user, build_world, task_form
 
@@ -384,7 +384,7 @@ def test_task_page_shows_names_only_to_those_who_may_see_the_entry(world) -> Non
 
 
 def test_a_disabled_app_hides_the_names(tmp_path: Path) -> None:
-    settings = load_settings({**base_env(tmp_path), "ENABLED_APPS": "tasks,firewall"})
+    settings = load_settings({**base_env(tmp_path), **only_apps("tasks", "firewall")})
     with make_client(settings) as client:
         w = build_world(settings)
         ids = fill(w)
@@ -624,7 +624,7 @@ def test_entry_pages_list_visible_tasks_and_offer_a_new_one(world) -> None:
 
 
 def test_without_the_tasks_app_entry_pages_stay_as_they_were(tmp_path: Path) -> None:
-    settings = load_settings({**base_env(tmp_path), "ENABLED_APPS": "systems,firewall"})
+    settings = load_settings({**base_env(tmp_path), **only_apps("systems", "firewall")})
     with make_client(settings) as client:
         w = build_world(settings)
         ids = fill(w)

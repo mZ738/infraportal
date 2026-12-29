@@ -43,18 +43,13 @@ class JobModel(BaseModel):
     keyword: str = Field(description="Nur http: Text, der in der Antwort stehen muss; sonst leer")
     status_codes: str = Field(
         "",
-        description="Nur http (seit 3.64.0): erwartete Statuscodes wie 200,401 oder 2xx,301;"
-        " leer heißt 2xx",
+        description="Nur http: erwartete Statuscodes wie 200,401 oder 2xx,301; leer heißt 2xx",
     )
-    absent: str = Field(
-        "", description="Nur http (seit 3.64.0): Text, der nicht in der Antwort stehen darf"
-    )
+    absent: str = Field("", description="Nur http: Text, der nicht in der Antwort stehen darf")
     follow_redirects: bool = Field(
-        True, description="Nur http (seit 3.64.0): Weiterleitungen folgen (Vorgabe ja)"
+        True, description="Nur http: Weiterleitungen folgen (Vorgabe ja)"
     )
-    verify_tls: bool = Field(
-        True, description="Nur http (seit 3.64.0): Zertifikat prüfen (Vorgabe ja)"
-    )
+    verify_tls: bool = Field(True, description="Nur http: Zertifikat prüfen (Vorgabe ja)")
 
 
 class ServerJobsModel(BaseModel):
@@ -84,7 +79,7 @@ def create_heartbeat_router(database: Database, settings: Settings) -> APIRouter
         response_model=JobsModel,
         summary="Prüfaufträge eines Zulieferers holen",
         description=(
-            "Seit 3.10.0. Für die Server mit Inventarisierung „extern“, die dieser Zulieferer "
+            "Für die Server mit Inventarisierung „extern“, die dieser Zulieferer "
             "prüft oder die noch keinem gehören: Heartbeat (Port der Abfrage) und die im Portal "
             "eingetragenen Prüfungen. Enthält nur Ziele, keine Zugangsdaten. "
             "Braucht ein Token mit Schreibrecht."
@@ -136,7 +131,7 @@ def create_heartbeat_router(database: Database, settings: Settings) -> APIRouter
         response_model=HeartbeatResultModel,
         summary="Ergebnisse eines Heartbeat-Laufs melden",
         description=(
-            "Seit 3.10.0. JSON mit collector und results; je Ergebnis server, check, probe, "
+            "JSON mit collector und results; je Ergebnis server, check, probe, "
             "success und wahlweise duration_seconds. Jeder Aufruf ist zugleich das Lebenszeichen "
             "des Zulieferers. Höchstens 1 MB und 5000 Ergebnisse. "
             "Braucht ein Token mit Schreibrecht."
@@ -180,7 +175,7 @@ class PushCheckModel(BaseModel):
     reported_at: datetime
     status_since: datetime = Field(description="Seit wann der gemeldete Stand gilt")
     interval_minutes: int = Field(description="Erwarteter Abstand (eigener oder Vorgabe)")
-    team: str = Field(description="{TERM.one} (seit 3.45.0), leer wenn keins zugeordnet ist")
+    team: str = Field(description="{TERM.one}, leer wenn keins zugeordnet ist")
 
 
 def create_push_router(database: Database, settings: Settings) -> APIRouter:
@@ -193,10 +188,10 @@ def create_push_router(database: Database, settings: Settings) -> APIRouter:
         response_model=PushResultModel,
         summary="Stand von Prüfungen melden",
         description=(
-            "Seit 3.42.0. JSON mit collector (Name des meldenden Rechners) und checks; je Prüfung "
+            "JSON mit collector (Name des meldenden Rechners) und checks; je Prüfung "
             "name (Schlüssel, höchstens 200 Zeichen), status (ok, warning oder critical), "
             "wahlweise message (höchstens 500 Zeichen), interval_minutes (erwarteter Abstand "
-            "bis zur nächsten Meldung; sonst die Vorgabe unter Verwaltung) und seit 3.45.0 team "
+            "bis zur nächsten Meldung; sonst die Vorgabe unter Verwaltung) und team "
             f"({TERM.one}, höchstens 200 Zeichen; gilt bei jeder Meldung, ohne team greifen beim "
             "Anlegen die Zuordnungsregeln unter Verwaltung). Legt eine Prüfung "
             "beim ersten Mal an. warning und critical sind Alarme; bleibt die Meldung das "
@@ -245,7 +240,7 @@ def create_push_read_router(database: Database, settings: Settings) -> APIRouter
         "/checks",
         response_model=list[PushCheckModel],
         summary="Gemeldete Prüfungen mit ihrem Stand",
-        description="Seit 3.42.0. Eine Zeile je Prüfung, wie die Seite „Gemeldete Prüfungen“.",
+        description="Eine Zeile je Prüfung, wie die Seite „Gemeldete Prüfungen“.",
         responses=_RESPONSES,
     )
     def checks() -> list[PushCheckModel]:

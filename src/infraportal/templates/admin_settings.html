@@ -9,7 +9,7 @@
 {% if settings_title %}<h2 class="settings-title">{{ settings_title }}</h2>{% endif %}
 {% if problem %}<p class="flash error" role="alert">Gespeicherte Einstellungen gelten gerade nicht: {{ problem }}</p>{% endif %}
 {% if ad_tls_warning %}<p class="flash warning" role="alert" id="ad-tls-warnung">{{ ad_tls_warning }} <a href="{{ ad_tls_url }}">Zur Einstellung</a></p>{% endif %}
-{% if ignored_env %}<p class="flash error" role="alert">In <span class="mono">portal.env</span> stehen noch Einstellungen, die seit 1.19.0 nur hier im Portal gelten und dort ignoriert werden: <span class="mono">{{ ignored_env | join(", ") }}</span>. Bitte hier prüfen und die Zeilen aus der Datei entfernen.</p>{% endif %}
+{% if ignored_env %}<p class="flash error" role="alert">In <span class="mono">portal.env</span> stehen noch Einstellungen, die nur hier im Portal gelten und dort ignoriert werden: <span class="mono">{{ ignored_env | join(", ") }}</span>. Bitte hier prüfen und die Zeilen aus der Datei entfernen.</p>{% endif %}
 {{ error_summary(error, "") }}
 {% if check_result %}<p class="flash {{ check_result[0] }}" role="status">{{ check_result[1] }}</p>{% endif %}
 {% include "_settings_form.html" %}

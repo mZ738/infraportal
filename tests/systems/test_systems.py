@@ -19,7 +19,7 @@ from infraportal.systems.report_parse import ReportError, parse_report
 from infraportal.systems.repositories import SystemRepository
 from infraportal.web import create_app
 
-from ..conftest import TEST_PASSWORD, base_env, csrf_from, load_settings_api, login
+from ..conftest import TEST_PASSWORD, base_env, csrf_from, load_settings_api, login, only_apps
 from .conftest import AUTH, OTHER, READ_AUTH, REPORT, TOKEN, report
 
 # --- Meldung prüfen ----------------------------------------------------------------------
@@ -227,7 +227,7 @@ def test_api_rejects_invalid_and_oversized_reports(client: TestClient) -> None:
 
 
 def test_api_is_gone_when_the_app_is_disabled(tmp_path: Path) -> None:
-    env = {**base_env(tmp_path), "API_TOKEN": TOKEN, "ENABLED_APPS": "certmanager,firewall"}
+    env = {**base_env(tmp_path), "API_TOKEN": TOKEN, **only_apps("certmanager", "firewall")}
     app = create_app(load_settings_api(env), start_scheduler=False)
     with TestClient(app, base_url="https://portal.example.test") as test_client:
         assert test_client.post(REPORT, headers=AUTH, json=report()).status_code == 404

@@ -13,7 +13,6 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from ..adwatch.sync import run_watch_scheduler
-from ..audit import ACTOR_SYSTEM, AuditLog
 from ..automic.sync import run_automic_scheduler
 from ..backup import run_backup_scheduler
 from ..certificates.web import start_monitor_scheduler, start_ticket_scheduler
@@ -40,8 +39,6 @@ from ..repository import Repository
 from ..software.scanner import run_software_scheduler
 from ..systems.inventory import run_inventory_scheduler, run_state_scheduler
 from ..systems.maturity import Summary
-from ..systems.models import SystemConflictError
-from ..systems.repositories import SystemRepository
 from ..tasks.expiry import run_expiry_scheduler
 from ..tasks.notify import run_daily_scheduler
 from ..tasks.ticketsync import run_ticket_sync
@@ -51,29 +48,6 @@ from .apps import Apps
 from .common import _bootstrap_admin, _prepare_setup, logger
 from .expiry_tasks import expiry_job
 from .settings_notes import ad_tls_warning
-
-
-def _lowercase_names(database: Database, settings: Settings) -> None:
-    """Groß geschriebene FQDN aus der Zeit vor 1.33.0 klein schreiben (seit 2.4.1).
-
-    Ein Fehler hier darf den Start nicht verhindern; die Namen stehen dann weiter unter
-    „Namen bereinigen“.
-    """
-    try:
-        renamed = SystemRepository(database).lowercase_names()
-    except (sqlite3.Error, SystemConflictError):
-        logger.exception("Namen nicht klein geschrieben; sie bleiben für Namen bereinigen")
-        return
-    audit = AuditLog(database, retention_days=settings.audit_retention_days)
-    for old, new in renamed:
-        audit.record(
-            ACTOR_SYSTEM,
-            "",
-            "Server umbenennen",
-            target=f"{old} → {new} (beim Start klein geschrieben)",
-        )
-    if renamed:
-        logger.info("%d Servernamen beim Start klein geschrieben", len(renamed))
 
 
 async def _record_maturity(record: Callable[[], Summary], database: Database) -> None:
@@ -106,7 +80,6 @@ def make_lifespan(
         """Migration und Ersteinrichtung; im Threadpool, weil der Lifespan auch beim Neuaufbau
         im laufenden Portal läuft. Bis dahin stand jede Anfrage."""
         database.migrate()
-        _lowercase_names(database, settings)
         _bootstrap_admin(repository, settings)
         _prepare_setup(repository, setup_file)
 

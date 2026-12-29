@@ -23,8 +23,7 @@ PAGES = (
     (
         "API-Tokens",
         "/api?tab=tokens",
-        "Token für Skripte je Client anlegen, anzeigen, sperren, löschen (seit 4.0.0; bis 3.x "
-        "API_TOKEN und API_READ_TOKEN)",
+        "Token für Skripte je Client anlegen, anzeigen, sperren, löschen",
     ),
 )
 """Seiten der Verwaltung ohne eigene Einstellungen: Titel, Adresse, Stichworte."""

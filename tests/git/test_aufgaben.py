@@ -12,7 +12,7 @@ from infraportal.git.repository import GitRepository
 from infraportal.git.web.refs import split
 from infraportal.tasklinks import Ref
 
-from ..conftest import base_env, make_client
+from ..conftest import base_env, make_client, only_apps
 from ..tasks.helpers import add_task, as_user, build_world
 from ..tasks.test_verweise import world  # noqa: F401 - Fixture
 
@@ -78,7 +78,7 @@ def test_reiter_aufgaben_und_links(world) -> None:  # noqa: F811
 
 
 def test_ohne_aufgaben_kein_reiter(tmp_path: Path) -> None:
-    settings = load_settings({**base_env(tmp_path), "ENABLED_APPS": "git"})
+    settings = load_settings({**base_env(tmp_path), **only_apps("git")})
     with make_client(settings) as client:
         w = build_world(settings)
         w.users.set_app_role("anna", "git", "user")

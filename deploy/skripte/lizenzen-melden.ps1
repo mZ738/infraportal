@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Liest Lizenzzahlen und den Exit-Code eines Laufs aus Protokolldateien und meldet beides an
-    das Infrastruktur-Portal (seit Portal 3.42.0).
+    das Infrastruktur-Portal.
 
 .DESCRIPTION
     Für Programme, die je Schlüssel (z. B. je Mandant) eine Protokolldatei schreiben, in der die
@@ -21,7 +21,7 @@
                                       ok bei Exit-Code 0, sonst critical mit Grund (Exit-Code,
                                       kein Exit-Code im Protokoll, kein aktuelles Protokoll).
 
-    Seit Portal 3.46.0 optional je Lizenz Stammdaten: -Product und -Vendor fest, -Team als
+    Optional je Lizenz Stammdaten: -Product und -Vendor fest, -Team als
     Team, mit -TenantFromKey der Schlüssel als Mandant (das Portal ordnet ihn der
     Vorschlagsliste „Mandant“ zu), Lizenznummer und Ablauf per -LicenseNumberPattern und
     -EndsOnPattern aus dem Protokoll. Produkt, Hersteller, Lizenznummer und Ablauf setzt jede
@@ -36,7 +36,7 @@
 
 .PARAMETER TokenFile
     Textdatei mit dem API-Token des Portals, sonst nichts. Das Token steht so nie im Befehl.
-    Seit Portal 4.0.0 ein eigenes Token je Skript (Seite API, Reiter Tokens): Art "nur schreiben",
+    Ein eigenes Token je Skript (Seite API, Reiter Tokens): Art "nur schreiben",
     Anwendungen "Lizenzen und Zugänge" und "Monitoring".
 
 .PARAMETER LogPath
@@ -60,26 +60,26 @@
     Regulärer Ausdruck für die Zahl genutzt, Gruppe 1 = die Zahl.
 
 .PARAMETER Product
-    Produkt der Lizenzen (seit Portal 3.46.0), z. B. der Name des Programms. Ohne: der Schlüssel
+    Produkt der Lizenzen, z. B. der Name des Programms. Ohne: der Schlüssel
     beim Anlegen, danach im Portal gepflegt.
 
 .PARAMETER Vendor
-    Hersteller der Lizenzen (seit Portal 3.46.0).
+    Hersteller der Lizenzen.
 
 .PARAMETER Team
-    Team der Lizenz (seit Portal 3.46.0; das Portal kann das Wort anders anzeigen, z. B.
+    Team der Lizenz (das Portal kann das Wort anders anzeigen, z. B.
     Sachgebiet); gilt nur, solange die Lizenz im Portal keins hat.
 
 .PARAMETER TenantFromKey
-    Den Schlüssel als Mandant mitschicken (seit Portal 3.46.0). Das Portal sucht den Eintrag der
+    Den Schlüssel als Mandant mitschicken. Das Portal sucht den Eintrag der
     Vorschlagsliste „Mandant“, der ihn als ganzes Wort enthält; ist das nicht eindeutig, bleibt
     der Mandant leer und das Skript nennt den Schlüssel.
 
 .PARAMETER LicenseNumberPattern
-    Regulärer Ausdruck für die Lizenznummer, Gruppe 1 = die Nummer (seit Portal 3.46.0).
+    Regulärer Ausdruck für die Lizenznummer, Gruppe 1 = die Nummer.
 
 .PARAMETER EndsOnPattern
-    Regulärer Ausdruck für das Ablaufdatum, Gruppe 1 = das Datum (seit Portal 3.46.0). Trifft er
+    Regulärer Ausdruck für das Ablaufdatum, Gruppe 1 = das Datum. Trifft er
     mehrmals, zählt das früheste Datum.
 
 .PARAMETER EndsOnFormat
@@ -244,7 +244,6 @@ foreach ($key in $Keys) {
         purchased = Get-Number $text $PurchasedPattern
         used = Get-Number $text $UsedPattern
     }
-    # Seit Portal 3.46.0; ältere Portale lehnen unbekannte Felder nicht ab, sie übergehen sie.
     if ($Product) { $entry.product = $Product }
     if ($Vendor) { $entry.vendor = $Vendor }
     if ($Team) { $entry.team = $Team }
@@ -272,7 +271,7 @@ $token = ([System.IO.File]::ReadAllText($TokenFile)).Trim()
 if (-not $token -or $token -match "\s") { Exit-WithError "Die Token-Datei darf nur das Token enthalten: $TokenFile" 1 }
 $base = $PortalUrl.TrimEnd("/")
 
-# Seit Portal 4.0.0: die Kennung "code" aus der Fehlerantwort (RFC 9457), z. B. " (token_expired)".
+# Die Kennung "code" aus der Fehlerantwort (RFC 9457), z. B. " (token_expired)".
 # Nur eine Kennung aus Kleinbuchstaben und _, nie ein anderer Teil der Antwort.
 function Get-ProblemCode($ErrorRecord) {
     try {
@@ -293,7 +292,7 @@ function Send-Report([string] $Path, $Body) {
         $answer = Invoke-RestMethod -Uri "$base$Path" -Method Post -Body $bytes `
             -ContentType "application/json; charset=utf-8" `
             -Headers @{ Authorization = "Bearer $token" }
-        # Seit Portal 3.46.0: Mandanten, die das Portal nicht eindeutig zuordnen konnte.
+        # Mandanten, die das Portal nicht eindeutig zuordnen konnte.
         if ($answer -and $answer.PSObject.Properties["tenants_unresolved"]) {
             foreach ($key in @($answer.tenants_unresolved)) {
                 "Mandant nicht eindeutig in der Vorschlagsliste, bleibt leer: {0}" -f $key

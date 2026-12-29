@@ -65,7 +65,7 @@ def _service(unit: str, file_state: str, active: str, description: str) -> dict:
 
 
 def _runtimes(lines: list) -> tuple[list, list] | None:
-    """Laufzeiten und Container aus den Zeilen „rt“ (seit 3.72.0); None = Teil nicht gelaufen.
+    """Laufzeiten und Container aus den Zeilen „rt“; None = Teil nicht gelaufen.
 
     PHP selbst liest das Portal aus den Paketen. Von hier kommen nur Hinweise, wodurch ein
     Zweig genutzt wird: FPM-Pool, Modul des Apache, Vorgabe der Kommandozeile.
@@ -243,7 +243,7 @@ def parse_output(text: str, server: str) -> dict:
             "logical": hardware.get("logical", ""),
             "memory": str(memory_kb * 1024) if memory_kb else "",
         },
-        # Seit 3.60.0: Zähler der CPU-Zeit und verfügbarer Arbeitsspeicher (systems/load.py).
+        # Zähler der CPU-Zeit und verfügbarer Arbeitsspeicher (systems/load.py).
         "load": {
             "cpu_idle": usage.get("cpu_idle", ""),
             "cpu_total": usage.get("cpu_total", ""),
@@ -256,7 +256,7 @@ def parse_output(text: str, server: str) -> dict:
         "services": sorted(services, key=lambda s: s["name"]),
         "missing": missing,
     }
-    # Seit 3.72.0. Ohne den Teil (älterer Sammelteil) fehlen die Felder: „nicht gelesen“.
+    # Ohne den Teil (älterer Sammelteil) fehlen die Felder: „nicht gelesen“.
     found = _runtimes(runtime_lines)
     if found is not None:
         report["runtimes"], report["containers"] = found

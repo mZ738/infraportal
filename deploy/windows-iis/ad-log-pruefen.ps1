@@ -8,8 +8,8 @@
     welcher Domänencontroller (Domäne und Port) mit welchem Fehlertyp, welche Adressen der
     DNS-Name lieferte, an welchem Schritt es scheiterte und zu welchen Stunden.
 
-    Ab 1.27.1 nennen die Zeilen auch den Schritt (NetBIOS-Name auflösen, Anmeldung, Konto
-    suchen, Zugangsgruppe lesen) und die DNS-Adressen. Ältere Zeilen werden ebenfalls erkannt.
+    Die Zeilen nennen auch den Schritt (NetBIOS-Name auflösen, Anmeldung, Konto
+    suchen, Zugangsgruppe lesen) und die DNS-Adressen.
     Das Protokoll enthält keine Passwörter. Das Skript liest nur, es ändert nichts.
 
 .PARAMETER LogFile
@@ -71,18 +71,7 @@ if ($hits.Count -eq 0) {
 $logins = @($hits | Where-Object { $_.Meldung -like "Anmeldung AD: AD nicht erreichbar*" })
 Write-Host "Gescheiterte Anmeldungen mit 'AD nicht erreichbar': $($logins.Count)"
 
-# Bis 1.27.0 landete eine Ablehnung durch den Domänencontroller (falsches Passwort, gesperrtes
-# Konto ...) als "nicht erreichbar: LDAPInvalidCredentialsResult". Seit 1.27.1 ist sie eine
-# Ablehnung mit data-Code ("AD-Anmeldung abgelehnt an <domäne>: invalidCredentials, data 52e").
-$misread = @($hits | Where-Object { $_.Meldung -match 'nicht erreichbar: LDAPInvalidCredentialsResult' })
-if ($misread) {
-    Write-Host ""
-    Write-Host "Hinweis: $($misread.Count)x 'LDAPInvalidCredentialsResult'. Das ist keine Störung der"
-    Write-Host "Verbindung, sondern eine Ablehnung der Anmeldedaten (z. B. falsches Passwort). Bis 1.27.0"
-    Write-Host "meldete das Portal sie fälschlich als 'AD nicht erreichbar'; ab 1.27.1 mit Grund (data-Code)."
-}
-
-# data-Codes der Ablehnungen (Microsoft, AcceptSecurityContext), ab 1.27.1 im Protokoll.
+# data-Codes der Ablehnungen (Microsoft, AcceptSecurityContext) im Protokoll.
 $codes = @{
     "525" = "Benutzer nicht gefunden"; "52e" = "Passwort falsch"; "530" = "Anmeldung zu dieser Zeit nicht erlaubt"
     "531" = "Anmeldung an diesem Rechner nicht erlaubt"; "532" = "Passwort abgelaufen"; "533" = "Konto deaktiviert"
@@ -91,7 +80,7 @@ $codes = @{
 $rejected = @($hits | ForEach-Object { if ($_.Meldung -match 'AD-Anmeldung abgelehnt an \S+: (?<why>.*)$') { $Matches.why } })
 if ($rejected) {
     Write-Host ""
-    Write-Host "--- Abgelehnte Anmeldungen nach Grund (ab 1.27.1)"
+    Write-Host "--- Abgelehnte Anmeldungen nach Grund"
     $rejected | Group-Object | Sort-Object Count -Descending | ForEach-Object {
         $meaning = ""
         if ($_.Name -match 'data (?<code>[0-9a-f]+)' -and $codes.ContainsKey($Matches.code)) { $meaning = " = " + $codes[$Matches.code] }
@@ -112,21 +101,21 @@ $hits | ForEach-Object {
 $dns = @($hits | ForEach-Object { if ($_.Meldung -match '\(DNS: (?<dns>[^)]*)\)') { $Matches.dns } } | Sort-Object -Unique)
 if ($dns) {
     Write-Host ""
-    Write-Host "--- Adressen, die der DNS-Name lieferte (ab 1.27.1)"
+    Write-Host "--- Adressen, die der DNS-Name lieferte"
     $dns | ForEach-Object { "       $_" }
 }
 
 $steps = @($hits | ForEach-Object { if ($_.Meldung -match '^AD-Anmeldung: (?<step>[^:]+):') { $Matches.step } })
 if ($steps) {
     Write-Host ""
-    Write-Host "--- Schritt, an dem die Anmeldung scheiterte (ab 1.27.1)"
+    Write-Host "--- Schritt, an dem die Anmeldung scheiterte"
     $steps | Group-Object | Sort-Object Count -Descending | ForEach-Object { "{0,5}x  {1}" -f $_.Count, $_.Name }
 }
 
 $groups = @($hits | Where-Object { $_.Meldung -like "Zugangsgruppe *" })
 if ($groups) {
     Write-Host ""
-    Write-Host "--- Zugangsgruppen, die nicht lesbar waren (ab 1.27.1)"
+    Write-Host "--- Zugangsgruppen, die nicht lesbar waren"
     $groups | ForEach-Object { ($_.Meldung -split ': ', 2)[0] } | Group-Object | Sort-Object Count -Descending |
         ForEach-Object { "{0,5}x  {1}" -f $_.Count, $_.Name }
 }

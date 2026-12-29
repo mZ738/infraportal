@@ -19,7 +19,6 @@ Gespeichert wird der Wert verschlüsselt (``secretstore``); das Portal zeigt ihn
 from __future__ import annotations
 
 import logging
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -100,8 +99,6 @@ class DevopsAccounts:
         self._box = box
         self._url = url
         self._zone = zone
-        self._bind_lock = threading.Lock()
-        self._bound = False
 
     @property
     def secure(self) -> bool:
@@ -118,39 +115,6 @@ class DevopsAccounts:
         oder gar nicht gebunden ist."""
         head = f"{_BOUND}|{user_id}|{url}|"
         return plain[len(head) :] if plain.startswith(head) else None
-
-    def _bind_once(self) -> None:
-        """Bindet einmal je Lauf des Portals die Werte von vor 4.10.0 an ihre Zeile. Danach gilt
-        ein ungebundener Wert nicht mehr: Wer nur die Datenbank schreiben kann, kopiert kein
-        fremdes Token und nicht das gemeinsame in seine Zeile."""
-        with self._bind_lock:
-            if self._bound:
-                return
-            try:
-                box = self._box()
-                with self._db.transaction() as conn:
-                    rows = conn.execute(
-                        "SELECT user_id, secret, url FROM user_devops_tokens"
-                    ).fetchall()
-                    for row in rows:
-                        try:
-                            plain = box.decrypt(row["secret"])
-                        except SecretError:
-                            continue  # nicht lesbar: bleibt, wie es ist, und wird abgelehnt
-                        if plain.startswith(f"{_BOUND}|"):
-                            continue
-                        conn.execute(
-                            "UPDATE user_devops_tokens SET secret = ? WHERE user_id = ?",
-                            (
-                                box.encrypt(self._seal(row["user_id"], row["url"], plain)),
-                                row["user_id"],
-                            ),
-                        )
-            except SecretError as exc:
-                # Ohne Schlüsseldatei ist nichts lesbar; beim nächsten Aufruf noch einmal.
-                logger.error("Zugriffstoken nicht gebunden: %s", exc)
-                return
-            self._bound = True
 
     def today(self) -> date:
         return utc_now().astimezone(self._zone).date()
@@ -233,7 +197,6 @@ class DevopsAccounts:
     def _client[C](self, user_id: int, shared: C, *, required: bool) -> C:
         # Ein einziger Blick in die Tabelle: Zwischen zwei Abfragen könnte die Person ihr Token
         # entfernen, und ein Ticket entstünde dann doch unter dem gemeinsamen Konto.
-        self._bind_once()
         with self._db.connect() as conn:
             row = conn.execute(
                 "SELECT secret, url FROM user_devops_tokens WHERE user_id = ?", (user_id,)

@@ -9,17 +9,17 @@ Einstellungen: [konfiguration.md](konfiguration.md), Rollen: [betrieb.md](betrie
 
 ## Einrichten
 
-1. **AD-Zugang** unter Verwaltung > Portal > Anbindungen, Abschnitt „AD-Zugang“ (bis 1.18 in `portal.env`): `AD_BIND_USER` (als UPN, `benutzer@firma.example`, oder
-   `DOMÄNE\Benutzer`) und `AD_BIND_PASSWORD`. Der Benutzer braucht nur Leserechte in allen
-   Mandanten-Domänen. Angemeldet wird ausschließlich über LDAPS: Port 636 für die Domäne, 3269 für
-   den Global Catalog. Verfahren ist seit 1.14.0 Negotiate (`AD_BIND_METHOD=negotiate`): Kerberos,
-   sonst NTLM, jeweils mit Channel Binding. Das geht auch in Domänen, die dem Benutzer nur über eine
-   Vertrauensstellung trauen, und bei Domänencontrollern, die LDAP Channel Binding verlangen. Der
-   Simple Bind (`AD_BIND_METHOD=simple`, bis 1.13.0 das einzige Verfahren) klappt nur in der eigenen
-   Domäne des Benutzers; andere lehnen ihn mit `LDAPInvalidCredentialsResult` ab, in der Antwort des
-   Domänencontrollers steht `data 52e`. Der Server des Portals muss beide Ports der Domänencontroller
-   erreichen und deren Zertifikat vertrauen. Sonst die ausstellende CA als PEM in `AD_CA_FILE`
-   angeben.
+1. **AD-Zugang** unter Verwaltung > Portal > Anbindungen, Abschnitt „AD-Zugang“: `AD_BIND_USER` (als
+   UPN, `benutzer@firma.example`, oder `DOMÄNE\Benutzer`) und `AD_BIND_PASSWORD`. Der Benutzer
+   braucht nur Leserechte in allen Mandanten-Domänen. Angemeldet wird ausschließlich über LDAPS:
+   Port 636 für die Domäne, 3269 für den Global Catalog. Verfahren ist als Vorgabe Negotiate
+   (`AD_BIND_METHOD=negotiate`): Kerberos, sonst NTLM, jeweils mit Channel Binding. Das geht auch in
+   Domänen, die dem Benutzer nur über eine Vertrauensstellung trauen, und bei Domänencontrollern,
+   die LDAP Channel Binding verlangen. Der Simple Bind (`AD_BIND_METHOD=simple`) klappt nur in der
+   eigenen Domäne des Benutzers; andere lehnen ihn mit `LDAPInvalidCredentialsResult` ab, in der
+   Antwort des Domänencontrollers steht `data 52e`. Der Server des Portals muss beide Ports der
+   Domänencontroller erreichen und deren Zertifikat vertrauen. Sonst die ausstellende CA als PEM in
+   `AD_CA_FILE` angeben.
 2. **Ablage**: `AD_CSV_PATH_ADD` und `AD_CSV_PATH_REMOVE` nennen je
    eine `.csv`-Datei als Vorlage für den Dateinamen (siehe „Ablauf“, Schritt 4).
    - **Auf einer Freigabe** (`\\server\freigabe\…`) schreibt das Portal per SMB 2/3 **mit dem
@@ -28,10 +28,9 @@ Einstellungen: [konfiguration.md](konfiguration.md), Rollen: [betrieb.md](betrie
      verlangen. `AD_BIND_USER` muss dafür ein UPN oder `DOMÄNE\Benutzer` sein, kein `CN=…`. Der
      Server des Portals muss Port 445 des Dateiservers erreichen. Jede Ablage baut eine eigene
      Verbindung auf und schließt sie wieder.
-   - **DFS-Pfade** (`\\domäne\namensraum\…`) gehen seit 1.14.1: Die Anmeldedaten gehen auch an
-     den Dateiserver, auf den der Namensraum weiterleitet. Bis 1.14.0 meldete sich das Portal dort
-     mit seinem eigenen Konto an und scheiterte mit `STATUS_ACCESS_DENIED`. Rechte auf den Ordnern
-     über dem Zielordner braucht der AD-Benutzer nicht.
+   - **DFS-Pfade** (`\\domäne\namensraum\…`) gehen auch: Die Anmeldedaten gehen dann auch an den
+     Dateiserver, auf den der Namensraum weiterleitet. Rechte auf den Ordnern über dem Zielordner
+     braucht der AD-Benutzer nicht.
    - **Ein lokaler Pfad** wird direkt geschrieben; dafür braucht das Konto des Portals Schreibrecht.
 3. **Konfiguration** im Portal: **Verwaltung → AD-Berechtigungen** (nur Admins).
    Dort stehen Mandanten (Name, Domäne, Mandant-Nr), je Mandant Applikationen und je Applikation
@@ -39,9 +38,9 @@ Einstellungen: [konfiguration.md](konfiguration.md), Rollen: [betrieb.md](betrie
    Mandant die Anmeldung. Der Name eines Mandanten kommt aus der gemeinsamen
    [Vorschlagsliste Mandant](vorschlagslisten.md); neue Namen werden dort
    ergänzt, und Umbenennen in der Liste zieht die AD-Mandanten mit. Kommas sind im Namen nicht
-   erlaubt. Mandanten und Applikationen sind zugeklappt (seit 1.25.0) und nennen im Kopf, wie viele
+   erlaubt. Mandanten und Applikationen sind zugeklappt und nennen im Kopf, wie viele
    Applikationen und AD-Gruppen sie haben; „Alle aufklappen“ öffnet alles. Nach einer Änderung
-   bleibt der bearbeitete Eintrag offen. Jede Applikation hat seit 3.45.0 ein **Team** aus
+   bleibt der bearbeitete Eintrag offen. Jede Applikation hat ein **Team** aus
    der gemeinsamen Vorschlagsliste: Pflicht beim Hinzufügen, änderbar an der aufgeklappten
    Applikation. Es bestimmt, wer die Applikation und ihre Aufträge sieht, wenn Benutzer auf
    Teams eingeschränkt sind.
@@ -57,7 +56,7 @@ Einstellungen: [konfiguration.md](konfiguration.md), Rollen: [betrieb.md](betrie
    verschachtelte Gruppen, auch Konten aus vertrauten Domänen (Foreign Security Principals, über
    ihre SID im Global Catalog). Rechnerkonten zählen nicht. Mitglieder, die nur über eine
    verschachtelte Gruppe drin sind, stehen orange; beim Darüberfahren erscheinen Gruppe und
-   Domäne (seit 1.24.0).
+   Domäne.
 2. Hinzufügen oder Entfernen wählen, Benutzer eingeben, einen pro Zeile, als Kontoname oder
    „Vorname Nachname“ bzw. „Nachname, Vorname“. Mit JavaScript prüft die Seite die Eingabe beim
    Tippen und zeigt schon dort, wenn sich nichts ändern würde: „schon Mitglied“ beim Hinzufügen,
@@ -78,11 +77,11 @@ Einstellungen: [konfiguration.md](konfiguration.md), Rollen: [betrieb.md](betrie
 5. Jeder Auftrag steht unter **Aufträge**, per API unter `GET /api/v1/adperm/orders` und mit
    Benutzer und Adresse im Änderungsprotokoll.
 
-Die Mandant-Nr trägt ein Admin beim Anlegen des Mandanten ein; seit 5.0.0 ist sie Pflicht. Früher
-angelegte Mandanten behalten ihre gespeicherte Nummer. Seit 5.0.0 lässt sie sich berichtigen: Verwaltung →
-AD-Berechtigungen, Mandant aufklappen, **Mandant-Nr** ändern, **Speichern**. Die neue Nummer gilt ab dem
-nächsten Auftrag; geschriebene CSV-Dateien und die Liste der Aufträge behalten die alte. Alte und neue
-Nummer stehen im Änderungsprotokoll. Haben zwei Mandanten dieselbe Nummer, weist die Seite darauf hin.
+Die Mandant-Nr trägt ein Admin beim Anlegen des Mandanten ein; sie ist Pflicht. Sie lässt sich
+berichtigen: Verwaltung → AD-Berechtigungen, Mandant aufklappen, **Mandant-Nr** ändern,
+**Speichern**. Die neue Nummer gilt ab dem nächsten Auftrag; geschriebene CSV-Dateien und die Liste
+der Aufträge behalten die alte. Alte und neue Nummer stehen im Änderungsprotokoll. Haben zwei
+Mandanten dieselbe Nummer, weist die Seite darauf hin.
 
 **Suche und Verweise:** Die [Suche](suche.md) findet die Gruppen aus der Auswahl (Mandant →
 Applikation → AD-Gruppe) nach Gruppe, Applikation und Mandant und öffnet das Auftragsformular
@@ -136,14 +135,13 @@ Konfiguration des Verzeichnisses und des Dateiservers hängen diese Punkte ab:
   `pyspnego` sendet bei NTLM ohne Signatur einen Sitzungsschlüssel von 1 Byte, den Windows
   annimmt und Samba ablehnt. Für den Dienstbenutzer hilft `AD_BIND_METHOD=simple`; die
   Anmeldung der Benutzer mit dem AD-Konto geht gegen Samba nicht.
-  Seit 3.45.0 nennt die Fehlermeldung (auch im Verbindungstest) bei `data 57` diesen Ausweg:
+  Die Fehlermeldung (auch im Verbindungstest) nennt bei `data 57` diesen Ausweg:
   Anmeldeverfahren „Simple Bind“, das über LDAPS (636/3269) läuft.
 - Mitglieder, die eine Gruppe nur als primäre Gruppe haben (üblich bei „Domänen-Benutzer“),
   stehen im AD nicht in `member`. Das Portal zeigt sie nicht; als Zugangsgruppe der Anmeldung
   taugt eine solche Gruppe deshalb nicht.
-- *Behoben in 3.45.0:* Die Suche nach einem Benutzer findet seit 3.45.0 auch die UPN
-  (`anna.muster@example.com`), wenn sie vom Kontonamen abweicht; bis 3.44 nur Konto- und
-  Anzeigename.
+- Die Suche nach einem Benutzer findet neben Konto- und Anzeigename auch die UPN
+  (`anna.muster@example.com`), wenn sie vom Kontonamen abweicht.
 - `ldap3` 2.9.1 (LGPL-3.0) hat seit 2021 kein stabiles Release; es ist fest gepinnt. Für Negotiate
   liefert `pyspnego` (MIT, ohnehin Abhängigkeit von `smbprotocol`) die Anmeldedaten, `ldap3` nur
   den Transport; unter Windows über die Windows-Anmeldung (SSPI), im Container über das NTLM von

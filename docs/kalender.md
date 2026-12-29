@@ -68,21 +68,20 @@ gespeichert nur als SHA-256, ein Link je Benutzer, geliefert mit den Rechten im 
 Abrufs, 404 für gesperrte Konten. Beide Abos bestehen nebeneinander und haben eigene Schlüssel.
 
 - Das Abo trägt alle Quellen, die der Benutzer beim Abruf öffnen darf. Die Filter der Seite
-  wirken nicht von selbst auf das Abo; seit 4.13.0 nimmt der Link sie als Zusatz an (siehe
+  wirken nicht von selbst auf das Abo; der Link nimmt sie als Zusatz an (siehe
   „Filter am Link“). Darf er keine Quelle mehr öffnen, antwortet der Link mit 404.
 - Zeitraum: Einträge von 90 Tagen zurück bis zwei Jahre voraus; Termine der Wartungsfenster
   von 7 Tagen zurück bis 90 Tage voraus, weil sie sich ohne Ende wiederholen.
 - Jeder Eintrag ist ein ganztägiger Termin. Bei Wartungen steht die Uhrzeit im Titel
   („Wartungsfenster 22:00–00:00: srv-app-01“).
-- Jeder Termin trägt die Adresse seines Objekts im Portal: als Eigenschaft `URL` und, seit
-  4.13.0, zusätzlich als letzte Zeile der Beschreibung („Im Portal öffnen: https://…“). Das
-  gilt auch für das Abo der Zertifikate. Siehe „Link im Termin“.
+- Jeder Termin trägt die Adresse seines Objekts im Portal: als Eigenschaft `URL` und zusätzlich als
+  letzte Zeile der Beschreibung („Im Portal öffnen: https://…“). Das gilt auch für das Abo der
+  Zertifikate. Siehe „Link im Termin“.
 - „Kalender-Abo: Link erzeugen“ und „Kalender-Abo: beenden“ stehen mit dem Ziel „Portal: alle
   Termine“ im Änderungsprotokoll.
-- Die Tabelle `calendar_feeds` lässt seit Migration 128 neben `zertifikate` den Kalender `alle`
-  zu. Bestehende Abos bleiben erhalten.
+- Die Tabelle `calendar_feeds` kennt die Kalender `zertifikate` und `alle`.
 
-### Filter am Link (seit 4.13.0)
+### Filter am Link
 
 Der Link des Abos „alle“ nimmt einen Zusatz an. Derselbe Link lässt sich so mehrfach
 abonnieren, und das Kalenderprogramm führt je Thema einen eigenen Kalender mit eigenem Namen
@@ -143,7 +142,7 @@ iCalendar umsetzen (MS-OXCICAL,
 führt unter den Eigenschaften eines Termins (Abschnitt 2.1.3.1.1.20) kein `URL`. `DESCRIPTION`
 dagegen wird als Text des Termins übernommen
 ([Abschnitt 2.1.3.1.1.20.11](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxcical/1b69f2ac-8f12-49b9-b91c-b7b44b89b451)).
-Seit 4.13.0 steht die Adresse deshalb zusätzlich als letzte Zeile in der Beschreibung („Im
+Die Adresse steht deshalb zusätzlich als letzte Zeile in der Beschreibung („Im
 Portal öffnen: https://…“). Ein Klick darauf öffnet das Portal im Browser, bei Bedarf mit der
 Anmeldung davor.
 

@@ -9,10 +9,10 @@ weiter. Schritt für Schritt von einem frischen Server, auch Tickets, API und Gr
 
 - Windows Server 2016 oder neuer. IIS, **URL Rewrite** und **Application Request Routing (ARR)**
   installiert `install.ps1` selbst, wenn sie fehlen. Die beiden Erweiterungen von Microsoft liegen
-  seit 5.0.0 nicht mehr im Paket: Fehlen sie auf dem Server (erste Installation), lädt
-  `iis\iis-module-laden.ps1` sie vorher bei Microsoft in den Paketordner `iis`, auch auf einem
-  anderen Rechner ([ANLEITUNG.md](ANLEITUNG.md), Schritt 1). Es gelten die Lizenzbedingungen von
-  Microsoft (`iis\LIZENZ.txt`). Ein Update braucht nichts davon.
+  nicht im Paket: Fehlen sie auf dem Server (erste Installation), lädt `iis\iis-module-laden.ps1`
+  sie vorher bei Microsoft in den Paketordner `iis`, auch auf einem anderen Rechner
+  ([ANLEITUNG.md](ANLEITUNG.md), Schritt 1). Es gelten die Lizenzbedingungen von Microsoft
+  (`iis\LIZENZ.txt`). Ein Update braucht nichts davon.
 - Für HTTPS: Zertifikat in *Lokaler Computer → Eigene Zertifikate*
 - Python muss nicht installiert sein (im Paket enthalten). Der Server braucht keinen Internetzugang.
 - Die Texterkennung der Dokumentation ist im Paket (Ordner `texterkennung`: Bibliothek
@@ -33,13 +33,8 @@ ZIP und `.sha256` aus dem GitHub-Release laden, Prüfsumme vergleichen, entpacke
 .\install.ps1 -HostName apps.example.com -CertificateThumbprint <Fingerabdruck>
 ```
 
-Installiert werden immer alle Anwendungen. Ein- und ausgeschaltet und sortiert werden sie seit
-1.40.0 im Portal unter **Verwaltung → Anwendungen**; `-Apps` hat keine Wirkung mehr und warnt nur.
-Eine bisherige Auswahl aus `ENABLED_APPS` übernimmt das Portal beim ersten Start einmalig.
-
-Läuft noch die frühere Installation mit drei Programmen (bis Portal 0.3): Der Umstieg steht in
-[ANLEITUNG.md](ANLEITUNG.md). Der Installer entfernt dabei überholte Einstellungen aus `portal.env`
-und weist auf noch installierte Einzel-Apps hin.
+Installiert werden immer alle Anwendungen. Ein- und ausgeschaltet und sortiert werden sie im Portal
+unter **Verwaltung → Anwendungen**.
 
 Mit Zertifikat leitet Port 80 für diesen Namen per 301 auf HTTPS weiter. Andere Namen und die IP-Adresse bleiben bei den übrigen Websites.
 
@@ -59,8 +54,8 @@ das Portal erkennt so HTTPS) und ARR-Timeout mindestens 90 s (nur erhöht, nie g
 Beim ersten Mal wird `C:\ProgramData\infraportal\config\portal.env` angelegt.
 **Update:** neues Paket entpacken, denselben Befehl erneut ausführen; die Konfiguration bleibt bis auf
 überholte Schlüssel und `COOKIE_SECURE=false` (entfällt mit `-CertificateThumbprint`)
-unverändert. Vorher sichert der Installer Datenbank und `portal.env` (ab 1.17.0, siehe
-ANLEITUNG, Abschnitt „Update“, mit fertigem Befehlsblock und Rückweg).
+unverändert. Vorher sichert der Installer Datenbank und `portal.env` (siehe ANLEITUNG, Abschnitt
+„Update“, mit fertigem Befehlsblock und Rückweg).
 
 ## Betrieb
 
@@ -68,10 +63,10 @@ ANLEITUNG, Abschnitt „Update“, mit fertigem Befehlsblock und Rückweg).
 |---|---|
 | Konfiguration | `C:\ProgramData\infraportal\config\portal.env` (nur Administratoren und LOKALER DIENST) |
 | Protokoll | `C:\ProgramData\infraportal\logs\portal.log` |
-| Protokolle des Monitorings (seit 3.50.0) | `…\logs\alertmanager.log`, `prometheus.log`, `blackbox.log` |
+| Protokolle des Monitorings | `…\logs\alertmanager.log`, `prometheus.log`, `blackbox.log` |
 | Konfiguration neu einlesen | im Portal **Verwaltung > Portal > Allgemein**, Abschnitt „Konfigurationsdatei“: **Konfiguration prüfen**, dann **Neu einlesen** (ohne Neustart) |
 | Neustart | `Stop-ScheduledTask infraportal; Start-ScheduledTask infraportal` |
-| Wartungsseite (seit 4.6.0) | IIS zeigt `wartung.html` aus dem Ordner der Website, solange das Portal nicht antwortet (HTTP 502), etwa während eines Updates oder Neustarts ([`../wartung/README.md`](../wartung/README.md)) |
+| Wartungsseite | IIS zeigt `wartung.html` aus dem Ordner der Website, solange das Portal nicht antwortet (HTTP 502), etwa während eines Updates oder Neustarts ([`../wartung/README.md`](../wartung/README.md)) |
 | HTTPS nachrüsten | Installer erneut mit `-CertificateThumbprint`; ergänzt die Bindung und nimmt `COOKIE_SECURE=false` zurück |
 | Benutzer | im Portal unter **Verwaltung**, oder `& "C:\Program Files\infraportal\python\python.exe" -m infraportal --env-file C:\ProgramData\infraportal\config\portal.env create-user alice` (ebenso `set-password`, `set-role`, `delete-user`, `list-users`) |
 

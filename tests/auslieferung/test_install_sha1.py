@@ -308,7 +308,7 @@ def test_the_switch_is_off_by_default_and_documented() -> None:
     text = INSTALL.read_text(encoding="utf-8-sig")
     assert "[switch] $DisableSha1CipherSuites," in text
     block = text[text.index("# --- 6b. Cipher-Suites mit SHA-1") :]
-    block = block[: block.index("# Bis Version 0.3")]
+    block = block[: block.index('Write-Host "Fertig. Infrastruktur-Portal')]
     # Der dokumentierte Weg von Microsoft; kein Schreiben in die Registry, kein Hashes\SHA.
     assert "Disable-TlsCipherSuite -Name $suite" in block
     assert "https://learn.microsoft.com/windows-server/security/tls/manage-tls" in block

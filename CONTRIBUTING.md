@@ -106,6 +106,8 @@ Eine Änderung ist fertig, wenn zutrifft, was auf sie passt:
 - Lange Listen haben Seiten. Löschen mit Bestätigungsseite oder `<details class="confirm-delete">`.
 - Statische Dateien tragen `?v={{ portal_nav.asset_version }}`; die Anmeldeseite verrät die
   Version nur mit `LOGIN_SHOW_VERSION`.
+- Oberfläche, API-Beschreibung, Betriebshandbuch und Doku beschreiben nur den aktuellen Stand, ohne
+  „seit Version X“ oder „bis Version X“. Versionen stehen nur im Changelog.
 - WCAG 2.2 AA: Kontraste, `aria-invalid`, „Fehler:“ im Titel, Tastatur, 390 px Breite, jede
   Tabelle mit `<caption>`.
 
@@ -189,22 +191,22 @@ Image.
    CHANGELOG-Abschnitt beginnen; jeder weitere Pull Request ergänzt ihn. Erfordert ein späterer
    Pull Request eine höhere Stelle (SemVer), hebt er die Version entsprechend.
 2. **Voller Testlauf** auf dem Stand von `main` vor dem Release: `pytest -W error -n auto`
-   (parallel, seit 3.40.1). Das ist der eine volle lokale Lauf des Releases.
-   Dazu die **volle CI samt Windows** auf `main`: `gh workflow run ci.yml --ref main`, alle Jobs
-   grün. Im Pull Request laufen dieselben Jobs; nur bei reinen Doku-Änderungen entfallen Docker und
-   Windows. Das Release veröffentlicht genau das Image und das Paket aus diesen Prüfungen.
-   `pip-audit` (bekannte Lücken in den Abhängigkeiten, auch der abwählbaren Texterkennung)
-   und `gitleaks` (Secrets in der Historie) ruft `release-local.ps1` selbst
-   auf, auch mit `-SkipTests`. `pip-audit` gehört zu `.[dev]`; `gitleaks` ist ein Programm nur
-   auf dem Build-Rechner (`winget install Gitleaks.Gitleaks`), fehlt es, warnt das Skript.
-   Alle Scans: [docs/entwicklung.md](docs/entwicklung.md#sicherheits-scans).
+   (parallel). Das ist der eine volle lokale Lauf des Releases. Dazu die **volle CI samt Windows**
+   auf `main`: `gh workflow run ci.yml --ref main`, alle Jobs grün. Im Pull Request laufen dieselben
+   Jobs; nur bei reinen Doku-Änderungen entfallen Docker und Windows. Das Release veröffentlicht
+   genau das Image und das Paket aus diesen Prüfungen. `pip-audit` (bekannte Lücken in den
+   Abhängigkeiten, auch der abwählbaren Texterkennung) und `gitleaks` (Secrets in der Historie) ruft
+   `release-local.ps1` selbst auf, auch mit `-SkipTests`. `pip-audit` gehört zu `.[dev]`; `gitleaks`
+   ist ein Programm nur auf dem Build-Rechner (`winget install Gitleaks.Gitleaks`), fehlt es, warnt
+   das Skript. Alle Scans: [docs/entwicklung.md](docs/entwicklung.md#sicherheits-scans).
 3. Merge nach `main` geschieht laufend (Ablauf, Schritt 8).
 4. Release durch den Maintainer:
    - mit GitHub Actions: Actions → **Release** → *Run workflow*;
    - ohne: `.\deploy\release-local.ps1 -Version <x.y.z> -PythonExe .\.venv\Scripts\python.exe`,
      mit `-SkipTests`, wenn Schritt 2 auf demselben Stand lief. Danach `docker logout ghcr.io`.
-     Voraussetzung: Windows-Rechner mit PowerShell 7 (`pwsh`; seit 3.39.3, Windows PowerShell 5.1 scheitert an langen Pfaden im Grafana-ZIP), 64-Bit-Python 3.15 (seit 3.39.3; die Minor-Version des Pakets) samt `.[dev]`, Docker, git und GitHub
-     CLI (`gh auth refresh -s write:packages`).
+     Voraussetzung: Windows-Rechner mit PowerShell 7 (`pwsh`; Windows PowerShell 5.1 scheitert an
+     langen Pfaden im Grafana-ZIP), 64-Bit-Python 3.15 (die Minor-Version des Pakets) samt `.[dev]`,
+     Docker, git und GitHub CLI (`gh auth refresh -s write:packages`).
 5. Prüfen: Release mit Windows-Paket und Prüfsumme vorhanden, Image mit dem Tag vorhanden.
 
 Läuft die CI nicht, steht im Pull Request, was lokal geprüft wurde.
@@ -212,12 +214,12 @@ Läuft die CI nicht, steht im Pull Request, was lokal geprüft wurde.
 ## Abhängigkeiten
 
 Renovate öffnet Pull Requests, kleine Updates gesammelt. `requirements.txt` trägt die exakten
-Versionen mit Prüfsummen (seit 2.10.0; von Hand: `python deploy/requirements_hashes.py`),
+Versionen mit Prüfsummen (von Hand: `python deploy/requirements_hashes.py`),
 `pyproject.toml` nur Mindestversionen. Nicht von Renovate gepflegt werden die
 SQLite-Version ([docs/entwicklung.md](docs/entwicklung.md), „SQLite aktualisieren“) und das eigene
 Image.
 
-Jede mitgelieferte Software steht in der [Softwareliste](src/infraportal/lizenzen/software-liste.md) (seit 3.58.0).
+Jede mitgelieferte Software steht in der [Softwareliste](src/infraportal/lizenzen/software-liste.md).
 Kommt ein Paket dazu, fällt eines weg oder ändert sich eine Lizenz: Eintrag in
 `deploy/software-liste.json` anpassen, dann `python deploy/software_liste.py`. Eine geänderte
 Version allein braucht nur den zweiten Schritt. Die Werkzeuge für den Bau des Betriebshandbuchs

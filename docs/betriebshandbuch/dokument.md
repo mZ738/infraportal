@@ -52,8 +52,6 @@ Tests im Repository halten zwei Dinge fest, die sonst unbemerkt veralten:
   aufklappbare Gruppe auf dieser Seite.
 - Namen in Großbuchstaben wie `BACKUP_DIR` sind die Schlüssel der Einstellungen. Die Suche in der
   Seitenleiste der Verwaltung findet eine Einstellung auch über ihren Schlüssel.
-- „seit 3.45.0“ nennt die Version, mit der etwas dazukam. Für den Betrieb dieser Version ist das
-  nur von Belang, wenn von einer älteren Version aktualisiert wird.
 
 ## Was nicht in diesem Handbuch steht
 

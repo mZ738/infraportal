@@ -16,11 +16,11 @@
       - die installierten Anwendungen aus den Uninstall-Schlüsseln der Registry, 64 und 32 Bit.
         Win32_Product wird bewusst nicht benutzt: Die Klasse erfasst nur Software des Windows
         Installers und ist langsam,
-      - seit Portal 2.15.0 die geplanten Aufgaben außerhalb von \Microsoft\, unerwartete
+      - die geplanten Aufgaben außerhalb von \Microsoft\, unerwartete
         Neustarts der letzten 7 Tage (Ereignis 41 und 6008), die Bindungen des IIS und den
         Zustand von Defender. Aufgaben, Systemprotokoll und IIS brauchen Administratorrechte;
         ohne sie stehen sie in "missing",
-      - seit Portal 3.72.0 die Laufzeiten PHP, Java, .NET und .NET Framework mit Version, Pfad
+      - die Laufzeiten PHP, Java, .NET und .NET Framework mit Version, Pfad
         und Herkunft: aus Registry, IIS-Konfiguration, der Versionsangabe der Dateien, der Datei
         "release" einer Java-Installation und Ordnernamen. Keine der Laufzeiten wird gestartet.
         Die IIS-Konfiguration und die Pfade laufender Prozesse brauchen Administratorrechte.
@@ -41,8 +41,8 @@
     Standard), das ausführende Konto ist dort Administrator oder Mitglied der
     Remoteverwaltungsbenutzer, und der Verwaltungsrechner erreicht Port 5985 (mit -UseSsl 5986).
     Ohne -Credential gilt das angemeldete Konto. Ohne WMI-Rechte (kein Administrator) fehlen
-    letztes Update und letzter Neustart; das Feld "missing" nennt sie (seit Portal 1.36.0).
-    Seit Portal 1.36.0 kann das Portal die Server auch selbst abfragen (docs/systeme.md).
+    letztes Update und letzter Neustart; das Feld "missing" nennt sie.
+    Das Portal kann die Server auch selbst abfragen (docs/systeme.md).
 
 .PARAMETER ServerFile
     Textdatei mit den Servernamen, einer je Zeile.
@@ -58,7 +58,7 @@
     gleichzeitig hinausgehen.
 
 .PARAMETER Heartbeat
-    Heartbeat-Lauf (ab Portal 3.10.0): holt vom Portal die Prüfaufträge der Server mit
+    Heartbeat-Lauf: holt vom Portal die Prüfaufträge der Server mit
     Inventarisierung "extern", prüft von diesem Rechner aus Erreichbarkeit (Port der Abfrage,
     eingetragene Ports, HTTP(S), Ping) und meldet die Ergebnisse. Braucht -PortalUrl und
     -TokenFile, keine Serverliste und kein Konto auf den Servern. Als geplante Aufgabe jede
@@ -66,7 +66,7 @@
     der Grund in heartbeat-fehler.txt im Ausgabeordner.
 
 .PARAMETER ChecksFile
-    Heartbeat-Lauf ohne Verbindung zum Portal (ab Portal 3.34.0): Datei mit den Prüfaufträgen,
+    Heartbeat-Lauf ohne Verbindung zum Portal: Datei mit den Prüfaufträgen,
     wie sie portal-uebergabe.ps1 -FetchChecks auf einem Rechner mit Verbindung zum Portal holt
     und -Unpack hier ablegt. Braucht -ResultFile, kein -PortalUrl und kein Token. Ergebnis 0 =
     geprüft und geschrieben, 4 = Auftragsdatei fehlt, ist unlesbar oder älter als
@@ -88,23 +88,23 @@
     Verbindung über HTTPS (Port 5986).
 
 .PARAMETER FolderPath
-    Ordner, deren Größe auf jedem Server gemessen wird, z. B. C:\Temp (ab Portal 2.11.0).
+    Ordner, deren Größe auf jedem Server gemessen wird, z. B. C:\Temp.
     Mehrere mit Komma (ein Komma im Ordnernamen geht deshalb nicht). Ohne die Angabe wird
     nichts gemessen. Ein Ordner, den es auf einem
     Server nicht gibt, steht dort als nicht vorhanden.
 
 .PARAMETER FolderSeconds
-    Zeit in Sekunden, die alle Ordner eines Servers zusammen haben, 5 bis 600, Vorgabe 20
-    (ab Portal 2.12.0). Was bis dahin nicht gezählt ist, fehlt, und die Größe gilt als
+    Zeit in Sekunden, die alle Ordner eines Servers zusammen haben, 5 bis 600, Vorgabe 20.
+    Was bis dahin nicht gezählt ist, fehlt, und die Größe gilt als
     Mindestwert. Gemessen wurden rund 7.000 (erster Lauf) bis 27.000 Dateien je Sekunde.
 
 .PARAMETER PortalUrl
     Adresse des Portals, z. B. https://portal.firma.example. Dann sendet das Skript jeden
-    Datensatz an die Anwendung "Systeme" (ab Portal 1.30.0). Braucht -TokenFile.
+    Datensatz an die Anwendung "Systeme". Braucht -TokenFile.
 
 .PARAMETER TokenFile
     Textdatei mit dem API-Token des Portals, sonst nichts. Das Token steht so nie im Befehl. Die
-    Datei sollte nur das ausführende Konto lesen dürfen. Seit Portal 4.0.0 ein eigenes Token je
+    Datei sollte nur das ausführende Konto lesen dürfen. Ein eigenes Token je
     Skript (Seite API, Reiter Tokens): Art "nur schreiben", Anwendung "Server / Systeme".
 
 .EXAMPLE
@@ -133,11 +133,11 @@ param(
     [int] $FolderSeconds = 20,
     [string] $PortalUrl,
     [string] $TokenFile,
-    # Seit 3.2.0: kurzer Lauf, nur Neustart, Laufwerke, Dienste und geplante Aufgaben.
+    # Kurzer Lauf, nur Neustart, Laufwerke, Dienste und geplante Aufgaben.
     [switch] $State,
-    # Seit 3.10.0: Heartbeat-Lauf, prüft die Erreichbarkeit der Server auf "extern".
+    # Heartbeat-Lauf, prüft die Erreichbarkeit der Server auf "extern".
     [switch] $Heartbeat,
-    # Seit 3.34.0: Heartbeat-Lauf ohne Verbindung zum Portal, Aufträge und Ergebnisse als Datei.
+    # Heartbeat-Lauf ohne Verbindung zum Portal, Aufträge und Ergebnisse als Datei.
     [string] $ChecksFile,
     [string] $ResultFile,
     [ValidateRange(1, 720)]
@@ -149,7 +149,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# Seit Portal 4.0.0: die Kennung "code" aus der Fehlerantwort (RFC 9457), z. B. " (token_expired)".
+# Die Kennung "code" aus der Fehlerantwort (RFC 9457), z. B. " (token_expired)".
 # Nur eine Kennung aus Kleinbuchstaben und _, nie ein anderer Teil der Antwort.
 function Get-ProblemCode($ErrorRecord) {
     try {
@@ -164,11 +164,11 @@ function Get-ProblemCode($ErrorRecord) {
 
 # Läuft auf dem abgefragten Server. Gibt genau ein Objekt zurück und ändert nichts.
 $collect = {
-    # Was ohne WMI-Rechte nicht lesbar ist, bleibt leer und steht in "missing" (seit 1.36.0):
+    # Was ohne WMI-Rechte nicht lesbar ist, bleibt leer und steht in "missing":
     # Ein Konto, das nur zu den Remoteverwaltungsbenutzern gehört, darf kein WMI/CIM lesen,
     # wohl aber die Registry und die Netzwerkkarten über .NET.
     $missing = @()
-    # Kurzer Lauf (seit 3.2.0): Ist das erste Argument "state", liest der Block nur, was sich
+    # Kurzer Lauf: Ist das erste Argument "state", liest der Block nur, was sich
     # schnell ändert und Alarme auslöst: Neustart, Laufwerke, Dienste, geplante Aufgaben und
     # unerwartete Neustarts. Letztes Update, Software, Ordner, Zertifikate, IIS und Defender
     # bleiben aus; das Portal übernimmt aus einem kurzen Lauf nur die gelesenen Teile.
@@ -229,7 +229,7 @@ $collect = {
         "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
         "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
     )
-    # MSI-Produkte: UpgradeCode je ProductCode (seit 1.39.0). Die Registry speichert beide
+    # MSI-Produkte: UpgradeCode je ProductCode. Die Registry speichert beide
     # "gepackt" (Gruppen umgedreht); die Umrechnung ist ihr eigenes Gegenstueck. Lesbar fuer die
     # Gruppe "Benutzer", also auch fuer ein Konto ohne Adminrechte.
     function Convert-PackedGuid([string] $Value) {
@@ -262,7 +262,7 @@ $collect = {
     }
     $seen = @{}
     if ($stateOnly) { $keys = @() }
-    # Seit 3.72.0: wohin Installer etwas gelegt haben, für die Herkunft einer Laufzeit.
+    # Wohin Installer etwas gelegt haben, für die Herkunft einer Laufzeit.
     $installDirs = @()
     $software = foreach ($entry in $(if ($keys.Count -gt 0) { Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue })) {
         $names = $entry.PSObject.Properties.Name
@@ -369,7 +369,7 @@ $collect = {
     } catch {
         $domain = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().DomainName
     }
-    # Hardware, Datenträger, Patchstand und Dienste (seit 1.37.0), alles ohne Administratorrechte
+    # Hardware, Datenträger, Patchstand und Dienste, alles ohne Administratorrechte
     # lesbar bis auf die Kerne (WMI) und den Laufstatus der Dienste (Dienststeuerung).
     $cpuKey = Get-ItemProperty -Path "HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0" -ErrorAction SilentlyContinue
     $cores = ""
@@ -397,10 +397,10 @@ $collect = {
             free       = [string]$drive.TotalFreeSpace
         }
     }
-    # Größe ausgewählter Ordner (seit 2.11.0). Die Pfade kommen als Argumente des Blocks; ohne
+    # Größe ausgewählter Ordner. Die Pfade kommen als Argumente des Blocks; ohne
     # Argumente wird nichts gemessen. Gezählt werden die Dateien des Ordners und aller
     # Unterordner; Verknüpfungen (Junctions, symbolische Links) folgt die Messung nicht.
-    # Seit 2.12.0: Ist das erste Argument eine Zahl, ist es die Zeit in Sekunden für alle Ordner
+    # Ist das erste Argument eine Zahl, ist es die Zeit in Sekunden für alle Ordner
     # zusammen (sonst 20). Zwei Durchgänge: Im ersten bekommt jeder Ordner seinen Anteil an der
     # Zeit, die noch übrig ist; im zweiten zählen die Ordner weiter, die damit nicht fertig
     # wurden, mit der Zeit, die die anderen nicht gebraucht haben. reason nennt, warum eine
@@ -483,7 +483,7 @@ $collect = {
         if ($props -notcontains "ImagePath") { continue }
         $display = if ($props -contains "DisplayName" -and "$($svc.DisplayName)" -notlike "@*") { [string]$svc.DisplayName } else { $key.PSChildName }
         $start = switch ([int]$svc.Start) { 2 { "Automatic" } 3 { "Manual" } 4 { "Disabled" } default { "System" } }
-        # Seit 2.15.0: Start über einen Auslöser (Unterschlüssel TriggerInfo). Solche Dienste
+        # Start über einen Auslöser (Unterschlüssel TriggerInfo). Solche Dienste
         # stehen meist, bis der Auslöser kommt; das Portal hebt sie nicht als gestoppt hervor.
         $trigger = $false
         try { $trigger = @($key.GetSubKeyNames()) -contains "TriggerInfo" } catch { $trigger = $false }
@@ -498,7 +498,7 @@ $collect = {
         }
     }
 
-    # Zertifikate im Computer-Speicher (seit 1.38.0), auch ohne Administratorrechte lesbar.
+    # Zertifikate im Computer-Speicher, auch ohne Administratorrechte lesbar.
     # SHA-256 über die DER-Bytes, wie das Zertifikatsinventar es führt.
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $certificates = foreach ($store in $(if ($stateOnly) { @() } else { "My", "WebHosting" })) {
@@ -523,7 +523,7 @@ $collect = {
         }
     }
 
-    # Seit 2.15.0: geplante Aufgaben, unerwartete Neustarts, IIS und Defender. Gemessen an
+    # Geplante Aufgaben, unerwartete Neustarts, IIS und Defender. Gemessen an
     # Windows Server 2025: Ohne Administratorrechte sind Aufgaben anderer Konten
     # unsichtbar, das Systemprotokoll ist gesperrt, und IIS liefert keine Sites statt eines
     # Fehlers. Solche Teile stehen dann in "missing" statt leer in der Meldung; sonst sähe ein
@@ -580,7 +580,7 @@ $collect = {
         $missing += "geplante Aufgaben"
     }
 
-    # Verlauf der Aufgaben aus dem Protokoll der Aufgabenplanung (seit 3.1.0): je Aufgabe die
+    # Verlauf der Aufgaben aus dem Protokoll der Aufgabenplanung: je Aufgabe die
     # letzten 20 Läufe der vergangenen 14 Tage mit Ergebnis. Ereignis 201 = Aktion beendet, 101
     # und 203 = Start gescheitert. Ist das Protokoll aus oder nicht lesbar, fehlt "runs".
     # "runs" ist ein Text "Zeit=Ergebnis;Zeit=Ergebnis", jüngster Lauf zuerst: Verschachtelte
@@ -708,7 +708,7 @@ $collect = {
         }
     }
 
-    # Bewertung des letzten Scans des Clients (seit 3.59.0), für die Patch-Suche: jedes Update,
+    # Bewertung des letzten Scans des Clients, für die Patch-Suche: jedes Update,
     # das der Client für diesen Server bewertet hat, mit "Installed" oder "Missing", auch ohne
     # Bereitstellung. Ohne Client fehlt "patches"; nicht lesbar steht "SCCM-Bewertung" in "missing".
     $patches = $null
@@ -785,7 +785,7 @@ $collect = {
         $defender = [pscustomobject]@{ state = "absent" }
     }
 
-    # Laufzeiten (seit 3.72.0): PHP, Java, .NET und .NET Framework, nur im langen Lauf. Gelesen
+    # Laufzeiten: PHP, Java, .NET und .NET Framework, nur im langen Lauf. Gelesen
     # werden Registry, IIS-Konfiguration, die Versionsangabe der Dateien, die Datei "release"
     # einer Java-Installation und Ordnernamen. Keine der Laufzeiten wird gestartet, auch nicht
     # für ihre Versionsangabe: Ein fremdes Programm auszuführen ist nicht Sache der Abfrage.
@@ -1045,7 +1045,7 @@ $collect = {
         $runtimes = @($found | Select-Object -First 500)
     }
 
-    # Auslastung (seit 3.60.0), auch im kurzen Lauf: Zähler der Leerlaufzeit aller Prozessoren
+    # Auslastung, auch im kurzen Lauf: Zähler der Leerlaufzeit aller Prozessoren
     # seit dem Start und der Zeitstempel dazu, beide in 100 ns. Das Portal rechnet aus zwei
     # Läufen den Mittelwert dazwischen (1 - Leerlauf/Zeit); eine Stichprobe läse vor allem die
     # Last dieser Abfrage. Erst der Leistungsindikator, sonst dieselben Zahlen über WMI; ist
@@ -1129,20 +1129,20 @@ $collect = {
     }
 }
 
-# Der Rechner, der meldet (Zulieferer): in jeder Meldung und im Heartbeat-Lauf (seit 3.10.0).
+# Der Rechner, der meldet (Zulieferer): in jeder Meldung und im Heartbeat-Lauf.
 $senderName = $Collector
 if (-not $senderName) {
     try { $senderName = [System.Net.Dns]::GetHostEntry("").HostName } catch { $senderName = $env:COMPUTERNAME }
 }
 $senderName = $senderName.Trim().ToLowerInvariant()
 
-# --- Heartbeat-Lauf (seit Portal 3.10.0) ------------------------------------------------------
+# --- Heartbeat-Lauf ------------------------------------------------------
 # Holt die Prüfaufträge der Server auf "extern" vom Portal, prüft Erreichbarkeit (Port, HTTP,
 # Ping) von diesem Rechner aus und meldet die Ergebnisse. Als geplante Aufgabe jede Minute.
 # Ergebnis 0 = gemeldet, 3 = das Portal war nicht erreichbar (Rückfall: Datei
 # heartbeat-fehler.txt im Ausgabeordner und ein Eintrag im Anwendungsprotokoll, wenn möglich).
 if ($Heartbeat) {
-    # Seit 3.34.0: Mit -ChecksFile kommen die Aufträge aus einer Datei und die Ergebnisse gehen
+    # Mit -ChecksFile kommen die Aufträge aus einer Datei und die Ergebnisse gehen
     # in eine Datei; der Rechner braucht dann weder das Portal noch das Token.
     $offline = [bool]$ChecksFile
     if ($offline) {
@@ -1214,7 +1214,7 @@ if ($Heartbeat) {
         }
     }
     $heartbeatResults = New-Object System.Collections.Generic.List[object]
-    # Erwarteter Statuscode? Codes wie "200,401" oder "2xx,301"; leer heißt 2xx (seit Portal 3.64.0).
+    # Erwarteter Statuscode? Codes wie "200,401" oder "2xx,301"; leer heißt 2xx.
     function Test-HttpStatus([int] $Status, [string] $Codes) {
         $wanted = @(([string]$Codes).Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
         if ($wanted.Count -eq 0) { $wanted = @('2xx') }
@@ -1225,7 +1225,7 @@ if ($Heartbeat) {
         return $false
     }
 
-    # Zertifikat nicht prüfen (seit Portal 3.64.0). Ein Skriptblock als Rückruf scheitert unter
+    # Zertifikat nicht prüfen. Ein Skriptblock als Rückruf scheitert unter
     # PowerShell 7 (läuft dort auf einem anderen Thread ohne Runspace); ein kleiner C#-Typ
     # funktioniert unter 5.1 und 7. Übersetzt wird nur, wenn eine Prüfung das braucht.
     function Get-TlsSkipCallback {
@@ -1394,7 +1394,7 @@ $failures = New-Object System.Collections.Generic.List[object]
 # powershell.exe -File (Aufgabenplanung) übergibt "A,B" als einen Text: deshalb hier am Komma
 # trennen. Ein Komma im Ordnernamen geht damit nicht, wie in der Einstellung des Portals.
 $folderArguments = @($FolderPath | ForEach-Object { "$_" -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-# Vorweg die Zeit für alle Ordner zusammen (seit 2.12.0).
+# Vorweg die Zeit für alle Ordner zusammen.
 if ($folderArguments.Count -gt 0) { $folderArguments = @([string]$FolderSeconds) + $folderArguments }
 # Kurzer Lauf: Der Block bekommt nur "state"; Ordner werden dabei nicht gemessen.
 if ($State) { $folderArguments = @("state") }
@@ -1483,7 +1483,7 @@ foreach ($result in $results) {
                     thumbprint = $_.thumbprint; der = $_.der
                 }
             })
-        # Seit 2.15.0. null heißt "nicht gelesen", [] heißt "keine". Das Komma vor @() hält die
+        # null heißt "nicht gelesen", [] heißt "keine". Das Komma vor @() hält die
         # Liste zusammen; ohne es machte if aus einer leeren Liste null und aus einer mit einem
         # Eintrag ein Objekt.
         tasks = if ($null -eq $data.tasks) { $null } else { , @($data.tasks | ForEach-Object {
@@ -1491,7 +1491,7 @@ foreach ($result in $results) {
                     path = $_.path; enabled = [bool]$_.enabled; state = $_.state; last_run = $_.last_run
                     last_result = $_.last_result; next_run = $_.next_run; missed = $_.missed; account = $_.account
                 }
-                # Seit 3.1.0: Verlauf nur, wenn der Server ihn geliefert hat (Protokoll eingeschaltet).
+                # Verlauf nur, wenn der Server ihn geliefert hat (Protokoll eingeschaltet).
                 if ($_.PSObject.Properties.Name -contains "runs") { $taskEntry["runs"] = [string]$_.runs }
                 $taskEntry
             }) }
@@ -1505,7 +1505,7 @@ foreach ($result in $results) {
                 }
             }) }
         defender = $data.defender
-        # Seit 3.72.0: Laufzeiten (PHP, Java, .NET). null heißt "nicht gelesen", [] heißt "keine".
+        # Laufzeiten (PHP, Java, .NET). null heißt "nicht gelesen", [] heißt "keine".
         runtimes = if ($null -eq $data.runtimes) { $null } else { , @($data.runtimes | ForEach-Object {
                 [ordered]@{
                     product = $_.product; version = $_.version; release = $_.release; vendor = $_.vendor

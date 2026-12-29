@@ -116,13 +116,13 @@ _READ_KEY = re.compile(
 # PORTAL_ENV_FILE nennt die Datei selbst; HOST und PORT gehören zum Startbefehl. Alles, was es
 # im Portal gibt (seit 1.19.0 fast alles), steht nicht in der Vorlage.
 _NOT_IN_TEMPLATE = (
-    # ENABLED_APPS liest das Portal seit 1.40.0 nur noch zur einmaligen Übernahme. PROGRAMFILES
-    # ist die Windows-Variable, unter der das Portal seit 3.55.0 Tesseract sucht; keine Einstellung.
+    # PROGRAMFILES ist die Windows-Variable, unter der das Portal Tesseract sucht; keine
+    # Einstellung.
     # TESSDATA_PREFIX ist die Variable von Tesseract für den Ordner der Sprachdaten: Das
     # Docker-Image setzt sie, das Portal liest sie nur für die Bibliothek der Texterkennung.
     # SYSTEMROOT ist die Windows-Variable, unter der der Wächter der Monitoring-Dienste seit
     # 4.13.0 schtasks.exe findet; keine Einstellung.
-    {"PORTAL_ENV_FILE", "HOST", "PORT", "ENABLED_APPS", "PROGRAMFILES", "TESSDATA_PREFIX"}
+    {"PORTAL_ENV_FILE", "HOST", "PORT", "PROGRAMFILES", "TESSDATA_PREFIX"}
     | {"SYSTEMROOT"}
     | {definition.key for definition in DEFINITIONS}
     | GUI_ONLY_KEYS
