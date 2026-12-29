@@ -538,7 +538,7 @@ def test_migration_122_keeps_users(tmp_path: Path) -> None:
         # 134 bis 136 legen je eine Tabelle an, wenn sie fehlt. 137 trägt nur zwei
         # Einstellungen ein, wenn Automic benutzt wird (OR IGNORE), 139 ebenso für Azure DevOps.
         # 141 und 142 legen nur eine Tabelle an, wenn sie fehlt, 143 auch; es baut task_expiry
-        # wiederholbar um. 144 legt nur Tabellen an, wenn sie fehlen.
+        # wiederholbar um. 144 ebenso mit report_subscriptions.
         assert latest_schema_version() == 144
         conn.execute("ALTER TABLE users DROP COLUMN start_page")
         conn.execute("DROP TABLE task_user_options")  # 125, 126

@@ -32,6 +32,16 @@ PDF speichern. Die Anwendung liest nur.
 - Die Adresse enthält den Zeitraum (`?month=2026-11`, `?week=2026-W48`) und lässt sich
   weitergeben; die Reiter nehmen ihn mit.
 
+## Team und Abonnement
+
+- **Team:** Übersicht, Schwachstellenbericht und Management-Summary lassen sich auf ein Team
+  eingrenzen. Der Bericht zeigt dann, was jemand sähe, der nur dieses Team sehen darf: ohne
+  Verläufe, die das Portal nur für alle zusammen festhält, und ohne Tickets, denn die haben kein
+  Team. Der Ticketbericht hat deshalb keinen Filter. Die Adresse enthält das Team (`&team=…`).
+- **Abonnieren** führt zu Mein Konto → Benachrichtigungen, Abschnitt „Berichte“
+  ([benachrichtigungen.md](benachrichtigungen.md)): jeder Bericht wöchentlich oder monatlich als
+  Nachricht. Das geht nur mit eingeschaltetem Monitoring, weil die eigenen Ziele dort liegen.
+
 ## Übersicht
 
 Jede Anwendung steht genau einmal da.
@@ -147,9 +157,6 @@ Regeln entstehen. Es schreibt kein Sprachmodell mit. Wie die
   ihren eigenen Funden bleiben ([betrieb.md](betrieb.md#auf-teams-einschränken)).
 - **PDF-Datei:** „PDF-Datei“ lädt die Summary als PDF, die das Portal selbst erzeugt
   (`/reports/zusammenfassung.pdf`, Standardschrift Helvetica, A4). Dieselbe Datei hängt am Abo.
-- **Abonnieren** führt zu Mein Konto → Benachrichtigungen, Abschnitt „Management-Summary“
-  ([benachrichtigungen.md](benachrichtigungen.md)). Das geht nur mit eingeschaltetem
-  Monitoring, weil die eigenen Ziele dort liegen.
 
 ## Als PDF speichern
 

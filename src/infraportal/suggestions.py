@@ -494,9 +494,13 @@ class SuggestionStore:
 
 
 def _rename_in_reports(conn: sqlite3.Connection, old: str, new: str) -> None:
-    """Der festgehaltene Bestand der Berichte folgt dem Namen; gab es den neuen schon, zählen
-    beide zusammen. Vergleich in Python: SQLite kennt NOCASE nur für ASCII."""
+    """Der festgehaltene Bestand der Berichte und der Filter ihrer Abos folgen dem Namen; gab es
+    den neuen schon, zählen beide Bestände zusammen. Vergleich in Python: SQLite kennt NOCASE nur
+    für ASCII."""
     old_key = old.casefold()
+    for row in conn.execute("SELECT id, team FROM report_subscriptions").fetchall():
+        if row["team"].casefold() == old_key:
+            conn.execute("UPDATE report_subscriptions SET team = ? WHERE id = ?", (new, row["id"]))
     names = [row["team"] for row in conn.execute("SELECT DISTINCT team FROM report_daily")]
     for name in names:
         if name.casefold() != old_key or name == new:

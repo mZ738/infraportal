@@ -19,10 +19,11 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ...config import REPORTS_APP, TICKETBOARD_APP, VULNERABILITIES_APP, Settings
+from ...config import MONITORING_APP, REPORTS_APP, TICKETBOARD_APP, VULNERABILITIES_APP, Settings
 from ...db import Database, utc_now
 from ...repository import Session
 from ...scope import NAV_SCOPE_KEY
+from ...teams import MAX_TEAM_LENGTH, team_param
 from ...ticketboard.states import StateRepository
 from ...ui.kit import (
     install_error_page,
@@ -31,7 +32,9 @@ from ...ui.kit import (
     page_context,
     sees,
 )
+from ..kinds import KINDS, team_query
 from ..period import Period, period_nav, read_period
+from ..summary import team_choices
 from . import overview, summary, tickets, vuln
 from .common import _MAX_BODY_BYTES, _PACKAGE_DIR, OVERVIEW, PREFIX, SUMMARY, TICKETS, VULN
 from .context import ReportsContext
@@ -59,9 +62,16 @@ def create_app(settings: Settings, database: Database) -> FastAPI:
             raise StarletteHTTPException(status_code=403)
 
     def page(
-        request: Request, session: Session, name: str, path: str, period: Period, **context: object
+        request: Request,
+        session: Session,
+        name: str,
+        path: str,
+        period: Period,
+        team: str = "",
+        **context: object,
     ) -> Response:
         now = utc_now().astimezone(settings.display_timezone)
+        kind = next(kind for kind in KINDS.values() if kind.path == (path or "/"))
         return templates.TemplateResponse(
             request,
             name,
@@ -74,6 +84,11 @@ def create_app(settings: Settings, database: Database) -> FastAPI:
                 "report_path": PREFIX + (path or "/"),
                 "tabs": tabs(request),
                 "tab": path,
+                "team": team,
+                "kind": kind,
+                "teams": team_choices(database) if kind.by_team else [],
+                "report_extra": team_query(team),
+                "abo": settings.is_enabled(MONITORING_APP),
                 **context,
             },
         )
@@ -81,6 +96,10 @@ def create_app(settings: Settings, database: Database) -> FastAPI:
     def chosen(request: Request) -> Period:
         today = utc_now().astimezone(settings.display_timezone).date()
         return read_period(request.query_params, today)
+
+    def chosen_team(request: Request) -> str:
+        team = " ".join(team_param(request.query_params).split())[:MAX_TEAM_LENGTH]
+        return team if team and team in team_choices(database) else ""
 
     def allowed_apps(request: Request) -> dict[str, tuple[str, str]]:
         nav = request.scope.get(NAV_SCOPE_KEY)
@@ -97,6 +116,7 @@ def create_app(settings: Settings, database: Database) -> FastAPI:
         page=page,
         require=require,
         chosen=chosen,
+        chosen_team=chosen_team,
         allowed_apps=allowed_apps,
     )
     app.include_router(overview.create_router(ctx))

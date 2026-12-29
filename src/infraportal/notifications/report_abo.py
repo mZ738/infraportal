@@ -1,16 +1,18 @@
-"""Abos der Management-Summary (seit 3.68.0, docs/berichte.md).
+"""Abos der Berichte (docs/berichte.md): Management-Summary, Übersicht, Schwachstellen, Tickets.
 
-Abo je Person, wöchentlich oder monatlich; E-Mail mit PDF-Anhang
-und Link, Teams und Webhook nur Link und Ampel; ein Sachgebiet als Filter wie bei den übrigen
-Abonnements.
+Abo je Person, wöchentlich oder monatlich; ein Sachgebiet als Filter wie bei den übrigen
+Abonnements. Die Management-Summary geht per E-Mail mit PDF-Anhang und Link raus, an Teams und
+Webhook nur mit Link und Ampel. Die übrigen Berichte sind eine Nachricht mit den Kernzahlen und
+dem Link (``report_messages.py``), ohne PDF: Es enthielte nur dieselben Zahlen.
 
 - **Wann:** Wöchentlich am Tag und zur Uhrzeit der Wochenübersicht (``MONITORING_WEEKLY_DAY``,
   ``MONITORING_WEEKLY_TIME``) für die abgeschlossene Vorwoche, monatlich am Ersten zur selben
   Uhrzeit für den Vormonat. Scheitert der Versand, versucht das Portal es am selben Tag alle
   ``RETRY_MINUTES`` erneut; läuft es an dem Tag nicht, entfällt der Zeitraum (wie die
   Wochenübersicht).
-- **Was:** genau die Summary, die der Besitzer im Portal sähe: nur Anwendungen, die er öffnen
-  darf, und als Eingeschränkter nur seine Sachgebiete. Ohne Zugriff auf Berichte geht nichts raus.
+- **Was:** genau das, was der Besitzer im Portal sähe: nur Anwendungen, die er öffnen darf, und
+  als Eingeschränkter nur seine Sachgebiete. Ohne Zugriff auf Berichte oder auf die Anwendung des
+  Berichts geht nichts raus.
 - **Wohin:** an ein eigenes Ziel des Besitzers. Adressen und Tokens nennt keine Meldung.
 """
 
@@ -23,20 +25,22 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from urllib.parse import quote
 
 from .. import teamscope
 from ..config import REPORTS_APP, Settings
 from ..db import Database, from_db_timestamp, to_db_timestamp, utc_now
 from ..jobs import JOB_REPORT_ABOS, record_job
 from ..monitoring.receivers import KIND_EMAIL, KIND_TEAMS, KIND_TITLES
-from ..reports import pdf
+from ..reports import keyfigures, pdf
+from ..reports.keyfigures import KeyFigures
+from ..reports.kinds import KINDS, SUMMARY
 from ..reports.period import MONTH, Period, month_period, week_period
 from ..reports.summary import Summary, build
 from ..repository import ROLE_ADMIN
 from ..shared import keep
 from ..team_term import TERM
 from ..teamrestrictions import restricted_sql
+from . import report_messages
 from .delivery import DeliveryError, post_json, recipients, send_email
 from .digest import CHECK_SECONDS, RETRY_MINUTES, WEEKDAYS, slot_for
 from .store import UserReceiverStore
@@ -46,7 +50,6 @@ logger = logging.getLogger(__name__)
 CADENCE_WEEK, CADENCE_MONTH = "woche", "monat"
 CADENCE_TITLES = {CADENCE_WEEK: "wöchentlich", CADENCE_MONTH: "monatlich"}
 MAX_PER_USER = 20
-SUMMARY_PATH = f"/{REPORTS_APP}/zusammenfassung"
 
 
 class AboError(ValueError):
@@ -69,6 +72,17 @@ class ReportAbo:
     last_result: str
     receiver_name: str = ""
     receiver_kind: str = ""
+    report: str = SUMMARY
+    """Schlüssel aus ``reports.kinds.KINDS``."""
+
+    @property
+    def report_title(self) -> str:
+        return KINDS[self.report].title
+
+    @property
+    def label(self) -> str:
+        """Für das Änderungsprotokoll, z. B. „Ticketbericht, monatlich“."""
+        return f"{self.report_title}, {self.cadence_title}"
 
     @property
     def cadence_title(self) -> str:
@@ -101,6 +115,7 @@ def _abo(row) -> ReportAbo:  # type: ignore[no-untyped-def]
         last_result=row["last_result"],
         receiver_name=row["receiver_name"],
         receiver_kind=row["receiver_kind"],
+        report=row["report"],
     )
 
 
@@ -127,12 +142,26 @@ class ReportAboStore:
             ).fetchone()
         return _abo(row) if row else None
 
-    def add(self, user_id: int, receiver_id: int, cadence: str, team: str, now: datetime) -> int:
+    def add(
+        self,
+        user_id: int,
+        receiver_id: int,
+        cadence: str,
+        team: str,
+        now: datetime,
+        report: str = SUMMARY,
+    ) -> int:
         team = " ".join(team.split())
+        if report not in KINDS:
+            raise AboError("report", "Bitte einen Bericht aus der Liste wählen.")
         if cadence not in CADENCE_TITLES:
             raise AboError("cadence", "Bitte wöchentlich oder monatlich wählen.")
         if len(team) > 200:
             raise AboError("team", f"{TERM.one} zu lang.")
+        if team and not KINDS[report].by_team:
+            raise AboError(
+                "team", f"Der {KINDS[report].title} zählt für alle, bitte „alle“ wählen."
+            )
         with self._db.transaction() as conn:
             owner = conn.execute(
                 "SELECT 1 FROM user_receivers WHERE id = ? AND user_id = ?", (receiver_id, user_id)
@@ -145,9 +174,9 @@ class ReportAboStore:
             if count >= MAX_PER_USER:
                 raise AboError("cadence", f"Höchstens {MAX_PER_USER} Abos je Benutzer.")
             cursor = conn.execute(
-                "INSERT INTO report_subscriptions (user_id, user_receiver_id, cadence, team,"
-                " created_at) VALUES (?, ?, ?, ?, ?)",
-                (user_id, receiver_id, cadence, team, to_db_timestamp(now)),
+                "INSERT INTO report_subscriptions (user_id, user_receiver_id, report, cadence,"
+                " team, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, receiver_id, report, cadence, team, to_db_timestamp(now)),
             )
             return int(cursor.lastrowid or 0)
 
@@ -199,8 +228,10 @@ class Owner:
     """Darf die Berichte öffnen."""
 
 
-Sender = Callable[[ReportAbo, Summary, str, bytes], None]
-"""(Abo, Summary, Link, PDF) → versendet oder wirft DeliveryError."""
+Content = Summary | KeyFigures
+Sender = Callable[[ReportAbo, Content, str, bytes], None]
+"""(Abo, Inhalt, Link, PDF) → versendet oder wirft DeliveryError. Ein PDF gibt es nur zur
+Management-Summary, sonst ist es leer."""
 
 
 class ReportAboRunner:
@@ -289,47 +320,65 @@ class ReportAboRunner:
 
     # -- was ---------------------------------------------------------------------------------
 
-    def summary(self, abo: ReportAbo, owner: Owner, period: Period) -> Summary:
+    def content(self, abo: ReportAbo, owner: Owner, period: Period) -> Content:
+        """Der Bericht mit den Augen des Besitzers. Ein Team, das er nicht mehr sehen darf, fällt
+        als Filter weg; die Einschränkung auf seine Teams gilt trotzdem."""
         team = abo.team
-        if owner.teams is not None:
-            if team and team not in owner.teams:
-                team = ""
-            with teamscope.restricted(owner.teams):
-                return build(self._db, period, owner.allowed, team)
-        return build(self._db, period, owner.allowed, team)
+        if owner.teams is None:
+            return self._build(abo.report, period, owner, team)
+        if team and team not in owner.teams:
+            team = ""
+        with teamscope.restricted(owner.teams):
+            return self._build(abo.report, period, owner, team)
 
-    def link(self, summary: Summary) -> str:
+    def _build(self, report: str, period: Period, owner: Owner, team: str) -> Content:
+        if report == SUMMARY:
+            return build(self._db, period, owner.allowed, team)
+        return keyfigures.build(self._db, report, period, owner.allowed, team)
+
+    def link(self, abo: ReportAbo, found: Content) -> str:
         base = (self.settings.base_url or "").rstrip("/")
-        team = f"&team={quote(summary.team)}" if summary.team else ""
-        return f"{base}{SUMMARY_PATH}?{summary.period.query}{team}"
+        return base + KINDS[abo.report].href(found.period, found.team)
 
-    def title(self, summary: Summary) -> str:
-        team = f", {TERM.one} {summary.team}" if summary.team else ""
-        return f"Management-Summary {self.settings.title}: {summary.period.title}{team}"
+    def title(self, abo: ReportAbo, found: Content) -> str:
+        team = f", {TERM.one} {found.team}" if found.team else ""
+        return f"{abo.report_title} {self.settings.title}: {found.period.title}{team}"
 
-    def _deliver(self, abo: ReportAbo, summary: Summary, link: str, document: bytes) -> None:
+    def _deliver(self, abo: ReportAbo, found: Content, link: str, document: bytes) -> None:
         receiver = self._receivers.get_for(abo.user_id, abo.receiver_id)
         if receiver is None or not receiver.enabled:
             raise DeliveryError("Ziel fehlt oder ist aus")
-        title = self.title(summary)
+        title = self.title(abo, found)
         if receiver.kind == KIND_EMAIL:
+            if isinstance(found, KeyFigures):
+                text = report_messages.text_body(found, link)
+                markup = report_messages.html_body(found, title, link)
+            else:
+                text, markup = text_body(found, link), html_body(found, title, link)
+            name = f"management-summary-{found.period.key}.pdf"
             send_email(
                 self.settings.certificates.smtp,
                 recipients(receiver.address),
                 title,
-                text_body(summary, link),
-                html_body(summary, title, link),
-                [(f"management-summary-{summary.period.key}.pdf", document)],
+                text,
+                markup,
+                [(name, document)] if document else [],
             )
             return
         try:
             url, token = self._receivers.secrets(receiver)
         except Exception as exc:  # SecretError: Schlüssel fehlt oder passt nicht
             raise DeliveryError(f"Adresse nicht lesbar ({type(exc).__name__})") from None
-        if receiver.kind == KIND_TEAMS:
-            post_json(url, teams_card(summary, title, link))
+        teams = receiver.kind == KIND_TEAMS
+        if isinstance(found, KeyFigures):
+            make = report_messages.teams_card if teams else report_messages.webhook_payload
+            payload = make(found, title, link)
         else:
-            post_json(url, webhook_payload(summary, title, link), token)
+            payload = (teams_card if teams else webhook_payload)(found, title, link)
+        if teams:
+            post_json(url, payload)
+        else:
+            post_json(url, payload, token)
 
     def send(self, abo: ReportAbo, period: Period, now: datetime) -> tuple[bool, str]:
         owner = self.owner(abo.user_id)
@@ -337,15 +386,23 @@ class ReportAboRunner:
             return False, "Besitzer fehlt oder ist gesperrt"
         if not owner.reports:
             return False, "kein Zugriff auf die Berichte"
-        found = self.summary(abo, owner, period)
-        link = self.link(found)
-        created = self._local(now).strftime("%d.%m.%Y %H:%M")
-        document = pdf.render(found, portal_title=self.settings.title, link=link, created=created)
+        kind = KINDS[abo.report]
+        if kind.app and kind.app not in owner.allowed:
+            return False, f"kein Zugriff auf den {kind.title}"
+        found = self.content(abo, owner, period)
+        link = self.link(abo, found)
+        document = b""
+        if isinstance(found, Summary):
+            created = self._local(now).strftime("%d.%m.%Y %H:%M")
+            document = pdf.render(
+                found, portal_title=self.settings.title, link=link, created=created
+            )
         try:
             (self._send or self._deliver)(abo, found, link, document)
         except DeliveryError as exc:
             return False, str(exc)
-        return True, f"{period.title} gesendet, Gesamt {found.light_title}"
+        light = f", Gesamt {found.light_title}" if isinstance(found, Summary) else ""
+        return True, f"{period.title} gesendet{light}"
 
     # -- Versand -----------------------------------------------------------------------------
 
@@ -449,31 +506,14 @@ def teams_card(summary: Summary, title: str, link: str) -> dict[str, object]:
     facts = [{"title": "Gesamt", "value": summary.light_title}] + [
         {"title": area.title, "value": area.light_title} for area in summary.areas
     ]
-    body: list[dict[str, object]] = [
-        {"type": "TextBlock", "text": title, "weight": "Bolder", "size": "Medium", "wrap": True},
-        {"type": "FactSet", "facts": facts},
-    ]
-    card: dict[str, object] = {
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-        "type": "AdaptiveCard",
-        "version": "1.4",
-        "body": body,
-        "msteams": {"width": "Full"},
-    }
-    if link:
-        card["actions"] = [{"type": "Action.OpenUrl", "title": "Im Portal ansehen", "url": link}]
-    return {
-        "type": "message",
-        "attachments": [
-            {"contentType": "application/vnd.microsoft.card.adaptive", "content": card}
-        ],
-    }
+    return report_messages.card(title, [{"type": "FactSet", "facts": facts}], link)
 
 
 def webhook_payload(summary: Summary, title: str, link: str) -> dict[str, object]:
     return {
         "version": "1",
         "type": "portal.report",
+        "report": SUMMARY,
         "period": summary.period.key,
         "kind": "month" if summary.period.kind == MONTH else "week",
         "team": summary.team,

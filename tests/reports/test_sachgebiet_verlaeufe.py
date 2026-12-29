@@ -251,7 +251,9 @@ def test_the_subscription_of_a_restricted_owner_drops_them_too(
         owner = runner.owner(anna)
         assert owner is not None
         assert REPORTS_APP not in owner.allowed
-        return runner.summary(abo, owner, period)
+        found = runner.content(abo, owner, period)
+        assert isinstance(found, summary.Summary)
+        return found
 
     def light_of_maturity(found: summary.Summary) -> str:
         return {area.app: area.light for area in found.areas}[SYSTEMS_APP]

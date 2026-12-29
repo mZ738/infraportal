@@ -17,7 +17,7 @@ es diese Seiten nicht.
 Die Zahl an der Glocke oben zählt die eingeschalteten eigenen Abonnements.
 
 Die Seite hat Reiter in der Reihenfolge der Voraussetzung: **Ziele**, **Abonnements**,
-**Aufgaben**, **Meine Server** und **Management-Summary**; ein Reiter fehlt, wenn es seinen
+**Aufgaben**, **Meine Server** und **Berichte**; ein Reiter fehlt, wenn es seinen
 Abschnitt für das Konto nicht gibt. „Ziel anlegen“ steht im Reiter Ziele als Knopf über der
 Liste und ist offen, solange es kein Ziel gibt. Die Seite eines Benutzers in der Verwaltung hat
 dieselben Reiter; die Übersicht der Verwaltung hat die Reiter Benutzer, Ziele des Monitorings,
@@ -202,24 +202,34 @@ kritische, quittierte stehen mit „(quittiert)“ da. Die Vorschau filtert nach
 Mandant, nicht nach Schweregrad. Ist der Alertmanager nicht erreichbar, nennt die Übersicht das im
 Abschnitt statt Alarme zu zeigen. Je Abschnitt höchstens 50 Zeilen, der Rest als Zahl.
 
-## Management-Summary
+## Berichte abonnieren
 
-Mein Konto → Benachrichtigungen, Abschnitt „Management-Summary“: die Seite Berichte →
-Management-Summary ([berichte.md](berichte.md)) als Nachricht. Den Abschnitt sieht, wer die
-Berichte öffnen darf.
+Mein Konto → Benachrichtigungen, Abschnitt „Berichte“: ein Bericht ([berichte.md](berichte.md))
+als Nachricht. Den Abschnitt sieht, wer die Berichte öffnen darf.
+
+- **Bericht:** Management-Summary, Übersicht, Schwachstellenbericht oder Ticketbericht. Zur Wahl
+  stehen nur Berichte, die das Konto öffnen darf.
 
 - **Takt:** wöchentlich für die abgeschlossene Vorwoche, zu Tag und Uhrzeit der Wochenübersicht;
   monatlich für den Vormonat, am Ersten zur selben Uhrzeit. Scheitert der Versand, versucht das
   Portal es am selben Tag alle 30 Minuten erneut; läuft es an dem Tag nicht, entfällt der
   Zeitraum.
-- **Team** wahlweise; Eingeschränkte wählen nur ihre eigenen.
+- **Team** wahlweise; Eingeschränkte wählen nur ihre eigenen. Der Ticketbericht hat keinen
+  Teamfilter. Wird ein Team umbenannt, folgt der Filter.
 - **Inhalt** wie im Portal für den Besitzer: nur Anwendungen, die er öffnen darf, und nur seine
-  Teams, wenn er eingeschränkt ist. Ohne Zugriff auf die Berichte geht nichts raus, das
-  Abo zeigt dann den Grund.
-- **E-Mail:** Ampeln und Sätze, Link zur Seite, die Summary als PDF im Anhang. **Teams:** nur
-  Gesamtampel, Ampel je Bereich und ein Knopf zur Seite. **Webhook:** JSON mit
-  `"type": "portal.report"`, `period`, `kind` (`week`/`month`), `team`, `title`, `light`,
-  `areas` (je `area`, `title`, `light`) und `link`; Bearer-Token wie hinterlegt.
+  Teams, wenn er eingeschränkt ist. Die Rechte gelten zum Zeitpunkt des Versands: Ohne Zugriff
+  auf die Berichte oder auf die Anwendung des Berichts geht nichts raus, das Abo zeigt dann den
+  Grund.
+- **Management-Summary:** per E-Mail Ampeln und Sätze, Link zur Seite, die Summary als PDF im
+  Anhang; an Microsoft Teams nur Gesamtampel, Ampel je Bereich und ein Knopf zur Seite.
+- **Übrige Berichte:** die Kernzahlen und der Link, in E-Mail und Microsoft Teams gleich, ohne
+  PDF. Übersicht: die Zahlen je Anwendung. Schwachstellen: offene Funde je Schweregrad mit
+  Veränderung. Tickets: offen und abgeschlossen je Projekt.
+- **Webhook:** JSON mit `"type": "portal.report"`, `report` (`zusammenfassung`, `uebersicht`,
+  `schwachstellen`, `tickets`), `period`, `kind` (`week`/`month`), `team`, `title` und `link`;
+  Bearer-Token wie hinterlegt. Die Management-Summary trägt dazu `light` und `areas` (je `area`,
+  `title`, `light`), die übrigen `blocks` (je `title` und `figures` mit `label`, `value`, `note`)
+  und `notes`.
 - Je Abo „Jetzt senden“ (letzter abgeschlossener Zeitraum, ändert den Takt nicht),
   „Ausschalten“ und „Löschen“; der letzte Versand steht mit Ergebnis daneben. Höchstens 20 Abos je
   Benutzer. Wird das Ziel gelöscht, entfallen seine Abos. Jede Änderung steht im

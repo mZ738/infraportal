@@ -237,15 +237,15 @@ _FLASH_MESSAGES: dict[str, tuple[str, str]] = {
     "notif_default_set": ("success", "Die Glocke nutzt jetzt dieses Ziel."),
     "notif_tasks_saved": ("success", "Die Benachrichtigungen zu Aufgaben sind gespeichert."),
     "notif_servers_saved": ("success", "Die Alarme deiner Server sind gespeichert."),
-    # Seit 3.68.0: Abos der Management-Summary.
-    "notif_report_added": ("success", "Die Management-Summary ist abonniert."),
-    "notif_report_deleted": ("success", "Das Abo der Management-Summary ist gelöscht."),
-    "notif_report_on": ("success", "Das Abo der Management-Summary ist eingeschaltet."),
-    "notif_report_off": ("success", "Das Abo der Management-Summary ist ausgeschaltet."),
-    "notif_report_sent": ("success", "Die Management-Summary ist versendet."),
+    # Abos der Berichte.
+    "notif_report_added": ("success", "Der Bericht ist abonniert."),
+    "notif_report_deleted": ("success", "Das Abo des Berichts ist gelöscht."),
+    "notif_report_on": ("success", "Das Abo des Berichts ist eingeschaltet."),
+    "notif_report_off": ("success", "Das Abo des Berichts ist ausgeschaltet."),
+    "notif_report_sent": ("success", "Der Bericht ist versendet."),
     "notif_report_failed": (
         "error",
-        "Die Management-Summary ging nicht raus. Der Grund steht beim Abo.",
+        "Der Bericht ging nicht raus. Der Grund steht beim Abo.",
     ),
     "notif_test_sent": ("success", "Die Testnachricht ist an den Alertmanager übergeben."),
     "notif_test_failed": (

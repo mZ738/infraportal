@@ -167,17 +167,17 @@ def test_without_a_record_the_report_says_so(database: Database) -> None:
     held = stock.at(database, NOVEMBER)
     assert (held.missing, held.label, held[stock.SYSTEMS]) == (True, "heute", 4)
     report = overview.build(database, NOVEMBER, ALLOWED)
-    assert report.note == stock.MISSING_NOTE
+    assert report.notes == (stock.MISSING_NOTE,)
     figures = {f.label: f for s in report.sections for f in s.figures}
     assert figures["Server im Portal"].note == "heute"
-    assert overview.build(database, DECEMBER, ALLOWED).note == ""
+    assert overview.build(database, DECEMBER, ALLOWED).notes == ()
     areas = {a.app: a for a in summary.build(database, NOVEMBER, ALLOWED).areas}
     assert areas[CERTIFICATES_APP].sentences[-1].startswith("Gezählt am heutigen Bestand")
     assert areas[FIREWALL_APP].sentences[-1] == "Stand der letzten Prüfung, nicht des Zeitraums."
 
     stock.record(database, date(2026, 11, 28))
     report = overview.build(database, NOVEMBER, ALLOWED)
-    assert report.note == ""
+    assert report.notes == ()
     figures = {f.label: f for s in report.sections for f in s.figures}
     assert figures["Server im Portal"].note == "am 28.11.2026"
     assert figures["Laufen in den 30 Tagen danach ab"].value == "1"

@@ -27,5 +27,8 @@ class ReportsContext:
     """403, wenn der Benutzer die Anwendung nicht öffnen darf."""
     chosen: Callable[[Request], Period]
     """Der Zeitraum aus der Adresse."""
+    chosen_team: Callable[[Request], str]
+    """Der Teamfilter aus der Adresse; leer, wenn es das Team nicht gibt oder der Benutzer es
+    nicht sehen darf."""
     allowed_apps: Callable[[Request], dict[str, tuple[str, str]]]
     """Anwendungen, die der Benutzer öffnen darf: Kennung → (Titel, Adresse)."""

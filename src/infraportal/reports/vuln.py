@@ -12,7 +12,7 @@ Anwendung nach ``VULN_KEEP_FIXED_DAYS``; für ältere Zeiträume fallen beide Za
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 
 from .. import teamscope
@@ -67,6 +67,7 @@ class VulnReport:
     „geschlossen“ und die Verläufe (``teamscope.OVERALL``); die Zahlen aus den Funden selbst
     bleiben, sie sind nach seinen Sachgebieten gefiltert."""
     note: str = field(default_factory=teamscope.overall_note)
+    team: str = ""
 
     @property
     def total(self) -> SeverityRow:
@@ -88,7 +89,12 @@ class VulnReport:
         )
 
 
-def build(database: Database, period: Period) -> VulnReport:
+def build(database: Database, period: Period, team: str = "") -> VulnReport:
+    """``team``: was jemand sähe, der nur dieses Team sehen darf; leer = alles, was der
+    Benutzer sehen darf."""
+    if team:
+        with teamscope.restricted((team,)):
+            return replace(build(database, period), team=team)
     a, b = period.first.isoformat(), period.last.isoformat()
     after = (period.last + timedelta(days=1)).isoformat()
     hidden = teamscope.overall_hidden()

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_icons.html" import app_icon %}
-{% from "_head.html" import head, spark_line, trend_line, notes with context %}
+{% from "_head.html" import head, team_filter, spark_line, trend_line, notes with context %}
 {% block title %}{{ period.name }} {{ period.title }}{% endblock %}
 {% block content %}
 {{ head(period.name, "Zeigt, was das Portal gespeichert hat, und nur Anwendungen, die Sie öffnen dürfen. Personen kommen nicht vor.") }}
-{% if report.note %}<p class="muted small">{{ report.note }}</p>{% endif %}
+{{ team_filter() }}
+{% for note in report.notes %}<p class="muted small">{{ note }}</p>{% endfor %}
 
 {% if report.highlights %}
 <h2 class="report-heading">Das Wichtigste</h2>

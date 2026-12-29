@@ -36,9 +36,29 @@
       {{ step(pick.newer, "Später", "›") }}
     </div>
   </div>
-  <p class="report-meta">{{ period.first.strftime("%d.%m.%Y") }} bis {{ period.last.strftime("%d.%m.%Y") }}{% if period.running %} <span class="pill">läuft noch</span>{% endif %} <span class="muted">· Stand {{ created }}</span></p>
+  <p class="report-meta">{{ period.first.strftime("%d.%m.%Y") }} bis {{ period.last.strftime("%d.%m.%Y") }}{% if period.running %} <span class="pill">läuft noch</span>{% endif %} <span class="muted">· {% if team %}{{ TERM.one }} {{ team }} · {% endif %}Stand {{ created }}</span></p>
   <p class="muted small report-intro">{{ intro }}</p>
 </section>
+{% endmacro %}
+{#- Teamfilter eines Berichts, daneben seine Aktionen (caller). -#}
+{% macro team_filter() %}
+{% if teams or abo or caller %}
+<section class="card summary-tools">
+  {% if kind.by_team %}<form method="get" action="{{ report_path }}" class="summary-filter">
+    <input type="hidden" name="{{ "month" if period.kind == "monat" else "week" }}" value="{{ period.key }}">
+    <label for="summary-team">{{ TERM.one }}</label>
+    <select id="summary-team" name="team">
+      <option value="">alle</option>
+      {% for item in teams %}<option value="{{ item }}"{% if item == team %} selected{% endif %}>{{ item }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Anzeigen</button>
+  </form>{% endif %}
+  <p class="summary-actions">
+    {{ caller() if caller else "" }}
+    {% if abo %}<a class="button" href="/account/notifications#berichte">Abonnieren</a>{% endif %}
+  </p>
+</section>
+{% endif %}
 {% endmacro %}
 {#- Zahl wie im Deutschen: ohne unnötige Nullen, mit Komma. -#}
 {% macro num(value) -%}{{ "%g" | format(value) | replace(".", ",") }}{%- endmacro %}

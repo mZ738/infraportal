@@ -23,16 +23,17 @@ from ..config import (
     CERTIFICATES_APP,
     FIREWALL_APP,
     MONITORING_APP,
-    REPORTS_APP,
     SYSTEMS_APP,
     TICKETBOARD_APP,
     TICKETS_APP,
     VULNERABILITIES_APP,
 )
 from ..db import Database
+from ..team_term import TERM
 from ..ticketboard.state_view import period_projects
 from ..ticketboard.states import StateRepository
 from . import stock
+from .kinds import KINDS, TICKETS, VULN
 from .period import Period
 
 SPARK_WIDTH, SPARK_HEIGHT, SPARK_PAD = 280, 56, 5
@@ -219,8 +220,9 @@ class Section:
 class Overview:
     highlights: list[Highlight]
     sections: list[Section]
-    note: str = ""
-    """Woher die Bestandszahlen stammen, wenn sie nicht vom Ende des Zeitraums sind."""
+    notes: tuple[str, ...] = ()
+    """Hinweise zur Seite: Bestandszahlen von heute, was es mit Teamfilter nicht gibt."""
+    team: str = ""
 
 
 def make_series(
@@ -245,15 +247,35 @@ def percent(value: float) -> str:
     return "100 %" if value >= 100 else f"{value:.2f} %".replace(".", ",")
 
 
-def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]]) -> Overview:
-    """``allowed``: je Anwendung, die der Benutzer öffnen darf, (Titel, Adresse)."""
+def build(
+    database: Database, period: Period, allowed: dict[str, tuple[str, str]], team: str = ""
+) -> Overview:
+    """``allowed``: je Anwendung, die der Benutzer öffnen darf, (Titel, Adresse). ``team``: was
+    jemand sähe, der nur dieses Team sehen darf; leer = alles, was der Benutzer sehen darf."""
+    if not team:
+        return _build(database, period, allowed)
+    # Tickets haben kein Team; mit Filter ständen hier die Zahlen aller.
+    without = [allowed[app][0] for app in (TICKETBOARD_APP, TICKETS_APP) if app in allowed]
+    chosen = {
+        app: entry for app, entry in allowed.items() if app not in (TICKETBOARD_APP, TICKETS_APP)
+    }
+    with teamscope.restricted((team,)):
+        found = _build(database, period, chosen, team)
+    if not without:
+        return found
+    note = f"Ohne {TERM.one} gibt es {' und '.join(without)}: Tickets haben kein {TERM.one}."
+    return replace(found, notes=(*found.notes, note))
+
+
+def _build(
+    database: Database, period: Period, allowed: dict[str, tuple[str, str]], team: str = ""
+) -> Overview:
     a, b = period.first.isoformat(), period.last.isoformat()
     # Zeitstempel der Tabellen sind UTC-Text; der Vergleich über den Tagesanfang genügt hier.
     after = (period.last + timedelta(days=1)).isoformat()
     at_end, at_start, within = period.end_noun, period.start_noun, period.noun
     sections: list[Section] = []
     highlights: list[Highlight] = []
-    own = f"/{REPORTS_APP}"
     # Seit 4.7.0: keine Verläufe über alle Sachgebiete für Eingeschränkte.
     hidden = teamscope.overall_hidden()
     held = stock.at(database, period)
@@ -334,7 +356,7 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
         if (s := section(VULNERABILITIES_APP)) is not None:
             s.more = (
                 "Ausführlicher Schwachstellenbericht",
-                f"{own}/schwachstellen?{period.query}",
+                KINDS[VULN].href(period, team),
             )
             high, new, closed = None, 0, 0
             if not hidden:
@@ -468,7 +490,7 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
             # Seit 3.28.0: Bestand je Status, über alle Projekte zusammengezählt.
             projects, _, _ = period_projects(StateRepository(database), period.first, period.last)
             if projects:
-                s.more = ("Ausführlicher Ticketbericht", f"{own}/tickets?{period.query}")
+                s.more = ("Ausführlicher Ticketbericht", KINDS[TICKETS].href(period))
             if stale is not None:
                 row = conn.execute(
                     "SELECT SUM(due_passed) AS due, SUM(unassigned) AS unassigned"
@@ -544,7 +566,7 @@ def build(database: Database, period: Period, allowed: dict[str, tuple[str, str]
         for found in sections
         if found.app == item.app
     ]
-    note = ""
+    notes = ()
     if held.missing and {SYSTEMS_APP, CERTIFICATES_APP, FIREWALL_APP, ADWATCH_APP} & set(allowed):
-        note = stock.MISSING_NOTE
-    return Overview(merged, [found for found in sections if found.app not in top], note)
+        notes = (stock.MISSING_NOTE,)
+    return Overview(merged, [found for found in sections if found.app not in top], notes, team)

@@ -99,7 +99,7 @@ def test_notifications_start_with_the_targets(client: TestClient) -> None:
     page = client.get("/account/notifications").text
     assert _tabs(page) == ["ziele", "abonnements", "aufgaben", "meine-server", "berichte"]
     labels = re.findall(r'<a id="tab-[^>]*>([^<]+)</a>', page)
-    assert labels == ["Ziele", "Abonnements", "Aufgaben", "Meine Server", "Management-Summary"]
+    assert labels == ["Ziele", "Abonnements", "Aufgaben", "Meine Server", "Berichte"]
     assert 'href="#ziele" data-tab-selected' in page
     _unique_ids(page)
     # Ohne Ziel ist „Ziel anlegen“ von Anfang an offen und steht vor der (leeren) Liste.

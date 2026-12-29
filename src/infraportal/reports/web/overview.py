@@ -17,18 +17,20 @@ def create_router(ctx: ReportsContext) -> APIRouter:
     page = ctx.page
     chosen = ctx.chosen
     allowed_apps = ctx.allowed_apps
+    chosen_team = ctx.chosen_team
 
     @router.get("/", response_class=HTMLResponse)
     def index(request: Request, session: SessionDep) -> Response:
         period = chosen(request)
-        allowed = allowed_apps(request)
+        team = chosen_team(request)
         return page(
             request,
             session,
             "index.html",
             OVERVIEW,
             period,
-            report=overview.build(database, period, allowed),
+            team,
+            report=overview.build(database, period, allowed_apps(request), team),
             spark=(overview.SPARK_WIDTH, overview.SPARK_HEIGHT),
         )
 
