@@ -188,7 +188,7 @@ try {
     }
 
     # --- Skripte und Vorlagen --------------------------------------------------------------
-    foreach ($file in "install.ps1", "uninstall.ps1", "ad-log-pruefen.ps1", "portal.env.example", "web.config.template", "install.config.example.psd1", "README.md", "ANLEITUNG.md") {
+    foreach ($file in "install.ps1", "uninstall.ps1", "auto-update.ps1", "ad-log-pruefen.ps1", "portal.env.example", "web.config.template", "install.config.example.psd1", "README.md", "ANLEITUNG.md") {
         Copy-Item -Path (Join-Path $PSScriptRoot $file) -Destination $stage
     }
     # Seit 4.6.0: Wartungsseite fuer HTTP 502, gemeinsam mit dem Docker-Weg in deploy/wartung.

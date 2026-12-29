@@ -329,7 +329,7 @@ jobs:
   windows:
     name: Windows-Paket & IIS-Test
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 50
     needs: changes
     if: needs.changes.outputs.code == 'true'
     defaults:
@@ -485,7 +485,10 @@ jobs:
           if (Test-Path $ocrDir) { throw "Abgewählte Texterkennung nicht entfernt: $ocrDir" }
           if ((Get-ScheduledTask -TaskName infraportal).State -ne "Running") { throw "Dienst läuft nach dem Update ohne Texterkennung nicht" }
           & "$env:RUNNER_TEMP\verify-iis.ps1" -HostHeader portal.ci.local
+          # Automatisches Update mit der echten Aufgabe als SYSTEM, auch gescheitert und abgebrochen.
+          & "$env:GITHUB_WORKSPACE\deploy\windows-iis\auto-update-pruefung.ps1" -PackageDirectory "$env:RUNNER_TEMP\portal-pkg" -Port 8099
           & "$env:ProgramFiles\infraportal\uninstall.ps1" -RemoveData -Confirm:$false
+          if (Get-ScheduledTask -TaskName infraportal-update -ErrorAction SilentlyContinue) { throw "Aufgabe für das automatische Update nicht entfernt" }
           if (Get-ScheduledTask -TaskName infraportal -ErrorAction SilentlyContinue) { throw "Aufgabe nicht entfernt" }
           if (Test-Path "$env:ProgramData\infraportal") { throw "Daten nicht entfernt" }
           Import-Module WebAdministration
@@ -495,6 +498,9 @@ jobs:
         if: failure()
         run: |
           Get-Content "$env:ProgramData\infraportal\logs\portal.log" -ErrorAction SilentlyContinue | Select-Object -Last 100
+          Get-ChildItem "$env:ProgramData\infraportal\auto-update\intern\update-*.log" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; Get-Content $_.FullName | Select-Object -Last 40 }
+          Get-Content "$env:ProgramData\infraportal\auto-update\status\status.json" -ErrorAction SilentlyContinue
+          Get-ScheduledTask -TaskName infraportal-update -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo
           Get-ScheduledTask -TaskName infraportal -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo
 
       - name: Paket bereitstellen

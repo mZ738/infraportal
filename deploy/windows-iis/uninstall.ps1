@@ -27,7 +27,7 @@ $ErrorActionPreference = "Stop"
 
 # Seit 3.0.0 auch Prometheus und Alertmanager, seit 3.9.0 der Blackbox Exporter. Grafana (seit
 # 3.38.0) fehlte hier bis 3.49.0 und lief nach der Deinstallation weiter.
-foreach ($name in $TaskName, "$TaskName-prometheus", "$TaskName-alertmanager", "$TaskName-blackbox", "$TaskName-grafana") {
+foreach ($name in "$TaskName-update", $TaskName, "$TaskName-prometheus", "$TaskName-alertmanager", "$TaskName-blackbox", "$TaskName-grafana") {
     if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
         Stop-ScheduledTask -TaskName $name
         Unregister-ScheduledTask -TaskName $name -Confirm:$false

@@ -41,4 +41,12 @@
     # Mit $true wird sie nicht installiert, und eine vorhandene wird samt DLLs und Sprachdaten
     # entfernt. Der alte Name SkipTesseract wird weiter angenommen.
     # SkipOcr          = $true
+    # Automatisches Update: Ordner, in den ein neues Paket (ZIP und .sha256) gelegt wird. Ohne
+    # Angabe C:\ProgramData\infraportal\auto-update\pakete. Eine Freigabe liest der Server mit
+    # seinem Computerkonto. Schreiben dürfen dort nur Administratoren.
+    # UpdateDirectory  = '\\server\software\infraportal'
+    # Weitere Gruppen, die dort schreiben dürfen. Sie können damit auf dem Server alles.
+    # UpdateWriters    = @('FIRMA\Portal-Admins')
+    # Kein automatisches Update, Aufgabe entfernen.
+    # SkipAutoUpdate   = $true
 }

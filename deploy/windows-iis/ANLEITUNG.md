@@ -97,7 +97,7 @@ $cert.Thumbprint
 
 ## 4. Paket entpacken und Konfiguration schreiben
 
-Installiert werden immer alle Anwendungen. Wer nur eine will, ergänzt `Apps = @('firewall')` oder `Apps = @('certmanager')`.
+Installiert werden immer alle Anwendungen. Ein- und ausgeschaltet werden sie im Portal unter **Verwaltung > Anwendungen**.
 
 ```powershell
 # Das neueste Paket in .\packages (ZIP selbst geladen: dessen Ordner statt .\packages)
@@ -308,6 +308,34 @@ Was der Installer bei einem Update tut:
 
 Andersherum geht es nicht, wenn das Update das Datenbankschema erhöht hat: Der Installer der älteren Version bricht dann an `infraportal check` ab, und Prometheus, Alertmanager, Blackbox und Grafana bleiben gestoppt. Ohne `-SkipBackup` sichert er die eben eingespielte Datenbank unter dem Namen der neueren Version.
 
+## Automatisches Update
+
+`install.ps1` richtet dafür die Aufgabe `infraportal-update` ein. Danach genügt es, ein neues Paket abzulegen:
+
+1. ZIP und `.sha256` aus dem Release wie in Schritt 1 holen und die Prüfsumme dort vergleichen.
+2. Beide Dateien **als Administrator** in den Paketordner **kopieren** (nicht verschieben, sonst bringen sie die Rechte ihres alten Ordners mit). Ohne andere Angabe ist das `C:\ProgramData\infraportal\auto-update\pakete`.
+3. Innerhalb von fünf Minuten erscheint das Paket im Portal unter **Verwaltung > Allgemein**, Abschnitt „Automatisches Update“, mit dem geplanten Termin. Uhrzeit, Wochentage und Vorlauf stehen dort; Anmeldeseite und Portal kündigen den Termin an.
+
+Die Aufgabe läuft alle fünf Minuten als `SYSTEM`; ein Konto mit Passwort braucht sie nicht. Zum Termin kopiert sie das Paket in einen eigenen Ordner, prüft die Kopie, sichert den laufenden Stand und startet das `install.ps1` des neuen Pakets mit den Einstellungen der letzten Installation von Hand. Das Zertifikat der Website bleibt dabei, auch wenn es im IIS getauscht wurde.
+
+**Scheitert das Update**, spielt sie Programmdateien, Datenbank, `portal.env`, Website und Daten von Grafana wieder ein und startet die bisherige Version. Was zwischen dem Start der neuen Version und dem Abbruch gespeichert wurde, ist dann weg. Dasselbe Paket versucht sie nicht noch einmal von selbst, erst nach „Erneut versuchen“ im Portal. Protokolle: `C:\ProgramData\infraportal\auto-update\intern\update-<Version>-<Zeit>.log`. Bricht ein Neustart des Servers das Update ab, spielt der nächste Lauf den vorigen Stand zurück.
+
+**Platz:** Auf dem Laufwerk des Datenordners liegen während des Updates das entpackte Paket und die Sicherung. Reicht der Platz nicht, beginnt das Update nicht, und das Portal läuft weiter.
+
+### Paketordner ändern
+
+```powershell
+.\install.ps1 -HostName apps.example.com -UpdateDirectory 'D:\Pakete'
+.\install.ps1 -HostName apps.example.com -UpdateDirectory '\\server\software\infraportal' -UpdateWriters 'FIRMA\Portal-Admins'
+.\install.ps1 -HostName apps.example.com -SkipAutoUpdate     # abschalten, Aufgabe entfernen
+```
+
+Ohne Angabe behält ein weiterer Aufruf den bisherigen Ordner. Im Portal lässt er sich nicht ändern: Das Portal läuft mit wenig Rechten und darf nicht bestimmen, was als `SYSTEM` läuft.
+
+**Wer in den Paketordner schreiben darf, kann auf dem Server alles.** Die `.sha256` liegt neben dem Paket und erkennt nur beschädigte Dateien, kein ausgetauschtes Paket. Die Aufgabe installiert deshalb nur, wenn im Ordner allein SYSTEM, Administratoren, Domänen- und Organisations-Admins und die mit `-UpdateWriters` genannten Konten schreiben dürfen; sonst nennt das Portal den Grund. Das gilt auch für die Ordner darüber, soweit sich damit der Paketordner austauschen ließe.
+
+**Freigabe:** `SYSTEM` meldet sich im Netz als Computerkonto des Servers an (`FIRMA\SERVERNAME$`). Es braucht auf der Freigabe und im Ordner Leserechte, auch für die Berechtigungen der Ordner.
+
 ## Betrieb
 
 | Aufgabe | Befehl | Hinweise |
@@ -329,7 +357,7 @@ Andersherum geht es nicht, wenn das Update das Datenbankschema erhöht hat: Der 
 - **Direkt aktualisieren lässt sich ab Version 4.14.** Eine ältere Installation zuerst mit dem Paket 5.0.0 aktualisieren, danach mit dem neuen. `install.ps1` prüft das vor jeder Änderung.
 - Eine ausgeschaltete Anwendung ist nicht mehr erreichbar und nicht mehr sichtbar. Ihre Daten bleiben in der Datenbank und sind nach dem Einschalten wieder da.
 
-## Mehrere Instanzen## Mehrere Instanzen auf einem Server
+## Mehrere Instanzen auf einem Server
 
 Für einen Test neben der laufenden Installation braucht die zweite Instanz eigene Namen, einen eigenen Port und einen eigenen Hostnamen:
 
