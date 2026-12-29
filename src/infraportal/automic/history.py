@@ -84,7 +84,7 @@ def quota(days: Iterable[JobDay], since: date) -> Quota:
     return Quota(sum(day.ok for day in wanted), sum(day.failed for day in wanted))
 
 
-def slower(name: str, days: Iterable[tuple[date, float]], today: date) -> Slower | None:
+def slower(name: str, days: Sequence[tuple[date, float]], today: date) -> Slower | None:
     """Vergleicht die Tagesmediane; ``None``, wenn es zu wenige Tage sind oder nichts auffällt."""
     split = today - timedelta(days=RECENT_DAYS)
     start = split - timedelta(days=BEFORE_DAYS)
