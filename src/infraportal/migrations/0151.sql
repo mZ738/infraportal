@@ -1,4 +1,4 @@
--- 150 (6.5.0): Von Hand gepflegte Verbindungen zwischen Servern (systems/connection_store.py).
+-- 151 (6.5.0): Von Hand gepflegte Verbindungen zwischen Servern (systems/connection_store.py).
 -- system_id ist immer ein Server. inbound = 0: von ihm zur Gegenstelle, 1: von ihr zu ihm.
 -- Die Gegenstelle ist genau eine von dreien: ein Server (peer_system_id, dann immer inbound = 0),
 -- ein Client-Netz (peer_net_id) oder der freie Name eines Fremdsystems (peer_name).
