@@ -1,4 +1,4 @@
--- 144: Monitoring, Verlauf der Alarme, Zustand der Hintergrundlaeufe, Wartung bei Installationen.
+-- 146: Monitoring, Verlauf der Alarme, Zustand der Hintergrundlaeufe, Wartung bei Installationen.
 -- alert_history (monitoring/alerthistory.py): eine Zeile je Alarm. Solange er aktiv ist, fehlt
 -- ended_at. Festgehalten sind nur Alarmart, Stufe, Ziel und Team, keine Person. reported = 0
 -- heisst, der Alarm war bisher nur in einer Wartung oder unterdrueckt, endet er so, verschwindet
