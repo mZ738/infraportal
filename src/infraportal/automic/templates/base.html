@@ -3,6 +3,7 @@
 {% block title %}Übersicht{% endblock %}
 {% block app_nav %}
       <a class="button" href="{{ prefix }}/runs"{% if request.url.path.startswith(prefix ~ "/runs") %} aria-current="page"{% endif %}>Läufe</a>
+      <a class="button" href="{{ prefix }}/jobs"{% if request.url.path.startswith(prefix ~ "/jobs") %} aria-current="page"{% endif %}>Jobs</a>
       <a class="button" href="{{ prefix }}/start"{% if request.url.path.startswith(prefix ~ "/start") %} aria-current="page"{% endif %}>Starten</a>
       <a class="button" href="{{ prefix }}/fetches"{% if request.url.path.startswith(prefix ~ "/fetches") %} aria-current="page"{% endif %}>Abrufe</a>
       {% if awi_url %}<a class="button" href="{{ awi_url }}" target="_blank" rel="noopener noreferrer">AWI öffnen<span class="visually-hidden"> (neues Fenster)</span></a>{% endif %}

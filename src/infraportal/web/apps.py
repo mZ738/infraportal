@@ -75,7 +75,7 @@ from ..tickets.web import create_app as create_tickets_app
 from ..vulnerabilities.repository import VulnerabilityRepository
 from ..vulnerabilities.web import create_app as create_vulnerabilities_app
 from .akte_bridge import server_akte
-from .automic_bridge import agent_servers
+from .automic_bridge import automic_links
 from .connection_accounts import connection_accounts
 from .devops_reminder import reminder_sender
 from .doc_bridge import DocTaskBridge, doc_sender
@@ -434,9 +434,9 @@ def create_apps(
 
     automic_app: FastAPI | None = None
     if settings.is_enabled(AUTOMIC_APP):
-        servers = agent_servers(settings, system_repository)
+        links = automic_links(settings, system_repository, audit)
         automic_app = create_automic_app(
-            settings, database, audit=audit, alert_notes=alert_notes, servers=servers
+            settings, database, audit=audit, alert_notes=alert_notes, **links
         )
 
     licenses_app: FastAPI | None = None

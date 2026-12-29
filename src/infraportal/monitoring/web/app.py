@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ... import people
+from ...alertgone import without_gone
 from ...alertnotes import AlertNotes
 from ...audit import AuditLog
 from ...audit import note as audit_note
@@ -162,6 +163,7 @@ def create_app(
             alerts = [a for a in client.alerts() if a.name not in (WATCHDOG, TEST_ALERT)]
         except BundleError as exc:
             return [], str(exc)
+        alerts = without_gone(database, alerts)
         # Seit 3.63.0 mit dem frühesten bekannten Beginn (vergessen darf nur der Hintergrundlauf).
         alerts = AlertMemory(database).observe(alerts, utc_now())
         earliest = datetime.min.replace(tzinfo=UTC)

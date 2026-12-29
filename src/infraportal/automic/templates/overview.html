@@ -35,7 +35,7 @@
   {% if result.failed %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Fehlgeschlagene und blockierte Läufe</caption>
-    <thead><tr><th>Objekt</th><th>Typ</th><th>Status</th><th class="hide-lt-1050">Lauf</th><th>Ende</th><th class="hide-lt-1050">Agent</th>{% if can_write %}<th>Klären</th>{% endif %}</tr></thead>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Status</th><th class="hide-lt-1050">Lauf</th><th>Ende</th><th class="hide-lt-1050">Agent</th>{% if can_write %}<th>Klären</th><th>Aktion</th>{% endif %}</tr></thead>
     <tbody>
     {% for run in result.failed %}
       <tr>
@@ -53,7 +53,7 @@
             <input type="text" id="clear-{{ loop.index }}" name="reason" maxlength="300" placeholder="Grund (optional)">
             <button type="submit" class="button small">Als geklärt markieren<span class="visually-hidden">: {{ run.name }}</span></button>
           </form>
-        {% else %}<span class="muted small">blockiert: endet in Automic</span>{% endif %}</td>{% endif %}
+        {% else %}<span class="muted small">blockiert: endet in Automic</span>{% endif %}</td><td data-label="Aktion">{{ rx.delete_job(run.name) }}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -91,7 +91,7 @@
   {% if result.overdue %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Läufe über ihrer Grenze</caption>
-    <thead><tr><th>Objekt</th><th>Typ</th><th>Läuft seit</th><th>Grenze</th><th class="hide-lt-1050">Lauf</th><th class="hide-lt-1050">Agent</th></tr></thead>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Läuft seit</th><th>Grenze</th><th class="hide-lt-1050">Lauf</th><th class="hide-lt-1050">Agent</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
     <tbody>
     {% for item in result.overdue %}
       <tr>
@@ -101,6 +101,7 @@
         <td data-label="Grenze">{{ item.limit|duration }} <span class="muted small">{{ "aus der Schätzung" if item.estimated else "fest" }}</span></td>
         <td data-label="Lauf" class="hide-lt-1050 mono">{{ item.run.run_id }}</td>
         <td data-label="Agent" class="hide-lt-1050">{{ rx.agent_cell(item.run.agent) }}</td>
+        {% if can_write %}<td data-label="Aktion">{{ rx.delete_job(item.run.name) }}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -115,7 +116,7 @@
   {% if result.unusual %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Läufe, die deutlich länger laufen oder kürzer liefen als sonst</caption>
-    <thead><tr><th>Objekt</th><th>Typ</th><th>Abweichung</th><th>Laufzeit</th><th>Sonst (Median)</th><th>Grenze</th></tr></thead>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Abweichung</th><th>Laufzeit</th><th>Sonst (Median)</th><th>Grenze</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
     <tbody>
     {% for item in result.unusual %}
       <tr>
@@ -125,6 +126,7 @@
         <td data-label="Laufzeit">{{ item.seconds|duration }}</td>
         <td data-label="Sonst (Median)">{{ item.profile.median|duration }}</td>
         <td data-label="Grenze">{% if item.kind == "lang" %}über {{ item.profile.upper|duration }}{% else %}unter {{ item.profile.lower|duration }}{% endif %}</td>
+        {% if can_write %}<td data-label="Aktion">{{ rx.delete_job(item.run.name) }}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -140,7 +142,7 @@
   {% if result.absent %}
   <div class="table-wrap">
   <table class="data"><caption class="visually-hidden">Jobs, die länger als üblich nicht gestartet wurden</caption>
-    <thead><tr><th>Objekt</th><th>Typ</th><th>Zuletzt aktiviert</th><th>Seitdem</th><th>Üblicher Abstand</th></tr></thead>
+    <thead><tr><th>Objekt</th><th>Typ</th><th>Zuletzt aktiviert</th><th>Seitdem</th><th>Üblicher Abstand</th>{% if can_write %}<th>Aktion</th>{% endif %}</tr></thead>
     <tbody>
     {% for job in result.absent %}
       <tr>
@@ -149,6 +151,7 @@
         <td data-label="Zuletzt aktiviert">{{ job.last|localdt }}</td>
         <td data-label="Seitdem">{{ job.since|duration }}</td>
         <td data-label="Üblicher Abstand">{{ job.median|duration }}</td>
+        {% if can_write %}<td data-label="Aktion">{{ rx.delete_job(job.name) }}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>

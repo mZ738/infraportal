@@ -26,9 +26,10 @@ from ..agents import AgentServer, ServerIndex, ServerSource
 from ..client import Transport
 from ..evaluate import STATE_TITLES, evaluate
 from ..evaluate import state_of as run_state
+from ..reported import ReportedChecks
 from ..repository import AutomicRepository
 from ..sync import AutomicSync
-from . import fetches, overview, run_actions, runs, start
+from . import fetches, jobs, overview, run_actions, runs, start
 from .common import (
     _FLASH,
     _MAX_BODY_BYTES,
@@ -49,6 +50,7 @@ def create_app(
     transport: Transport | None = None,
     alert_notes: AlertNotes | None = None,
     servers: ServerSource | None = None,
+    reported: ReportedChecks | None = None,
 ) -> FastAPI:
     """``servers`` (seit 4.13.0): die Server der Anwendung Server / Systeme, über die ein
     Agent zu seinem Server findet (``agents.py``). Die Oberfläche reicht sie herein, weil
@@ -138,9 +140,11 @@ def create_app(
         labelled=labelled,
         alert_notes=alert_notes,
         servers=servers,
+        reported=reported,
     )
     # Feste Pfade vor den Pfaden mit Nummer; Abbrechen und Neustart (seit 3.67.0) nach dem Lauf.
     app.include_router(overview.create_router(ctx))
+    app.include_router(jobs.create_router(ctx))
     app.include_router(runs.create_router(ctx))
     app.include_router(run_actions.create_router(ctx))
     app.include_router(start.create_router(ctx))

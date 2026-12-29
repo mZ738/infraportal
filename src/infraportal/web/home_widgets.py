@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from .. import teamscope
+from ..alertgone import without_gone
 from ..certificates.calendar import WEEKDAYS
 from ..config import (
     CERTIFICATES_APP,
@@ -399,7 +400,7 @@ def _alerts(home: HomeWidgets, user: User, placement: Placement, now: datetime) 
     scope = teamscope.current()
     found = [
         alert
-        for alert in state.alerts
+        for alert in without_gone(home.database, state.alerts)
         if alert.labels.get(SERVER_ID_LABEL, "") in mine
         and not alert.acknowledged
         and not alert.inhibited_by

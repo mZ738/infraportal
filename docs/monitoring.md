@@ -363,7 +363,7 @@ beginnt ein neuer Alarm (der Text ist ein Label).
 
 Die Seite **Gemeldete Prüfungen** zeigt Befunde zuerst, mit Stand, Text, letzter Meldung, „seit“
 (wann der Stand begann), Abstand und meldendem Rechner. Löschen (Rolle „Benutzer“) entfernt die
-Prüfung samt Alarm; meldet das Skript sie weiter, entsteht sie neu. `GET /api/v1/monitoring/checks`
+Prüfung samt Alarm, in der Anzeige sofort; meldet das Skript sie weiter, entsteht sie neu. `GET /api/v1/monitoring/checks`
 liefert dieselbe Liste (Lese-Token genügt). Messwerte: `portal_push_check_problem` (nur
 warning/critical, Labels `id`, `name`, `collector`, `status`, `message`),
 `portal_push_check_stale_minutes` (nur veraltete, Label `expected`) und `portal_push_checks` (Zahl
