@@ -299,7 +299,7 @@ def test_entry_in_the_bar_only_with_a_source(client: TestClient) -> None:
 def test_source_only_with_access_to_its_application(client: TestClient, world: World) -> None:
     page = _as(client, "tina").get(world.page).text
     assert _items(page) == ["Aufgabe: Firewall prüfen", "Aufgabe: Switch tauschen"]
-    assert page.count('class="button pcal-toggle') == 1
+    assert page.count('class="button pcal-toggle tone-') == 1
     assert "Zertifikate" not in page.split('class="pcal-sources"')[1].split("</ul>")[0]
     # Eine Quelle, die es für sie nicht gibt, lässt sich auch nicht über die Adresse wählen.
     assert _items(client.get(world.page + "&aus=wartung").text) == _items(page)
@@ -310,7 +310,7 @@ def test_source_off_when_its_application_is_off(tmp_path: Path) -> None:
     settings = load_settings(env)
     with make_client(settings) as client:
         page = _as(client, "admin").get("/calendar").text
-    assert page.count('class="button pcal-toggle') == 1
+    assert page.count('class="button pcal-toggle tone-') == 1
     assert "tone-tasks pcal-on" in page
     assert "tone-certmanager" not in page
 
@@ -725,7 +725,10 @@ def test_created_link_comes_with_ready_made_filters(client: TestClient, world: W
         rf'<input id="feed-url" class="mono" type="text" value="({BASE}[^"]+)"', created.text
     )
     assert plain
-    assert links == {source.key: f"{plain[1]}?nur={source.key}" for source in SOURCES}
+    assert links == {
+        **{source.key: f"{plain[1]}?nur={source.key}" for source in SOURCES},
+        "meine": f"{plain[1]}?nur=aufgaben&amp;meine=1",
+    }
     for key in links:
         assert f'data-copy="feed-url-{key}"' in created.text
     assert _summaries(_fetch(client, links["lizenzen"].removeprefix(BASE))) == LICENSES
@@ -761,7 +764,7 @@ def test_created_link_comes_with_ready_made_filters(client: TestClient, world: W
         f"/account/kalender/{FEED_ALL}",
         data={"csrf_token": csrf_from(page), "aus": "lizenzen", "team": "Ein Sachgebiet"},
     )
-    assert re.findall(r'id="feed-url-([a-z]+)"', created.text) == ["ansicht", "aufgaben"]
+    assert re.findall(r'id="feed-url-([a-z]+)"', created.text) == ["ansicht", "aufgaben", "meine"]
     assert '.ics?team=Ein%20Sachgebiet"' in created.text
     client.cookies.clear()
     _as(client, "leser")
@@ -774,6 +777,110 @@ def test_created_link_comes_with_ready_made_filters(client: TestClient, world: W
     assert "team=" not in created.text.split("<h2>Einrichten</h2>")[0].split("</h1>")[1].replace(
         '<span class="mono">team=</span>', ""
     )
+
+
+def _own_tasks(world: World) -> None:
+    """tina: eine Aufgabe verantwortlich, an einer von admin mitwirkend, eine erledigt."""
+    users = {name: _user_id(world.database, name) for name in ("admin", "tina")}
+    tasks = TaskRepository(world.database)
+    for title, assignee, others, status in (
+        ("Eigene", "tina", (), "offen"),
+        ("Mitwirken", "admin", (users["tina"],), "offen"),
+        ("Fertig", "tina", (), "erledigt"),
+        ("Fremde", "admin", (), "offen"),
+    ):
+        tasks.create(
+            TaskInput(
+                title=title,
+                team="Netz",
+                due_on=world.day(12),
+                assignee_id=users[assignee],
+                contributor_ids=others,
+                status=status,
+            ),
+            actor="admin",
+            now=datetime.now(UTC),
+        )
+
+
+def _user_id(database: Database, name: str) -> int:
+    with database.connect() as conn:
+        return conn.execute("SELECT id FROM users WHERE username = ?", (name,)).fetchone()[0]
+
+
+OWN = ["Aufgabe fällig: Eigene", "Aufgabe fällig: Mitwirken"]
+
+
+def test_only_own_tasks_on_the_page(client: TestClient, world: World) -> None:
+    _own_tasks(world)
+    key = month_key(world.month)
+    _as(client, "tina")
+    page = client.get(world.page).text
+    assert "Aufgabe: Fremde" in _items(page)
+    assert f'pcal-off" href="/calendar?monat={key}&amp;meine=1"' in page
+    page = client.get(world.page + "&meine=1").text
+    assert _items(page) == ["Aufgabe: Eigene", "Aufgabe: Mitwirken"]
+    assert f'pcal-on" href="/calendar?monat={key}"' in page
+    assert "Aufgaben nur, wenn du verantwortlich bist oder mitwirkst." in page
+    # Teamauswahl und Abo behalten den Filter.
+    assert page.count('<input type="hidden" name="meine" value="1">') == 2
+
+    # Die anderen Quellen bleiben; ohne die Aufgaben gibt es weder Knopf noch Filter.
+    client.cookies.clear()
+    _as(client, "admin")
+    items = _items(client.get(world.page + "&meine=1").text)
+    assert "Zertifikat: netz.firma.example" in items
+    assert [item for item in items if item.startswith("Aufgabe:")] == [
+        "Aufgabe: Fremde",
+        "Aufgabe: Mitwirken",
+    ]
+    page = client.get(world.page + "&aus=aufgaben&meine=1").text
+    assert "Nur meine Aufgaben" not in page
+    assert 'name="meine"' not in page
+
+
+def test_only_own_tasks_in_the_feed(client: TestClient, world: World) -> None:
+    _own_tasks(world)
+    _as(client, "tina")
+    page = client.get(world.page + "&meine=1").text
+    created = client.post(
+        f"/account/kalender/{FEED_ALL}", data={"csrf_token": csrf_from(page), "meine": "1"}
+    )
+    links = dict(re.findall(r'<input id="feed-url-([a-z]+)"[^>]* value="([^"]+)"', created.text))
+    assert links["ansicht"].endswith(".ics?meine=1")
+    path = links["aufgaben"].removeprefix(BASE).split("?")[0]
+
+    feed = _fetch(client, links["meine"].removeprefix(BASE).replace("&amp;", "&"))
+    assert _summaries(feed) == OWN
+    assert _name(feed) == "Portal: Meine Aufgaben"
+    assert feed.headers["content-disposition"] == 'inline; filename="alle-aufgaben-meine.ics"'
+    feed = _fetch(client, path + "?meine=1")
+    assert _summaries(feed) == OWN
+    assert _name(feed) == "Portal: alle Termine\\, nur meine Aufgaben"
+    # Nur „1“ schaltet ein; ein Abo ohne Zusatz bleibt, wie es war.
+    for query in ("", "?meine=0", "?meine="):
+        assert "Aufgabe fällig: Fremde" in _summaries(_fetch(client, path + query))
+    assert _summaries(_fetch(client, path + "?nur=aufgaben&meine=1&team=Betrieb")) == []
+
+
+def test_own_tasks_filter_never_shows_foreign_teams(client: TestClient, world: World) -> None:
+    """leser ist auf Betrieb eingeschränkt: Mitwirken in Netz öffnet ihm die Aufgabe nicht."""
+    TaskRepository(world.database).create(
+        TaskInput(
+            title="Im fremden Bereich",
+            team="Netz",
+            due_on=world.day(12),
+            contributor_ids=(_user_id(world.database, "leser"),),
+        ),
+        actor="admin",
+        now=datetime.now(UTC),
+    )
+    path = _create_feed(_as(client, "leser"))
+    assert _summaries(_fetch(client, path + "?nur=aufgaben&meine=1")) == []
+    # Ohne die Aufgaben im Filter ändert „meine“ nichts, auch nicht am Namen.
+    feed = _fetch(client, path + "?nur=lizenzen&meine=1")
+    assert _summaries(feed) == ["Lizenz läuft ab: Datenbank (Hersteller A)"]
+    assert _name(feed) == "Portal: Lizenzen und Zugänge"
 
 
 def test_feed_needs_the_csrf_token(client: TestClient) -> None:

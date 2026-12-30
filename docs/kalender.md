@@ -49,10 +49,14 @@ die mindestens eine der vier Anwendungen unten öffnen dürfen.
 - **Team:** Auswahl und „Anzeigen“. Zur Wahl stehen die gepflegten Teams und die
   der Einträge des Monats, für Eingeschränkte nur die eigenen. Wartungen für alle Server
   gehören zu jedem Team, eine Wartung eines Servers zu dessen Team.
+- **Nur meine Aufgaben:** lässt von den Aufgaben nur die, für die der Benutzer verantwortlich ist oder
+  an denen er mitwirkt. Zertifikate, Lizenzen, Zugänge und Wartungen bleiben, wie sie sind. Den
+  Knopf gibt es nur, solange die Aufgaben eingeblendet sind.
 - **Monat:** „Vormonat“, „Folgemonat“ und „Heute“.
 - Alles steht in der Adresse und lässt sich als Lesezeichen merken:
   `/calendar?monat=2027-03&aus=wartung,aufgaben&team=Betrieb`. `aus` nennt die
-  ausgeblendeten Quellen (`zertifikate`, `lizenzen`, `wartung`, `aufgaben`).
+  ausgeblendeten Quellen (`zertifikate`, `lizenzen`, `wartung`, `aufgaben`); `meine=1` steht für
+  „Nur meine Aufgaben“.
 - Jeder Eintrag trägt das Symbol und die Farbe seiner Anwendung; für Vorleser steht die Art
   davor („Zertifikat: …“). Die Legende steht unter dem Raster.
 - Ein Tag zeigt drei Einträge, ab fünf klappen die übrigen unter „+ n weitere“ auf (ohne
@@ -93,6 +97,7 @@ beenden“ gelten für alle diese Kalender zusammen.
 | `nur` | nur diese Quellen, mehrere mit Komma | `…/kalender/alle/<Schlüssel>.ics?nur=lizenzen` |
 | `aus` | alle Quellen außer diesen, wie auf der Seite | `…ics?aus=wartung,aufgaben` |
 | `team` | nur dieses Team, Regel wie auf der Seite | `…ics?nur=zertifikate&team=Betrieb` |
+| `meine=1` | von den Aufgaben nur die eigenen (verantwortlich oder mitwirkend) | `…ics?nur=aufgaben&meine=1` |
 
 Kennungen der Quellen: `zertifikate`, `lizenzen`, `wartung`, `aufgaben`.
 
@@ -102,6 +107,9 @@ Kennungen der Quellen: `zertifikate`, `lizenzen`, `wartung`, `aufgaben`.
 - `nur` hat Vorrang: Kommt es zusammen mit `aus`, zählt `aus` nicht. Groß- und
   Kleinschreibung und Leerzeichen spielen keine Rolle, unbekannte Kennungen fallen weg. Von
   `nur` und `aus` werden je 200 Zeichen gelesen, von `team` 100.
+- `meine=1` wirkt nur auf die Aufgaben, die anderen Quellen bleiben im Abo. Schließen `nur` oder
+  `aus` die Aufgaben aus, ändert es nichts. Wer mitwirkt, bekommt eine Aufgabe nur, wenn er ihr
+  Team sehen darf.
 - **Leeres Ergebnis:** Bleibt nach `nur` keine bekannte, erlaubte Quelle übrig, oder ist das
   Team unbekannt oder gehört es nicht zu den eigenen, antwortet der Link mit einem
   leeren, gültigen Kalender (HTTP 200), nicht mit 404. Ein Kalenderprogramm behält das Abo
@@ -112,7 +120,8 @@ Kennungen der Quellen: `zertifikate`, `lizenzen`, `wartung`, `aufgaben`.
   Server stehen dann nicht im Kalender.
 - **Name des Kalenders** (`X-WR-CALNAME`): ohne Filter „Portal: alle Termine“; mit Filter auf
   Quellen deren Titel, etwa „Portal: Lizenzen und Zugänge“ oder „Portal: Zertifikate,
-  Wartung“; mit Team zusätzlich in Klammern, etwa „Portal: Zertifikate (Betrieb)“. Mit
+  Wartung“; mit `meine=1` „Portal: Meine Aufgaben“, ohne Filter auf Quellen „Portal: alle Termine,
+  nur meine Aufgaben“; mit Team zusätzlich in Klammern, etwa „Portal: Zertifikate (Betrieb)“. Mit
   `nur` nennt der Name die verlangten Quellen, auch wenn eine davon gerade nicht geöffnet
   werden darf; er bleibt damit gleich, wenn sich Rechte ändern. Ohne Quelle heißt der
   Kalender „Portal: keine Quelle“, ohne bekanntes Team „… (unbekanntes Team)“.
@@ -120,14 +129,14 @@ Kennungen der Quellen: `zertifikate`, `lizenzen`, `wartung`, `aufgaben`.
   des Teams, nie aus der Eingabe. Ob ein Kalenderprogramm den Namen übernimmt und einen
   später geänderten nachzieht, entscheidet das Programm.
 - Der Dateiname der Antwort folgt dem Filter und besteht nur aus festen Kennungen:
-  `alle.ics`, `alle-lizenzen.ics`, `alle-zertifikate-wartung.ics`, mit Team
+  `alle.ics`, `alle-lizenzen.ics`, `alle-zertifikate-wartung.ics`, `alle-aufgaben-meine.ics`, mit Team
   `…-team.ics` (bei anderer Bezeichnung für ein Team deren Wort), ohne Quelle `alle-leer.ics`.
 - Das Abo der Zertifikate (`/kalender/zertifikate/…`) kennt keine Filter; ein Zusatz ändert
   dort nichts.
 
 **In der Oberfläche:** Die Seite, die den Link nach „Abo-Link erzeugen“ einmal zeigt, führt
 darunter je Quelle, die der Benutzer öffnen darf, einen fertigen Link zum Kopieren
-(`…?nur=<Kennung>`). Wer den Link von der Seite des Kalenders mit gesetzten Filtern erzeugt,
+(`…?nur=<Kennung>`), dazu „Meine Aufgaben“ (`…?nur=aufgaben&meine=1`). Wer den Link von der Seite des Kalenders mit gesetzten Filtern erzeugt,
 bekommt dazu „Abo für die aktuelle Ansicht“ (`…?aus=…&team=…`); ein Eingeschränkter nur für
 ein eigenes Team. Wer schon ein Abo hat, sieht seinen Link nicht noch einmal: Unter
 „Kalender-Abo verwalten“ steht, wie der Zusatz heißt, und „Neuen Link erzeugen“ zeigt die

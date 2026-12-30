@@ -10,9 +10,10 @@ jede Quelle des Kalenders trägt, die der Benutzer beim Abruf sehen darf
 (``calendar_all.py``): ``web/app.py`` ist an der Obergrenze von 600 Zeilen.
 
 Seit 4.13.0 nimmt das Abo „alle“ Filter als Zusatz am Link an: ``nur`` (Quellen), ``aus``
-(ausgeblendete Quellen) und ``team`` (Sachgebiet). Derselbe Link lässt sich so mehrfach
-abonnieren, je Thema ein Kalender. Ein Filter engt nur ein: Rechte und Sachgebiete des
-Benutzers gelten zuerst, Unbekanntes oder Fremdes ergibt einen leeren Kalender.
+(ausgeblendete Quellen), ``team`` (Sachgebiet) und ``meine`` (von den Aufgaben nur die eigenen).
+Derselbe Link lässt sich so mehrfach abonnieren, je Thema ein Kalender. Ein Filter engt nur
+ein: Rechte und Sachgebiete des Benutzers gelten zuerst, Unbekanntes oder Fremdes ergibt einen
+leeren Kalender.
 """
 
 from __future__ import annotations
@@ -31,14 +32,14 @@ from .. import teamscope
 from ..audit import note
 from ..calendarfeed import FEED_ALL, FEED_CERTIFICATES, FEEDS, CalendarFeeds, ics_calendar
 from ..certificates.calendar import events, is_current, now_local
-from ..config import CERTIFICATES_APP
+from ..config import CERTIFICATES_APP, TASKS_APP
 from ..db import utc_now
 from ..repository import Session, User
 from ..scope import CALENDAR_PAGE
 from ..team_term import TERM
 from ..ui.kit import recorded
 from . import calendar_all
-from .calendar_all import MAX_SOURCES, clean_team, hidden_keys, team_names
+from .calendar_all import MAX_SOURCES, clean_team, hidden_keys, team_names, wants_mine
 from .calendar_sources import SOURCES, CalendarSources, Entry, Source, feed_events, feed_range
 from .context import PortalContext
 
@@ -47,6 +48,8 @@ FEED_PAGES = {FEED_CERTIFICATES: f"/{CERTIFICATES_APP}/kalender", FEED_ALL: CALE
 
 
 NO_SOURCE = "keine Quelle"
+MINE_TITLE = "Meine Aufgaben"
+TASKS_KEY = next(source.key for source in SOURCES if source.app == TASKS_APP)
 
 
 def feed_path(feed: str, key: str) -> str:
@@ -65,15 +68,19 @@ class FeedFilter:
     team: str
     """``team``: Sachgebiet, wie angegeben (begrenzt). Ob es eines gibt, das der Benutzer
     sehen darf, zeigt sich erst beim Abruf."""
+    mine: bool = False
+    """``meine``: von den Aufgaben nur die, für die der Benutzer verantwortlich ist oder an
+    denen er mitwirkt. Gilt nur, wenn der Filter die Aufgaben nicht ausschließt."""
 
     @classmethod
-    def parse(cls, nur: str = "", aus: str = "", team: str = "") -> FeedFilter:
+    def parse(cls, nur: str = "", aus: str = "", team: str = "", meine: str = "") -> FeedFilter:
         only = hidden_keys(nur[:MAX_SOURCES], SOURCES) if nur.strip() else None
         hidden = hidden_keys(aus[:MAX_SOURCES], SOURCES) if only is None else ()
-        return cls(only, hidden, clean_team(team))
+        tasks = TASKS_KEY not in hidden if only is None else TASKS_KEY in only
+        return cls(only, hidden, clean_team(team), tasks and wants_mine(meine))
 
     def __bool__(self) -> bool:
-        return self.only is not None or bool(self.hidden) or bool(self.team)
+        return self.only is not None or bool(self.hidden) or bool(self.team) or self.mine
 
     def select(self, available: Sequence[Source]) -> tuple[Source, ...]:
         """Die Quellen des Abos: nie mehr als ``available``, die Quellen des Benutzers."""
@@ -95,9 +102,13 @@ class FeedFilter:
         Schreibweise des Sachgebiets oder ``None``; die Eingabe selbst steht nie im Namen."""
         named = self.named(chosen)
         if named is None:
-            title = FEED_TITLES[FEED_ALL]
+            title = FEED_TITLES[FEED_ALL] + (", nur meine Aufgaben" if self.mine else "")
         else:
-            title = "Portal: " + (", ".join(source.title for source in named) or NO_SOURCE)
+            titles = (
+                MINE_TITLE if self.mine and source.key == TASKS_KEY else source.title
+                for source in named
+            )
+            title = "Portal: " + (", ".join(titles) or NO_SOURCE)
         return f"{title} ({team or f'unbekanntes {TERM.one}'})" if self.team else title
 
     def filename(self, chosen: Sequence[Source]) -> str:
@@ -106,6 +117,8 @@ class FeedFilter:
         parts = [FEED_ALL]
         if named is not None:
             parts += [source.key for source in named] or ["leer"]
+        if self.mine:
+            parts.append("meine")
         if self.team:
             parts.append(TERM.one.lower())
         return "-".join(parts) + ".ics"
@@ -119,6 +132,8 @@ class FeedFilter:
             found["aus"] = ",".join(self.hidden)
         if self.team:
             found["team"] = self.team
+        if self.mine:
+            found["meine"] = "1"
         return "?" + urlencode(found, quote_via=quote, safe=",") if found else ""
 
 
@@ -166,13 +181,19 @@ def create_router(ctx: PortalContext, account_ok: Callable[[User], bool]) -> API
             # Ein Eingeschränkter bekommt nur einen Link für ein eigenes Sachgebiet.
             wanted = team.casefold()
             team = next((own for own in user.teams if own.casefold() == wanted), "")
-        view = FeedFilter(None, hidden_keys(form.get("aus", "")[:MAX_SOURCES], available), team)
+        off = hidden_keys(form.get("aus", "")[:MAX_SOURCES], available)
+        has_tasks = any(source.key == TASKS_KEY for source in available)
+        mine = has_tasks and TASKS_KEY not in off and wants_mine(form.get("meine", ""))
+        view = FeedFilter(None, off, team, mine)
         if view:
             found.append(FeedLink("ansicht", "Abo für die aktuelle Ansicht", url + view.query()))
         found += [
             FeedLink(source.key, source.title, url + FeedFilter((source.key,), (), "").query())
             for source in available
         ]
+        if has_tasks:
+            own = FeedFilter((TASKS_KEY,), (), "", mine=True)
+            found.append(FeedLink("meine", MINE_TITLE, url + own.query()))
         return found
 
     @router.post("/account/kalender/{feed}", response_class=HTMLResponse)
@@ -275,7 +296,9 @@ def create_router(ctx: PortalContext, account_ok: Callable[[User], bool]) -> API
         guard = teamscope.restricted(user.teams) if user.teams is not None else nullcontext()
         with guard:
             found: list[Entry] = (
-                sources.entries(user, chosen, first, last, plans=plans) if chosen else []
+                sources.entries(user, chosen, first, last, plans=plans, mine=wanted.mine)
+                if chosen
+                else []
             )
             if wanted.team:
                 # Nur ein Sachgebiet, das das Portal kennt und das der Benutzer sehen darf;
@@ -293,14 +316,20 @@ def create_router(ctx: PortalContext, account_ok: Callable[[User], bool]) -> API
 
     @router.get("/kalender/{feed}/{key}.ics")
     def feed_ics(
-        request: Request, feed: str, key: str, nur: str = "", aus: str = "", team: str = ""
+        request: Request,
+        feed: str,
+        key: str,
+        nur: str = "",
+        aus: str = "",
+        team: str = "",
+        meine: str = "",
     ) -> Response:
         feed = known(feed)
         user = user_for(key, feed)
         if user is None:
             raise StarletteHTTPException(status_code=404)
         if feed == FEED_ALL:
-            text, filename = all_ics(user, request, FeedFilter.parse(nur, aus, team))
+            text, filename = all_ics(user, request, FeedFilter.parse(nur, aus, team, meine))
         else:
             # Das Abo der Zertifikate kennt keine Filter; ein Zusatz am Link ändert nichts.
             text, filename = certificates_ics(user, request), f"{feed}.ics"

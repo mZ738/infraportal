@@ -6,7 +6,8 @@ liest ``calendar_sources.py``; Monate und Wochentage rechnet der Kalender der Ze
 (``certificates/calendar.py``), dessen Seite daneben bestehen bleibt.
 
 Filter stehen in der Adresse und lassen sich so als Lesezeichen merken: ``monat`` (JJJJ-MM),
-``aus`` (ausgeblendete Quellen, mit Komma) und ``team`` (Sachgebiet).
+``aus`` (ausgeblendete Quellen, mit Komma), ``team`` (Sachgebiet) und ``meine`` (von den Aufgaben
+nur die eigenen: verantwortlich oder mitwirkend).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from ..certificates.calendar import (
     now_local,
     parse_month,
 )
+from ..config import TASKS_APP
 from ..db import utc_now
 from ..scope import CALENDAR_PAGE
 from .calendar_sources import CalendarSources, Entry, Source
@@ -95,6 +97,11 @@ def hidden_keys(raw: str, sources: tuple[Source, ...]) -> tuple[str, ...]:
     return tuple(source.key for source in sources if source.key in wanted)
 
 
+def wants_mine(raw: str) -> bool:
+    """``?meine=1``: von den Aufgaben nur die eigenen. Alles andere gilt als nicht angegeben."""
+    return raw.strip() == "1"
+
+
 def clean_team(raw: str) -> str:
     """Sachgebiet aus der Adresse: begrenzt, Leerraum zusammengezogen."""
     return " ".join(raw[:MAX_TEAM].split())
@@ -116,7 +123,7 @@ def create_router(ctx: PortalContext, sources: CalendarSources) -> APIRouter:
     settings = ctx.settings
     feeds = CalendarFeeds(ctx.database)
 
-    def address(month: date, off: tuple[str, ...], team: str, *, current: date) -> str:
+    def address(month: date, off: tuple[str, ...], team: str, mine: bool, *, current: date) -> str:
         """Adresse der Seite mit diesen Filtern; Vorgaben stehen nicht in der Adresse."""
         query: dict[str, str] = {}
         if month != current:
@@ -125,6 +132,8 @@ def create_router(ctx: PortalContext, sources: CalendarSources) -> APIRouter:
             query["aus"] = ",".join(off)
         if team:
             query["team"] = team
+        if mine:
+            query["meine"] = "1"
         return CALENDAR_PAGE + ("?" + urlencode(query) if query else "")
 
     def team_choices(entries: list[Entry]) -> list[str]:
@@ -133,7 +142,9 @@ def create_router(ctx: PortalContext, sources: CalendarSources) -> APIRouter:
         return team_names(ctx.suggestion_store.for_forms().get("team", []), entries)
 
     @router.get(CALENDAR_PAGE, response_class=HTMLResponse)
-    def calendar_page(request: Request, monat: str = "", aus: str = "", team: str = "") -> Response:
+    def calendar_page(
+        request: Request, monat: str = "", aus: str = "", team: str = "", meine: str = ""
+    ) -> Response:
         session = ctx.current_session(request)
         if session is None:
             query = request.url.query
@@ -146,7 +157,10 @@ def create_router(ctx: PortalContext, sources: CalendarSources) -> APIRouter:
         available = sources.available(user)
         off = hidden_keys(aus[:MAX_SOURCES], available)
         active = tuple(source for source in available if source.key not in off)
-        entries = sources.entries(user, active, month, last)
+        # Ohne die Quelle Aufgaben hat „nur meine“ nichts einzuengen.
+        has_tasks = any(source.app == TASKS_APP for source in active)
+        mine = has_tasks and wants_mine(meine)
+        entries = sources.entries(user, active, month, last, mine=mine)
         teams = team_choices(entries)
         wanted = clean_team(team).casefold()
         chosen = next((name for name in teams if name.casefold() == wanted), "")
@@ -160,6 +174,7 @@ def create_router(ctx: PortalContext, sources: CalendarSources) -> APIRouter:
                     month,
                     tuple(s.key for s in available if (s.key in off) != (s.key == source.key)),
                     chosen,
+                    mine,
                     current=current,
                 ),
             )
@@ -176,17 +191,20 @@ def create_router(ctx: PortalContext, sources: CalendarSources) -> APIRouter:
             off=",".join(off),
             teams=teams,
             team=chosen,
+            has_tasks=has_tasks,
+            mine=mine,
+            mine_href=address(month, off, chosen, not mine, current=current),
             month_key=month_key(month),
             month_title=month_title(month),
             weekdays=WEEKDAYS,
             weeks=month_grid(entries, month, today),
             total=len(entries),
-            previous=address(add_months(month, -1), off, chosen, current=current),
-            following=address(add_months(month, 1), off, chosen, current=current),
-            today_href=address(current, off, chosen, current=current),
+            previous=address(add_months(month, -1), off, chosen, mine, current=current),
+            following=address(add_months(month, 1), off, chosen, mine, current=current),
+            today_href=address(current, off, chosen, mine, current=current),
             is_current=month == current,
-            filtered=bool(off or chosen),
-            unfiltered=address(month, (), "", current=current),
+            filtered=bool(off or chosen or mine),
+            unfiltered=address(month, (), "", False, current=current),
             feed=feeds.state(user.id, FEED_ALL) if available else None,
             feed_form=f"/account/kalender/{FEED_ALL}",
             feed_open=request.query_params.get("msg") == "feed_revoked",

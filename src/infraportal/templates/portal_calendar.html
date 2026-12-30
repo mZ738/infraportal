@@ -23,10 +23,14 @@
       <li><a class="button pcal-toggle tone-{{ toggle.source.app }}{{ ' pcal-on' if toggle.on else ' pcal-off' }}" href="{{ toggle.href }}"><span class="pcal-box" aria-hidden="true">{{ '✓' if toggle.on }}</span>{{ app_icon(toggle.source.app) }}{{ toggle.source.title }}<span class="visually-hidden">: {{ 'eingeblendet, ausblenden' if toggle.on else 'ausgeblendet, einblenden' }}</span></a></li>
       {% endfor %}
     </ul>
+    {% if has_tasks %}
+    <a class="button pcal-toggle{{ ' pcal-on' if mine else ' pcal-off' }}" href="{{ mine_href }}"><span class="pcal-box" aria-hidden="true">{{ '✓' if mine }}</span>Nur meine Aufgaben<span class="visually-hidden">: {{ 'eingeschaltet, ausschalten' if mine else 'ausgeschaltet, einschalten' }}</span></a>
+    {% endif %}
     {% if teams %}
     <form method="get" action="{{ page }}" class="pcal-team">
       <input type="hidden" name="monat" value="{{ month_key }}">
       {% if off %}<input type="hidden" name="aus" value="{{ off }}">{% endif %}
+      {% if mine %}<input type="hidden" name="meine" value="1">{% endif %}
       <label for="pcal-team">{{ TERM.one }}</label>
       <select id="pcal-team" name="team">
         <option value="">Alle</option>
@@ -36,7 +40,7 @@
     </form>
     {% endif %}
   </div>
-  {% if filtered %}<p class="muted small pcal-note">Gefiltert{% if team %} auf das {{ TERM.one }} {{ team }} (Wartungen für alle Server gehören zu jedem {{ TERM.one }}){% endif %}. <a href="{{ unfiltered }}">Alles anzeigen</a></p>{% endif %}
+  {% if filtered %}<p class="muted small pcal-note">Gefiltert{% if team %} auf das {{ TERM.one }} {{ team }} (Wartungen für alle Server gehören zu jedem {{ TERM.one }}){% endif %}.{% if mine %} Aufgaben nur, wenn du verantwortlich bist oder mitwirkst.{% endif %} <a href="{{ unfiltered }}">Alles anzeigen</a></p>{% endif %}
   {% call create_fold("Kalender-Abo verwalten" if feed else "Im eigenen Kalender abonnieren", open=feed_open, id="kalender-abo", primary=false) %}
   <p class="muted">Outlook, Thunderbird und Kalender auf dem Telefon können den Kalender als Abo laden (ICS). Das Abo trägt alle Quellen, die du öffnen darfst; Wartungen stehen als ganztägiger Termin mit der Uhrzeit im Titel. Der Link ist persönlich und funktioniert ohne Anmeldung. Gib ihn deshalb nicht weiter. Erzeugst du einen neuen, wird der alte ungültig.</p>
   {% if feed %}
@@ -44,12 +48,13 @@
   {% else %}
   <p>Noch kein Abo eingerichtet.</p>
   {% endif %}
-  <p class="muted small">Je Thema ein eigener Kalender: Derselbe Link nimmt einen Zusatz an, etwa <span class="mono">?nur=lizenzen</span>, <span class="mono">?nur=zertifikate,wartung</span> oder <span class="mono">?team=Betrieb</span>, und lässt sich so mehrfach abonnieren. Die fertigen Links stehen auf der Seite nach „{{ 'Neuen Link erzeugen' if feed else 'Abo-Link erzeugen' }}“{% if filtered %}, dazu einer für die Ansicht mit den Filtern oben{% endif %}.{% if feed %} Den bestehenden Link zeigt das Portal nicht noch einmal; ein neuer macht ihn ungültig.{% endif %}</p>
+  <p class="muted small">Je Thema ein eigener Kalender: Derselbe Link nimmt einen Zusatz an, etwa <span class="mono">?nur=lizenzen</span>, <span class="mono">?nur=zertifikate,wartung</span> oder <span class="mono">?team=Betrieb</span>{% if has_tasks %}, für die eigenen Aufgaben <span class="mono">?nur=aufgaben&amp;meine=1</span>{% endif %}, und lässt sich so mehrfach abonnieren. Die fertigen Links stehen auf der Seite nach „{{ 'Neuen Link erzeugen' if feed else 'Abo-Link erzeugen' }}“{% if filtered %}, dazu einer für die Ansicht mit den Filtern oben{% endif %}.{% if feed %} Den bestehenden Link zeigt das Portal nicht noch einmal; ein neuer macht ihn ungültig.{% endif %}</p>
   <div class="actions">
     <form method="post" action="{{ feed_form }}" class="keep-writable">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {% if off %}<input type="hidden" name="aus" value="{{ off }}">{% endif %}
       {% if team %}<input type="hidden" name="team" value="{{ team }}">{% endif %}
+      {% if mine %}<input type="hidden" name="meine" value="1">{% endif %}
       <button type="submit" class="button{{ '' if feed else ' primary' }}">{{ 'Neuen Link erzeugen' if feed else 'Abo-Link erzeugen' }}</button>
     </form>
     {% if feed %}

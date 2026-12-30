@@ -157,15 +157,18 @@ class CalendarSources:
         last: date,
         *,
         plans: tuple[date, date] | None = None,
+        mine: bool = False,
     ) -> list[Entry]:
         """Einträge von ``first`` bis ``last`` (beide eingeschlossen), nach Tag sortiert.
 
-        ``plans`` begrenzt die vorausberechneten Termine der Wartungsfenster enger (Abo)."""
+        ``plans`` begrenzt die vorausberechneten Termine der Wartungsfenster enger (Abo).
+        ``mine`` lässt von den Aufgaben nur die, für die ``user`` verantwortlich ist oder an
+        denen er mitwirkt; die anderen Quellen kennen keine Zuordnung und bleiben gleich."""
         readers: dict[str, Callable[[], list[Entry]]] = {
             CERTIFICATES_APP: lambda: self._certificate_entries(first, last),
             LICENSES_APP: lambda: self._license_entries(first, last),
             MONITORING_APP: lambda: self._maintenance_entries(first, last, plans or (first, last)),
-            TASKS_APP: lambda: self._task_entries(user, first, last),
+            TASKS_APP: lambda: self._task_entries(user, first, last, mine),
         }
         allowed = {source.app for source in self.available(user)}
         found: list[Entry] = []
@@ -325,14 +328,14 @@ class CalendarSources:
 
     # --- Aufgaben -------------------------------------------------------------------------------
 
-    def _task_entries(self, user: User, first: date, last: date) -> list[Entry]:
+    def _task_entries(self, user: User, first: date, last: date, mine: bool) -> list[Entry]:
         source = SOURCES[3]
         settings = self._settings
         # Verweise im Titel als Namen, nur für Anwendungen, die dieser Benutzer öffnen darf.
         names = RefNames(self._db, lambda app: settings.is_enabled(app) and user.can_use(app))
         found = []
         for task in TaskRepository(self._db).due_between(first, last):
-            if task.due_on is None:
+            if task.due_on is None or (mine and not task.involves(user.id)):
                 continue
             lines = [f"Status: {task.status_title}"]
             if task.assignee_name:
