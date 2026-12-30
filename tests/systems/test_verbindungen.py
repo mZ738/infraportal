@@ -58,14 +58,15 @@ class Stock:
                 (name, STAMP, STAMP),
             ).lastrowid
             server = conn.execute(
-                "INSERT INTO servers (system_id, name, team, products, environment, created_at,"
-                " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO servers (system_id, name, team, products, environment, tenants,"
+                " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     system,
                     name,
                     team,
                     more.get("products", ""),
                     more.get("environment", ""),
+                    more.get("tenants", ""),
                     STAMP,
                     STAMP,
                 ),
@@ -463,6 +464,43 @@ def test_scope_and_filters(world: World) -> None:
     assert set(graph(team="Team B", umfang="nur")) == {"verwaltung01", "still01"}
     assert set(graph(server="db01")) == {"app01", "db01"}
     assert "Kein Server passt" in world.client.get(PAGE, params={"produkt": "Nichts"}).text
+
+
+def test_tenant_filter(world: World) -> None:
+    """Ein Server mit mehreren Mandanten passt zu jedem; ohne Mandanten keine Auswahl."""
+    assert 'name="mandant"' not in world.client.get(PAGE).text
+    both = world.stock.server("mandant01", ("10.0.50.5", "10.0.50.0/24"), tenants="Nord, Süd")
+    world.stock.server("mandant02", ("10.0.60.5", "10.0.60.0/24"), tenants="Süd", products="Shop")
+    world.stock.rule(both, "source", "10.0.60.5")
+    world.stock.rule(both, "source", "10.0.10.5")
+
+    def page(**params: str) -> str:
+        return world.client.get(PAGE, params=params).text
+
+    north = nodes(page(mandant="nord"))
+    assert "core" in north["mandant01"]
+    assert "outer" in north["mandant02"]
+    assert "outer" in north["app01"]
+    south = page(mandant="Süd", umfang="nur")
+    assert set(nodes(south)) == {"mandant01", "mandant02"}
+    assert '<option value="Süd" selected>Süd</option>' in south
+    assert "nur die gewählten Server" in south
+    assert set(nodes(page(mandant="Süd", produkt="Shop", umfang="nur"))) == {"mandant02"}
+    # Der Filter bleibt beim Wechsel des Umfangs und im Export erhalten.
+    assert "/systems/connections?mandant=S%C3%BCd&amp;umfang=zwei#netzgraph" in south
+    export = world.client.get(f"{PAGE}.csv", params={"mandant": "Süd", "umfang": "nur"}).text
+    assert "mandant02" in export
+    assert "app01" not in export
+
+
+def test_tenant_choices_only_from_own_servers(world: World) -> None:
+    world.stock.server("eigen01", ("10.0.50.5", "10.0.50.0/24"), team="Team A", tenants="Nord")
+    world.stock.server("fremd01", ("10.0.60.5", "10.0.60.0/24"), team="Team B", tenants="Süd")
+    world.user("eng", "systems", "firewall", team="Team A")
+    page = world.client.get(PAGE).text
+    assert '<option value="Nord">Nord</option>' in page
+    assert "Süd" not in page
+    assert nodes(world.client.get(PAGE, params={"mandant": "Süd"}).text) == {}
 
 
 def test_selection_works_without_a_script(world: World) -> None:

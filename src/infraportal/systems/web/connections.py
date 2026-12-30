@@ -46,6 +46,7 @@ class Wanted:
 
     product: str = ""
     environment: str = ""
+    tenant: str = ""
     team: str = ""
     server: str = ""
     scope: str = SCOPE_DIRECT
@@ -54,13 +55,14 @@ class Wanted:
     @property
     def active(self) -> bool:
         """Ob ein Filter die Server eingrenzt; erst dann gibt es einen Graphen."""
-        return bool(self.product or self.environment or self.team or self.server)
+        return bool(self.product or self.environment or self.tenant or self.team or self.server)
 
     @property
     def params(self) -> dict[str, str]:
         found = {
             "produkt": self.product,
             "umgebung": self.environment,
+            "mandant": self.tenant,
             "team": self.team,
             "server": self.server,
             "umfang": self.scope if self.active and self.scope != SCOPE_DIRECT else "",
@@ -70,7 +72,8 @@ class Wanted:
 
     @property
     def scope_titles(self) -> dict[str, str]:
-        only_product = self.product and not (self.environment or self.team or self.server)
+        others = self.environment or self.tenant or self.team or self.server
+        only_product = self.product and not others
         return {
             SCOPE_ONLY: "nur das Produkt" if only_product else "nur die gewählten Server",
             SCOPE_DIRECT: "direkte Gegenstellen",
@@ -105,11 +108,18 @@ def view_context(request: Request) -> dict[str, object]:
 
 
 def _wanted(
-    product: str, environment: str, team: str, server: str, scope: str, only: str
+    product: str,
+    environment: str,
+    tenant: str,
+    team: str,
+    server: str,
+    scope: str,
+    only: str,
 ) -> Wanted:
     return Wanted(
         " ".join(product.split()),
         " ".join(environment.split()),
+        " ".join(tenant.split()),
         " ".join(team.split()),
         " ".join(server.split()),
         scope if scope in SCOPES else SCOPE_DIRECT,
@@ -120,12 +130,13 @@ def _wanted(
 def _chosen(network: Network, wanted: Wanted) -> set[str]:
     """Kennungen der Server, auf die der Filter passt."""
     product, team = wanted.product.casefold(), wanted.team.casefold()
-    environment = wanted.environment.casefold()
+    environment, tenant = wanted.environment.casefold(), wanted.tenant.casefold()
     names = {
         key: item.name
         for key, item in network.servers.items()
         if (not product or product in {p.casefold() for p in item.products})
         and (not environment or item.environment.casefold() == environment)
+        and (not tenant or tenant in {t.casefold() for t in item.tenants})
         and (not team or item.team.casefold() == team)
     }
     return match_names(names, wanted.server)
@@ -168,6 +179,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         session: SessionDep,
         produkt: Text = "",
         umgebung: Text = "",
+        mandant: Text = "",
         team: Text = "",
         server: Text = "",
         umfang: Text = "",
@@ -176,7 +188,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         page: Annotated[str, Query(max_length=20)] = "1",
     ) -> Response:
         """Filter, Netzgraph und die Liste der Verbindungen; ohne Filter die Produkte."""
-        wanted = _wanted(produkt, umgebung, team, server, umfang, nur)
+        wanted = _wanted(produkt, umgebung, mandant, team, server, umfang, nur)
         network = network_for(ctx, request)
         core = _chosen(network, wanted) if wanted.active else set()
         rows = _select(network, wanted, core)
@@ -205,6 +217,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             products=_products(network) if not wanted.active else [],
             product_choices=_choices({p for item in servers for p in item.products}),
             environment_choices=_choices({item.environment for item in servers}),
+            tenant_choices=_choices({t for item in servers for t in item.tenants}),
             team_choices_shown=_choices({item.team for item in servers}),
             server_choices=_choices({item.name for item in servers}),
             core=core,
@@ -234,13 +247,14 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         _: SessionDep,
         produkt: Text = "",
         umgebung: Text = "",
+        mandant: Text = "",
         team: Text = "",
         server: Text = "",
         umfang: Text = "",
         nur: Text = "",
     ) -> Response:
         """Je Beleg eine Zeile, mit demselben Filter wie die Seite."""
-        wanted = _wanted(produkt, umgebung, team, server, umfang, nur)
+        wanted = _wanted(produkt, umgebung, mandant, team, server, umfang, nur)
         network = network_for(ctx, request)
         rows = _select(network, wanted, _chosen(network, wanted) if wanted.active else set())
         return csvexport.response(
