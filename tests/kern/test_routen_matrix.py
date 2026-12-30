@@ -33,6 +33,8 @@ PUBLIC = {
     ("GET", "/healthz"),
     # Seit 3.1.0: offene Seite „Hinweise“, zeigt nur, was ein Admin dafür hinterlegt hat.
     ("GET", "/about"),
+    # Lizenzen der mitgelieferten Software, ohne Anmeldung ohne Versionen.
+    ("GET", "/info/licenses"),
     ("GET", "/login"),
     ("POST", "/login"),
     ("GET", "/setup"),
