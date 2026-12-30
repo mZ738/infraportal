@@ -6,6 +6,37 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.7.0] - 2026-12-30
+
+Ein Update unter Windows hält das Monitoring nur noch an, wenn es dort etwas zu ersetzen gibt.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank bleibt auf 151, Einstellungen sind nicht nötig.
+- Unter Windows hält dieses Update Prometheus, Alertmanager, Blackbox Exporter und Grafana noch
+  einmal an. Ab dem nächsten laufen sie weiter, wenn sich an ihnen nichts geändert hat.
+- Das Windows-Paket enthält eine zweite, verkleinerte Kopie des mitgelieferten Python (17 MB) für
+  die Aufgaben des Monitorings.
+
+### Neu
+
+- **Update unter Windows:** Prometheus, Alertmanager, Blackbox Exporter und Grafana laufen bei einem
+  Update weiter, wenn das Paket sie unverändert enthält. Der Installer nennt je Programm, ob es
+  weiterläuft oder aktualisiert wurde.
+- **Automatisches Update:** Der Alarm „Prometheus erreicht das Portal nicht“ ist während des Updates
+  stummgeschaltet.
+- **Anmeldeseite:** Die Fußzeile führt zu „Lizenzen“. Die Seite ist ohne Anmeldung lesbar, die
+  Versionen der mitgelieferten Software stehen erst nach der Anmeldung dabei.
+- **Stücklisten (SBOM):** Zu jedem Bestandteil eines Releases stehen Hersteller, Lizenz, Prüfsumme,
+  Version und Kennung, auch zu Python, SQLite, draw.io, den Editoren und den Bibliotheken der
+  Texterkennung. Die Dateien tragen eine Signatur.
+
+### Geändert
+
+- **Monitoring:** Der Alarm „Prometheus erreicht das Portal nicht“ endet, sobald das Portal wieder da
+  ist. Bisher blieb er 30 Minuten stehen und unterdrückte so lange die übrigen Alarme.
+- FastAPI 0.170.6.
+
 ## [6.6.0] - 2026-12-30
 
 Dokumente bekommen Zeichnungen, die sich direkt im Portal anlegen und ändern lassen.

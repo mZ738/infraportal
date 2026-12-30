@@ -473,7 +473,13 @@ jobs:
           # Update = erneute Installation mit demselben Befehl: darf nicht abbrechen, Benutzer,
           # Konfiguration und Geheimnis bleiben erhalten; die Texterkennung bleibt installiert.
           $before = @(& "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath list-users)
+          # Prometheus, Alertmanager und Blackbox Exporter sind gleich geblieben und laufen durch.
+          function Get-Programs { @("prometheus", "alertmanager", "blackbox_exporter" | ForEach-Object { "$_=" + (@(Get-Process -Name $_ -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ",") }) }
+          $programs = Get-Programs
+          if ($programs -match "=$") { throw "Monitoring läuft nicht: $programs" }
           & "$env:RUNNER_TEMP\portal-pkg\install.ps1" -HostName portal.ci.local -Port 8099 -AllowHttp
+          $programsAfter = Get-Programs
+          if ("$programsAfter" -ne "$programs") { throw "Das Update hat unveränderte Programme neu gestartet: $programs -> $programsAfter" }
           if (-not (Test-Path "$ocrDir\tessdata\deu.traineddata")) { throw "Texterkennung nach dem Update nicht mehr da: $ocrDir" }
           if ((Get-ScheduledTask -TaskName infraportal).State -ne "Running") { throw "Dienst läuft nach dem Update nicht" }
           $after = @(& "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath list-users)
@@ -486,8 +492,16 @@ jobs:
           if (-not (Get-WebConfiguration -PSPath "MACHINE/WEBROOT/APPHOST" -Filter "system.webServer/rewrite/allowedServerVariables/add[@name='HTTP_X_FORWARDED_PROTO']")) { throw "HTTP_X_FORWARDED_PROTO nicht freigegeben" }
           & "$env:RUNNER_TEMP\verify-iis.ps1" -HostHeader portal.ci.local
           # Zweites Update mit abgewählter Texterkennung: Es entfernt die vorhandene Bibliothek
-          # samt DLLs und Sprachdaten, und das Portal läuft ohne sie weiter.
+          # samt DLLs und Sprachdaten, und das Portal läuft ohne sie weiter. Der Blackbox Exporter
+          # gilt dabei als neu: Nur er wird ersetzt und neu gestartet.
+          $standFile = "$env:RUNNER_TEMP\portal-pkg\monitoring\programme.json"
+          $stand = [System.IO.File]::ReadAllText($standFile) | ConvertFrom-Json
+          $stand.blackbox_exporter.stand = "anderer-stand"
+          [System.IO.File]::WriteAllText($standFile, ($stand | ConvertTo-Json))
           & "$env:RUNNER_TEMP\portal-pkg\install.ps1" -HostName portal.ci.local -Port 8099 -AllowHttp -SkipOcr
+          $programsThen = Get-Programs
+          if ("$($programsThen[0..1])" -ne "$($programs[0..1])") { throw "Prometheus oder Alertmanager neu gestartet: $programs -> $programsThen" }
+          if ($programsThen[2] -eq $programs[2] -or $programsThen[2] -match "=$") { throw "Blackbox Exporter nicht ersetzt: $programs -> $programsThen" }
           if (Test-Path $ocrDir) { throw "Abgewählte Texterkennung nicht entfernt: $ocrDir" }
           if ((Get-ScheduledTask -TaskName infraportal).State -ne "Running") { throw "Dienst läuft nach dem Update ohne Texterkennung nicht" }
           & "$env:RUNNER_TEMP\verify-iis.ps1" -HostHeader portal.ci.local

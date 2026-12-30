@@ -67,7 +67,8 @@ Ein Ausfall des Portals fällt dem Portal selbst nicht auf. Wer Verfügbarkeit z
    beim Release des Pakets. Auf Abschnitte achten, die einen Handgriff verlangen.
 2. **Testen**, wo es eine Testinstanz gibt: dort zuerst einspielen.
 3. **Ankündigen**: Ein Update unterbricht das Portal kurz. Im Monitoring für die Dauer eine
-   Wartung eintragen, damit das Update keine Alarme auslöst.
+   Wartung eintragen, damit das Update keine Alarme auslöst; das automatische Update unter Windows
+   schaltet den Alarm des Portals selbst stumm.
 4. **Einspielen** nach dem Kapitel „Installation und Update“ der eigenen Variante. Die Sicherung
    vor dem Update gehört dazu: Unter Windows macht sie der Installer, unter Docker ist sie ein
    eigener Befehl.
