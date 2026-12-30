@@ -115,6 +115,7 @@ geplante Aufgaben eingerichtet. Docker: eigene Container aus den offiziellen Ima
 | markdown-it | 15.3.0 | MIT | Liest Markdown im formatierten Editor der Anwendung Dokumentation, nach denselben Regeln wie markdown-it-py auf dem Server. | Unveränderte Browser-Fassung aus der npm-Registry unter docs/static/vendor; Prüfsumme in deploy/editor-vendor.json. | [github.com/markdown-it/markdown-it](https://github.com/markdown-it/markdown-it) |
 | CodeMirror (@codemirror/state, -view, -commands, -language, -search, -lint, -streamparser, -legacy-modes; dazu @lezer/common, @lezer/highlight, style-mod, crelt, w3c-keyname, @marijn/find-cluster-break) | 6.44.5 | MIT | Code-Editor der Anwendung Git: Farben je Sprache, Zeilennummern, Suche, Syntaxfehler an der Zeile. | Unveränderte Module aus der npm-Registry unter git/static/vendor, je Modul eine Datei; nur die Importe zeigen auf die Nachbardatei. Die Version nennt @codemirror/view; alle Versionen und Prüfsummen stehen in deploy/codeeditor-vendor.json. Nichts wird nachgeladen. | [codemirror.net](https://codemirror.net/) |
 | Deutsche Sprachdaten für Tesseract (tessdata_best, deu.traineddata) | 4.1.0 | Apache-2.0 | Trainiertes Modell für deutschen Text; ohne Sprachdaten erkennt Tesseract nichts. | Unverändert aus dem offiziellen Repository, beim Bau gegen den SHA-256 aus deploy/tessdata.json geprüft. Windows: texterkennung\tessdata (fällt mit -SkipOcr weg); Docker: /opt/tessdata. | [github.com/tesseract-ocr/tessdata_best](https://github.com/tesseract-ocr/tessdata_best) |
+| draw.io | 33.0.9 | Apache-2.0, Symbole mit Zusatzbedingung | Zeichnungen in der Anwendung Dokumentation anlegen und ändern. | Unveränderte Browser-Dateien des Editors aus dem Quellarchiv auf GitHub, ohne Vorlagen, Cloud-Anbindungen und weitere Sprachen; beim Bau gegen den SHA-256 aus deploy/drawio.json geprüft. Windows: Ordner drawio; Docker: /opt/drawio. Nichts wird nachgeladen. | [github.com/jgraph/drawio](https://github.com/jgraph/drawio) |
 | Phosphor Icons (@phosphor-icons/core) | 2.1.1 | MIT | Symbole der Anwendungen, Menüs und Schaltflächen. | Als SVG in den Vorlagen eingebettet; nichts wird nachgeladen. | [github.com/phosphor-icons/core](https://github.com/phosphor-icons/core) |
 | Lucide (lucide-static) | 1.82.0 | ISC | Symbol der Anwendung Firewall-Management. | Angepasst, als SVG eingebettet. | [github.com/lucide-icons/lucide](https://github.com/lucide-icons/lucide) |
 | SecLists, drei Passwortlisten | Release 2026.2 | MIT | Passwortprüfung: Das Portal lehnt beim Setzen eines Passworts häufige Passwörter ab. | Häufige Passwörter ab 15 Zeichen. Herkunft: haeufige-passwoerter-LIZENZ.txt. | [github.com/danielmiessler/SecLists](https://github.com/danielmiessler/SecLists) |
@@ -133,7 +134,7 @@ des Images und werden nicht ausgeliefert.
 
 ## Lizenzen im Einsatz
 
-Von 72 Einträgen stehen 59 unter einer freizügigen Lizenz (MIT, BSD,
+Von 73 Einträgen stehen 59 unter einer freizügigen Lizenz (MIT, BSD,
 Apache-2.0, PSF, ISC, gemeinfrei): Nutzung auch im Unternehmen ohne Vertrag und ohne
 Kosten, verlangt ist nur der Lizenzhinweis. Für keinen Eintrag ist ein eigener
 kostenpflichtiger Vertrag nötig. Die übrigen haben Auflagen oder Voraussetzungen:
@@ -151,6 +152,7 @@ kostenpflichtiger Vertrag nötig. Die übrigen haben Auflagen oder Voraussetzung
 | IIS URL Rewrite Module 2 | Microsoft-Lizenzbedingungen (iis\LIZENZ.txt im Paket) | Nutzung nur mit lizenziertem Windows, dann ohne weitere Lizenz oder Kosten. Das Portal gibt es nicht weiter. Wer die Datei lädt und install.ps1 ausführt, nimmt die Bedingungen an; wer sie selbst weitergibt, muss die Bedingungen für „Distributable Code“ einhalten. Wortlaut: iis\LIZENZ.txt. |
 | Application Request Routing 3.0 | Microsoft-Lizenzbedingungen (iis\LIZENZ.txt im Paket) | Wie URL Rewrite: Nutzung nur mit lizenziertem Windows; das Portal gibt es nicht weiter. |
 | Grafana OSS | AGPL-3.0 | Starkes Copyleft, auch bei Nutzung über das Netz: Wer Grafana verändert und anderen bereitstellt, muss den geänderten Quellcode anbieten. Hier unverändert und als eigenes Programm neben dem Portal; die interne Nutzung ist ohne Vertrag erlaubt. Abschaltbar. |
+| draw.io | Apache-2.0, Symbole mit Zusatzbedingung | Die Symbolbibliotheken (img, shapes, stencils) dürfen nicht in Produkten für Atlassian verwendet werden; für fertige Zeichnungen gilt das nicht. Wortlaut: LICENSE in diesen Ordnern. draw.io ist eine Marke des Herstellers. |
 | DejaVu Sans und DejaVu Sans Mono | Bitstream-Vera-Lizenz, Änderungen gemeinfrei | Frei nutzbar und einbettbar. Veränderte Schriften dürfen die Namen „Bitstream“ und „Vera“ nicht tragen; die Schriften dürfen nicht für sich allein verkauft werden. |
 | fpdf2 | LGPL-3.0-only | Schwaches Copyleft. Läuft nur beim Paketbau, unverändert, und wird nicht ausgeliefert. |
 

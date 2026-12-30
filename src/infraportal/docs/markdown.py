@@ -24,6 +24,7 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from markupsafe import Markup
 
+from ..drawio import DRAWING_SUFFIX
 from ..tasklinks import Ref, Resolved, parse, pieces
 
 _MD = MarkdownIt("commonmark", {"html": False, "xhtmlOut": False}).enable(
@@ -145,6 +146,8 @@ class _Renderer:
         if href is None:
             return _text(f"![{token.content}]({unquote(target)})")
         token.attrSet("src", href)
+        if unquote(target).lower().endswith(DRAWING_SUFFIX):
+            token.attrSet("class", "drawing")
         token.attrSet("loading", "lazy")
         return token
 

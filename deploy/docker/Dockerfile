@@ -35,6 +35,10 @@ COPY deploy/tessdata.json deploy/fetch_tessdata.py ./deploy/
 RUN /opt/venv/bin/pip install --require-hashes --only-binary=:all: \
       -r deploy/texterkennung/requirements.txt \
  && /opt/venv/bin/python deploy/fetch_tessdata.py /opt/tessdata
+# draw.io für Zeichnungen in der Dokumentation: nur Dateien für den Browser. Version, Auswahl und
+# Prüfsumme: deploy/drawio.json.
+COPY deploy/drawio.json deploy/fetch_drawio.py ./deploy/
+RUN /opt/venv/bin/python deploy/fetch_drawio.py /opt/drawio
 # LICENSE gehört dazu: Daraus entsteht die Lizenz in den Metadaten des Pakets (Seite Lizenzen).
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
@@ -65,6 +69,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     DATABASE_PATH=/data/portal.sqlite3 \
     TESSDATA_PREFIX=/opt/tessdata \
+    DRAWIO_DIR=/opt/drawio \
     PORT=8080 \
     POWERSHELL_TELEMETRY_OPTOUT=1 \
     POWERSHELL_UPDATECHECK=Off \
@@ -86,6 +91,7 @@ RUN groupadd --system --gid 10001 portal \
  && mkdir /data && chown portal:portal /data
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /opt/tessdata /opt/tessdata
+COPY --from=build /opt/drawio /opt/drawio
 COPY --from=pwsh /opt/microsoft/powershell /opt/microsoft/powershell
 RUN ln -s /opt/microsoft/powershell/pwsh /usr/local/bin/pwsh \
  && pwsh -NoLogo -NoProfile -NonInteractive -Command '$PSVersionTable.PSVersion.ToString(); (Get-Module -ListAvailable PSScriptAnalyzer).Version.ToString()'

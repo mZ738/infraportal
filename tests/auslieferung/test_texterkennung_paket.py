@@ -140,8 +140,8 @@ def test_the_package_keeps_the_library_in_its_own_folder() -> None:
     assert r'"..\site-packages", "..\texterkennung", "import site"' in BUILD
     # Keine ausführbare Datei, auch nicht aus diesem Ordner.
     assert (
-        'Get-ChildItem -Path $sitePackages, $ocrDir, $moduleDir -Recurse -File -Filter "*.exe"'
-        in BUILD
+        "Get-ChildItem -Path $sitePackages, $ocrDir, $moduleDir, $drawioDir -Recurse -File"
+        ' -Filter "*.exe"' in BUILD
     )
     assert "ocr.find_library('deu')" in BUILD
 
@@ -153,7 +153,7 @@ def test_the_installer_treats_the_library_as_optional() -> None:
     required = re.search(r"foreach \(\$required in ([^)]*)\)", INSTALL)
     assert required is not None
     assert "texterkennung" not in required.group(1)
-    folders = '"python", "site-packages", "powershell-module", "monitoring"'
+    folders = '"python", "site-packages", "powershell-module", "drawio", "monitoring"'
     assert f"foreach ($folder in {folders})" in INSTALL
     block = INSTALL[INSTALL.index('$ocrSource = Join-Path $packageRoot "texterkennung"') :]
     block = block[: block.index('foreach ($file in "install.ps1"')]

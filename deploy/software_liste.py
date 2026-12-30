@@ -7,7 +7,8 @@ Zweck, Lizenz und Quelle je Eintrag stehen in deploy/software-liste.json. Die Ve
 dort nicht: Sie kommen aus den Dateien, nach denen die Pakete gebaut werden (requirements.txt,
 deploy/sqlite.json, deploy/monitoring-bundle.json, deploy/iis-modules.json, Dockerfile,
 build-package.ps1, deploy/handbuch/requirements.txt, deploy/texterkennung/requirements.txt,
-deploy/tessdata.json). So kann die Liste keine andere Version nennen als die ausgelieferte.
+deploy/tessdata.json, deploy/drawio.json). So kann die Liste keine andere Version nennen als die
+ausgelieferte.
 
 Nach jeder neuen, entfallenen oder gehobenen Software einmal laufen lassen. Der Test
 tests/auslieferung/test_software_liste.py scheitert, solange Liste und Quellen auseinanderlaufen.
@@ -99,6 +100,7 @@ def versions() -> dict[str, str]:
     # Texterkennung der Dokumentation: die abwählbare Bibliothek und ihre Sprachdaten.
     for name, version in pinned(deploy / "texterkennung" / "requirements.txt").items():
         found[f"ocr:{name}"] = version
+    found["drawio"] = json.loads((deploy / "drawio.json").read_text(encoding="utf-8"))["version"]
     found["ocr:tessdata"] = json.loads((deploy / "tessdata.json").read_text(encoding="utf-8"))[
         "version"
     ]

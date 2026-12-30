@@ -40,7 +40,7 @@ def relative(base: tuple[str, ...], target: tuple[str, ...]) -> str:
     return "/".join([".."] * (len(base) - common) + list(target[common:]))
 
 
-def snippet(base: tuple[str, ...], target: tuple[str, ...]) -> str:
+def snippet(base: tuple[str, ...], target: tuple[str, ...], suffix: str = "") -> str:
     """Markdown für das Bild ``target`` in einem Dokument im Ordner ``base``.
 
     Leerzeichen, Klammern und ``%`` im Pfad werden kodiert, damit Markdown das Ziel als
@@ -55,12 +55,13 @@ def snippet(base: tuple[str, ...], target: tuple[str, ...]) -> str:
         (">", "%3E"),
     ):
         path = path.replace(plain, coded)
-    alt = target[-1].rpartition(".")[0] or target[-1]
+    alt = target[-1].removesuffix(suffix) if suffix else target[-1].rpartition(".")[0]
+    alt = alt or target[-1]
     alt = alt.replace("[", "(").replace("]", ")")
     return f"![{alt}]({path})"
 
 
-def _problem(status: int, message: str) -> JSONResponse:
+def problem(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
 
@@ -142,18 +143,18 @@ def create_router(ctx: DocsContext) -> APIRouter:
         def handle() -> Response:
             parts = document(path)
             if not data:
-                return _problem(422, "Es kam keine Datei an.")
+                return problem(422, "Es kam keine Datei an.")
             if len(data) > MAX_IMAGE_BYTES:
-                return _problem(
+                return problem(
                     413, f"Das Bild ist größer als {MAX_IMAGE_BYTES // (1024 * 1024)} MiB."
                 )
             default = (*parts[:-1], IMAGES_FOLDER)
             try:
                 folder = clean(chosen) if chosen else default
             except NotFoundError:
-                return _problem(422, "Den Ordner gibt es nicht.")
+                return problem(422, "Den Ordner gibt es nicht.")
             if not folder or folder[0] != parts[0]:
-                return _problem(422, f"Ein Bild liegt im {TERM.one} des Dokuments.")
+                return problem(422, f"Ein Bild liegt im {TERM.one} des Dokuments.")
             # Aus der Zwischenablage kommt ein Bild ohne Namen: Datum und Uhrzeit, z. B.
             # „Bild 2026-12-10 0715“; ein zweites in derselben Minute bekommt eine Nummer.
             day, _, clock = ctx.stamp().partition(" ")
@@ -167,9 +168,9 @@ def create_router(ctx: DocsContext) -> APIRouter:
                         store.make_folder(parts[:-1], IMAGES_FOLDER)
                 stored = store.add_image(folder, name, data)
             except NotFoundError:
-                return _problem(422, "Den Ordner gibt es nicht.")
+                return problem(422, "Den Ordner gibt es nicht.")
             except StoreError as exc:
-                return _problem(422, str(exc))
+                return problem(422, str(exc))
             ctx.note(request, session, "Bild hochladen", "/".join(stored))
             return JSONResponse(
                 {"markdown": snippet(parts[:-1], stored), "path": "/".join(stored)},

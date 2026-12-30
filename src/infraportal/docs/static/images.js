@@ -52,6 +52,13 @@
 
   // Text an der Schreibmarke einsetzen; insertText hält den Schritt in Strg+Z.
   function insert(text, at) {
+    // Im formatierten Editor setzt wysiwyg.js das Bild ein.
+    var found = /^!\[([^\]]*)\]\((.*)\)$/.exec(text);
+    var event = new CustomEvent("image-insert", {
+      cancelable: true, detail: found ? { alt: found[1], src: found[2] } : null
+    });
+    form.dispatchEvent(event);
+    if (event.defaultPrevented) { return; }
     field.focus();
     var same = at && field.value === at.value;
     var start = same ? at.start : field.selectionStart;
@@ -135,6 +142,28 @@
     event.preventDefault();
     uploadAll(Array.prototype.slice.call(list), here());
   });
+  // Formatierter Editor: dieselben Wege. Vor dem Editor selbst (capture), der eine Bilddatei
+  // sonst übergeht oder den Browser sie öffnen lässt.
+  var rich = document.querySelector("[data-wysiwyg]");
+  if (rich) {
+    rich.addEventListener("paste", function (event) {
+      var data = event.clipboardData;
+      var files = data ? Array.prototype.filter.call(data.files, isImage) : [];
+      // Aus Word und Excel kommt neben dem Text auch ein Bild davon: Dann zählt der Text.
+      if (!files.length || data.getData("text/plain")) { return; }
+      event.preventDefault();
+      event.stopPropagation();
+      uploadAll(files, null);
+    }, true);
+    rich.addEventListener("drop", function (event) {
+      var list = event.dataTransfer && event.dataTransfer.files;
+      if (!list || !list.length) { return; }
+      event.preventDefault();
+      event.stopPropagation();
+      form.dispatchEvent(new CustomEvent("image-place", { detail: { left: event.clientX, top: event.clientY } }));
+      uploadAll(Array.prototype.slice.call(list), null);
+    }, true);
+  }
   toggle.addEventListener("click", function () {
     var open = panel.hidden;
     panel.hidden = !open;

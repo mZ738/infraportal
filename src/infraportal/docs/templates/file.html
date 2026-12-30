@@ -48,7 +48,7 @@
     <h2 id="erkannter-text">Erkannter Text</h2>
     {% if image_text and image_text.text %}
     <pre class="ocr-text">{{ image_text.text }}</pre>
-    <p class="muted small">Erkannt am {{ image_text.recognized_at|localdt }}, auf diesem Server. Die Erkennung macht Fehler: vor dem Verwenden mit dem Bild vergleichen.</p>
+    <p class="muted small">{% if entry.name.lower().endswith('.drawio.png') %}Beschriftungen der Zeichnung, gelesen am {{ image_text.recognized_at|localdt }}.</p>{% else %}Erkannt am {{ image_text.recognized_at|localdt }}, auf diesem Server. Die Erkennung macht Fehler: vor dem Verwenden mit dem Bild vergleichen.</p>{% endif %}
     {% elif image_text and image_text.problem %}
     <p class="muted">{{ image_text.problem[:1]|upper }}{{ image_text.problem[1:] }} ({{ image_text.recognized_at|localdt }}).</p>
     {% elif not ocr_ready %}

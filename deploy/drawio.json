@@ -1,0 +1,26 @@
+{
+  "hinweis": "Zeichenprogramm der Anwendung Dokumentation: draw.io, Apache-2.0; die Symbolbibliotheken dürfen nicht in Atlassian-Produkten verwendet werden (LICENSE in img, shapes und stencils). deploy/fetch_drawio.py lädt und prüft.",
+  "repo": "jgraph/drawio",
+  "version": "33.0.9",
+  "url": "https://codeload.github.com/jgraph/drawio/tar.gz/refs/tags/v{version}",
+  "webapp": "src/main/webapp/",
+  "sha256": "fc43b531c0230428820e28ebb5bce737555a1816027548cb8086f5b19f9d43fc",
+  "files": [
+    "index.html",
+    "favicon.ico",
+    "js/PreConfig.js",
+    "js/PostConfig.js",
+    "js/bootstrap.js",
+    "js/main.js",
+    "js/app.min.js",
+    "js/extensions.min.js",
+    "js/shapes-14-6-5.min.js",
+    "js/stencils.min.js",
+    "resources/dia.txt",
+    "resources/dia_de.txt",
+    "shapes/LICENSE",
+    "stencils/LICENSE"
+  ],
+  "folders": ["images/", "img/", "mxgraph/css/", "mxgraph/images/", "styles/"],
+  "skip": ["img/lib/atlassian/"]
+}

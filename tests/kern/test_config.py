@@ -120,10 +120,11 @@ _NOT_IN_TEMPLATE = (
     # Einstellung.
     # TESSDATA_PREFIX ist die Variable von Tesseract für den Ordner der Sprachdaten: Das
     # Docker-Image setzt sie, das Portal liest sie nur für die Bibliothek der Texterkennung.
+    # DRAWIO_DIR setzt das Docker-Image: der Ordner mit dem mitgelieferten draw.io.
     # SYSTEMROOT ist die Windows-Variable, unter der der Wächter der Monitoring-Dienste seit
     # 4.13.0 schtasks.exe findet; keine Einstellung.
     {"PORTAL_ENV_FILE", "HOST", "PORT", "PROGRAMFILES", "TESSDATA_PREFIX"}
-    | {"SYSTEMROOT"}
+    | {"SYSTEMROOT", "DRAWIO_DIR"}
     | {definition.key for definition in DEFINITIONS}
     | GUI_ONLY_KEYS
 )

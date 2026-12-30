@@ -467,6 +467,9 @@ jobs:
           # PSScriptAnalyzer kommt aus dem Paket und liefert mit dem installierten Portal Hinweise.
           & "$env:ProgramFiles\infraportal\python\python.exe" -c "from infraportal.git import lint; assert lint.BUNDLED_MODULE.is_file(); found = lint.lint('a.ps1', 'gci'); assert found.hints, found.note"
           if ($LASTEXITCODE -ne 0) { throw "PSScriptAnalyzer der Installation liefert keine Hinweise" }
+          # draw.io kommt aus dem Paket und wird ohne Anmeldung ausgeliefert, abgeschottet.
+          & "$env:ProgramFiles\infraportal\python\python.exe" -c "from infraportal import drawio; found = drawio.find_drawio(); assert found, 'draw.io fehlt'; print(found.version)"
+          if ($LASTEXITCODE -ne 0) { throw "Die Installation findet draw.io nicht" }
           # Update = erneute Installation mit demselben Befehl: darf nicht abbrechen, Benutzer,
           # Konfiguration und Geheimnis bleiben erhalten; die Texterkennung bleibt installiert.
           $before = @(& "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath list-users)

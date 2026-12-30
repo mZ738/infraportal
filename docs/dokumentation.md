@@ -113,8 +113,7 @@ sieht Überschriften, Listen, Tabellen und Hinweisboxen so, wie das Dokument sie
   Der Editor schreibt nur die Blöcke neu, die sich geändert haben (einen Absatz, eine Liste,
   eine Tabelle). Ein geänderter Block bekommt die einheitliche Schreibweise des Editors, zum
   Beispiel `-` als Listenzeichen und Tabellen ohne aufgefüllte Spalten.
-- **„Quelltext“** zeigt das Markdown im Textfeld. Das Portal merkt sich die Wahl im Browser. Bilder
-  hochladen gibt es nur dort.
+- **„Quelltext“** zeigt das Markdown im Textfeld. Das Portal merkt sich die Wahl im Browser.
 - **Verweise mit `#`:** `#` öffnet in beiden Ansichten die Auswahl, worauf verwiesen wird; nach der
   Art sucht die Eingabe in den Einträgen. Pfeiltasten wählen, Eingabe oder Tab übernimmt, Escape
   schließt. In Code kommt keine Auswahl. Bilder über `#Bilder/` gibt es nur unter „Quelltext“.
@@ -150,10 +149,12 @@ Portal hilft auf drei Wegen, jeweils an der Schreibmarke:
   Ordner für neue Bilder, vorgegeben ist der Unterordner `Bilder` neben dem Dokument; das
   Portal legt ihn beim ersten Bild an. Jeder andere Ordner desselben Teams ist wählbar.
 - **Strg+V und Ziehen:** Ein Bild aus der Zwischenablage (etwa ein Bildschirmfoto) oder eine
-  ins Textfeld gezogene Bilddatei wird ebenso hochgeladen, in den Ordner, der in der Ablage
+  in den Text gezogene Bilddatei wird ebenso hochgeladen, in den Ordner, der in der Ablage
   gewählt ist. Ein Bild ohne eigenen Namen heißt `Bild <Datum> <Uhrzeit>`.
+  Liegt neben dem Bild auch Text in der Zwischenablage (Word, Excel), wird der Text eingefügt.
 - **`#Bilder/`:** Nach `#Bilder/` und einem Teil des Pfads schlägt das Textfeld die Bilder des
-  Teams vor, die im Ordner des Dokuments zuerst. Die Wahl setzt das Markdown ein.
+  Teams vor, die im Ordner des Dokuments zuerst. Die Wahl setzt das Markdown ein. Nur unter
+  „Quelltext“; die beiden anderen Wege gehen in beiden Ansichten.
 
 Erlaubt sind PNG, JPEG, GIF und WebP bis 10 MiB; geprüft wird der Inhalt, nicht nur die
 Endung. Ein vorhandenes Bild wird nie überschrieben: Ein zweites `Plan.png` heißt
@@ -161,6 +162,23 @@ Endung. Ein vorhandenes Bild wird nie überschrieben: Ein zweites `Plan.png` hei
 mit Änderungsanträgen; dort kommt der Verweis im Text erst mit der Freigabe ins Dokument.
 Jedes hochgeladene Bild steht im Änderungsprotokoll. Ohne JavaScript schreibt man den Verweis
 von Hand.
+
+**Zeichnungen:** Der Knopf „Zeichnung“ öffnet das Zeichenprogramm draw.io in einem Fenster über dem
+Editor, für Netzpläne, Abläufe und Aufbauten. Es gehört zum Portal und lädt nichts aus dem Internet.
+
+- „Speichern und schließen“ legt die Zeichnung als `<Name>.drawio.png` im Unterordner `Bilder` ab und
+  setzt sie ins Dokument. Es ist ein gewöhnliches Bild, in dem die bearbeitbare Fassung steckt; das
+  Programm draw.io öffnet die Datei ebenfalls.
+- **Ändern:** im formatierten Text doppelt auf die Zeichnung klicken; unter „Quelltext“ die
+  Schreibmarke in den Verweis setzen und „Zeichnung“ wählen. Der neue Stand gilt sofort überall, wo
+  die Zeichnung steht, auch wenn das Dokument selbst nicht gespeichert wird.
+- Jeder Stand liegt unter `_Versionen`. Hat jemand die Zeichnung inzwischen geändert, wird nichts
+  überschrieben; das Fenster bleibt offen.
+- In Ordnern mit Änderungsanträgen bekommt eine geänderte Zeichnung eine eigene Datei. Das Dokument
+  zeigt sie erst mit der Freigabe.
+
+Das Zeichenprogramm läuft in einem abgeschotteten Rahmen ohne Zugriff auf die Anmeldung und die
+Seiten des Portals. Fehlen seine Dateien, fehlt der Knopf.
 
 **Vorschau:** zeigt den Text unter dem Formular, ohne zu speichern.
 
@@ -361,6 +379,8 @@ Bild danach in der Suche, Art „Foto“.
 - **Übernehmen:** „Als Dokument übernehmen“ legt neben dem Bild ein Dokument
   `<Bild> (Text).md` mit dem Bild und dem erkannten Text an und öffnet es zum Bearbeiten.
   Es ist ein Entwurf; zuständig ist, wer es anlegt.
+- **Zeichnungen** (`.drawio.png`) brauchen keine Texterkennung: Das Portal liest ihre Beschriftungen
+  genau so, wie sie in der Zeichnung stehen, gleich beim Speichern.
 - **Wo:** auf dem Server des Portals. Kein Bild und kein Text geht an einen fremden Dienst.
 
 > [!WICHTIG]
