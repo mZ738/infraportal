@@ -172,9 +172,9 @@ Editor, für Netzpläne, Abläufe und Aufbauten. Es gehört zum Portal und lädt
 - **Ändern:** im formatierten Text doppelt auf die Zeichnung klicken; unter „Quelltext“ die
   Schreibmarke in den Verweis setzen und „Zeichnung“ wählen. Der neue Stand gilt sofort überall, wo
   die Zeichnung steht, auch wenn das Dokument selbst nicht gespeichert wird.
-- **Symbole:** Links stehen Allgemein, Ablaufdiagramm, Netzwerk, Rack, SAP, Active Directory, Citrix,
-  Azure und „Cloud & Enterprise“ bereit. Weitere Bibliotheken blendet „Mehr Shapes“ ein, bis das
-  Fenster geschlossen wird; die Suche oben links findet auch Symbole aus nicht eingeblendeten.
+- **Symbole:** Links stehen Allgemein, Ablaufdiagramm, Netzwerk, Rack, SAP, Active Directory und Citrix
+  bereit. Weitere Bibliotheken wie Azure blendet „Mehr Shapes“ ein, bis das Fenster geschlossen wird;
+  die Suche oben links findet auch Symbole aus nicht eingeblendeten.
 - Jeder Stand liegt unter `_Versionen`. Hat jemand die Zeichnung inzwischen geändert, wird nichts
   überschrieben; das Fenster bleibt offen.
 - In Ordnern mit Änderungsanträgen bekommt eine geänderte Zeichnung eine eigene Datei. Das Dokument
