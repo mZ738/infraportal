@@ -227,3 +227,10 @@ stehen getrennt in `deploy/handbuch/requirements.txt`, die abwählbare Bibliothe
 Texterkennung in `deploy/texterkennung/requirements.txt`; `requirements_hashes.py` pflegt alle
 drei Dateien. Die Sprachdaten der Texterkennung stehen mit Version und SHA-256 in
 `deploy/tessdata.json` und werden von Hand gehoben.
+
+Zu jedem Release gehören zwei Stücklisten (SBOM, CycloneDX): eine für das Windows-Paket, eine für
+das Image. Trivy erzeugt sie, `deploy/stueckliste.py` ergänzt Bestandteile, Hersteller, Lizenzen,
+Prüfsummen und Signatur. Was kein Paketverzeichnis kennt, steht in `deploy/stueckliste.json`,
+darunter die Bibliotheken im Wheel von tesserocr: Mit einer neuen Version von tesserocr dort
+Versionen und Lizenzen aus dem neuen Wheel nachtragen und `stand` anheben, sonst scheitert
+`tests/auslieferung/test_stueckliste.py`. Offene Angaben meldet der Release-Lauf als Warnung.
