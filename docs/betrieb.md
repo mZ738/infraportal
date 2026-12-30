@@ -397,7 +397,8 @@ Build-Datum, Python, SQLite, Schema, Größe der Datenbank, welche Anbindungen e
 den letzten Lauf der regelmäßigen Aufgaben, nie einen Wert aus der Konfiguration. Von dort
 öffnet sich auch das Betriebshandbuch der installierten Version als PDF. Die
 Fußzeile führt außerdem zu **Lizenzen**: Lizenz des Portals, Liste der mitgelieferten Software
-und Lizenztexte der fremden Bestandteile. Unter **Konto**
+und Lizenztexte der fremden Bestandteile. Diese Seite ist auch ohne Anmeldung lesbar und auf der
+Anmeldeseite verlinkt; Versionen zeigt sie dort nur mit `LOGIN_SHOW_VERSION`. Unter **Konto**
 ändert jeder Benutzer sein Passwort. Danach sind seine anderen Sitzungen beendet. Dort sieht er auch,
 wo er angemeldet ist, und kann andere Sitzungen beenden.
 

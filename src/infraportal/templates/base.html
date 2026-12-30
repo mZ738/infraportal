@@ -29,7 +29,7 @@
     <div class="topbar-start">
       {#- Zurück-Knopf (seit 3.5.0). Seit 3.5.1 mit back.js zur vorher geöffneten Seite; die
           Adresse hier (Startseite) gilt ohne Skript und ohne vorherige Seite im Portal. -#}
-      {% if request is defined and request.url.path != "/" and (user or request.url.path == "/about") %}<a class="button back" href="/" aria-label="Zurück zur Startseite">← Zurück</a>{% endif %}
+      {% if request is defined and request.url.path != "/" and (user or request.url.path in ("/about", "/info/licenses")) %}<a class="button back" href="/" aria-label="Zurück zur Startseite">← Zurück</a>{% endif %}
       <a class="brand" href="/">{% block area %}{{ areas.get(active, portal_title) if active is defined else portal_title }}{% endblock %}</a>
     </div>
   </header>

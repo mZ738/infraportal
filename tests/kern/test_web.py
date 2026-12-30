@@ -251,8 +251,8 @@ def test_login_page_names_the_portal_but_not_the_version(client: TestClient) -> 
 
     page = client.get("/login").text
     assert "<h1>Anmelden</h1>" in page
-    assert "portal-footer" not in page
-    assert "/info" not in page
+    assert '<footer class="portal-footer"><a href="/info/licenses">Lizenzen</a></footer>' in page
+    assert 'href="/info"' not in page
     assert __version__ not in page
     assert "Version" not in page.split("<main", 1)[1]
 
@@ -279,8 +279,8 @@ def test_about_page_shows_what_an_admin_stored(tmp_path: Path) -> None:
     with make_client(load_settings(env)) as client:
         login = client.get("/login").text
         assert (
-            '<footer class="portal-footer">Umgebung: Test · <a href="/about">Hinweise</a></footer>'
-            in login
+            '<footer class="portal-footer">Umgebung: Test · <a href="/info/licenses">Lizenzen</a>'
+            ' · <a href="/about">Hinweise</a></footer>' in login
         )
         assert "IT-Betrieb" not in login
         page = client.get("/about").text
@@ -303,7 +303,8 @@ def test_login_page_shows_the_version_only_when_switched_on(tmp_path: Path) -> N
     with make_client(load_settings(env)) as client:
         page = client.get("/login").text
         assert (
-            f'<footer class="portal-footer">Portal Betrieb · Version {__version__}</footer>' in page
+            f'<footer class="portal-footer">Portal Betrieb · Version {__version__} · '
+            '<a href="/info/licenses">Lizenzen</a></footer>' in page
         )
         # Die Kennung der statischen Dateien bleibt ein Hash, auch mit Schalter.
         assert f"?v={__version__}" not in page
@@ -315,4 +316,4 @@ def test_login_page_shows_the_version_only_when_switched_on(tmp_path: Path) -> N
                 "csrf_token": csrf_from(page),
             },
         )
-        assert f"Portal Betrieb · Version {__version__}</footer>" in failed.text
+        assert f"Portal Betrieb · Version {__version__} · <a" in failed.text

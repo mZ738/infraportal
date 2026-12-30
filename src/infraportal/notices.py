@@ -27,6 +27,11 @@ _LICENSE_NAME = re.compile(r"^[A-Za-z0-9 .\-]{2,40} License$")
 # Überschrift ``###`` der Quelle: darunter steht in THIRD_PARTY_NOTICES.md ein Lizenztext.
 _FOLD_TAG = "h3"
 
+# Spalten, die ohne Anmeldung fehlen: Aus den Versionen ließe sich der Stand des Portals ablesen.
+_VERSION_COLUMNS = frozenset({"Version", "Hinweise"})
+_SINCE = re.compile(r" \(seit \d+(?:\.\d+){2}\)")
+_VERSION = re.compile(r"(?<![\d.])(?!127\.0\.0\.1\b)\d+(?:\.\d+){2,}(?:rc\d+)?")
+
 
 @dataclass(frozen=True)
 class Notices:
@@ -128,14 +133,39 @@ def _links(children: list[Any]) -> list[Any]:
     return kept
 
 
-def _read(name: str, *, fold_texts: bool = False) -> Markup:
+def without_versions(text: str) -> str:
+    """Die Markdown-Texte ohne genaue Versionen, für die Seite ohne Anmeldung.
+
+    Name, Lizenz, Quelle und Lizenztext bleiben, denn die verlangen die Lizenzen.
+    """
+    lines: list[str] = []
+    dropped: set[int] | None = None
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            dropped = None
+        else:
+            cells = line.strip().strip("|").split("|")
+            if dropped is None:
+                dropped = {i for i, cell in enumerate(cells) if cell.strip() in _VERSION_COLUMNS}
+            kept = [cell for i, cell in enumerate(cells) if i not in dropped]
+            line = "|" + "|".join(kept) + "|"
+        lines.append(_VERSION.sub("…", _SINCE.sub("", line)))
+    return "\n".join(lines) + "\n"
+
+
+def _read(name: str, *, versions: bool, fold_texts: bool = False) -> Markup:
     try:
-        return render((FOLDER / name).read_text(encoding="utf-8"), fold_texts=fold_texts)
+        text = (FOLDER / name).read_text(encoding="utf-8")
     except OSError:
         return Markup("")
+    return render(text if versions else without_versions(text), fold_texts=fold_texts)
 
 
-@lru_cache(maxsize=1)
-def load() -> Notices:
+@lru_cache(maxsize=2)
+def load(*, versions: bool = True) -> Notices:
     """Fehlt eine Datei, bleibt ihr Abschnitt leer statt eines Fehlers."""
-    return Notices(own_license(), _read(SOFTWARE_LIST), _read(THIRD_PARTY, fold_texts=True))
+    return Notices(
+        own_license(),
+        _read(SOFTWARE_LIST, versions=versions),
+        _read(THIRD_PARTY, versions=versions, fold_texts=True),
+    )
