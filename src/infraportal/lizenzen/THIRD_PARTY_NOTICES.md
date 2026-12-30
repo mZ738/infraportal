@@ -143,9 +143,11 @@ Portal nutzt davon nur den Parser für die Syntaxprüfung im Editor der Anwendun
 Hinweise zu mitgelieferten Bibliotheken von .NET stehen im Image in
 `/opt/microsoft/powershell/ThirdPartyNotices.txt`.
 
-Seit 3.69.0 liegt dazu das Modul PSScriptAnalyzer (Version und Prüfsumme in
-`deploy/psscriptanalyzer.json`, Paket der PowerShell Gallery) unverändert unter
-`/opt/microsoft/powershell/Modules/PSScriptAnalyzer`. Das Portal nutzt es für die Hinweise im
+Dazu liegt das Modul PSScriptAnalyzer (Version und Prüfsumme in
+`deploy/psscriptanalyzer.json`, Paket der PowerShell Gallery) im Docker-Image unter
+`/opt/microsoft/powershell/Modules/PSScriptAnalyzer` und im Windows-Paket unter
+`powershell-module\PSScriptAnalyzer`; die Dateien sind unverändert, nur der Ordner
+`compatibility_profiles` fehlt. Das Portal nutzt es für die Hinweise im
 Editor der Anwendung Git. Lizenz: MIT, „Copyright (c) Microsoft Corporation.“, Quelle:
 [PowerShell/PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer), Lizenztext auch im Modulordner (`LICENSE`);
 die Hinweise zu mitgelieferten Bibliotheken stehen im Modulordner in `ThirdPartyNotices.txt`.

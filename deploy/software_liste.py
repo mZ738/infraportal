@@ -74,7 +74,7 @@ def versions() -> dict[str, str]:
         "docker-python": f"{image['tag']} (Digest sha256:{image['digest'][:12]}…)",
         "sqlite": json.loads((deploy / "sqlite.json").read_text(encoding="utf-8"))["version"],
         "docker-pwsh": json.loads((deploy / "pwsh.json").read_text(encoding="utf-8"))["version"],
-        "docker-pssa": json.loads((deploy / "psscriptanalyzer.json").read_text(encoding="utf-8"))[
+        "pssa": json.loads((deploy / "psscriptanalyzer.json").read_text(encoding="utf-8"))[
             "version"
         ],
     }

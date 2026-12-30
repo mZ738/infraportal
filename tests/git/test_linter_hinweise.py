@@ -99,7 +99,7 @@ def test_windows_paket_ohne_exe_aus_abhaengigkeiten() -> None:
     script = (root / "deploy/windows-iis/build-package.ps1").read_text(encoding="utf-8-sig")
     assert "ruff.exe" not in script.replace("blieb darin ruff.exe", "")
     assert '-Filter "bin" | Remove-Item -Recurse -Force' in script
-    assert 'throw "Ausfuehrbare Dateien in site-packages oder texterkennung:' in script
+    assert 'throw "Ausfuehrbare Dateien in site-packages, texterkennung oder' in script
 
 
 def test_andere_sprachen_haben_keinen_linter() -> None:
@@ -137,6 +137,30 @@ def test_psscriptanalyzer_ergebnis_und_fehlendes_modul(monkeypatch: pytest.Monke
     failed = lint("a.ps1", "Write-Host 1\n")
     assert failed is not None
     assert failed.note == "PSScriptAnalyzer lief nicht durch."
+
+
+def test_mitgeliefertes_modul_geht_vor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows-Paket: das Modul neben site-packages, sonst ein installiertes. Ein Hochkomma im
+    Pfad darf das Prüfskript nicht verändern."""
+    module = tmp_path / "O'Portal" / "PSScriptAnalyzer.psd1"
+    monkeypatch.setattr(lint_module, "BUNDLED_MODULE", module)
+    assert lint_module._script().startswith("$bundled = ''\n")
+    module.parent.mkdir()
+    module.write_text("", encoding="utf-8")
+    first = lint_module._script().splitlines()[0]
+    assert first == "$bundled = '" + str(module).replace("'", "''") + "'"
+
+
+def test_windows_paket_bringt_das_modul_mit() -> None:
+    root = Path(__file__).resolve().parents[2]
+    build = (root / "deploy/windows-iis/build-package.ps1").read_text(encoding="utf-8-sig")
+    install = (root / "deploy/windows-iis/install.ps1").read_text(encoding="utf-8-sig")
+    assert '$moduleDir = Join-Path $stage "powershell-module"' in build
+    assert '"--analyzer", (Join-Path $moduleDir "PSScriptAnalyzer")' in build
+    assert "-Path $sitePackages, $ocrDir, $moduleDir -Recurse" in build
+    assert install.count('"powershell-module"') == 2
+    parts = lint_module.BUNDLED_MODULE.parts[-3:]
+    assert parts == ("powershell-module", "PSScriptAnalyzer", "PSScriptAnalyzer.psd1")
 
 
 def test_pruefen_mit_lint_liefert_nur_hinweise(world: tuple[TestClient, World]) -> None:  # noqa: F811

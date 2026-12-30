@@ -132,10 +132,9 @@ Branches, Merge Requests, Aufgaben und Einstellungen, darunter eine Leiste mit B
   und Python mit [pyflakes](https://github.com/PyCQA/pyflakes), jeweils mit deren Standardregeln.
   Die Funde stehen als Hinweis (blau) an der Zeile mit Regelname, unter dem Editor die Anzahl.
   Sie halten das Speichern nicht auf. Syntaxfehler meldet nur die Syntaxprüfung. Höchstens 100
-  Hinweise je Datei, Zeitlimit 40 Sekunden. Das Docker-Image bringt das Modul mit
-  (`deploy/psscriptanalyzer.json`); unter Windows einmal auf dem Server
-  `Install-Module PSScriptAnalyzer -Scope AllUsers`, sonst steht unter dem Editor
-  „PSScriptAnalyzer ist auf diesem Server nicht installiert.“
+  Hinweise je Datei, Zeitlimit 40 Sekunden. Docker-Image und Windows-Paket bringen das Modul mit
+  (`deploy/psscriptanalyzer.json`), unter Windows im Ordner `powershell-module` der Installation.
+  Fehlt es dort, nimmt das Portal ein auf dem Server installiertes PSScriptAnalyzer.
 - **Löschen** einer Datei und **Wiederherstellen** eines früheren Stands einer Datei ergeben
   ebenfalls je einen neuen Stand; der Verlauf bleibt.
 - **Gleichzeitige Änderung:** Gibt es beim Speichern inzwischen einen neueren Stand, lehnt

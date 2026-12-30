@@ -141,6 +141,11 @@ try {
         "--requirement", (Join-Path $repoRoot "deploy\texterkennung\requirements.txt")
     )
     Invoke-Checked $PythonExe @((Join-Path $repoRoot "deploy\fetch_tessdata.py"), (Join-Path $ocrDir "tessdata"))
+    # --- PSScriptAnalyzer für die Hinweise im Editor der Anwendung Git -----------------------
+    # Nur das Modul (Skripte und DLLs, kein Programm); PowerShell stellt der Server. Version und
+    # Prüfsumme: deploy\psscriptanalyzer.json.
+    $moduleDir = Join-Path $stage "powershell-module"
+    Invoke-Checked $PythonExe @((Join-Path $repoRoot "deploy\fetch_pwsh.py"), "--analyzer", (Join-Path $moduleDir "PSScriptAnalyzer"))
     # Herkunft für die Seite Info. Ohne git bleiben die Angaben dort "unbekannt".
     $buildCommit = ""
     if (Get-Command git -ErrorAction SilentlyContinue) {
@@ -182,9 +187,9 @@ try {
     # Python). Das Paket soll keine ausführbare Datei aus einer Python-Abhängigkeit enthalten.
     Get-ChildItem -Path $sitePackages -Directory -Filter "bin" | Remove-Item -Recurse -Force
     Get-ChildItem -Path $ocrDir -Directory -Filter "bin" | Remove-Item -Recurse -Force
-    $strayExe = @(Get-ChildItem -Path $sitePackages, $ocrDir -Recurse -File -Filter "*.exe")
+    $strayExe = @(Get-ChildItem -Path $sitePackages, $ocrDir, $moduleDir -Recurse -File -Filter "*.exe")
     if ($strayExe.Count -gt 0) {
-        throw "Ausfuehrbare Dateien in site-packages oder texterkennung: $($strayExe.FullName -join ', ')"
+        throw "Ausfuehrbare Dateien in site-packages, texterkennung oder powershell-module: $($strayExe.FullName -join ', ')"
     }
 
     # --- Skripte und Vorlagen --------------------------------------------------------------
@@ -272,6 +277,9 @@ try {
     # Texterkennung: Die Bibliothek lädt mit dem Python des Pakets (DLLs, Suchpfad) und startet
     # mit den mitgelieferten Sprachdaten.
     Invoke-Checked $packagedPython @("-c", "from infraportal.docs import ocr; found = ocr.find_library('deu'); assert found is not None, 'tesserocr oder deu.traineddata fehlt'; print('Paket-Selbsttest ok Texterkennung:', ocr.describe(found))")
+
+    # PSScriptAnalyzer: Das Portal findet das Modul des Pakets, und es liefert Hinweise.
+    Invoke-Checked $packagedPython @("-c", "from infraportal.git import lint; assert lint.BUNDLED_MODULE.is_file(), lint.BUNDLED_MODULE; found = lint.lint('a.ps1', 'gci'); assert found.hints, found.note; print('Paket-Selbsttest ok PSScriptAnalyzer:', found.hints[0].rule)")
 
     Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zipPath
     $zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()

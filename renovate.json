@@ -173,7 +173,7 @@
     },
     {
       "customType": "regex",
-      "description": "PSScriptAnalyzer für die Hinweise im Docker-Image (deploy/psscriptanalyzer.json); Prüfsumme von Hand nachziehen",
+      "description": "PSScriptAnalyzer für die Hinweise in Docker-Image und Windows-Paket (deploy/psscriptanalyzer.json); Prüfsumme von Hand nachziehen",
       "managerFilePatterns": [
         "/^deploy/psscriptanalyzer\\.json$/"
       ],

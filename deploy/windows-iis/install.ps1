@@ -183,7 +183,7 @@ if (-not $SkipIis -and -not $CertificateThumbprint -and -not $AllowHttp) {
 }
 
 $packageRoot = $PSScriptRoot
-foreach ($required in "python\python.exe", "site-packages", "portal.env.example", "web.config.template", "wartung.html", "VERSION") {
+foreach ($required in "python\python.exe", "site-packages", "powershell-module", "portal.env.example", "web.config.template", "wartung.html", "VERSION") {
     if (-not (Test-Path (Join-Path $packageRoot $required))) {
         throw "Paket unvollständig: $required fehlt. Bitte install.ps1 aus dem entpackten Paket starten."
     }
@@ -513,7 +513,7 @@ New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
 # Keine vererbten Rechte (z. B. von C:\ bei eigenem -InstallDirectory): der Dienst führt Code
 # aus diesem Ordner aus, normale Benutzer dürfen dort nichts anlegen oder ändern.
 Invoke-Icacls @($InstallDirectory, "/inheritance:r", "/grant:r", "*${sidSystem}:(OI)(CI)F", "*${sidAdmins}:(OI)(CI)F", "*${serviceSid}:(OI)(CI)RX")
-foreach ($folder in "python", "site-packages", "monitoring") {
+foreach ($folder in "python", "site-packages", "powershell-module", "monitoring") {
     # /R:3 /W:5 seit 4.13.0: höchstens drei Wiederholungen je Datei statt einer Million.
     $copyOutput = & robocopy.exe (Join-Path $packageRoot $folder) (Join-Path $InstallDirectory $folder) /MIR /R:3 /W:5 /NFL /NDL /NJH /NJS /NP | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ge 8) {

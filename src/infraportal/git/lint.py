@@ -5,9 +5,10 @@ Syntaxprüfung (``syntax.py``) bleibt, wie sie ist; die Hinweise hier hindern ni
 
 - **PowerShell** mit PSScriptAnalyzer (Microsoft, MIT): ``Invoke-ScriptAnalyzer
   -ScriptDefinition`` in pwsh, unter Windows ersatzweise powershell.exe. Das Skript wird
-  analysiert, nicht ausgeführt. Das Docker-Image bringt das Modul mit
-  (``deploy/psscriptanalyzer.json``); unter Windows muss es auf dem Server installiert sein
-  (``Install-Module PSScriptAnalyzer -Scope AllUsers``), sonst „nicht verfügbar“.
+  analysiert, nicht ausgeführt. Docker-Image und Windows-Paket bringen das Modul mit
+  (``deploy/psscriptanalyzer.json``): im Image bei pwsh, unter Windows im Ordner
+  ``powershell-module`` neben ``site-packages``. Fehlt er, gilt ein auf dem Server installiertes
+  Modul, sonst „nicht verfügbar“.
 - **Python** mit pyflakes (PyCQA, MIT) im Prozess des Portals: ungenutzte Importe und
   Variablen, undefinierte Namen und Ähnliches. Bis 3.70.x lief hier ruff als eigenes Programm;
   pyflakes ist reines Python und braucht keine ausführbare Datei im Paket.
@@ -21,9 +22,11 @@ from __future__ import annotations
 import ast
 import base64
 import json
+import os
 import subprocess
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from pyflakes import checker as pyflakes_checker
 
@@ -32,6 +35,10 @@ from .syntax import _environment, language_for, powershell_program
 TIMEOUT = 40
 MAX_HINTS = 100
 _PROCESSES = threading.BoundedSemaphore(2)
+BUNDLED_MODULE = (
+    Path(__file__).resolve().parents[3] / "powershell-module/PSScriptAnalyzer/PSScriptAnalyzer.psd1"
+)
+"""Das Modul des Windows-Pakets, neben ``site-packages``. Im Image und im Quellcode fehlt es."""
 TOOLS = {"powershell": "PSScriptAnalyzer", "python": "pyflakes"}
 
 _PS_SCRIPT = r"""
@@ -39,8 +46,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $raw = [Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())
 $text = [Text.Encoding]::UTF8.GetString($raw)
-if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) { [Console]::Out.Write('-'); exit 0 }
-Import-Module PSScriptAnalyzer
+if ($bundled) { Import-Module -Name $bundled }
+elseif (Get-Module -ListAvailable -Name PSScriptAnalyzer) { Import-Module PSScriptAnalyzer }
+else { [Console]::Out.Write('-'); exit 0 }
 $found = Invoke-ScriptAnalyzer -ScriptDefinition $text |
   Where-Object { $_.Severity -ne 'ParseError' }
 $list = @($found | ForEach-Object {
@@ -96,13 +104,24 @@ def _run(command: list[str], data: bytes) -> subprocess.CompletedProcess[bytes] 
         _PROCESSES.release()
 
 
+def _script() -> str:
+    """Das Prüfskript mit dem Pfad des mitgelieferten Moduls, leer ohne eines."""
+    path = str(BUNDLED_MODULE) if BUNDLED_MODULE.is_file() else ""
+    return "$bundled = '" + path.replace("'", "''") + "'\n" + _PS_SCRIPT
+
+
 def _powershell(text: str, result: Hints) -> None:
     program = powershell_program()
     if program is None:
         result.available, result.note = False, "Auf diesem Server gibt es kein PowerShell."
         return
-    encoded = base64.b64encode(_PS_SCRIPT.encode("utf-16-le")).decode("ascii")
-    command = [program, "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+    encoded = base64.b64encode(_script().encode("utf-16-le")).decode("ascii")
+    command = [program, "-NoLogo", "-NoProfile", "-NonInteractive"]
+    if os.name == "nt":
+        # Vorgabe von Windows Server. Auf Windows-Clients gilt „Restricted“, dann lädt Windows
+        # PowerShell 5.1 kein Modul. Nur für diesen Prozess; Gruppenrichtlinien gehen vor.
+        command += ["-ExecutionPolicy", "RemoteSigned"]
+    command += ["-EncodedCommand", encoded]
     done = _run(command, base64.b64encode(text.encode("utf-8")))
     output = done.stdout.strip() if done is not None else b""
     if done is not None and done.returncode == 0 and output == b"-":
