@@ -20,13 +20,16 @@ from pathlib import Path
 
 from .test_texterkennung_paket import INSTALL, _powershell, _write, needs_powershell
 
-START = "$installPrefix = $InstallDirectory.TrimEnd("
+START = "$monitoringDir = Join-Path $InstallDirectory"
 END = 'Write-Host "Kopiere Programmdateien nach $InstallDirectory"'
+FUNCTIONS = "function Read-ProgramStand"
 HEAD = (
     "param([string] $InstallDirectory)\n"
     'Set-StrictMode -Version Latest\n$ErrorActionPreference = "Stop"\n'
     # Die Aufgabe gibt es im Test nicht.
     '$existingTask = $null\n$TaskName = "nicht-vorhanden"\n'
+    '$packageRoot = "$InstallDirectory-paket"\n'
+    + INSTALL[INSTALL.index(FUNCTIONS) : INSTALL.index("function Write-ProgramStand")]
 )
 
 

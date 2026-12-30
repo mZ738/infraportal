@@ -88,7 +88,9 @@ _HEADER = (
 )
 KEEP_FIRING = "30m"
 """Hält Alarme aus Daten des Portals über einen Ausfall (z. B. Update mit Migration) hinweg.
-Länger fällt, unterdrückt der Alarm „Portal nicht abfragbar“ die übrigen (inhibit_rules)."""
+Länger fällt, unterdrückt der Alarm „Portal nicht abfragbar“ die übrigen (inhibit_rules).
+Er selbst wird nicht gehalten: Er kommt von Prometheus und unterdrückte die übrigen sonst noch
+eine halbe Stunde, nachdem das Portal wieder da ist."""
 PORTAL_DOWN = "PortalNichtAbfragbar"
 
 
@@ -207,7 +209,7 @@ def _with_probes(settings: MonitoringSettings, config: dict[str, object]) -> dic
 def _with_keep_firing(data: dict[str, object]) -> dict[str, object]:
     for group in data["groups"]:  # type: ignore[index]
         for rule in group["rules"]:
-            if rule["alert"] != WATCHDOG:
+            if rule["alert"] not in (WATCHDOG, PORTAL_DOWN):
                 rule.setdefault("keep_firing_for", KEEP_FIRING)
     return data
 

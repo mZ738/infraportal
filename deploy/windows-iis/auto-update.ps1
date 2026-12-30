@@ -248,13 +248,87 @@ function Test-Due($Plan, $Package, [datetime] $Now, [string] $Handled) {
     $Now -ge $due -and $Now -le $due + $startWindow
 }
 
+# --- Programme des Monitorings, die durchlaufen ----------------------------------------------
+# Was im Ordner monitoring liegt, steht dort in programme.json: je Programm Version und Kennung
+# seines Inhalts, vom Paketbau geschrieben. Fehlt die Datei oder ist sie unlesbar, gilt nichts als
+# gleich. Beide Funktionen stehen gleich in install.ps1 und auto-update.ps1.
+function Read-ProgramStand([string] $Path) {
+    $stand = @{}
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $stand }
+    try {
+        foreach ($entry in ([System.IO.File]::ReadAllText($Path) | ConvertFrom-Json).PSObject.Properties) {
+            $stand[$entry.Name] = @{ version = [string] $entry.Value.version; stand = [string] $entry.Value.stand }
+        }
+    }
+    catch { return @{} }
+    $stand
+}
+
+# Programme, die ein Update nicht anfasst: gleicher Inhalt und gleicher Starter. Der Starter
+# startet alle vier; ist er neu, müssen alle vier einmal enden.
+function Get-KeptPrograms([string] $InstalledDirectory, [string] $PackageDirectory) {
+    $installed = Read-ProgramStand (Join-Path $InstalledDirectory "programme.json")
+    $package = Read-ProgramStand (Join-Path $PackageDirectory "programme.json")
+    $files = [ordered]@{
+        starter = "python.exe"; prometheus = "prometheus.exe"; alertmanager = "alertmanager.exe"
+        blackbox_exporter = "blackbox_exporter.exe"; grafana = "bin\grafana.exe"
+    }
+    $same = @($files.Keys | Where-Object {
+            $installed.ContainsKey($_) -and $package.ContainsKey($_) -and $package[$_].stand -and
+            $installed[$_].stand -eq $package[$_].stand -and
+            (Test-Path -LiteralPath (Join-Path $InstalledDirectory "$_\$($files[$_])") -PathType Leaf)
+        })
+    if ($same -contains "starter") { $same | Where-Object { $_ -ne "starter" } }
+}
+
+# --- Stummschaltung --------------------------------------------------------------------------
+# Prometheus läuft während des Updates weiter und meldete nach drei Minuten, dass es das Portal
+# nicht erreicht. Der Alertmanager nimmt nur Aufrufe vom Server selbst an. Antwortet er nicht,
+# läuft das Update trotzdem.
+$alertmanagerUrl = "http://127.0.0.1:9093/api/v2"
+
+function Add-Silence([int] $Minutes, [string] $Comment) {
+    $now = [datetime]::UtcNow
+    $body = ConvertTo-Json -Depth 4 -InputObject ([ordered]@{
+            matchers = @(@{ name = "alertname"; value = "PortalNichtAbfragbar"; isRegex = $false; isEqual = $true })
+            startsAt = (Get-UtcText $now); endsAt = (Get-UtcText $now.AddMinutes($Minutes)); createdBy = "System"; comment = $Comment
+        })
+    try {
+        $answer = Invoke-RestMethod -Method Post -Uri "$alertmanagerUrl/silences" -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 10
+        [string](Get-Field $answer "silenceID")
+    }
+    catch {
+        Write-Warning "Stummschaltung für die Dauer des Updates nicht angelegt ($($_.Exception.GetType().Name))."
+        ""
+    }
+}
+
+# Nach dem Update noch fünf Minuten: So lange kann Prometheus brauchen, bis es das Portal wieder
+# sieht. Eine neue statt der alten, weil ein ausgetauschter Alertmanager die alte nicht mehr kennt.
+function Complete-Silence($Journal) {
+    $id = [string](Get-Field $Journal "silence")
+    if (-not $id) { return }
+    if (-not (Add-Silence 5 "Automatisches Update auf $($Journal.to) beendet")) { return }
+    try { Invoke-RestMethod -Method Delete -Uri "$alertmanagerUrl/silence/$id" -TimeoutSec 10 | Out-Null }
+    catch { return }
+}
+
 # --- Anhalten, Sichern, Zurückspielen --------------------------------------------------------
+function Get-KeptFolders($Settings, [string[]] $Names) {
+    $Names | ForEach-Object { Join-Path $Settings.InstallDirectory "monitoring\$_" }
+}
+
 function Get-PortalTasks($Settings) {
     @($Settings.TaskName, "$($Settings.TaskName)-prometheus", "$($Settings.TaskName)-alertmanager", "$($Settings.TaskName)-blackbox", "$($Settings.TaskName)-grafana")
 }
 
-function Stop-Portal($Settings) {
+# $Kept: Programme, die weiterlaufen. Ohne Angabe endet alles aus dem Programmordner.
+function Stop-Portal($Settings, [string[]] $Kept = @()) {
+    $keptTasks = @($Kept | ForEach-Object { "$($Settings.TaskName)-$($_ -replace '_exporter$', '')" })
+    $keptPrefixes = @()
+    if ($Kept.Count -gt 0) { $keptPrefixes = @(Get-KeptFolders $Settings (@($Kept) + "starter") | ForEach-Object { "$_\" }) }
     foreach ($name in Get-PortalTasks $Settings) {
+        if ($name -in $keptTasks) { continue }
         if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $name }
     }
     # Stop-ScheduledTask kehrt zurück, bevor die Prozesse beendet sind.
@@ -263,7 +337,8 @@ function Stop-Portal($Settings) {
         $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
                 $path = $null
                 try { $path = $_.Path } catch { $path = $null }
-                $path -and $path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+                $path -and $path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase) -and
+                -not @($keptPrefixes | Where-Object { $path.StartsWith($_, [System.StringComparison]::OrdinalIgnoreCase) })
             })
         if ($running.Count -eq 0) { return }
         if ($waited -eq 15) { $running | Stop-Process -Force -ErrorAction SilentlyContinue }
@@ -274,7 +349,8 @@ function Stop-Portal($Settings) {
 
 function Start-Portal($Settings) {
     foreach ($name in Get-PortalTasks $Settings) {
-        if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName $name }
+        $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+        if ($task -and "$($task.State)" -ne "Running") { Start-ScheduledTask -TaskName $name }
         if ($name -eq $Settings.TaskName -and -not (Wait-Portal $Settings)) { throw "Das Portal antwortet nach dem Start nicht." }
     }
 }
@@ -298,14 +374,17 @@ function Get-DatabasePath($Settings) {
 
 # Was ein Update ändert, je mit einem Namen im Sicherungsordner. Die Daten von Prometheus und
 # Alertmanager bleiben, wo sie sind; die Datenbank von Grafana passt nach einem Update dessen
-# Schema an und gehört deshalb dazu.
-function Get-Folders($Settings) {
+# Schema an und gehört deshalb dazu. Was weiterläuft ($Kept), ändert das Update nicht: Es wird
+# weder gesichert noch zurückgespielt, auch nicht die Datenbank eines laufenden Grafana.
+function Get-Folders($Settings, [string[]] $Kept = @()) {
+    $keptFolders = @()
+    if ($Kept.Count -gt 0) { $keptFolders = @(Get-KeptFolders $Settings (@($Kept) + "starter")) }
     @(
-        @{ Name = "programm"; Path = $Settings.InstallDirectory; Exclude = @() }
+        @{ Name = "programm"; Path = $Settings.InstallDirectory; Exclude = $keptFolders }
         @{ Name = "website"; Path = $Settings.SiteDirectory; Exclude = @() }
         @{ Name = "website-prometheus"; Path = "$($Settings.SiteDirectory)-prometheus"; Exclude = @() }
         @{ Name = "website-grafana"; Path = "$($Settings.SiteDirectory)-grafana"; Exclude = @() }
-        @{ Name = "grafana"; Path = (Join-Path $Settings.DataRoot "monitoring-daten\grafana"); Exclude = @("log") }
+        if ("grafana" -notin $Kept) { @{ Name = "grafana"; Path = (Join-Path $Settings.DataRoot "monitoring-daten\grafana"); Exclude = @("log") } }
     )
 }
 
@@ -316,10 +395,10 @@ function Get-TaskMark([string] $Xml) {
     $document.DocumentElement.GetElementsByTagName("Actions").Item(0).InnerXml + $document.DocumentElement.GetElementsByTagName("Principals").Item(0).InnerXml
 }
 
-function Save-Previous($Settings) {
+function Save-Previous($Settings, [string[]] $Kept = @()) {
     Remove-Tree $previousDir
     New-Item -ItemType Directory -Path $previousDir | Out-Null
-    foreach ($folder in Get-Folders $Settings) {
+    foreach ($folder in Get-Folders $Settings $Kept) {
         if (Test-Path -LiteralPath $folder.Path) { Invoke-Mirror $folder.Path (Join-Path $previousDir $folder.Name) $folder.Exclude }
     }
     Copy-Item -LiteralPath (Join-Path $Settings.DataRoot "config\portal.env") -Destination $previousDir
@@ -342,9 +421,10 @@ function Save-Previous($Settings) {
     }
 }
 
-function Restore-Previous($Settings) {
+function Restore-Previous($Settings, [string[]] $Kept = @()) {
+    # Hier endet alles, auch was beim Update weiterlief: Aufgaben und grafana.ini gehen mit zurück.
     Stop-Portal $Settings
-    foreach ($folder in Get-Folders $Settings) {
+    foreach ($folder in Get-Folders $Settings $Kept) {
         $source = Join-Path $previousDir $folder.Name
         if (Test-Path -LiteralPath $source) { Invoke-Mirror $source $folder.Path $folder.Exclude }
     }
@@ -466,7 +546,7 @@ function Undo-Update($Settings, $State, $Journal, [string] $Reason) {
     $Journal.attempts = [int] $Journal.attempts + 1
     Write-Json $journalFile $Journal
     try {
-        Restore-Previous $Settings
+        Restore-Previous $Settings @(Get-Field $Journal "kept" | Where-Object { $_ })
         Clear-Work
         Set-Result $State $Journal "zurueckgerollt" $Reason
     }
@@ -482,21 +562,27 @@ function Invoke-Update($Settings, $State, $Package) {
     $journal = [pscustomobject]@{
         from = (Get-InstalledVersion $Settings.InstallDirectory); to = $Package.version
         sha256 = $Package.sha256; started_at = (Get-UtcText); phase = "vorbereiten"; attempts = 0
+        kept = @(); silence = ""
     }
     Save-Status $Settings $State $Package "" ([ordered]@{ version = $Package.version; started_at = $journal.started_at })
     try {
         # Bis hierher läuft das Portal ungestört weiter.
         Expand-Package $Settings $Package
+        $kept = @(Get-KeptPrograms (Join-Path $Settings.InstallDirectory "monitoring") (Join-Path $stageDir "monitoring"))
+        $journal.kept = $kept
+        # Länger als jedes Update; Complete-Silence beendet sie vorher.
+        $journal.silence = Add-Silence 90 "Automatisches Update auf $($Package.version)"
         $journal.phase = "sichern"
         Write-Json $journalFile $journal
-        Stop-Portal $Settings
-        Save-Previous $Settings
+        Stop-Portal $Settings $kept
+        Save-Previous $Settings $kept
     }
     catch {
         $reason = "$($_.Exception.Message)"
         if ($journal.phase -eq "sichern") {
             try { Start-Portal $Settings } catch { $reason += " $($_.Exception.Message)" }
         }
+        Complete-Silence $journal
         Clear-Work
         Set-Result $State $journal "nicht_begonnen" $reason
         return
@@ -510,8 +596,10 @@ function Invoke-Update($Settings, $State, $Package) {
     }
     catch {
         Undo-Update $Settings $State $journal "$($_.Exception.Message)"
+        Complete-Silence $journal
         return
     }
+    Complete-Silence $journal
     Clear-Work
     Set-Result $State $journal "ok" ""
 }
@@ -529,11 +617,13 @@ function Resume-Interrupted($Settings, $State) {
         ForEach-Object { & (Join-Path $env:SystemRoot "System32\taskkill.exe") /PID $_.ProcessId /T /F | Out-Null }
     if ($journal.phase -eq "sichern") {
         Start-Portal $Settings
+        Complete-Silence $journal
         Clear-Work
         Set-Result $State $journal "nicht_begonnen" "Der Server oder die Aufgabe wurde während der Sicherung beendet."
         return
     }
     Undo-Update $Settings $State $journal "Der Server oder die Aufgabe wurde während des Updates beendet."
+    Complete-Silence $journal
 }
 
 function Invoke-Main {

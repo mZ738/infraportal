@@ -28,10 +28,11 @@ from .test_texterkennung_paket import DEPLOY, INSTALL, _powershell, _write, need
 
 UNINSTALL = (DEPLOY / "windows-iis" / "uninstall.ps1").read_text(encoding="utf-8-sig")
 SRC = str(Path(infraportal.__file__).resolve().parent.parent)
-START = "foreach ($job in $monitoringJobs) {"
+START = "$starterDir = Join-Path $monitoringDir"
 END = "# --- 5. IIS"
 HEAD = (
-    "param([string] $pythonExe, [string] $logDir, [string] $Program, [string] $ProgramArguments)\n"
+    "param([string] $monitoringDir, [string] $logDir, [string] $Program,"
+    " [string] $ProgramArguments)\n"
     'Set-StrictMode -Version Latest\n$ErrorActionPreference = "Stop"\n'
     # Funktionen gehen in PowerShell den Befehlen gleichen Namens vor: Keine Aufgabe entsteht.
     # Write-Host, weil install.ps1 die Ausgabe von Register-ScheduledTask verwirft (Out-Null).
@@ -42,10 +43,16 @@ HEAD = (
     'function Grant-TaskStart($Name, $Sid) { Write-Output "RECHT|$Name|$Sid" }\n'
     'function Start-ScheduledTask($TaskName) { Write-Output "START|$TaskName" }\n'
     '$trigger = $null\n$principal = $null\n$settings = $null\n$serviceSid = "S-1-5-19"\n'
+    "$keptPrograms = @()\n"
+    '$programsBefore = @{ prometheus = @{ version = "1.0"; stand = "a" } }\n'
+    '$programsAfter = @{ prometheus = @{ version = "1.1"; stand = "b" };'
+    ' grafana = @{ version = "2.0"; stand = "c" } }\n'
     "$monitoringJobs = @(\n"
-    '    @{ Name = "beispiel-prometheus"; Exe = $Program; Arguments = "--eins"; Log = "prometheus";'
+    '    @{ Name = "beispiel-prometheus"; Program = "prometheus";'
+    ' Exe = $Program; Arguments = "--eins"; Log = "prometheus";'
     ' Description = "a" },\n'
-    '    @{ Name = "beispiel-grafana"; Exe = $Program; Arguments = $ProgramArguments;'
+    '    @{ Name = "beispiel-grafana"; Program = "grafana";'
+    " Exe = $Program; Arguments = $ProgramArguments;"
     ' Description = "b" }\n'
     ")\n"
 )
@@ -61,8 +68,10 @@ def test_every_monitoring_program_starts_through_the_starter() -> None:
     loop = _loop()
     # Eine einzige Aktion für alle vier; grafana.exe steht nirgends mehr als Programm der Aufgabe.
     assert loop.count("New-ScheduledTaskAction") == 1
-    assert "New-ScheduledTaskAction -Execute $pythonExe" in loop
-    assert "-m infraportal.runlogged $jobLogArgument-- " in loop
+    assert "New-ScheduledTaskAction -Execute $starterExe" in loop
+    assert "runlogged.py')`\" $jobLogArgument-- " in loop
+    # Nicht über das Python des Portals: Es ließe sich sonst nicht ersetzen, während sie laufen.
+    assert "$pythonExe" not in loop
     assert "-Execute $job.Exe" not in INSTALL
     # Der Eintrag von Grafana bleibt ohne Protokolldatei: Es schreibt sein Protokoll selbst.
     entry = INSTALL[INSTALL.index("Name        = $grafanaTask") :]
@@ -70,13 +79,13 @@ def test_every_monitoring_program_starts_through_the_starter() -> None:
 
 
 def test_an_update_registers_the_task_again() -> None:
-    """Bestehende Installationen bekommen die neue Aktion beim Update: Die Aufgabe wird bei jedem
-    Lauf neu angelegt (``-Force``), und ``install.ps1`` hält sie vorher an."""
+    """Bestehende Installationen bekommen die neue Aktion beim Update: Die Aufgabe eines ersetzten
+    Programms wird neu angelegt (``-Force``), und ``install.ps1`` hält sie vorher an."""
     register = re.search(r"Register-ScheduledTask -TaskName \$job\.Name[^\n]*`\r?\n[^\n]*", _loop())
     assert register is not None
     assert "-Force" in register.group(0)
-    stop = INSTALL.index('"$TaskName-blackbox", "$TaskName-grafana") {')
-    assert "Stop-ScheduledTask -TaskName $monitoringTask" in INSTALL[stop : stop + 300]
+    stop = INSTALL.index("foreach ($program in $replacedPrograms) {")
+    assert "Stop-ScheduledTask -TaskName $programTasks[$program]" in INSTALL[stop : stop + 300]
     assert stop < INSTALL.index(START)
 
 
@@ -107,8 +116,8 @@ def test_the_task_of_grafana_runs_the_starter_without_a_log(tmp_path: Path) -> N
     arguments = f'"{program}" "{seen}" server --homepath "{folder}" "cfg:default.paths.data={data}"'
     out = _powershell(
         script,
-        "-pythonExe",
-        f"'{sys.executable}'",
+        "-monitoringDir",
+        f"'{tmp_path / 'monitoring'}'",
         "-logDir",
         f"'{logs}'",
         "-Program",
@@ -117,6 +126,9 @@ def test_the_task_of_grafana_runs_the_starter_without_a_log(tmp_path: Path) -> N
         f"'{arguments}'",
     )
     assert "FEHLER" not in out
+    assert "prometheus: aktualisiert von 1.0 auf 1.1" in out
+    assert "grafana 2.0: gestartet" in out
+    starter = tmp_path / "monitoring" / "starter"
     lines = [line.split("|") for line in out.splitlines()]
     tasks = {line[1]: line for line in lines if line[0] == "AUFGABE"}
     assert list(tasks) == ["beispiel-prometheus", "beispiel-grafana"]
@@ -128,18 +140,20 @@ def test_the_task_of_grafana_runs_the_starter_without_a_log(tmp_path: Path) -> N
     ] * 2
     _kind, _name, execute, with_log, _cwd = tasks["beispiel-prometheus"]
     assert with_log == (
-        f'-m infraportal.runlogged --log "{logs / "prometheus.log"}" -- "{sys.executable}" --eins'
+        f'"{starter / "runlogged.py"}" --log "{logs / "prometheus.log"}"'
+        f' -- "{sys.executable}" --eins'
     )
     _kind, _name, execute, without_log, cwd = tasks["beispiel-grafana"]
-    assert execute == sys.executable
+    assert execute == str(starter / "python.exe")
     assert cwd == str(Path(sys.executable).parent)
-    assert without_log.startswith(f'-m infraportal.runlogged -- "{sys.executable}" ')
+    assert without_log.startswith(f'"{starter / "runlogged.py"}" -- "{sys.executable}" ')
     assert "--log" not in without_log
     # Die Aktion läuft, wie die Aufgabenplanung sie starten würde: Programm und Argumente kommen
-    # an, und es entsteht keine Protokolldatei.
+    # an, und es entsteht keine Protokolldatei. Statt des Python im Starter-Ordner das des Tests.
+    starter.mkdir(parents=True)
+    shutil.copy2(Path(SRC) / "infraportal" / "runlogged.py", starter)
     done = subprocess.run(  # noqa: S603 - eigenes Skript, Python des Tests
-        f'"{execute}" {without_log}',
-        env={**os.environ, "PYTHONPATH": SRC},
+        f'"{sys.executable}" -I {without_log}',
         capture_output=True,
         timeout=60,
         check=False,
@@ -152,6 +166,38 @@ def test_the_task_of_grafana_runs_the_starter_without_a_log(tmp_path: Path) -> N
         f"cfg:default.paths.data={data}",
     ]
     assert not logs.exists()
+
+
+@needs_powershell
+def test_an_unchanged_program_keeps_its_running_task(tmp_path: Path) -> None:
+    """Unverändert und mit demselben Aufruf: nicht angehalten, nicht registriert, nicht gestartet.
+    Ist der Aufruf anders (hier der von Grafana), wird es angehalten und neu gestartet."""
+    head = HEAD.replace("$keptPrograms = @()", '$keptPrograms = @("prometheus", "grafana")')
+    fakes = (
+        "function Test-TaskCurrent($Name, $Execute, $Arguments, $WorkingDirectory, $Sid)"
+        ' { $Name -eq "beispiel-prometheus" }\n'
+        "function Get-ScheduledTask($TaskName, $ErrorAction) { $true }\n"
+        'function Stop-ProgramTask($Name, $Directory) { Write-Output "STOP|$Name" }\n'
+    )
+    script = _write(tmp_path / "schleife.ps1", head + fakes + _loop())
+    out = _powershell(
+        script,
+        "-monitoringDir",
+        f"'{tmp_path / 'monitoring'}'",
+        "-logDir",
+        f"'{tmp_path}'",
+        "-Program",
+        f"'{sys.executable}'",
+    ).splitlines()
+    # Umlaute kommen über die Konsole je nach Zeichensatz anders an.
+    assert re.fullmatch(r"prometheus 1\.1: unver.+ndert, l.+uft weiter", out[0])
+    assert [line.split("|")[0] for line in out[1:]] == [
+        "STOP",
+        "AUFGABE",
+        "RECHT",
+        "START",
+        "grafana 2.0: gestartet",
+    ]
 
 
 # --- uninstall.ps1 --------------------------------------------------------------------------------

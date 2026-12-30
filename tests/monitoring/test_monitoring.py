@@ -535,6 +535,20 @@ def test_test_route_has_its_own_quiet_receiver(tmp_path: Path, store: ReceiverSt
     assert portal_down["source_matchers"] == ['alertname="PortalNichtAbfragbar"']
 
 
+def test_the_alert_about_the_portal_ends_when_the_portal_is_back(
+    tmp_path: Path, store: ReceiverStore
+) -> None:
+    """Die übrigen Alarme werden gehalten; er nicht, sonst unterdrückte er sie noch 30 Minuten."""
+    text = render_all(_inputs(tmp_path, store)).files[RULES_FILE]
+    held = {
+        rule["alert"]: rule.get("keep_firing_for")
+        for group in json.loads(text.split("\n", 2)[2])["groups"]
+        for rule in group["rules"]
+    }
+    assert held["PortalNichtAbfragbar"] is None
+    assert held["PortalBackupGescheitert"] == "30m"
+
+
 def test_email_gets_its_own_html_and_plain_text(tmp_path: Path, store: ReceiverStore) -> None:
     """Bis 3.50.1 bekam die E-Mail den Markdown-Text für Teams und keinen HTML-Teil."""
     store.add(ReceiverInput("Leitung", KIND_EMAIL, address="a@example.test", watchdog=True))
