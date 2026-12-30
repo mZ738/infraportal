@@ -68,7 +68,7 @@ Bibliotheken: im Portal unter „Lizenzen“ und im Ordner
 
 Ein eigenes Programm Tesseract braucht es nicht. Fehlt die Bibliothek (`-SkipOcr`), nimmt das Portal ein installiertes Tesseract: unter `Programme\Tesseract-OCR` ohne Einstellung; `install.ps1` rührt es nicht an.
 
-**PowerShell** für die Syntaxprüfung im Editor der Anwendung Git braucht keine Installation: Das Portal nimmt `pwsh`, wenn es im Pfad liegt, sonst das `powershell.exe` von Windows. Es parst die Skripte nur und führt sie nicht aus.
+**PowerShell** für die Syntaxprüfung im Editor der Anwendung Git braucht keine Installation: Das Portal nimmt `pwsh`, wenn es im Pfad liegt, sonst das `powershell.exe` von Windows. Es parst die Skripte nur und führt sie nicht aus. Für die Hinweise im selben Editor bringt das Paket das Modul PSScriptAnalyzer im Ordner `powershell-module` mit (Skripte und DLLs von Microsoft, kein eigenes Programm); `install.ps1` kopiert es in den Installationsordner. Es wird nicht systemweit eingerichtet, ein auf dem Server installiertes PSScriptAnalyzer bleibt unberührt.
 
 ## 3. Zertifikat bereitstellen
 
