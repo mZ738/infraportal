@@ -77,6 +77,7 @@ class StockServer:
     team: str = ""
     environment: str = ""
     products: tuple[str, ...] = ()
+    tenants: tuple[str, ...] = ()
     addresses: tuple[Address, ...] = ()
     """(Adresse, Netz); beim Client-Netz sein Bereich, wenn er bekannt ist."""
 
@@ -514,6 +515,7 @@ def load(
                 team=item.team if item else "",
                 environment=item.environment if item else "",
                 products=item.products if item else (),
+                tenants=item.tenants if item else (),
                 addresses=builder.addresses(system_id),
             )
     return network

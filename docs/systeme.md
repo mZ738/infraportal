@@ -1053,8 +1053,9 @@ Seite **Verbindungen** in der Kopfzeile, mit Netzgraph und Liste über viele Ser
 ### Seite „Verbindungen“
 
 Ohne Filter zeigt sie je Produkt die Zahl der Server und Verbindungen und darunter die Liste aller
-Verbindungen, 200 je Seite. Filter: Produkt, Umgebung, Team, Server (Name oder ein Teil davon) und
-„nur ohne dokumentierte Regel“. **CSV exportieren** (`/systems/connections.csv`) schreibt mit
+Verbindungen, 200 je Seite. Filter: Produkt, Umgebung, Mandant, Team, Server (Name oder ein Teil davon) und
+„nur ohne dokumentierte Regel“. Der Mandant ist der am Server eingetragene; ein Server mit mehreren
+Mandanten passt zu jedem davon. Die Auswahl gibt es, sobald an einem Server einer steht. **CSV exportieren** (`/systems/connections.csv`) schreibt mit
 demselben Filter je Beleg eine Zeile.
 
 Mit einem Filter erscheint der **Netzgraph**. In der Mitte steht jeder Server des Filters einzeln,

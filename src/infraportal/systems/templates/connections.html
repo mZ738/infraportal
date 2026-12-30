@@ -34,6 +34,7 @@
   <form method="get" action="{{ prefix }}/connections" class="conn-filter">
     {{ choice("conn-product", "produkt", "Produkt", product_choices, wanted.product) }}
     {{ choice("conn-environment", "umgebung", "Umgebung", environment_choices, wanted.environment) }}
+    {% if tenant_choices or wanted.tenant %}{{ choice("conn-tenant", "mandant", "Mandant", tenant_choices, wanted.tenant) }}{% endif %}
     {{ choice("conn-team", "team", TERM.one, team_choices_shown, wanted.team) }}
     <div class="conn-server"><label for="conn-server">Server</label>
       <div class="combo"><input type="text" id="conn-server" name="server" value="{{ wanted.server }}" maxlength="200" list="conn-server-list" autocomplete="off" placeholder="Name oder Teil davon"><datalist id="conn-server-list">{% for name in server_choices %}<option value="{{ name }}"></option>{% endfor %}</datalist></div>
@@ -56,7 +57,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="muted">An keinem Server steht ein Produkt. Mit {{ TERM.one }}, Umgebung oder Server filtern, um den Netzgraph zu sehen.</p>
+  <p class="muted">An keinem Server steht ein Produkt. Mit {{ TERM.one }}, Umgebung{% if tenant_choices %}, Mandant{% endif %} oder Server filtern, um den Netzgraph zu sehen.</p>
   {% endif %}
 </section>
 {% else %}

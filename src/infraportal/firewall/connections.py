@@ -31,6 +31,7 @@ def read(
             team=server.team,
             environment=server.environment,
             products=server.product_list,
+            tenants=server.net_tenant_list,
             addresses=tuple((a.ip_address, a.network) for a in server.addresses if a.ip_address),
         )
         for server in servers
