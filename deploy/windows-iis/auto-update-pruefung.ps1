@@ -35,6 +35,16 @@ function Wait-Task {
     }
 }
 
+# Die Aufgabe startet auch von selbst alle fünf Minuten. Steht das in der nächsten Minute an,
+# erst diesen Lauf abwarten: Sonst installiert er zwischen zwei Schritten der Prüfung.
+function Wait-QuietMinute {
+    $next = (Get-ScheduledTaskInfo -TaskName $taskName).NextRunTime
+    if ($next -and $next -gt (Get-Date) -and $next -lt (Get-Date).AddSeconds(60)) {
+        Start-Sleep -Seconds ([math]::Ceiling(($next - (Get-Date)).TotalSeconds) + 5)
+    }
+    Wait-Task
+}
+
 function Invoke-Task {
     Wait-Task
     Start-ScheduledTask -TaskName $taskName
@@ -128,6 +138,7 @@ Invoke-Task | Out-Null
 Assert ((Get-Version) -eq $before) "vor dem Termin installiert"
 
 # 2. In einem Ordner, in den andere schreiben dürfen, passiert auch zum Termin nichts.
+Wait-QuietMinute
 Start-PlannedNow $good
 & icacls.exe $packages /grant "*S-1-5-32-545:(M)" | Out-Null
 $status = Invoke-Task
