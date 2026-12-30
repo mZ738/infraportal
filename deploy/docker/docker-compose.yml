@@ -25,7 +25,7 @@ x-hardened: &hardened
 
 services:
   portal:
-    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-6.5.0}
+    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-6.6.0}
     container_name: portal
     restart: unless-stopped
     read_only: true
@@ -67,7 +67,7 @@ services:
   # Grafana legt darin Ordner an, die nur sein Konto lesen darf. root ohne DAC_READ_SEARCH kommt
   # dort nicht hinein, "chown -R" endete mit Exit 1, und das Portal startete nicht mehr.
   monitoring-init:
-    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-6.5.0}
+    image: ghcr.io/mz738/infraportal:${PORTAL_VERSION:-6.6.0}
     user: "0:0"
     entrypoint:
       - sh

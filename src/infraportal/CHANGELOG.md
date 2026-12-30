@@ -6,6 +6,38 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.6.0] - 2026-12-30
+
+Dokumente bekommen Zeichnungen, die sich direkt im Portal anlegen und ändern lassen.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank bleibt auf 151, Einstellungen sind nicht nötig.
+- Das Windows-Paket und das Image enthalten zusätzlich draw.io (rund 36 MB), das Windows-Paket
+  auch PSScriptAnalyzer (rund 8 MB). Ausführbare Dateien kommen nicht dazu.
+
+### Neu
+
+- **Dokumentation, Zeichnungen:** Der Knopf „Zeichnung“ öffnet das Zeichenprogramm draw.io, für
+  Netzpläne, Abläufe und Aufbauten. Es gehört zum Portal und lädt nichts aus dem Internet. Ein
+  Doppelklick auf die Zeichnung öffnet sie wieder.
+- **Symbole:** Netzwerk, Rack, SAP, Active Directory und Citrix stehen gleich bereit, weitere wie
+  Azure über „Mehr Shapes“ und die Suche.
+- **Suche in Zeichnungen:** Die Suche der Dokumentation findet Beschriftungen wie Servernamen und
+  Ports, auch ohne Texterkennung.
+- **Dokumentation, Bilder:** Bilder lassen sich auch im formatierten Text einfügen: über den Knopf, mit
+  Strg+V und durch Ziehen.
+- **Kalender:** „Nur meine Aufgaben“ zeigt nur Aufgaben, für die man verantwortlich ist oder an denen
+  man mitwirkt, auf der Seite und im Abonnement.
+- **Verbindungen:** Netzgraph, Liste und CSV-Export lassen sich nach Mandant filtern.
+- **Git, Windows:** Die Prüfung von PowerShell-Skripten mit PSScriptAnalyzer ist im Windows-Paket
+  enthalten und muss nicht mehr eigens installiert werden.
+
+### Behoben
+
+- **Dokumentation:** Ein Klick auf „Formatiert“ verwarf ungespeicherte Änderungen, wenn diese Ansicht
+  schon offen war.
+
 ## [6.5.0] - 2026-12-30
 
 Man sieht, welcher Server womit verbunden ist, wie gut jeder Server dasteht und welche
