@@ -40,7 +40,7 @@ fertig im Paket und im Image.
 | bcrypt | 5.1.0 | Apache-2.0 | bcrypt-Hash für die Anmeldung an Prometheus (Monitoring). |  | [github.com/pyca/bcrypt](https://github.com/pyca/bcrypt/) |
 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | Zertifikate lesen, Geheimnisse der Einstellungen verschlüsseln, TLS. | Enthält OpenSSL als fest eingebaute Bibliothek (Wheel von PyPI). | [github.com/pyca/cryptography](https://github.com/pyca/cryptography/) |
 | dulwich | 1.2.22 | Apache-2.0 OR GPL-2.0-or-later | Git-Repositories lesen, schreiben und per HTTP ausliefern, ohne git-Programm (Git). |  | [dulwich.io/code](https://www.dulwich.io/code/) |
-| fastapi | 0.170.1 | MIT | Web-Framework des Portals. |  | [github.com/fastapi/fastapi](https://github.com/fastapi/fastapi) |
+| fastapi | 0.170.3 | MIT | Web-Framework des Portals. |  | [github.com/fastapi/fastapi](https://github.com/fastapi/fastapi) |
 | Jinja2 | 3.1.6 | BSD-3-Clause | Vorlagen aller Seiten. |  | [github.com/pallets/jinja](https://github.com/pallets/jinja/) |
 | ldap3 | 2.9.1 | LGPL-3.0 | Zugriff auf das Active Directory über LDAPS (Anmeldung, AD-Anwendungen). | Letztes Release 2021, fest gepinnt. LGPL: unverändert als eigenes Paket ausgeliefert und austauschbar. | [github.com/cannatag/ldap3](https://github.com/cannatag/ldap3) |
 | mammoth | 1.13.1 | BSD-2-Clause | Word-Dateien als Seite anzeigen (Dokumentation). |  | [github.com/mwilliamson/python-mammoth](https://github.com/mwilliamson/python-mammoth) |
