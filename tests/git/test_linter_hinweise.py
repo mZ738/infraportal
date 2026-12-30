@@ -99,7 +99,7 @@ def test_windows_paket_ohne_exe_aus_abhaengigkeiten() -> None:
     script = (root / "deploy/windows-iis/build-package.ps1").read_text(encoding="utf-8-sig")
     assert "ruff.exe" not in script.replace("blieb darin ruff.exe", "")
     assert '-Filter "bin" | Remove-Item -Recurse -Force' in script
-    assert 'throw "Ausfuehrbare Dateien in site-packages, texterkennung oder' in script
+    assert 'throw "Ausfuehrbare Dateien in site-packages, texterkennung,' in script
 
 
 def test_andere_sprachen_haben_keinen_linter() -> None:
@@ -157,7 +157,7 @@ def test_windows_paket_bringt_das_modul_mit() -> None:
     install = (root / "deploy/windows-iis/install.ps1").read_text(encoding="utf-8-sig")
     assert '$moduleDir = Join-Path $stage "powershell-module"' in build
     assert '"--analyzer", (Join-Path $moduleDir "PSScriptAnalyzer")' in build
-    assert "-Path $sitePackages, $ocrDir, $moduleDir -Recurse" in build
+    assert "-Path $sitePackages, $ocrDir, $moduleDir, $drawioDir -Recurse" in build
     assert install.count('"powershell-module"') == 2
     parts = lint_module.BUNDLED_MODULE.parts[-3:]
     assert parts == ("powershell-module", "PSScriptAnalyzer", "PSScriptAnalyzer.psd1")

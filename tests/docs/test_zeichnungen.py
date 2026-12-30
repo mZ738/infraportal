@@ -70,7 +70,7 @@ def test_the_program_runs_in_a_frame_of_its_own(
 ) -> None:
     client, _ = world
     as_user(client, "anna")
-    assert "data-drawio=" in client.get(EDIT).text
+    assert 'data-drawio="1.2.3"' in client.get(EDIT).text
     page_policy = client.get(EDIT).headers
     # Der Rahmen schickt keine Sitzung mit.
     client.cookies.clear()

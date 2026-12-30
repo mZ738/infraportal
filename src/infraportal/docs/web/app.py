@@ -136,7 +136,7 @@ def create_app(
         tuple(rel.split("/")) if rel else (), page
     )
     drawio = find_drawio()
-    templates.env.globals["drawio"] = drawio.page if drawio else ""
+    templates.env.globals["drawio"] = drawio.version if drawio else ""
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     install_security(app, PREFIX, _MAX_BODY_BYTES, csp=DOCS_CSP)
 

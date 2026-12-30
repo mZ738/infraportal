@@ -54,10 +54,6 @@ class Drawio:
     def path(self) -> str:
         return f"/-/static/drawio/{self.version}"
 
-    @property
-    def page(self) -> str:
-        return f"{self.path}/index.html"
-
 
 class _Files(StaticFiles):
     """Die Dateien mit ihren eigenen Headern. Die Adresse trägt die Version, der Browser darf

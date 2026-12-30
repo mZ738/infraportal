@@ -62,8 +62,9 @@
     frame = document.createElement("iframe");
     frame.title = "Zeichenprogramm draw.io";
     frame.setAttribute("sandbox", "allow-scripts allow-modals allow-downloads");
-    frame.src = dialog.getAttribute("data-drawio") +
-      "?embed=1&proto=json&spin=1&offline=1&stealth=1&lang=de&libraries=1&noSaveBtn=1&noExitBtn=1";
+    frame.src = "/-/static/drawio/" + encodeURIComponent(dialog.getAttribute("data-drawio")) +
+      "/index.html?embed=1&proto=json&spin=1&offline=1&stealth=1&lang=de&libraries=1&noSaveBtn=1&noExitBtn=1" +
+      "&libs=general;flowchart;network2;rack;sap;active_directory;citrix2;azure2;mscae";
     dialog.querySelector("[data-drawing-frame]").appendChild(frame);
     dialog.showModal();
   }
