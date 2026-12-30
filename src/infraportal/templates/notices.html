@@ -4,7 +4,7 @@
 {#- Seit 2026-12-23 sind die Lizenztexte eingeklappt (<details class="license-text">): der des
     Portals hier, die der fremden Bestandteile in notices.render. Die Softwareliste bleibt offen. -#}
 <div class="page-head"><h1>Lizenzen</h1></div>
-<p class="muted">Lizenz des Portals und der Software, die es mitbringt. Die Softwareliste steht offen, jeder Lizenztext klappt bei Klick auf. <a href="/info">Zurück zu Info</a></p>
+<p class="muted">Lizenz des Portals und der Software, die es mitbringt. Die Softwareliste steht offen, jeder Lizenztext klappt bei Klick auf.{% if not versions %} Die Versionen stehen nach der Anmeldung dabei.{% endif %} {% if user %}<a href="/info">Zurück zu Info</a>{% else %}<a href="/login">Zur Anmeldung</a>{% endif %}</p>
 <nav class="card changelog-index" aria-label="Abschnitte">
   <a href="#portal">Infrastruktur-Portal</a> · <a href="#softwareliste">Softwareliste</a> · <a href="#fremde-bestandteile">Fremde Bestandteile</a>
 </nav>

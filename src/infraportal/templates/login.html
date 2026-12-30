@@ -20,13 +20,13 @@
   </form>
 </section>
 {% endblock %}
-{# Seit 3.1.0: Fußzeile wie auf den übrigen Seiten, aber nur mit dem, was ein Admin freigibt:
-   Version (LOGIN_SHOW_VERSION), Umgebung und der Link auf die offene Seite „Hinweise“. Allein der
+{# Fußzeile wie auf den übrigen Seiten: immer der Link auf die offene Seite „Lizenzen“, dazu, was
+   ein Admin freigibt: Version (LOGIN_SHOW_VERSION), Umgebung und die offene Seite „Hinweise“. Allein der
    Name stünde doppelt da, er steht schon in der Kopfzeile. Kein Link auf „Info“, die Seite
    verlangt eine Anmeldung. #}
 {% block footer %}
 {% set parts = [] %}
 {% if login_show_version %}{% set _ = parts.append(portal_title ~ " · Version " ~ portal_version) %}{% endif %}
 {% if portal_environment %}{% set _ = parts.append("Umgebung: " ~ portal_environment) %}{% endif %}
-{% if parts or portal_about %}<footer class="portal-footer">{{ parts|join(" · ") }}{% if portal_about %}{% if parts %} · {% endif %}<a href="/about">Hinweise</a>{% endif %}</footer>{% endif %}
+<footer class="portal-footer">{{ parts|join(" · ") }}{% if parts %} · {% endif %}<a href="/info/licenses">Lizenzen</a>{% if portal_about %} · <a href="/about">Hinweise</a>{% endif %}</footer>
 {% endblock %}

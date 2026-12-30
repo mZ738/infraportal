@@ -179,6 +179,19 @@ jobs:
           format: cyclonedx
           output: dist/infraportal-windows-x64-${{ env.VERSION }}.cdx.json
 
+      # Trivy lässt vieles offen (Hersteller, Lizenzen, eingebettete Bibliotheken). Muss vor dem
+      # Herkunftsnachweis laufen: Er gilt für die Dateien, wie sie ins Release kommen.
+      - name: Stücklisten ergänzen und unterschreiben
+        run: |
+          mkdir "$RUNNER_TEMP/image"
+          container=$(docker create infraportal:ci)
+          docker export "$container" | tar -x -C "$RUNNER_TEMP/image" --no-same-owner --exclude='dev/*'
+          docker rm "$container" > /dev/null
+          python3 deploy/stueckliste.py --art windows --version "$VERSION" \
+            --ordner "$RUNNER_TEMP/paket" "dist/infraportal-windows-x64-$VERSION.cdx.json"
+          python3 deploy/stueckliste.py --art docker --version "$VERSION" \
+            --ordner "$RUNNER_TEMP/image" "dist/infraportal-image-$VERSION.cdx.json"
+
       # Herkunftsnachweise gibt es bei GitHub nur für öffentliche Repositories. Prüfen mit
       # gh attestation verify <Datei> --repo <Besitzer>/<Repository>
       - name: Herkunftsnachweis des Images

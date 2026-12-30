@@ -116,11 +116,21 @@ def create_router(ctx: PortalContext, home_widgets: HomeWidgets) -> APIRouter:
 
     @router.get("/info/licenses", response_class=HTMLResponse)
     def notices_page(request: Request) -> Response:
-        """Lizenz des Portals, Softwareliste und fremde Bestandteile (seit 3.58.0)."""
+        """Lizenz des Portals, Softwareliste und fremde Bestandteile.
+
+        Offen wie die Anmeldeseite, die sie verlinkt. Versionen stehen dort nur angemeldet oder
+        mit LOGIN_SHOW_VERSION.
+        """
         session = current_session(request)
-        if session is None:
-            return login_redirect("/info/licenses")
-        return render(request, "notices.html", session, active="info", notices=load_notices())
+        versions = session is not None or settings.login_show_version
+        return render(
+            request,
+            "notices.html",
+            session,
+            active="info",
+            notices=load_notices(versions=versions),
+            versions=versions,
+        )
 
     @router.get("/about", response_class=HTMLResponse)
     def about_page(request: Request) -> Response:

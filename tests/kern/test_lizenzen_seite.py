@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from infraportal import notices
+from infraportal import __version__, notices
 from infraportal.config import load_settings
 
 from ..conftest import base_env, login, make_client
@@ -106,10 +107,42 @@ def test_render_folds_each_section_with_its_license_kind() -> None:
     assert "<details" not in str(notices.render("### Paket A\n\nMIT License\n"))
 
 
-def test_only_signed_in(client: TestClient) -> None:
-    response = client.get(ADDRESS, follow_redirects=False)
-    assert response.status_code == 303
-    assert response.headers["location"].startswith("/login")
+def test_open_without_login_but_without_versions(client: TestClient) -> None:
+    """Die Anmeldeseite verrät den Stand des Portals nicht, also auch diese Seite nicht."""
+    assert f'<a href="{ADDRESS}">Lizenzen</a>' in client.get("/login").text
+    page = client.get(ADDRESS, follow_redirects=False)
+    assert page.status_code == 200
+    text = page.text
+    assert '<a href="/login">Zur Anmeldung</a>' in text
+    assert 'href="/info"' not in text
+    for kept in ("MIT License", "fastapi", "LGPL-3.0", "github.com/fastapi/fastapi", "ProseMirror"):
+        assert kept in text
+    assert "<th>Version</th>" not in text
+    pins = re.findall(
+        r"^[\w.\-\[\]]+==([^\s;]+)", (ROOT / "requirements.txt").read_text("utf-8"), re.MULTILINE
+    )
+    assert len(pins) > 30
+    assert not [pin for pin in (*pins, __version__) if pin.count(".") >= 2 and pin in text]
+
+
+def test_shortened_page_keeps_every_software_and_link(client: TestClient) -> None:
+    public = client.get(ADDRESS).text
+    login(client)
+    full = client.get(ADDRESS).text
+    assert "<th>Version</th>" in full
+    assert public.count("<tr>") == full.count("<tr>")
+    assert public.count('<details class="license-text">') == full.count(
+        '<details class="license-text">'
+    )
+    links = set(re.findall(r'href="(https://[^"]+)"', public))
+    assert links
+    assert links <= set(re.findall(r'href="(https://[^"]+)"', full))
+
+
+def test_versions_without_login_when_an_admin_shows_them(tmp_path: Path) -> None:
+    env = {**base_env(tmp_path), "LOGIN_SHOW_VERSION": "true"}
+    with make_client(load_settings(env)) as client:
+        assert "<th>Version</th>" in client.get(ADDRESS).text
 
 
 def test_render_keeps_text_safe_and_drops_dead_links() -> None:

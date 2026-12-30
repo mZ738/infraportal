@@ -24,7 +24,8 @@ Meldeweg für Lücken: [SECURITY.md](../SECURITY.md).
   [betrieb.md](betrieb.md), „Anmeldung mit dem AD-Konto“.
 - Rollen setzt der Server für jede schreibende Anfrage zentral durch, nicht nur die Oberfläche.
 - Jede Seite und jede statische Datei der Anwendungen liegt hinter der Anmeldung; nur `/healthz`,
-  die Anmeldeseite, die Seite „Hinweise“ (`/about`) und die gemeinsamen statischen Dateien unter
+  die Anmeldeseite, die Seiten „Hinweise“ (`/about`) und „Lizenzen“ (`/info/licenses`, ohne
+  Anmeldung ohne Versionen der mitgelieferten Software) und die gemeinsamen statischen Dateien unter
   `/-/static/` sind offen (Stylesheets, Symbol, `combobox.js`, `permalink.js` und `fold.js`:
   Oberflächen-Code ohne Daten). Ihre Adressen tragen eine Kennung statt der Versionsnummer, damit
   die Anmeldeseite die Version nicht verrät. Ein Admin kann die Version auf der Anmeldeseite
