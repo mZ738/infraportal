@@ -464,6 +464,9 @@ jobs:
           if (-not (Test-Path "$ocrDir\tessdata\deu.traineddata")) { throw "Texterkennung nicht installiert: $ocrDir" }
           & "$env:ProgramFiles\infraportal\python\python.exe" -c "from infraportal.docs import ocr; assert ocr.find_library('deu'), 'Bibliothek nicht nutzbar'"
           if ($LASTEXITCODE -ne 0) { throw "Die installierte Texterkennung lädt nicht" }
+          # PSScriptAnalyzer kommt aus dem Paket und liefert mit dem installierten Portal Hinweise.
+          & "$env:ProgramFiles\infraportal\python\python.exe" -c "from infraportal.git import lint; assert lint.BUNDLED_MODULE.is_file(); found = lint.lint('a.ps1', 'gci'); assert found.hints, found.note"
+          if ($LASTEXITCODE -ne 0) { throw "PSScriptAnalyzer der Installation liefert keine Hinweise" }
           # Update = erneute Installation mit demselben Befehl: darf nicht abbrechen, Benutzer,
           # Konfiguration und Geheimnis bleiben erhalten; die Texterkennung bleibt installiert.
           $before = @(& "$env:ProgramFiles\infraportal\python\python.exe" -m infraportal --env-file $envPath list-users)
