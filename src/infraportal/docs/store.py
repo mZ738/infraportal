@@ -45,7 +45,7 @@ der Grenze, die IIS ab Werk setzt (21 MiB)."""
 _FORBIDDEN = re.compile(r'[<>:"|?*\\/\x00-\x1f\x7f]')
 _AUTHOR = re.compile(r"[^A-Za-z0-9._-]")
 _VERSION = re.compile(
-    r"^v(?P<number>\d{4,6})_(?P<at>\d{8}T\d{6}Z)_(?P<author>[A-Za-z0-9._-]{1,64})\.md$",
+    r"^v(?P<number>\d{4,6})_(?P<at>\d{8}T\d{6}Z)_(?P<author>[A-Za-z0-9._-]{1,64})\.(?:md|png)$",
     re.ASCII,
 )
 _STAMP = "%Y%m%dT%H%M%SZ"
@@ -469,7 +469,14 @@ class Store:
             return True
         return digest_of(latest) != document.digest
 
-    def _keep(self, parts: tuple[str, ...], data: bytes, author: str, at: datetime) -> str:
+    def _keep(
+        self,
+        parts: tuple[str, ...],
+        data: bytes,
+        author: str,
+        at: datetime,
+        suffix: str = MARKDOWN_SUFFIX,
+    ) -> str:
         folder = self._versions_dir(parts)
         self._files.makedirs(folder)
         who = _AUTHOR.sub("-", author)[:64] or "unbekannt"
@@ -477,7 +484,7 @@ class Store:
         number = known[0].number + 1 if known else 1
         # Speichern zwei gleichzeitig, nimmt der zweite die nächste Nummer.
         for serial in range(number, number + 20):
-            name = f"v{serial:04d}_{_stamp(at)}_{who}{MARKDOWN_SUFFIX}"
+            name = f"v{serial:04d}_{_stamp(at)}_{who}{suffix}"
             prefix = f"v{serial:04d}_"
             if any(item.startswith(prefix) for item, _ in self._files.listdir(folder)):
                 continue
@@ -595,14 +602,44 @@ class Store:
         self.save(parts, text or f"# {name[: -len(MARKDOWN_SUFFIX)]}\n", author)
         return parts
 
-    def add_image(self, folder: tuple[str, ...], name: str, data: bytes) -> tuple[str, ...]:
+    def add_image(
+        self, folder: tuple[str, ...], name: str, data: bytes, suffix: str = ""
+    ) -> tuple[str, ...]:
         """Legt ein Bild ab (``add_file``) mit der Grenze für Bilder; den Namen liefert
         ``image_name``."""
         if len(data) > MAX_IMAGE_BYTES:
             raise StoreError(f"Das Bild ist größer als {MAX_IMAGE_BYTES // (1024 * 1024)} MiB.")
-        return self.add_file(folder, name, data)
+        return self.add_file(folder, name, data, suffix)
 
-    def add_file(self, folder: tuple[str, ...], name: str, data: bytes) -> tuple[str, ...]:
+    def replace_image(
+        self, parts: tuple[str, ...], data: bytes, author: str, *, expected: str
+    ) -> bool:
+        """Ersetzt eine Zeichnung durch ihren neuen Stand; der bisherige bleibt unter
+        ``_Versionen``. Weicht die Datei von ``expected`` ab, wird nichts geschrieben."""
+        path = self._path(parts)
+        try:
+            old, info = self._files.read(path), self._files.info(path)
+            if digest_of(old) != expected:
+                raise ConflictError(
+                    "Die Zeichnung wurde inzwischen geändert. Nichts wurde gespeichert."
+                )
+            if old == data:
+                return False
+            known = self.versions(parts)
+            folder = self._versions_dir(parts)
+            if not known or self._files.read(self._files.join(folder, known[0].name)) != old:
+                self._keep(parts, old, EXTERNAL, _modified(info), ".png")
+            self._files.replace_with(path, data)
+            self._keep(parts, data, author, datetime.now(UTC), ".png")
+        except OSError as exc:
+            raise StoreError(
+                f"Die Zeichnung konnte nicht geschrieben werden ({type(exc).__name__})."
+            ) from None
+        return True
+
+    def add_file(
+        self, folder: tuple[str, ...], name: str, data: bytes, ending: str = ""
+    ) -> tuple[str, ...]:
         """Legt eine Datei in einem Ordner eines Sachgebiets ab, ohne etwas zu überschreiben:
         Gibt es den Namen schon, bekommt die neue Datei eine Nummer (``Plan (2).png``). Den
         Namen prüft ``upload_name`` oder ``image_name``."""
@@ -615,6 +652,8 @@ class Store:
         stem, dot, suffix = name.rpartition(".")
         if not dot or not stem:
             stem, dot, suffix = name, "", ""
+        if ending and name.endswith(ending):
+            stem, dot, suffix = name.removesuffix(ending), "", ending
         for number in range(1, 100):
             candidate = name if number == 1 else f"{stem} ({number}){dot}{suffix}"
             parts = (*folder, candidate)

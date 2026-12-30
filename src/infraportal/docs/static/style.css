@@ -120,6 +120,8 @@
 .md th, .md td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
 .md th { background: var(--arch-bg); }
 .md img, img.preview { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+/* Zeichnungen liegen in doppelter Auflösung vor: halb so groß zeigen, dafür scharf. */
+.md img.drawing { zoom: 0.5; border-width: 2px; }
 .md hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
 
 /* Rechte Spalte */
@@ -215,6 +217,13 @@ dl.details.compact { grid-template-columns: 6.5rem 1fr; gap: 6px 10px; margin: 0
 .md-image[hidden] { display: none; }
 .md-image .actions { margin: 0; }
 .md-image-status:empty { display: none; }
+dialog.drawing { width: calc(100vw - 32px); height: calc(100vh - 32px); max-width: none; max-height: none; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; overflow: hidden; }
+dialog.drawing[open] { display: flex; flex-direction: column; }
+dialog.drawing::backdrop { background: rgba(0, 0, 0, 0.6); }
+.drawing-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.drawing-status { flex: 1; min-width: 0; }
+.drawing-frame { flex: 1; min-height: 0; }
+.drawing-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 /* Formatierter Editor (seit 3.61.0, wysiwyg.js): sieht aus wie das Dokument, in einem Rahmen wie das Textfeld. */
 .md-mode { display: flex; gap: 4px; }

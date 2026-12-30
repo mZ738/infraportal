@@ -183,6 +183,19 @@
       "depNameTemplate": "PSScriptAnalyzer",
       "datasourceTemplate": "nuget",
       "registryUrlTemplate": "https://www.powershellgallery.com/api/v2/"
+    },
+    {
+      "customType": "regex",
+      "description": "draw.io für Zeichnungen in der Dokumentation (deploy/drawio.json); Prüfsumme von Hand nachziehen",
+      "managerFilePatterns": [
+        "/^deploy/drawio\\.json$/"
+      ],
+      "matchStrings": [
+        "\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "jgraph/drawio",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ]
 }

@@ -18,17 +18,19 @@ from ...audit import AuditLog
 from ...audit import note as audit_note
 from ...config import DOCS_APP, Settings
 from ...db import Database, to_db_timestamp, utc_now
+from ...drawio import DRAWING_SUFFIX, find_drawio
 from ...followups import MISSING_DAYS, Followups, Gone
 from ...repository import Session
 from ...shared import keep
 from ...tasklinks import targets_for
 from ...ui.kit import install_error_page, install_security, make_templates, page_context
+from ..drawing_text import drawing_text
 from ..export import write_zip
 from ..extract import SOURCE_SCAN, Extracted, extract, fold, pdf_reader
 from ..files import SmbFiles, files_for
 from ..gaps import InventorySource
 from ..notify import Notice, Send, deliver
-from ..ocr import ImageRepository, describe, find, recognize
+from ..ocr import ImageRepository, Recognized, describe, find, recognize
 from ..readability import RULES_VERSION, Facts, content_findings, dump, facts_of
 from ..repository import STATUS_TITLES, Doc, DocRepository, Person, is_document
 from ..review import ReviewService, TaskBridge
@@ -58,6 +60,7 @@ from ..workflow import WorkflowRepository
 from . import (
     care,
     changes,
+    drawings,
     edit,
     export,
     file_upload,
@@ -132,6 +135,8 @@ def create_app(
     templates.env.globals["doc_href"] = lambda rel, page="view": href(
         tuple(rel.split("/")) if rel else (), page
     )
+    drawio = find_drawio()
+    templates.env.globals["drawio"] = drawio.version if drawio else ""
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     install_security(app, PREFIX, _MAX_BODY_BYTES, csp=DOCS_CSP)
 
@@ -264,26 +269,33 @@ def create_app(
     logger.info("Texterkennung: %s", describe(engine))
 
     def read_image(parts: tuple[str, ...]) -> str:
-        """Erkennt den Text eines Bildes und legt ihn ab; liefert das Problem oder leer."""
-        assert engine is not None  # noqa: S101 - nur mit Bibliothek oder Programm erreichbar
+        """Liest den Text eines Bildes und legt ihn ab; liefert das Problem oder leer. Eine
+        Zeichnung bringt ihren Text mit; ohne ihn erkennt ihn die Texterkennung wie im Foto."""
         try:
             entry = store.entry(parts)
             with store.local_file(parts) as path:
-                result = recognize(engine, path)
+                drawn = parts[-1].lower().endswith(DRAWING_SUFFIX)
+                labels = drawing_text(path.read_bytes()) if drawn else ""
+                if labels:
+                    result = Recognized(labels)
+                elif engine is None:
+                    result = Recognized("", "kein Text in der Zeichnung")
+                else:
+                    result = recognize(engine, path)
         except (StoreError, OSError):
             return "Die Datei gibt es nicht."
         images.put(parts[0], "/".join(parts), entry.size, entry.modified, result, utc_now())
         return result.problem
 
     def ocr_job(limit: int = OCR_PER_RUN) -> int:
-        """Liest neue und geänderte Bilder; liefert, wie viele. Ohne Texterkennung nichts."""
-        if engine is None:
-            return 0
+        """Liest neue und geänderte Bilder; liefert, wie viele. Ohne Texterkennung nur
+        Zeichnungen."""
+        wanted = IMAGE_SUFFIXES if engine is not None else DRAWING_SUFFIX
         done = 0
         with teamscope.unrestricted():
             for team in store.teams():
                 try:
-                    files = store.files(team, lambda name: name.lower().endswith(IMAGE_SUFFIXES))
+                    files = store.files(team, lambda name: name.lower().endswith(wanted))
                 except StoreError:
                     continue
                 known = images.known(team)
@@ -298,7 +310,8 @@ def create_app(
                         break
                     read_image(tuple(entry.rel.split("/")))
                     done += 1
-                images.prune(team, {entry.rel.casefold() for entry in files})
+                if engine is not None:
+                    images.prune(team, {entry.rel.casefold() for entry in files})
         return done
 
     app.state.ocr_job = ocr_job
@@ -502,5 +515,6 @@ def create_app(
     app.include_router(products.create_router(ctx))
     app.include_router(file_upload.create_router(ctx))
     app.include_router(image_upload.create_router(ctx))
+    app.include_router(drawings.create_router(ctx, edit.approval_rule(ctx)))
     app.include_router(pages.create_router(ctx))
     return app

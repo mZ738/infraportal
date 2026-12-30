@@ -152,6 +152,19 @@ Editor der Anwendung Git. Lizenz: MIT, „Copyright (c) Microsoft Corporation.�
 [PowerShell/PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer), Lizenztext auch im Modulordner (`LICENSE`);
 die Hinweise zu mitgelieferten Bibliotheken stehen im Modulordner in `ThirdPartyNotices.txt`.
 
+## draw.io
+
+Windows-Paket (Ordner `drawio`) und Docker-Image (`/opt/drawio`) enthalten den Editor draw.io für
+Zeichnungen in der Anwendung Dokumentation: unveränderte Dateien aus
+[jgraph/drawio](https://github.com/jgraph/drawio), Version, Auswahl und Prüfsumme in
+`deploy/drawio.json`. Lizenz: Apache License 2.0, „Copyright (c) 2020-2025, JGraph Holdings Ltd;
+Copyright (c) 2020-2025, draw.io AG“; der Lizenztext liegt im Ordner als `LICENSE`.
+
+Für die Symbolbibliotheken gilt zusätzlich die `LICENSE` in den Ordnern `img`, `shapes` und
+`stencils`: Sie dürfen ohne schriftliche Erlaubnis nicht in Produkten von Atlassian oder für dessen
+Marketplace verwendet werden. Fertige Zeichnungen sind davon ausgenommen. draw.io ist eine Marke
+des Herstellers; das Portal ist nicht mit ihm verbunden.
+
 ## Schrift des Betriebshandbuchs
 
 Das Betriebshandbuch (PDF, seit 3.58.0) ist in DejaVu Sans und DejaVu Sans Mono 2.37 gesetzt;

@@ -313,6 +313,8 @@ function taskView(node, view, getPos) {
 }
 
 // Bilder liegen relativ zum Ordner des Dokuments; der Server liefert sie unter …/raw/….
+const DRAWING = /\.drawio\.png$/i;
+
 function imageView(node) {
   const dom = document.createElement("img");
   const src = node.attrs.src || "";
@@ -325,9 +327,16 @@ function imageView(node) {
     } catch (e) { address = src; }
   }
   dom.src = address;
+  if (DRAWING.test(src)) {
+    dom.classList.add("drawing");
+    dom.dataset.drawing = address;
+    dom.addEventListener("dblclick", () => {
+      field.form.dispatchEvent(new CustomEvent("drawing-open", { detail: { src: src } }));
+    });
+  }
   if (node.attrs.alt) { dom.alt = node.attrs.alt; }
   if (node.attrs.title) { dom.title = node.attrs.title; }
-  return { dom: dom };
+  return { dom: dom, ignoreMutation: () => true };
 }
 
 const type = schema.nodes, mark = schema.marks;
@@ -551,6 +560,62 @@ function connectRefs() {
   });
 }
 
+// ---- Zeichnungen (drawings.js) ----
+
+function connectDrawings() {
+  field.form.addEventListener("drawing-context", (event) => {
+    if (!view || mount.hidden) { return; }
+    const node = view.state.selection.node;
+    event.detail.src = node && node.type === type.image && DRAWING.test(node.attrs.src) ? node.attrs.src : "";
+  });
+  field.form.addEventListener("drawing-saved", (event) => {
+    if (!view || mount.hidden) { return; }
+    event.preventDefault();
+    const saved = event.detail;
+    if (!saved.new) {
+      // Dieselbe Adresse, neuer Inhalt: Der Browser holt das Bild nur mit einem Zusatz neu.
+      mount.querySelectorAll("img[data-drawing]").forEach((dom) => {
+        dom.src = dom.dataset.drawing + "?stand=" + Date.now();
+      });
+      return;
+    }
+    if (!saved.old) {
+      // Eine Zeichnung steht für sich, wie Tabelle und Hinweisbox.
+      const image = type.image.create({ src: saved.src, alt: saved.alt });
+      if (!insertBlock(view.state, view.dispatch, type.paragraph.create(null, image))) {
+        view.dispatch(view.state.tr.replaceSelectionWith(image));
+      }
+    } else {
+      const tr = view.state.tr;
+      view.state.doc.descendants((node, pos) => {
+        if (node.type === type.image && node.attrs.src === saved.old) {
+          tr.setNodeAttribute(pos, "src", saved.src);
+        }
+      });
+      view.dispatch(tr);
+    }
+    view.focus();
+  });
+}
+
+// ---- Bilder (images.js): eingesetzt an der Schreibmarke, auch in Listen und Tabellen ----
+
+function connectImages() {
+  field.form.addEventListener("image-insert", (event) => {
+    if (!view || mount.hidden) { return; }
+    event.preventDefault();
+    // Ohne Angaben ist es der Zeilenwechsel zwischen mehreren Bildern.
+    const node = event.detail ? type.image.create(event.detail) : type.softbreak.create();
+    view.dispatch(view.state.tr.replaceSelectionWith(node, false).scrollIntoView());
+    view.focus();
+  });
+  field.form.addEventListener("image-place", (event) => {
+    const spot = view && !mount.hidden ? view.posAtCoords(event.detail) : null;
+    if (!spot) { return; }
+    view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(spot.pos))));
+  });
+}
+
 // ---- Zusammenbau: Umschalter, Werkzeugleiste, Absenden ----
 
 let view = null, base = null;
@@ -592,6 +657,8 @@ function sync() {
 function show(mode, focus) {
   const rich = mode === "rich";
   if (rich) {
+    // Ist diese Ansicht schon offen, steht das Geschriebene noch nicht im Textfeld.
+    sync();
     try { open(); } catch (e) { return show("source", focus); }
   } else {
     sync();
@@ -629,6 +696,8 @@ if (mount && field && switcher && bar) {
   }, true);
   field.form.addEventListener("submit", sync, true);
   connectRefs();
+  connectDrawings();
+  connectImages();
   let wanted = "rich";
   try { wanted = localStorage.getItem(STORE) || "rich"; } catch (e) { wanted = "rich"; }
   show(wanted === "source" ? "source" : "rich", document.activeElement === field);

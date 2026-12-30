@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Query, Request
@@ -32,6 +33,17 @@ class NewRef:
     """Wie im Text, ohne ``#``: ``systems/12``."""
     label: str
     name: str
+
+
+def approval_rule(ctx: DocsContext) -> Callable[[tuple[str, ...], SessionDep], bool]:
+    """Gibt in diesem Ordner die Leitung frei, und ist dieser Benutzer nicht die Leitung?"""
+
+    def needs_approval(parts: tuple[str, ...], session: SessionDep) -> bool:
+        return bool(ctx.docs.folder_settings(parts[:-1]).approval) and not session.user.leads(
+            parts[0]
+        )
+
+    return needs_approval
 
 
 def create_router(ctx: DocsContext) -> APIRouter:
@@ -94,11 +106,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
             text = text.replace("{{" + key + "}}", value)
         return text
 
-    def needs_approval(parts: tuple[str, ...], session: SessionDep) -> bool:
-        """Gibt in diesem Ordner die Leitung frei, und ist dieser Benutzer nicht die Leitung?"""
-        return bool(ctx.docs.folder_settings(parts[:-1]).approval) and not session.user.leads(
-            parts[0]
-        )
+    needs_approval = approval_rule(ctx)
 
     def markdown(path: str) -> tuple[str, ...]:
         parts = ctx.locate(path)

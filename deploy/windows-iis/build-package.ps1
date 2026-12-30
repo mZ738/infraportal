@@ -146,6 +146,11 @@ try {
     # Prüfsumme: deploy\psscriptanalyzer.json.
     $moduleDir = Join-Path $stage "powershell-module"
     Invoke-Checked $PythonExe @((Join-Path $repoRoot "deploy\fetch_pwsh.py"), "--analyzer", (Join-Path $moduleDir "PSScriptAnalyzer"))
+    # --- draw.io für Zeichnungen in der Dokumentation ----------------------------------------
+    # Nur Dateien für den Browser, kein Programm. Version, Auswahl und Prüfsumme:
+    # deploy\drawio.json.
+    $drawioDir = Join-Path $stage "drawio"
+    Invoke-Checked $PythonExe @((Join-Path $repoRoot "deploy\fetch_drawio.py"), $drawioDir)
     # Herkunft für die Seite Info. Ohne git bleiben die Angaben dort "unbekannt".
     $buildCommit = ""
     if (Get-Command git -ErrorAction SilentlyContinue) {
@@ -187,9 +192,9 @@ try {
     # Python). Das Paket soll keine ausführbare Datei aus einer Python-Abhängigkeit enthalten.
     Get-ChildItem -Path $sitePackages -Directory -Filter "bin" | Remove-Item -Recurse -Force
     Get-ChildItem -Path $ocrDir -Directory -Filter "bin" | Remove-Item -Recurse -Force
-    $strayExe = @(Get-ChildItem -Path $sitePackages, $ocrDir, $moduleDir -Recurse -File -Filter "*.exe")
+    $strayExe = @(Get-ChildItem -Path $sitePackages, $ocrDir, $moduleDir, $drawioDir -Recurse -File -Filter "*.exe")
     if ($strayExe.Count -gt 0) {
-        throw "Ausfuehrbare Dateien in site-packages, texterkennung oder powershell-module: $($strayExe.FullName -join ', ')"
+        throw "Ausfuehrbare Dateien in site-packages, texterkennung, powershell-module oder drawio: $($strayExe.FullName -join ', ')"
     }
 
     # --- Skripte und Vorlagen --------------------------------------------------------------

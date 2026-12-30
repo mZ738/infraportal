@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import __version__, fielderrors, people, team_term, teamgaps, teamscope
+from .. import __version__, drawio, fielderrors, people, team_term, teamgaps, teamscope
 from ..adauth import AdLogin
 from ..apitokens import ApiTokenStore
 from ..audit import AuditLog
@@ -240,6 +240,7 @@ def create_app(
         ),
     )
 
+    drawio.mount(app)
     app.mount(_STATIC_PREFIX, StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
 
     sessions = create_sessions(settings, repository, audit, ad_login, idle_limit)
