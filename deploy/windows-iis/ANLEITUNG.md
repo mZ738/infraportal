@@ -297,6 +297,7 @@ Was der Installer bei einem Update tut:
 
 - Er stoppt das Portal und sichert **vorher** die Datenbank im Stand der bisherigen Version als `data\backup\portal-vor-update-<Version>-<Zeit>.sqlite3`, bei gesetztem `BACKUP_DIR` dort. Daneben legt er `portal.env` als `config\portal.env.vor-update-<Version>-<Zeit>` ab. Die Zeit im Namen ist bei beiden UTC, wie bei den nächtlichen Backups. Von beiden bleiben die letzten drei, die nächtlichen Backups zählen nicht mit.
 - Scheitert die Sicherung, ändert er nichts, startet die bisherige Version wieder und bricht ab. `-SkipBackup` überspringt die Sicherung bewusst.
+- Prometheus, Alertmanager, Blackbox Exporter und Grafana hält er nur an, wenn das Paket sie in einer anderen Version enthält; sonst laufen sie weiter. Am Ende steht je Programm eine Zeile dazu.
 - Benutzer, Daten, Zertifikatsbindung und Auswahl der Anwendungen bleiben.
 - Das Änderungsprotokoll zeigt danach „Backup vor Update“ und „Update 1.16.0 → 1.17.0“ mit dem Benutzer `System`.
 
@@ -306,7 +307,7 @@ Was der Installer bei einem Update tut:
 2. In `C:\ProgramData\infraportal\data` die Dateien `portal.sqlite3-wal` und `portal.sqlite3-shm` löschen und die Sicherung `portal-vor-update-<bisherige Version>-…` (aus `data\backup` bzw. `BACKUP_DIR`) als `portal.sqlite3` dorthin kopieren.
 3. Das Paket der bisherigen Version mit denselben Parametern wie beim Update und zusätzlich `-SkipBackup` installieren. Der Installer startet Portal und Monitoring.
 
-Andersherum geht es nicht, wenn das Update das Datenbankschema erhöht hat: Der Installer der älteren Version bricht dann an `infraportal check` ab, und Prometheus, Alertmanager, Blackbox und Grafana bleiben gestoppt. Ohne `-SkipBackup` sichert er die eben eingespielte Datenbank unter dem Namen der neueren Version.
+Andersherum geht es nicht, wenn das Update das Datenbankschema erhöht hat: Der Installer der älteren Version bricht dann an `infraportal check` ab, und die Programme des Monitorings, die er schon ausgetauscht hat, bleiben gestoppt. Ohne `-SkipBackup` sichert er die eben eingespielte Datenbank unter dem Namen der neueren Version.
 
 ## Automatisches Update
 
@@ -316,9 +317,9 @@ Andersherum geht es nicht, wenn das Update das Datenbankschema erhöht hat: Der 
 2. Beide Dateien **als Administrator** in den Paketordner **kopieren** (nicht verschieben, sonst bringen sie die Rechte ihres alten Ordners mit). Ohne andere Angabe ist das `C:\ProgramData\infraportal\auto-update\pakete`.
 3. Innerhalb von fünf Minuten erscheint das Paket im Portal unter **Verwaltung > Allgemein**, Abschnitt „Automatisches Update“, mit dem geplanten Termin. Uhrzeit, Wochentage und Vorlauf stehen dort; Anmeldeseite und Portal kündigen den Termin an.
 
-Die Aufgabe läuft alle fünf Minuten als `SYSTEM`; ein Konto mit Passwort braucht sie nicht. Zum Termin kopiert sie das Paket in einen eigenen Ordner, prüft die Kopie, sichert den laufenden Stand und startet das `install.ps1` des neuen Pakets mit den Einstellungen der letzten Installation von Hand. Das Zertifikat der Website bleibt dabei, auch wenn es im IIS getauscht wurde.
+Die Aufgabe läuft alle fünf Minuten als `SYSTEM`; ein Konto mit Passwort braucht sie nicht. Zum Termin kopiert sie das Paket in einen eigenen Ordner, prüft die Kopie, sichert den laufenden Stand und startet das `install.ps1` des neuen Pakets mit den Einstellungen der letzten Installation von Hand. Unveränderte Programme des Monitorings laufen dabei weiter; der Alarm „Prometheus erreicht das Portal nicht“ ist so lange stummgeschaltet. Das Zertifikat der Website bleibt dabei, auch wenn es im IIS getauscht wurde.
 
-**Scheitert das Update**, spielt sie Programmdateien, Datenbank, `portal.env`, Website und Daten von Grafana wieder ein und startet die bisherige Version. Was zwischen dem Start der neuen Version und dem Abbruch gespeichert wurde, ist dann weg. Dasselbe Paket versucht sie nicht noch einmal von selbst, erst nach „Erneut versuchen“ im Portal. Protokolle: `C:\ProgramData\infraportal\auto-update\intern\update-<Version>-<Zeit>.log`. Bricht ein Neustart des Servers das Update ab, spielt der nächste Lauf den vorigen Stand zurück.
+**Scheitert das Update**, spielt sie Programmdateien, Datenbank, `portal.env`, Website und, wenn das Paket ein anderes Grafana enthielt, dessen Daten wieder ein und startet die bisherige Version samt Monitoring neu. Was zwischen dem Start der neuen Version und dem Abbruch gespeichert wurde, ist dann weg. Dasselbe Paket versucht sie nicht noch einmal von selbst, erst nach „Erneut versuchen“ im Portal. Protokolle: `C:\ProgramData\infraportal\auto-update\intern\update-<Version>-<Zeit>.log`. Bricht ein Neustart des Servers das Update ab, spielt der nächste Lauf den vorigen Stand zurück.
 
 **Platz:** Auf dem Laufwerk des Datenordners liegen während des Updates das entpackte Paket und die Sicherung. Reicht der Platz nicht, beginnt das Update nicht, und das Portal läuft weiter.
 

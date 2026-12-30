@@ -153,7 +153,7 @@ def test_the_installer_treats_the_library_as_optional() -> None:
     required = re.search(r"foreach \(\$required in ([^)]*)\)", INSTALL)
     assert required is not None
     assert "texterkennung" not in required.group(1)
-    folders = '"python", "site-packages", "powershell-module", "drawio", "monitoring"'
+    folders = '@("python", "site-packages", "powershell-module", "drawio") + $replacedFolders'
     assert f"foreach ($folder in {folders})" in INSTALL
     block = INSTALL[INSTALL.index('$ocrSource = Join-Path $packageRoot "texterkennung"') :]
     block = block[: block.index('foreach ($file in "install.ps1"')]

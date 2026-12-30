@@ -909,6 +909,26 @@ Runbook-Link in seiner Alarmansicht zeigt, hängt von Version und Konfiguration 
   Mal wieder (z. B. bei einer fehlerhaften Konfiguration), gibt der Wächter nach drei Versuchen auf;
   sichtbar ist das auf der Seite Zustand und daran, dass das tägliche Lebenszeichen ausbleibt.
 
+### Update unter Windows: was weiterläuft
+
+Ein Update hält nur an, was es ersetzt. `install.ps1` vergleicht je Programm (Prometheus,
+Alertmanager, Blackbox Exporter, Grafana) den Stand im Paket mit dem installierten; beide stehen in
+`monitoring\programme.json`. Ist er gleich, läuft das Programm durch, auch beim automatischen Update.
+
+- Am Ende steht je Programm eine Zeile: „unverändert, läuft weiter“, „aktualisiert von … auf …“ oder
+  „gestartet“.
+- **Alle vier starten neu**, wenn sich ihr Starter ändert (`monitoring\starter`, eine eigene Kopie des
+  Python aus dem Paket). Das ist vor allem bei einer neuen Python-Version so.
+- Grafana startet auch neu, wenn das Portal `grafana.ini` ändert, jedes Programm bei einem anderen Aufruf
+  oder Konto der Aufgabe.
+- Prometheus zeichnet während des Updates weiter auf. Nur die Werte, die das Portal selbst liefert, haben
+  in dieser Zeit eine Lücke.
+- **Automatisches Update:** Der Alarm „Prometheus erreicht das Portal nicht“ ist für die Dauer
+  stummgeschaltet und noch fünf Minuten danach. Wer `install.ps1` von Hand startet, trägt vorher eine
+  Wartung ein.
+- **Alles neu installieren**, etwa nach einem beschädigten Programmordner:
+  `C:\Program Files\infraportal\monitoring\programme.json` löschen und `install.ps1` ausführen.
+
 ### Wächter der Dienste unter Windows
 
 Unter Windows laufen die Dienste des Bündels als Aufgaben der Aufgabenplanung:
@@ -921,8 +941,8 @@ Port lauschen, und startet die Aufgabe eines ausgefallenen Dienstes neu.
   seine Aufgabe (`schtasks.exe /Run`). Höchstens ein Versuch je Dienst in fünf Minuten,
   höchstens drei hintereinander; danach bleibt es bei der Meldung, bis der Dienst wieder
   antwortet. In den ersten fünf Minuten nach dem Start des Portals greift der Wächter nicht
-  ein: Beim Hochfahren starten alle Aufgaben zugleich, und `install.ps1` hält die Dienste
-  während eines Updates an und startet sie erst nach dem Portal.
+  ein: Beim Hochfahren starten alle Aufgaben zugleich, und `install.ps1` startet Dienste, die ein
+  Update ersetzt, erst nach dem Portal.
 - **Was er nicht tut:** Er beendet keinen Dienst. Ein Programm, das lauscht, aber mit Fehler
   oder langsam antwortet (Prometheus liest nach dem Start sein Protokoll ein), bleibt
   unberührt; dafür gibt es weiter die Seite Zustand. Das Portal selbst startet er nicht neu.
@@ -933,8 +953,8 @@ Port lauschen, und startet die Aufgabe eines ausgefallenen Dienstes neu.
   `portal.log` (Zeilen mit „Wächter:“). Die Seite Info nennt den letzten Lauf („Wächter der
   Monitoring-Dienste“).
 - **Grafana:** Grafana startet je Plugin einen eigenen Prozess (`gpx_*`, rund 15). Sie enden mit
-  `grafana.exe`: Die Aufgabe startet Grafana über das Python des Pakets (`infraportal.runlogged`),
-  das Grafana und alles, was Grafana startet, in ein Job-Objekt von Windows legt. Endet
+  `grafana.exe`: Die Aufgabe startet Grafana über den Starter des Pakets (`monitoring\starter`),
+  der Grafana und alles, was Grafana startet, in ein Job-Objekt von Windows legt. Endet
   `grafana.exe` (beendet, abgestürzt), endet der Starter mit, und Windows beendet die
   Plugin-Prozesse; hält jemand die Aufgabe an (`Stop-ScheduledTask`, Update), endet der Starter und
   mit ihm Grafana samt Plugins.
@@ -968,11 +988,11 @@ die Antwort der Gegenstelle, bei E-Mail die des Mailservers.
 
 - **Docker:** `docker compose logs alertmanager` (ebenso `prometheus`, `blackbox`).
 - **Windows**: `C:\ProgramData\infraportal\logs\alertmanager.log`, `prometheus.log`
-  und `blackbox.log`, neben `portal.log`. Jede Aufgabe startet ihr Programm über das Python des
-  Pakets (`infraportal.runlogged`), das die Ausgabe an die Datei anhängt. Ist eine Datei beim Start
+  und `blackbox.log`, neben `portal.log`. Jede Aufgabe startet ihr Programm über den Starter des
+  Pakets (`monitoring\starter`), der die Ausgabe an die Datei anhängt. Ist eine Datei beim Start
   der Aufgabe größer als 10 MB, wandert sie nach `<name>.log.1` (eine Vorgängerdatei); dazwischen
   wächst sie weiter. Grafana schreibt nach `…\monitoring-daten\grafana\log`. Auch Grafana startet
-  über `infraportal.runlogged`, aber ohne Datei unter `logs`: Was Grafana auf die Konsole schreibt,
+  über den Starter, aber ohne Datei unter `logs`: Was Grafana auf die Konsole schreibt,
   steht schon in seinem eigenen Protokoll.
 - Die Protokolle können Empfängeradressen und Adressen der Gegenstellen nennen; vor dem
   Weitergeben durchsehen.

@@ -55,12 +55,26 @@ function Invoke-Task {
     $status
 }
 
+# Laufende Programme des Monitorings, je mit Prozessnummer.
+function Get-Programs {
+    $found = @{}
+    foreach ($name in "prometheus", "alertmanager", "blackbox_exporter") { $found[$name] = @(Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join "," }
+    $found
+}
+
 function New-TestPackage([string] $Version, [switch] $Broken) {
     $copy = Join-Path $env:SystemDrive "aupd\$Version"
     & robocopy.exe $PackageDirectory $copy /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
     Set-Content -Path (Join-Path $copy "VERSION") -Value $Version -Encoding ascii
     # Migration und "check" gehen durch, erst der Dienst startet nicht.
     if ($Broken) { Add-Content -Path (Join-Path $copy "site-packages\infraportal\host.py") -Value "`nraise SystemExit('absichtlich kaputt')" -Encoding ascii }
+    # Dazu ein Alertmanager, der als neu gilt: Er wird ersetzt und mit zurückgespielt.
+    if ($Broken) {
+        $standFile = Join-Path $copy "monitoring\programme.json"
+        $stand = [System.IO.File]::ReadAllText($standFile) | ConvertFrom-Json
+        $stand.alertmanager.stand = "anderer-stand"
+        [System.IO.File]::WriteAllText($standFile, ($stand | ConvertTo-Json))
+    }
     $name = "infraportal-windows-x64-$Version.zip"
     $zip = Join-Path $env:SystemDrive "aupd\$name"
     $code = "import os, sys, zipfile`nbase = sys.argv[1]`nwith zipfile.ZipFile(sys.argv[2], 'w') as z:`n    for folder, _, files in os.walk(base):`n        for file in files:`n            path = os.path.join(folder, file)`n            z.write(path, os.path.relpath(path, base))"
@@ -146,7 +160,10 @@ Assert ([bool] $status.directory_problem -and $null -eq $status.package) "unsich
 Assert ((Get-Version) -eq $before) "aus unsicherem Ordner installiert"
 & icacls.exe $packages /remove:g "*S-1-5-32-545" | Out-Null
 
-# 3. Das Update zum Termin, mit den Einstellungen der letzten Installation (-SkipOcr).
+# 3. Das Update zum Termin, mit den Einstellungen der letzten Installation (-SkipOcr). Prometheus,
+# Alertmanager und Blackbox Exporter sind in beiden Paketen gleich und laufen durch.
+$programs = Get-Programs
+foreach ($name in $programs.Keys) { Assert ([bool] $programs[$name]) "$name lief vor dem Update nicht" }
 $status = Invoke-Task
 if ($null -eq $status.last) {
     # Das Portal hat den Termin wegen des unsicheren Ordners inzwischen zurückgenommen.
@@ -157,6 +174,13 @@ Assert ($status.last.result -eq "ok" -and $status.last.from -eq $before -and $st
 Assert ($status.package.state -eq "aelter") "Paket nach dem Update: $($status.package.state)"
 Assert-Running "90.0.1"
 Assert (-not (Test-Path (Join-Path $install "texterkennung"))) "Einstellung SkipOcr verloren"
+$now = Get-Programs
+foreach ($name in $programs.Keys) { Assert ($now[$name] -eq $programs[$name]) "$name wurde neu gestartet (PID $($programs[$name]) -> $($now[$name]))" }
+$silences = @(Invoke-RestMethod -Uri "http://127.0.0.1:9093/api/v2/silences" | ForEach-Object { $_ })
+$during = @($silences | Where-Object { $_.comment -eq "Automatisches Update auf 90.0.1" })
+$after = @($silences | Where-Object { $_.comment -eq "Automatisches Update auf 90.0.1 beendet" })
+Assert ($during.Count -eq 1 -and $during[0].status.state -eq "expired") "Stummschaltung während des Updates fehlt oder läuft noch"
+Assert ($after.Count -eq 1 -and $after[0].matchers[0].value -eq "PortalNichtAbfragbar") "Stummschaltung nach dem Update fehlt"
 
 # 4. Das Portal des nächsten Pakets startet nicht: zurück auf den vorigen Stand.
 $broken = New-TestPackage "90.0.2" -Broken
@@ -165,6 +189,9 @@ Start-PlannedNow $broken
 $status = Invoke-Task
 Assert ($status.last.result -eq "zurueckgerollt" -and $status.package.state -eq "fehlgeschlagen") "Zurückspielen: $($status.last.result) $($status.last.message)"
 Assert-Running "90.0.1"
+$installedStand = [System.IO.File]::ReadAllText((Join-Path $install "monitoring\programme.json")) | ConvertFrom-Json
+Assert ($installedStand.alertmanager.stand -ne "anderer-stand") "programme.json nicht zurückgespielt"
+foreach ($name in "prometheus\prometheus.exe", "alertmanager\alertmanager.exe", "starter\python.exe") { Assert (Test-Path (Join-Path $install "monitoring\$name")) "$name fehlt nach dem Zurückspielen" }
 $again = Invoke-Task
 Assert ($again.last.id -eq $status.last.id) "gescheitertes Paket von selbst noch einmal versucht"
 
@@ -187,6 +214,6 @@ Assert ($after.last.id -eq $status.last.id) "derselbe Termin ein zweites Mal aus
 
 Remove-Item (Join-Path $packages "*") -Force
 & robocopy.exe (New-Item -ItemType Directory -Path (Join-Path $env:TEMP "leer-aupd") -Force).FullName (Join-Path $env:SystemDrive "aupd") /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-Write-Host "Automatisches Update geprüft: Meldung, unsicherer Ordner, Update, Zurückspielen, Abbruch."
+Write-Host "Automatisches Update geprüft: Meldung, unsicherer Ordner, Update mit durchlaufendem Monitoring, Zurückspielen, Abbruch."
 # robocopy meldet Erfolg mit 1; die CI nähme das für einen Fehler.
 $global:LASTEXITCODE = 0

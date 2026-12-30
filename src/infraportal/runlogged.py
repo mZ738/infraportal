@@ -3,7 +3,12 @@
 Für die Windows-Aufgaben des Monitoring-Bündels: Prometheus, Alertmanager und Blackbox Exporter
 schreiben nur auf die Konsole, und eine Aufgabe der Aufgabenplanung verwirft das. Aufruf::
 
-    python -m infraportal.runlogged [--log <Datei>] -- <Programm> [Argumente …]
+    python runlogged.py [--log <Datei>] -- <Programm> [Argumente …]
+
+Der Paketbau legt diese Datei mit einer eigenen Kopie des Python nach ``monitoring\\starter``: So
+kann ein Update das Python des Portals ersetzen, während die Programme weiterlaufen. Deshalb hier
+nur die Standardbibliothek. Jede Änderung an dieser Datei startet beim nächsten Update alle vier
+Programme einmal neu.
 
 - Die Ausgabe (stdout und stderr) wird an die Datei angehängt.
 - Ist die Datei beim Start größer als 10 MB, wandert sie vorher nach ``<Datei>.1``.
@@ -107,7 +112,7 @@ def tie_children_to_this_process() -> bool:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m infraportal.runlogged",
+        prog="python runlogged.py",
         description="Startet ein Programm und hängt seine Ausgabe an eine Datei an.",
     )
     parser.add_argument("--log", type=Path, help="Protokolldatei; ohne sie wird nichts notiert")

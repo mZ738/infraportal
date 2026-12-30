@@ -275,9 +275,37 @@ try {
     }
     Copy-Item -Path $bundlePinFile -Destination $monitoringDir
 
+    # --- Starter der vier Programme --------------------------------------------------------
+    # Eigene Kopie des Python: Liefen sie über das Python des Portals, müsste jedes Update sie
+    # beenden, um es zu ersetzen. runlogged.py braucht nur die Standardbibliothek; ohne SQLite
+    # und OpenSSL bleibt der Starter gleich, wenn das Paket nur diese tauscht.
+    $starterDir = Join-Path $monitoringDir "starter"
+    Copy-Item -Path $pythonDir -Destination $starterDir -Recurse
+    Remove-Item -Path (Join-Path $starterDir "*") -Include "sqlite3.dll", "_sqlite3.pyd", "_ssl.pyd", "_hashlib.pyd", "libssl-*.dll", "libcrypto-*.dll"
+    @($stdlibZip.Name, ".") | Set-Content -Path (Join-Path $starterDir $pthFile.Name) -Encoding ascii
+    Copy-Item -Path (Join-Path $repoRoot "src\infraportal\runlogged.py") -Destination $starterDir
+
+    # Daran erkennt install.ps1, welches Programm ein Update ersetzen muss: bei den vieren die
+    # Prüfsumme des Downloads (sie kommen unverändert ins Paket), beim Starter die seiner Dateien.
+    $programs = [ordered]@{}
+    foreach ($component in $bundlePin.components) {
+        $programs[$component.name] = [ordered]@{ version = $component.version; stand = $component.sha256 }
+    }
+    $starterFiles = [string[]] @(Get-ChildItem -Path $starterDir -Recurse -File -Force | ForEach-Object {
+            "$($_.FullName.Substring($starterDir.Length + 1)) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
+        })
+    [Array]::Sort($starterFiles, [StringComparer]::Ordinal)
+    $hasher = [System.Security.Cryptography.SHA256]::Create()
+    $starterHash = [BitConverter]::ToString($hasher.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($starterFiles -join "`n"))).Replace("-", "").ToLowerInvariant()
+    $programs["starter"] = [ordered]@{ version = $PythonVersion; stand = $starterHash }
+    [System.IO.File]::WriteAllText((Join-Path $monitoringDir "programme.json"), (ConvertTo-Json -InputObject $programs), (New-Object System.Text.UTF8Encoding($false)))
+
     # --- Selbsttest des Pakets -------------------------------------------------------------
     $packagedPython = Join-Path $pythonDir "python.exe"
     Invoke-Checked $packagedPython @("-c", "import infraportal, infraportal.web, cryptography, sqlite3; assert sqlite3.sqlite_version == '$sqliteVersion', sqlite3.sqlite_version; print('Paket-Selbsttest ok', infraportal.__version__, 'SQLite', sqlite3.sqlite_version)")
+
+    # Starter: läuft ohne den Rest des Pakets und reicht den Rückgabewert des Programms durch.
+    Invoke-Checked (Join-Path $starterDir "python.exe") @((Join-Path $starterDir "runlogged.py"), "--", (Join-Path $env:SystemRoot "System32\cmd.exe"), "/d", "/c", "exit 0")
 
     # Texterkennung: Die Bibliothek lädt mit dem Python des Pakets (DLLs, Suchpfad) und startet
     # mit den mitgelieferten Sprachdaten.

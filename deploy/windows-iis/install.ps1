@@ -183,7 +183,7 @@ if (-not $SkipIis -and -not $CertificateThumbprint -and -not $AllowHttp) {
 }
 
 $packageRoot = $PSScriptRoot
-foreach ($required in "python\python.exe", "site-packages", "powershell-module", "drawio", "portal.env.example", "web.config.template", "wartung.html", "VERSION") {
+foreach ($required in "python\python.exe", "site-packages", "powershell-module", "drawio", "monitoring\programme.json", "monitoring\starter\python.exe", "portal.env.example", "web.config.template", "wartung.html", "VERSION") {
     if (-not (Test-Path (Join-Path $packageRoot $required))) {
         throw "Paket unvollständig: $required fehlt. Bitte install.ps1 aus dem entpackten Paket starten."
     }
@@ -421,19 +421,82 @@ function Invoke-Portal([string[]] $Arguments) {
     if ($exitCode -ne 0) { throw "infraportal $($Arguments -join ' ') fehlgeschlagen ($exitCode)." }
 }
 
+# Was im Ordner monitoring liegt, steht dort in programme.json: je Programm Version und Kennung
+# seines Inhalts, vom Paketbau geschrieben. Fehlt die Datei oder ist sie unlesbar, gilt nichts als
+# gleich. Beide Funktionen stehen gleich in install.ps1 und auto-update.ps1.
+function Read-ProgramStand([string] $Path) {
+    $stand = @{}
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $stand }
+    try {
+        foreach ($entry in ([System.IO.File]::ReadAllText($Path) | ConvertFrom-Json).PSObject.Properties) {
+            $stand[$entry.Name] = @{ version = [string] $entry.Value.version; stand = [string] $entry.Value.stand }
+        }
+    }
+    catch { return @{} }
+    $stand
+}
+
+# Programme, die ein Update nicht anfasst: gleicher Inhalt und gleicher Starter. Der Starter
+# startet alle vier; ist er neu, müssen alle vier einmal enden.
+function Get-KeptPrograms([string] $InstalledDirectory, [string] $PackageDirectory) {
+    $installed = Read-ProgramStand (Join-Path $InstalledDirectory "programme.json")
+    $package = Read-ProgramStand (Join-Path $PackageDirectory "programme.json")
+    $files = [ordered]@{
+        starter = "python.exe"; prometheus = "prometheus.exe"; alertmanager = "alertmanager.exe"
+        blackbox_exporter = "blackbox_exporter.exe"; grafana = "bin\grafana.exe"
+    }
+    $same = @($files.Keys | Where-Object {
+            $installed.ContainsKey($_) -and $package.ContainsKey($_) -and $package[$_].stand -and
+            $installed[$_].stand -eq $package[$_].stand -and
+            (Test-Path -LiteralPath (Join-Path $InstalledDirectory "$_\$($files[$_])") -PathType Leaf)
+        })
+    if ($same -contains "starter") { $same | Where-Object { $_ -ne "starter" } }
+}
+
+function Write-ProgramStand([string] $Path, $Stand) {
+    [System.IO.File]::WriteAllText($Path, (ConvertTo-Json -InputObject $Stand), (New-Object System.Text.UTF8Encoding($false)))
+}
+
+# Hält die Aufgabe an und wartet, bis aus dem Ordner ihres Programms nichts mehr läuft.
+function Stop-ProgramTask([string] $Name, [string] $Directory) {
+    Stop-ScheduledTask -TaskName $Name
+    $prefix = $Directory.TrimEnd('\') + '\'
+    for ($waited = 0; $waited -lt 25; $waited++) {
+        $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                $processPath = $null
+                try { $processPath = $_.Path } catch { $processPath = $null }
+                $processPath -and $processPath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+            })
+        if ($left.Count -eq 0) { return }
+        if ($waited -eq 15) { $left | Stop-Process -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 1
+    }
+}
+
+# Läuft die Aufgabe, und zwar mit genau diesem Aufruf und unter diesem Konto? Das Konto kommt aus
+# dem XML: Dort steht die SID, in den Eigenschaften der Name in der Sprache von Windows.
+function Test-TaskCurrent([string] $Name, [string] $Execute, [string] $Arguments, [string] $WorkingDirectory, [string] $Sid) {
+    $task = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+    if (-not $task -or "$($task.State)" -ne "Running") { return $false }
+    $document = New-Object System.Xml.XmlDocument
+    $document.LoadXml((Export-ScheduledTask -TaskName $Name))
+    $value = {
+        param([string] $Tag)
+        $node = $document.GetElementsByTagName($Tag).Item(0)
+        if ($node) { $node.InnerText } else { "" }
+    }
+    $account = & $value "UserId"
+    if ($account -notmatch '^S-1-') { $account = Get-AccountSid $account }
+    $document.GetElementsByTagName("Exec").Count -eq 1 -and $account -eq $Sid -and
+    (& $value "Command") -eq $Execute -and (& $value "Arguments") -eq $Arguments -and (& $value "WorkingDirectory") -eq $WorkingDirectory
+}
+
 # --- 1. Laufende Instanz stoppen, Programmdateien kopieren ----------------------------------
 $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if ($existingTask) {
     Write-Host "Stoppe laufende Instanz ($TaskName)"
     Stop-ScheduledTask -TaskName $TaskName
     Start-Sleep -Seconds 2
-}
-# Prometheus und Alertmanager (seit 3.0.0) vor dem Kopieren anhalten: Laufende Programme ließen
-# sich nicht ersetzen.
-foreach ($monitoringTask in "$TaskName-prometheus", "$TaskName-alertmanager", "$TaskName-blackbox", "$TaskName-grafana") {
-    if (Get-ScheduledTask -TaskName $monitoringTask -ErrorAction SilentlyContinue) {
-        Stop-ScheduledTask -TaskName $monitoringTask
-    }
 }
 
 # Vor einem Update sichern: Datenbank im Schema der bisherigen Version (das Python des neuen Pakets
@@ -479,12 +542,37 @@ if ((Test-Path $previousVersionFile) -and (Test-Path $existingEnvFile)) {
 # aus dem Programmordner laufen: Stop-ScheduledTask beendet grafana.exe, dessen Kindprozesse nicht.
 # Der Starter mit Job-Objekt (Schritt 4c) beendet sie mit. Dieser Abschnitt wartet auf alles
 # andere und räumt weg, was die Version 4.14.0 liegen ließ.
+# Prometheus, Alertmanager, Blackbox Exporter und Grafana hält das Update nur an, wenn es ihr
+# Programm ersetzt; die übrigen laufen durch.
+$monitoringDir = Join-Path $InstallDirectory "monitoring"
+$monitoringSource = Join-Path $packageRoot "monitoring"
+$programTasks = [ordered]@{
+    prometheus = "$TaskName-prometheus"; alertmanager = "$TaskName-alertmanager"
+    blackbox_exporter = "$TaskName-blackbox"; grafana = "$TaskName-grafana"
+}
+$programsBefore = Read-ProgramStand (Join-Path $monitoringDir "programme.json")
+$programsAfter = Read-ProgramStand (Join-Path $monitoringSource "programme.json")
+$keptPrograms = @(Get-KeptPrograms $monitoringDir $monitoringSource)
+$replacedPrograms = @($programTasks.Keys | Where-Object { $_ -notin $keptPrograms })
+$stoppedTasks = @()
+foreach ($program in $replacedPrograms) {
+    if (Get-ScheduledTask -TaskName $programTasks[$program] -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $programTasks[$program]
+        $stoppedTasks += $programTasks[$program]
+    }
+}
+# Der Starter gehört zu den laufenden Programmen; ersetzt wird er nur, wenn alle vier stehen.
+$keptFolders = @($keptPrograms)
+if ($keptPrograms.Count -gt 0) { $keptFolders += "starter" }
+$keptPrefixes = @($keptFolders | ForEach-Object { (Join-Path $monitoringDir $_) + '\' })
+
 $installPrefix = $InstallDirectory.TrimEnd('\') + '\'
 $findInstallProcesses = {
     Get-Process -ErrorAction SilentlyContinue | Where-Object {
         $processPath = $null
         try { $processPath = $_.Path } catch { $processPath = $null }
-        $processPath -and $processPath.StartsWith($installPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+        $processPath -and $processPath.StartsWith($installPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and
+        -not @($keptPrefixes | Where-Object { $processPath.StartsWith($_, [System.StringComparison]::OrdinalIgnoreCase) })
     }
 }
 $stillRunning = @(& $findInstallProcesses)
@@ -504,6 +592,7 @@ if ($stillRunning.Count -gt 0) {
     if ($stillRunning.Count -gt 0) {
         $names = @($stillRunning | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" }) -join ", "
         if ($existingTask) { Start-ScheduledTask -TaskName $TaskName }
+        foreach ($stoppedTask in $stoppedTasks) { Start-ScheduledTask -TaskName $stoppedTask }
         throw "In $InstallDirectory laufen noch Programme, die sich nicht beenden ließen: $names. Nichts kopiert. Programme beenden und install.ps1 erneut ausführen."
     }
 }
@@ -513,7 +602,14 @@ New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
 # Keine vererbten Rechte (z. B. von C:\ bei eigenem -InstallDirectory): der Dienst führt Code
 # aus diesem Ordner aus, normale Benutzer dürfen dort nichts anlegen oder ändern.
 Invoke-Icacls @($InstallDirectory, "/inheritance:r", "/grant:r", "*${sidSystem}:(OI)(CI)F", "*${sidAdmins}:(OI)(CI)F", "*${serviceSid}:(OI)(CI)RX")
-foreach ($folder in "python", "site-packages", "powershell-module", "drawio", "monitoring") {
+# Bis alles kopiert ist, nennt programme.json nur, was bleibt: Bricht das Kopieren ab, ersetzt der
+# nächste Lauf den Rest.
+New-Item -ItemType Directory -Path $monitoringDir -Force | Out-Null
+$keptStand = @{}
+foreach ($folder in $keptFolders) { $keptStand[$folder] = $programsBefore[$folder] }
+Write-ProgramStand (Join-Path $monitoringDir "programme.json") $keptStand
+$replacedFolders = @(@("starter") + $replacedPrograms | Where-Object { $_ -notin $keptFolders } | ForEach-Object { "monitoring\$_" })
+foreach ($folder in @("python", "site-packages", "powershell-module", "drawio") + $replacedFolders) {
     # /R:3 /W:5 seit 4.13.0: höchstens drei Wiederholungen je Datei statt einer Million.
     $copyOutput = & robocopy.exe (Join-Path $packageRoot $folder) (Join-Path $InstallDirectory $folder) /MIR /R:3 /W:5 /NFL /NDL /NJH /NJS /NP | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ge 8) {
@@ -522,6 +618,7 @@ foreach ($folder in "python", "site-packages", "powershell-module", "drawio", "m
         throw "Kopieren von $folder fehlgeschlagen (robocopy $copyExit). Meist hält ein anderes Programm (Virenscanner, offenes Fenster) eine Datei in $InstallDirectory offen: schließen und install.ps1 erneut ausführen."
     }
 }
+Copy-Item -Path (Join-Path $monitoringSource "monitoring-bundle.json"), (Join-Path $monitoringSource "programme.json") -Destination $monitoringDir -Force
 # Texterkennung der Dokumentation: eigener Ordner neben site-packages mit der Bibliothek
 # tesserocr, ihren DLLs und den Sprachdaten. Abgewählt (-SkipOcr) oder nicht im Paket: Ein
 # vorhandener Ordner wird ganz entfernt, auch der eines früheren Stands. Außerhalb dieses Ordners
@@ -747,21 +844,24 @@ $amConfig = Join-Path $monitoringConfigDir "alertmanager\alertmanager.yml"
 $bbConfig = Join-Path $monitoringConfigDir "blackbox\blackbox.yml"
 $monitoringJobs = @(
     @{
-        Name        = "$TaskName-blackbox"
+        Name        = $programTasks["blackbox_exporter"]
+        Program     = "blackbox_exporter"
         Exe         = Join-Path $InstallDirectory "monitoring\blackbox_exporter\blackbox_exporter.exe"
         Arguments   = "--config.file=`"$bbConfig`" --web.listen-address=127.0.0.1:9115"
         Log         = "blackbox"
         Description = "Blackbox Exporter für das Infrastruktur-Portal, 127.0.0.1:9115"
     },
     @{
-        Name        = "$TaskName-prometheus"
+        Name        = $programTasks["prometheus"]
+        Program     = "prometheus"
         Exe         = Join-Path $InstallDirectory "monitoring\prometheus\prometheus.exe"
         Arguments   = "--config.file=`"$promConfig`" --storage.tsdb.path=`"$(Join-Path $monitoringDataDir 'prometheus')`" --storage.tsdb.retention.time=40d --web.enable-lifecycle --web.listen-address=127.0.0.1:9090 --web.config.file=`"$promWebConfig`""
         Log         = "prometheus"
         Description = "Prometheus für das Infrastruktur-Portal, 127.0.0.1:9090"
     },
     @{
-        Name        = "$TaskName-alertmanager"
+        Name        = $programTasks["alertmanager"]
+        Program     = "alertmanager"
         Exe         = Join-Path $InstallDirectory "monitoring\alertmanager\alertmanager.exe"
         Arguments   = "--config.file=`"$amConfig`" --storage.path=`"$(Join-Path $monitoringDataDir 'alertmanager')`" --web.listen-address=127.0.0.1:9093 --cluster.listen-address="
         Log         = "alertmanager"
@@ -808,6 +908,7 @@ if ($grafanaWanted -and (Test-Path (Join-Path $grafanaHome "bin\grafana.exe"))) 
         ) -join " "
         $monitoringJobs += @{
             Name        = $grafanaTask
+            Program     = "grafana"
             Exe         = Join-Path $grafanaHome "bin\grafana.exe"
             Arguments   = $grafanaArgs
             Description = "Grafana für das Infrastruktur-Portal, 127.0.0.1:3000"
@@ -818,12 +919,14 @@ if ($grafanaWanted -and (Test-Path (Join-Path $grafanaHome "bin\grafana.exe"))) 
     }
 }
 elseif (Get-ScheduledTask -TaskName $grafanaTask -ErrorAction SilentlyContinue) {
+    Stop-ProgramTask $grafanaTask $grafanaHome
     Unregister-ScheduledTask -TaskName $grafanaTask -Confirm:$false
     Write-Host "Aufgabe $grafanaTask entfernt (Grafana abgeschaltet)."
 }
 # Seit 3.50.0: Prometheus, Alertmanager und Blackbox Exporter schreiben nur auf die Konsole; als
-# Aufgabe ging das verloren (ein gescheiterter Mailversand ließ sich nicht nachlesen). Das Python
-# des Pakets startet sie deshalb (infraportal.runlogged) und hängt ihre Ausgabe an
+# Aufgabe ging das verloren (ein gescheiterter Mailversand ließ sich nicht nachlesen). Ein Starter
+# (monitoring\starter: runlogged.py mit eigener Kopie des Python, damit ein Update das Python des
+# Portals ersetzen kann, während sie laufen) startet sie deshalb und hängt ihre Ausgabe an
 # logs\<name>.log an; über 10 MB wandert die Datei beim Start nach <name>.log.1. Der Starter
 # nimmt das Programm beim Anhalten der Aufgabe mit (Job-Objekt): Über cmd.exe mit Umleitung lief
 # es nach Stop-ScheduledTask weiter.
@@ -831,8 +934,11 @@ elseif (Get-ScheduledTask -TaskName $grafanaTask -ErrorAction SilentlyContinue) 
 # Protokoll (monitoring-daten\grafana\log) und dieselben Zeilen auf die Konsole; eine zweite
 # Datei bekäme jede Zeile doppelt. Bis 4.14.0 startete die Aufgabe grafana.exe direkt, und seine
 # Plugin-Prozesse (gpx_*, einer je Plugin) überlebten jedes Ende von grafana.exe.
-# Im Job-Objekt des Starters enden sie mit grafana.exe und mit der Aufgabe. Die Aufgabe wird bei
-# jedem Lauf neu registriert (-Force): Ein Update stellt bestehende Installationen um.
+# Im Job-Objekt des Starters enden sie mit grafana.exe und mit der Aufgabe.
+# Läuft ein unverändertes Programm schon mit genau dieser Aufgabe, bleibt es unberührt. Sonst wird
+# die Aufgabe neu registriert (-Force) und gestartet.
+$starterDir = Join-Path $monitoringDir "starter"
+$starterExe = Join-Path $starterDir "python.exe"
 foreach ($job in $monitoringJobs) {
     # ContainsKey statt $job.Log: Der Eintrag von Grafana hat das Feld nicht, und im strikten
     # Modus brach install.ps1 3.50.0 hier ab ("Die Eigenschaft Log wurde nicht gefunden").
@@ -841,15 +947,26 @@ foreach ($job in $monitoringJobs) {
         $jobLog = Join-Path $logDir "$($job.Log).log"
         $jobLogArgument = "--log `"$jobLog`" "
     }
-    $jobAction = New-ScheduledTaskAction -Execute $pythonExe `
-        -Argument "-m infraportal.runlogged $jobLogArgument-- `"$($job.Exe)`" $($job.Arguments)" `
-        -WorkingDirectory (Split-Path $job.Exe)
+    $jobArgument = "`"$(Join-Path $starterDir 'runlogged.py')`" $jobLogArgument-- `"$($job.Exe)`" $($job.Arguments)"
+    $jobDirectory = Split-Path $job.Exe
+    $jobVersion = $programsAfter[$job.Program].version
+    $jobKept = $job.Program -in $keptPrograms
+    if ($jobKept -and (Test-TaskCurrent $job.Name $starterExe $jobArgument $jobDirectory $serviceSid)) {
+        Write-Host "$($job.Program) ${jobVersion}: unverändert, läuft weiter"
+        continue
+    }
+    if ($jobKept -and (Get-ScheduledTask -TaskName $job.Name -ErrorAction SilentlyContinue)) {
+        Stop-ProgramTask $job.Name (Join-Path $monitoringDir $job.Program)
+    }
+    $jobAction = New-ScheduledTaskAction -Execute $starterExe -Argument $jobArgument -WorkingDirectory $jobDirectory
     Register-ScheduledTask -TaskName $job.Name -Action $jobAction -Trigger $trigger -Principal $principal `
         -Settings $settings -Description $job.Description -Force | Out-Null
     # Seit 4.13.0: Das Konto des Portals darf die Aufgabe starten (Wächter).
     Grant-TaskStart $job.Name $serviceSid
     Start-ScheduledTask -TaskName $job.Name
-    Write-Host "Aufgabe $($job.Name) gestartet"
+    $jobBefore = if ($programsBefore.ContainsKey($job.Program)) { $programsBefore[$job.Program].version } else { "" }
+    if ($jobBefore -and $jobBefore -ne $jobVersion) { Write-Host "$($job.Program): aktualisiert von $jobBefore auf $jobVersion" }
+    else { Write-Host "$($job.Program) ${jobVersion}: gestartet" }
 }
 
 # --- 5. IIS ----------------------------------------------------------------------------------
@@ -1346,7 +1463,7 @@ Write-Host "Protokoll:     $logDir\portal.log"
 if ($updateBackup) {
     Write-Host "Sicherung vor dem Update: $updateBackup"
     # Seit 3.65.1 diese Reihenfolge: Erst installieren bricht an "check" ab (Schema zu
-    # neu), und das Monitoring bleibt gestoppt.
+    # neu), und ausgetauschte Programme des Monitorings bleiben gestoppt.
     Write-Host "  Zurück auf $previousVersion`: Aufgabe stoppen, portal.sqlite3-wal/-shm löschen, die Sicherung als"
     Write-Host "  $dataDir\portal.sqlite3 zurückkopieren, dann das Paket von $previousVersion mit -SkipBackup installieren."
 }
