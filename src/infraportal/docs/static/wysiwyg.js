@@ -5,7 +5,7 @@
 //
 // Was nicht angefasst wird, bleibt Zeichen für Zeichen stehen: Der Editor merkt sich zu jedem
 // Block der obersten Ebene die Zeilen des Originals und schreibt nur geänderte Blöcke neu.
-import MarkdownIt from "./vendor/markdown-it-15.2.2.js";
+import MarkdownIt from "./vendor/markdown-it-15.3.0.js";
 import { Schema } from "./vendor/prosemirror-model-1.26.0.js";
 import { EditorState, Plugin, TextSelection } from "./vendor/prosemirror-state-1.4.4.js";
 import { Decoration, DecorationSet, EditorView } from "./vendor/prosemirror-view-1.46.0.js";

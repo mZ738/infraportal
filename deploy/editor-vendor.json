@@ -27,11 +27,11 @@
     },
     {
       "name": "markdown-it",
-      "version": "15.2.2",
+      "version": "15.3.0",
       "lizenz": "MIT",
       "datei": "dist/browser/markdown-it.esm.min.mjs",
-      "integrity": "sha512-pGN/uzpFJntXypDJ9SCeQaeDqppePXLyoXEjLWG1d0M5HEkMWCXyAG41SDoWZN80alIzb7HnbURo4ixRWiV32A==",
-      "sha256": "b3f1c42a8d418fd92e2007021f87e6e38b40a235eb377636f93d30627ce5723e"
+      "integrity": "sha512-phuQb7yf3trNLSuYOVjh21ELavvwouTD9jFqxvgY4VzYdWbcv0v2icOe4ewmcmTvl4phVxDFJorfIZBa7mMjlQ==",
+      "sha256": "cf7a9c84c43bdd2c078bdb268cbd8a2e858d6262527f107a67c7961c2c2019fc"
     },
     {
       "name": "prosemirror-model",
@@ -135,7 +135,7 @@
       "lizenz": "MIT",
       "datei": "dist/index.js",
       "integrity": "sha512-zQULUOsDGuSlT8Wn9XBkcbko70rs5C0USyf9Vm2ITKbxevwWuEsh5+mp8PZepoQIe6Bbp5o8adDHY0lD5RdKwg==",
-      "sha256": "5f3812ecceeede3155b6c90d5c042f53946f8120bbc10a158238ba37b7c61da2"
+      "sha256": "57150e481b83c335d9edcb739d8790be61d0808cf5e573d5556af49a295a83a4"
     }
   ],
   "stile": [
