@@ -17,7 +17,7 @@ body:
     attributes:
       label: Version
       description: Steht im Portal unten auf jeder Seite. / Shown at the bottom of every page.
-      placeholder: "6.7.0"
+      placeholder: "6.8.0"
     validations:
       required: true
   - type: dropdown
