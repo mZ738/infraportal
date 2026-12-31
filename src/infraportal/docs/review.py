@@ -18,6 +18,7 @@ from typing import Protocol
 from ..db import Database
 from ..jobs import JOB_DOCS_REVIEW, run_periodic
 from ..shared import keep
+from .codewatch import CodeWatch
 from .repository import DEFAULT_REVIEW_MONTHS, REMIND_DAYS, Doc, DocRepository, add_months
 
 logger = logging.getLogger(__name__)
@@ -44,8 +45,12 @@ class TaskBridge(Protocol):
 
 
 class ReviewService:
-    def __init__(self, docs: DocRepository, bridge: TaskBridge | None) -> None:
+    def __init__(
+        self, docs: DocRepository, bridge: TaskBridge | None, code: CodeWatch | None = None
+    ) -> None:
+        """``code`` überwacht die Dateien im Git, auf die Dokumente verweisen."""
         self._docs = docs
+        self._code = code
         self._bridge = bridge
         # Je Datenbank eine Sperre im Prozess: Zeitplan und Seiten rufen remind() zugleich,
         # und nach dem Neuaufbau der Anwendung gibt es kurz zwei Objekte.
@@ -98,16 +103,23 @@ class ReviewService:
         by: str,
         today: date,
         now: datetime,
+        confirming: bool = False,
     ) -> None:
+        """``confirming``: Gleich danach folgt :meth:`confirm`; eine Aufgabe zu geänderten
+        Dateien wäre im selben Augenblick erledigt."""
         for task_id in self._docs.assign(doc_ids, owner_id, until, now):
             self._finish(task_id, by)
         self.remind(today)
+        if self._code is not None and not confirming:
+            self._code.check(today, now)
 
     def confirm(self, doc: Doc, until: date | None, *, by: str, today: date, now: datetime) -> None:
         """„Als geprüft bestätigen“; mit ``until`` beginnt die nächste Frist."""
         old = self._docs.confirm(doc.id, by, until, now)
         if old is not None:
             self._finish(old, by)
+        if self._code is not None:
+            self._code.confirm([doc.id], by)
         self.remind(today)
 
     def _finish(self, task_id: int, by: str) -> None:

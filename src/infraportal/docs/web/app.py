@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from typing import Protocol
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
@@ -24,6 +25,7 @@ from ...repository import Session
 from ...shared import keep
 from ...tasklinks import targets_for
 from ...ui.kit import install_error_page, install_security, make_templates, page_context
+from ..codewatch import CodeTaskBridge, CodeWatch
 from ..drawing_text import drawing_text
 from ..export import write_zip
 from ..extract import SOURCE_SCAN, Extracted, extract, fold, pdf_reader
@@ -89,6 +91,10 @@ from .common import (
 from .context import DocsContext, ExportState
 
 
+class DocTasks(TaskBridge, CodeTaskBridge, Protocol):
+    """Aufgaben zur fälligen Prüfung und zu geänderten Dateien im Git."""
+
+
 def create_app(
     settings: Settings,
     database: Database,
@@ -96,7 +102,7 @@ def create_app(
     server_products: Callable[[], list[tuple[str, str]]],
     audit: AuditLog | None = None,
     task_backlinks: Callable[..., object] | None = None,
-    task_bridge: TaskBridge | None = None,
+    task_bridge: DocTasks | None = None,
     send: Send | None = None,
     followups: Followups | None = None,
     inventory: InventorySource | None = None,
@@ -119,7 +125,8 @@ def create_app(
     app.state.store = store
     app.state.repository = repository
     flow = WorkflowRepository(database)
-    review = ReviewService(repository, task_bridge)
+    code = CodeWatch(database, task_bridge)
+    review = ReviewService(repository, task_bridge, code)
     templates = make_templates(
         _PACKAGE_DIR,
         PREFIX,
@@ -434,6 +441,11 @@ def create_app(
 
     app.state.export_job = export_job
 
+    def code_job() -> int:
+        """Nach einem neuen Stand im Git und stündlich: Dokumente, deren verlinkte Datei sich
+        geändert hat, zurück auf „ungeprüft“, dazu die Aufgabe."""
+        return code.check(today(), utc_now())
+
     def review_job() -> int:
         """Für den Zeitplan: alle Sachgebiete abgleichen, fällige Aufgaben anlegen."""
         if not store.reachable():
@@ -445,7 +457,7 @@ def create_app(
         ocr_job()
         scan_job()
         lost_job()
-        return review.remind(today())
+        return review.remind(today()) + code_job()
 
     lost_guard = keep(database.path, "docs.lost", threading.Lock)
 
@@ -472,6 +484,7 @@ def create_app(
             lost_guard.release()
 
     app.state.review_job = review_job
+    app.state.code_job = code_job
     app.state.lost_job = lost_job
 
     def people(team: str) -> list[Person]:
@@ -491,6 +504,7 @@ def create_app(
         today=today,
         flow=flow,
         review=review,
+        code=code,
         people=people,
         announce=announce,
         docs=repository,

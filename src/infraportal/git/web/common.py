@@ -24,6 +24,10 @@ MAIN_REF = BRANCH.decode("ascii")
 
 FLASH = {
     "created": ("success", "Das Repository ist angelegt. Es ist noch leer."),
+    "file-gone": (
+        "info",
+        "Diese Datei gibt es auf main nicht mehr. Der Verlauf zeigt ihre früheren Stände.",
+    ),
     "uploaded": ("success", "Hochgeladen. Der Stand steht im Verlauf."),
     "uploaded-git": (
         "success",

@@ -19,6 +19,7 @@ from ..db import Database, from_db_timestamp, inserted_id, to_db_timestamp
 from ..repository import ROLE_ADMIN
 from ..tasklinks import parse
 from ..teamrestrictions import restricted_sql
+from .codelinks import link_files
 from .store import Entry
 
 DOCUMENT_SUFFIXES = (".md", ".doc", ".docx", ".pdf")
@@ -41,7 +42,9 @@ _SELECT = (
     " d.missing_since, d.created_at, d.updated_at"
     " FROM docs d LEFT JOIN users u ON u.id = d.owner_id"
 )
-_SELECT_BROKEN = _SELECT.replace(" FROM docs d", ", l.target_id AS broken FROM docs d")
+_SELECT_BROKEN = _SELECT.replace(
+    " FROM docs d", ", l.kind || '/' || l.target_id AS broken FROM docs d"
+)
 _SELECT_PROBLEM = _SELECT.replace(" FROM docs d", ", t.problem FROM docs d")
 _SELECT_TEXT = _SELECT.replace(" FROM docs d", ", t.text AS body, t.source FROM docs d")
 _SELECT_FINDINGS = _SELECT.replace(" FROM docs d", ", r.findings FROM docs d")
@@ -678,15 +681,19 @@ class DocRepository:
                 "UPDATE docs SET gone_task_at = ? WHERE id = ?", (to_db_timestamp(now), doc_id)
             )
 
-    def broken_links(self, team: str = "") -> list[tuple[Doc, int]]:
-        """(Dokument, Nummer): Verweise ``#docs/…`` auf ein Dokument, das es nicht mehr gibt."""
+    def broken_links(self, team: str = "") -> list[tuple[Doc, str]]:
+        """(Dokument, Verweis ohne ``#``): Dokumente und Dateien im Git, die es nicht mehr gibt.
+        Eine Datei, die der Leser nicht sehen darf, zählt nicht dazu (``main.git_files``)."""
         where = " AND d.team = ? COLLATE NOCASE" if team else ""
         with self._db.connect() as conn:
             rows = conn.execute(
                 _SELECT_BROKEN  # noqa: S608 - feste Bausteine, Werte als Platzhalter
-                + " JOIN doc_links l ON l.doc_id = d.id AND l.kind = 'docs'"
+                + " JOIN doc_links l ON l.doc_id = d.id"
                 " WHERE d.missing_since IS NULL AND d.archived_at IS NULL"
-                " AND l.target_id NOT IN (SELECT id FROM docs WHERE missing_since IS NULL)"
+                " AND ((l.kind = 'docs' AND l.target_id NOT IN"
+                " (SELECT id FROM docs WHERE missing_since IS NULL))"
+                " OR (l.kind = 'git/files' AND l.target_id NOT IN"
+                " (SELECT id FROM main.git_files WHERE gone_at IS NULL)))"
                 + where
                 + " ORDER BY d.title COLLATE NOCASE LIMIT 500",
                 (team,) if team else (),
@@ -983,3 +990,4 @@ class DocRepository:
             "INSERT OR IGNORE INTO doc_links (doc_id, kind, target_id) VALUES (?, ?, ?)",
             [(doc_id, ref.prefix, ref.id) for ref in parse(body)],
         )
+        link_files(conn, doc_id)

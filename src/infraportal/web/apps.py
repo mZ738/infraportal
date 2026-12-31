@@ -540,6 +540,8 @@ def create_apps(
             account_ok=account_check(settings, ad_login, repository),
             task_backlinks=task_backlinks,
             followups=followups,
+            # Dokumente, die auf eine geänderte Datei verweisen, sind neu zu prüfen.
+            files_changed=docs_app.state.code_job if docs_app is not None else None,
         )
         if settings.is_enabled(GIT_APP)
         else None

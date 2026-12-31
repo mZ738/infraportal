@@ -310,6 +310,7 @@ je Aufgabe sind möglich. Der Verweis ist, wo es eine eigene Seite gibt, die Adr
 | `#tasks/12` | Aufgabe | Aufgaben | `/tasks/12` |
 | `#docs/12` | Dokument | Dokumentation | `/docs/12` |
 | `#git/12` | Git-Repository | Git | `/git/r/<Name>/` (die Nummer bleibt, der Name steht in der Adresse) |
+| `#git/files/12` | Git-Datei | Git | `/git/files/12`, leitet zur Datei auf `main` weiter; Name „Repository/Pfad“, bei einer gelöschten Datei mit „(gelöscht)“ |
 | `#git/mr/12` | Merge Request | Git | `/git/r/<Name>/merge_requests/<Nummer im Repository>` (die Nummer im Portal, nicht die mit „!“, damit der Verweis ohne Repository eindeutig ist) |
 | `#sap/12` | SAP-System | SAP | `/sap/systems/<SID>` (angezeigt wird die SID) |
 | `#vulnerabilities/hosts/12` | Host | Schwachstellen | `/vulnerabilities/hosts/12` |

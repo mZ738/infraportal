@@ -256,6 +256,10 @@ def test_every_target_resolves_to_its_page(world) -> None:
         conn.execute(
             "INSERT INTO vuln_plugins (plugin_id, name, severity) VALUES (156032, 'Log4Shell', 4)"
         )
+        file = conn.execute(
+            "INSERT INTO git_files (repo_id, path, blob) VALUES (?, 'ablage/backup.ps1', 'ab')",
+            (ids["git"],),
+        ).lastrowid
     names = RefNames(w.database, lambda app: True)
     wanted = {
         Ref("docs", int(doc or 0)): ("Wiederanlauf", f"/docs/{doc}"),
@@ -287,6 +291,7 @@ def test_every_target_resolves_to_its_page(world) -> None:
         ),
         Ref("tasks", own): ("Andere Aufgabe", f"/tasks/{own}"),
         Ref("git", ids["git"]): ("skripte", "/git/r/skripte/"),
+        Ref("git/files", int(file or 0)): ("skripte/ablage/backup.ps1", f"/git/files/{file}"),
         Ref("git/mr", int(mr or 0)): ("skripte !2 Neu", "/git/r/skripte/merge_requests/2"),
         Ref("sap", int(sap or 0)): ("ABC", "/sap/systems/ABC"),
         Ref("vulnerabilities/hosts", int(host or 0)): (

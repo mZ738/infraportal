@@ -11,6 +11,7 @@ from fastapi import Request
 from ...followups import Followups, Gone
 from ...repository import Session
 from ...ui.kit import Note, Render
+from ..files import FileIndex
 from ..repository import GitRepository, RepoRow
 from ..store import Store
 from .refs import Linker
@@ -55,6 +56,8 @@ class GitContext:
 
     store: Store
     repos: GitRepository
+    files: FileIndex
+    """Feste Nummern der Dateien auf main (``#git/files/12``)."""
     render: Render
     note: Note
     load: Callable[[str], RepoRow]
