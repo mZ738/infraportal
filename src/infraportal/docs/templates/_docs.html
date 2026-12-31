@@ -133,7 +133,7 @@
         <button type="submit" class="button primary" name="action" value="confirm">Als geprüft bestätigen</button>
         <button type="submit" class="button" name="action" value="save">Nur speichern</button>
       </div>
-      <span class="hint">„Als geprüft bestätigen“ heißt: Der Inhalt stimmt heute. Ändert sich das Dokument danach, gilt es wieder als ungeprüft.</span>
+      <span class="hint">„Als geprüft bestätigen“ heißt: Der Inhalt stimmt heute. Ändert sich danach das Dokument oder eine Datei im Git, auf die es verweist, gilt es wieder als ungeprüft.</span>
     </form>
   </details>
   {% endif %}
@@ -194,6 +194,15 @@
 {%- endmacro %}
 
 {#- Hinweis auf offene Änderungsanträge über dem Text. -#}
+{#- Dateien im Git, die sich seit der letzten Prüfung geändert haben (codewatch.py). -#}
+{% macro code_note() -%}
+{%- if doc and code_changed is defined and code_changed %}
+<p class="flash warning">Im Git geändert seit der letzten Prüfung:
+  {% for ref, found in code_changed %}{% if found %}<a class="task-ref" href="{{ found.href }}">{{ found.name }}</a>{% else %}<span class="mono">{{ ref.token }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+  Stimmt der Inhalt noch, unter „Angaben und Prüfung“ als geprüft bestätigen.</p>
+{%- endif %}
+{%- endmacro %}
+
 {% macro change_note() -%}
 {%- if doc and open_changes %}
 <p class="flash info">{{ open_changes|length }} {{ "offener Änderungsantrag" if open_changes|length == 1 else "offene Änderungsanträge" }}:

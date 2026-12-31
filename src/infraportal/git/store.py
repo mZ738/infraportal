@@ -23,7 +23,7 @@ from dulwich.annotate import annotate_lines
 from dulwich.diff_tree import CHANGE_ADD, CHANGE_DELETE, tree_changes
 from dulwich.errors import NotGitRepository, NotTreeError
 from dulwich.graph import find_merge_base
-from dulwich.object_store import commit_tree_changes
+from dulwich.object_store import commit_tree_changes, iter_tree_contents
 from dulwich.objects import Blob, Commit, ObjectID, Tree
 from dulwich.refs import Ref
 from dulwich.repo import Repo
@@ -355,6 +355,25 @@ class Store:
                     size = repo.object_store.get_raw(item.sha)[1].__len__()
                 entries.append(Entry(name, (*parts, name), is_dir, size, kind))
         return sorted(entries, key=lambda e: (not e.is_dir, e.name.casefold()))
+
+    def files(self, repo_id: int, at: str | None = None) -> dict[str, str]:
+        """Pfad und Kennung des Inhalts aller Dateien eines Stands, ohne symbolische Links und
+        Submodule. Ein Pfad, der kein gültiges UTF-8 ist, fehlt: Das Portal öffnet ihn nicht."""
+        found: dict[str, str] = {}
+        with self.open(repo_id) as repo:
+            commit = self._commit(repo, at)
+            if commit is None:
+                return {}
+            for item in iter_tree_contents(repo.object_store, commit.tree):
+                if item.path is None or item.sha is None or item.mode is None:
+                    continue
+                if not stat.S_ISREG(item.mode):
+                    continue
+                try:
+                    found[item.path.decode("utf-8")] = item.sha.decode("ascii")
+                except UnicodeDecodeError:
+                    continue
+        return found
 
     def is_dir(self, repo_id: int, parts: tuple[str, ...], at: str | None = None) -> bool:
         with self.open(repo_id) as repo:

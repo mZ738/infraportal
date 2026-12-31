@@ -123,8 +123,11 @@ def create_router(ctx: DocsContext) -> APIRouter:
             if owner is None or until is None or until < today:
                 return RedirectResponse(href(doc.parts) + "?msg=review-bad", status_code=303)
             by = session.user.username
-            ctx.review.assign([doc.id], owner, until, by=by, today=today, now=now)
-            if fields["action"] == "confirm":
+            confirming = fields["action"] == "confirm"
+            ctx.review.assign(
+                [doc.id], owner, until, by=by, today=today, now=now, confirming=confirming
+            )
+            if confirming:
                 ctx.review.confirm(doc, None, by=by, today=today, now=now)
                 ctx.note(request, session, "Dokument als geprüft bestätigen", doc.path)
                 return RedirectResponse(href(doc.parts) + "?msg=confirmed", status_code=303)

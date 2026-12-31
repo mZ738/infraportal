@@ -173,10 +173,10 @@
   </div>
   <div id="verweise" class="care-part">
     <h2 id="care-broken">Verweise ins Leere <span class="muted">({{ broken|length }})</span></h2>
-    <p class="muted small">Dokumente, die mit <span class="mono">#docs/…</span> auf ein Dokument verweisen, das es nicht mehr gibt oder das du nicht sehen darfst.</p>
+    <p class="muted small">Dokumente, die mit <span class="mono">#docs/…</span> auf ein Dokument verweisen, das es nicht mehr gibt oder das du nicht sehen darfst, oder mit <span class="mono">#git/files/…</span> auf eine Datei, die es im Git auf main nicht mehr gibt.</p>
     {% if broken %}
     <ul class="plain">
-      {% for item, number in broken %}<li><a href="{{ doc_href(item.path) }}">{{ item.title }}</a> <span class="muted small">verweist auf <span class="mono">#docs/{{ number }}</span> · {{ item.team }}</span></li>
+      {% for item, target in broken %}<li><a href="{{ doc_href(item.path) }}">{{ item.title }}</a> <span class="muted small">verweist auf <span class="mono">#{{ target }}</span> · {{ item.team }}</span></li>
       {% endfor %}
     </ul>
     {% else %}

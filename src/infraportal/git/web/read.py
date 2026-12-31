@@ -122,7 +122,23 @@ def create_router(ctx: GitContext) -> APIRouter:
             rendered=rendered,
             markdown=markdown,
             editable=edit.editable(content.data) is not None,
+            file_id=ctx.files.number(repo.id, parts) if at is None else None,
         )
+
+    @router.get("/files/{file_id:int}")
+    def file_by_number(session: SessionDep, file_id: int) -> Response:
+        """Die feste Adresse einer Datei (``#git/files/12``): führt zu ihrem heutigen Pfad auf
+        main, bei einer gelöschten Datei zu ihrem Verlauf."""
+        row = ctx.files.get(file_id)
+        if row is None:
+            raise StarletteHTTPException(status_code=404)
+        repo = ctx.load(row.repo)
+        if row.gone:
+            return RedirectResponse(
+                f"{href(repo, 'history')}?path={quote(row.path, safe='/')}&msg=file-gone",
+                status_code=307,
+            )
+        return RedirectResponse(href(repo, "blob", row.parts), status_code=307)
 
     @router.get("/r/{name}/blame/{path:path}", response_class=HTMLResponse)
     def blame(request: Request, session: SessionDep, name: str, path: str) -> Response:

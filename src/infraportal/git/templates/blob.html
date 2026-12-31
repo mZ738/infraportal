@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_refs.html" import ref_help, ref_script with context %}
+{% from "_task_backlinks.html" import task_backlinks_section with context %}
 {% import "_git.html" as gx with context %}
 {% block title %}{{ parts[-1] }}{% endblock %}
 {% block content %}
@@ -13,6 +14,7 @@
   <a class="button" href="{{ repo_href(repo, "history", at=branch) }}{{ "&amp;" if branch else "?" }}path={{ parts|join("/")|urlencode }}">Verlauf der Datei</a>
   {% endcall %}
   {% if last %}<div class="git-box">{{ gx.last_commit(last, repo, "Zuletzt geändert") }}</div>{% endif %}
+  {% if file_id %}<p class="muted small">Verweis auf diese Datei: <span class="mono">#git/files/{{ file_id }}</span></p>{% endif %}
   <div class="git-box">
     <div class="git-box-head git-file-head">
       <span><span class="mono">{{ parts[-1] }}</span> <span class="muted small">{{ content.data|length|size }}{% if lines %} · {{ lines|length }} {{ "Zeile" if lines|length == 1 else "Zeilen" }}{% endif %}</span></span>
@@ -79,6 +81,7 @@
   {% endif %}
 </section>
 {% endif %}
+{% if file_id %}{{ task_backlinks_section("git/files", file_id) }}{% endif %}
 {{ ref_script() }}
 {% if request.query_params.get("saved") %}<script src="{{ prefix }}/static/draft-clear.js?v={{ portal_nav.asset_version if portal_nav else "0" }}" defer></script>{% endif %}
 {% endblock %}

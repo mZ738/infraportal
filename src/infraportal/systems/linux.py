@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..integrations.ssh.client import HostKeyCheck, SshQueryError, ssh_run
+from ..integrations.ssh.client import HostKeys, SshQueryError, ssh_run
 
 COLLECTOR = (Path(__file__).parent / "linux_abfrage.sh").read_bytes().replace(b"\r\n", b"\n")
 
@@ -276,7 +276,7 @@ def ssh_query(
     stored_key: str,
     port: int,
     timeout: int,
-    check_host_key: HostKeyCheck,
+    host_keys: HostKeys,
 ) -> dict:
     """Führt den Sammelteil über SSH aus und liefert die Meldung als dict.
 
@@ -288,7 +288,7 @@ def ssh_query(
         stored_key=stored_key,
         port=port,
         timeout=timeout,
-        check_host_key=check_host_key,
+        host_keys=host_keys,
         script=COLLECTOR.decode("utf-8"),
         end_marker="\nend",
     )

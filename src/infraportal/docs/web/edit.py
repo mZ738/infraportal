@@ -16,6 +16,7 @@ from ...db import utc_now
 from ...tasklinks import RefNames, ref_from
 from ...team_term import TERM
 from ...ui.kit import SessionDep, posted, require_write
+from ..codelinks import new_file_refs
 from ..gaps import SERVER_REF, SYSTEM_REF
 from ..markdown import references, render
 from ..notify import KIND_CHANGE_REQUEST, KIND_CHANGED, Notice
@@ -113,6 +114,24 @@ def create_router(ctx: DocsContext) -> APIRouter:
         if len(parts) < 2 or not parts[-1].lower().endswith(".md"):
             raise StarletteHTTPException(status_code=404)
         return parts
+
+    def unseen_files(parts: tuple[str, ...], text: str, session: SessionDep) -> str:
+        """Warum der Text nicht gespeichert wird: Er verweist neu auf eine Datei im Git, die der
+        Benutzer nicht öffnen darf oder die es nicht gibt (beides klingt gleich). Leer, wenn
+        nichts dagegen spricht. Bestehende Verweise anderer bleiben beim Bearbeiten erlaubt."""
+        try:
+            before = store.read(parts).text
+        except StoreError:
+            before = ""
+        wanted = new_file_refs(text, before)
+        known = RefNames(ctx.database, ctx.allowed(session)).lookup(wanted) if wanted else {}
+        missing = [ref.token for ref in wanted if ref not in known]
+        if not missing:
+            return ""
+        return (
+            f"Nicht gespeichert: {', '.join(missing[:5])} gibt es nicht, oder dir fehlt der"
+            " Zugriff. Auf eine Datei im Git verweist nur, wer sie öffnen darf."
+        )
 
     def changed_notice(session: SessionDep, doc: Doc | None, comment: str) -> BackgroundTask | None:
         """Nachricht an alle, die das Dokument beobachten, außer an den, der gespeichert hat."""
@@ -291,6 +310,21 @@ def create_router(ctx: DocsContext) -> APIRouter:
                         link=resolver(store, parts[:-1], "view"),
                         image=resolver(store, parts[:-1], "raw"),
                     ),
+                )
+            refused = unseen_files(parts, fields["text"], session)
+            if refused:
+                return ctx.render(
+                    request,
+                    "edit.html",
+                    session,
+                    status_code=422,
+                    rel="/".join(parts),
+                    doc_name=parts[-1],
+                    text=fields["text"],
+                    digest=fields["digest"],
+                    problem=refused,
+                    comment=comment,
+                    approval=needs_approval(parts, session),
                 )
             if needs_approval(parts, session):
                 return propose(request, session, parts, fields["text"], fields["digest"], comment)
