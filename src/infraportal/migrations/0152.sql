@@ -2,7 +2,7 @@
 -- die ein Dokument verweist (docs/codewatch.py).
 -- git_files: jede Datei auf main. blob ist die Kennung ihres Inhalts; gone_at steht, wenn es sie
 -- auf main nicht mehr gibt. Die Zeile bleibt, damit ein Verweis nie auf eine andere Datei zeigt.
--- git_repos.files_head: der Stand von main, zu dem git_files passt.
+-- git_file_heads: der Stand von main, zu dem git_files passt.
 -- doc_code_refs.blob: der Inhalt, den die Prüfung des Dokuments zuletzt kannte; changed_at steht,
 -- wenn er sich seitdem geändert hat. Bewusst ohne Fremdschlüssel auf git_files: Das Repository
 -- kann einem anderen Sachgebiet gehören, und sein Löschen soll als Änderung zählen.
@@ -15,7 +15,10 @@ CREATE TABLE IF NOT EXISTS git_files (
     gone_at TEXT,
     UNIQUE (repo_id, path)
 );
-ALTER TABLE git_repos ADD COLUMN files_head TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS git_file_heads (
+    repo_id INTEGER PRIMARY KEY REFERENCES git_repos(id) ON DELETE CASCADE,
+    head    TEXT    NOT NULL
+);
 CREATE TABLE IF NOT EXISTS doc_code_refs (
     doc_id     INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
     file_id    INTEGER NOT NULL,

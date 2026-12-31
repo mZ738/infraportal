@@ -77,7 +77,9 @@ class FileIndex:
             head = self._store.head(repo_id) or ""
             with self._db.connect() as conn:
                 known = conn.execute(
-                    "SELECT files_head FROM git_repos WHERE id = ?", (repo_id,)
+                    "SELECT COALESCE(h.head, '') FROM git_repos r"
+                    " LEFT JOIN git_file_heads h ON h.repo_id = r.id WHERE r.id = ?",
+                    (repo_id,),
                 ).fetchone()
             if known is None or known[0] == head:
                 return False
@@ -129,5 +131,8 @@ class FileIndex:
             targets = set(moved.values())
             added = [(repo_id, path, blob) for path, blob in fresh.items() if path not in targets]
             conn.executemany("INSERT INTO git_files (repo_id, path, blob) VALUES (?, ?, ?)", added)
-            conn.execute("UPDATE git_repos SET files_head = ? WHERE id = ?", (head, repo_id))
+            conn.execute(
+                "INSERT OR REPLACE INTO git_file_heads (repo_id, head) VALUES (?, ?)",
+                (repo_id, head),
+            )
         return bool(gone or updates or added)
