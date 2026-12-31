@@ -192,6 +192,33 @@ Am Ziel steht „Dokumente, die hierauf verweisen“.
 **Gleichzeitiges Bearbeiten:** Hat sich die Datei geändert, seit das Formular geöffnet wurde,
 speichert das Portal nicht und zeigt den Hinweis; der eigene Text bleibt im Formular.
 
+
+### Dateien im Git
+
+`#git/files/12` verweist auf eine Datei der Anwendung Git, etwa ein Skript. Die Auswahl nach `#`
+bietet „Git-Datei“ an und sucht nach Pfad und Repository.
+
+- **Wer sie sieht:** Den Namen und den Link sieht nur, wer die Anwendung Git öffnen darf und das
+  Sachgebiet des Repositorys sieht. Alle anderen sehen `#git/files/12` als Text.
+- **Wer verlinken darf:** Neu auf eine Datei verweist nur, wer sie öffnen darf; sonst speichert das
+  Portal nicht, und der Text bleibt im Formular. Verweise, die schon im Dokument stehen, stören beim
+  Bearbeiten nicht. Eine Datei, die direkt auf der Freigabe geändert wird, prüft das Portal nicht.
+- **Wenn sich die Datei auf `main` ändert:** Ein geprüftes Dokument gilt wieder als ungeprüft, und
+  die zuständige Person bekommt eine Aufgabe, fällig in 14 Tagen. Oben im Dokument steht, welche
+  Dateien sich geändert haben. „Als geprüft bestätigen“ erledigt die Aufgabe. Solange sie offen
+  ist, entsteht keine zweite. Wer sie ohne Bestätigung schließt, bekommt bei der nächsten Änderung
+  eine neue.
+- **Was als Änderung zählt:** jeder andere Inhalt, auch nur Leerzeichen oder Zeilenenden, und das
+  Löschen der Datei oder ihres Repositorys. Umbenennen ohne Änderung zählt nicht, Stände auf anderen
+  Branches zählen erst nach dem Merge.
+- **Sonderfälle:** „in Arbeit“ bleibt stehen, die Aufgabe entsteht trotzdem. Ohne zuständige Person
+  entsteht sie, sobald eine eingetragen ist. Archivierte Dokumente ruhen, bis sie wieder aus dem
+  Archiv kommen. Ohne die Anwendung Aufgaben ändert sich nur der Status.
+- **Gelöschte Dateien** stehen in der Pflegeliste unter „Verweise ins Leere“.
+
+Das gilt nur für Verweise mit `#`. Eine eingefügte Adresse (`https://…/git/r/…`) ist ein gewöhnlicher
+Link und löst nichts aus.
+
 ## Prüfung
 
 Jedes Dokument hat einen Status („in Arbeit“, „ungeprüft“, „geprüft“), eine zuständige

@@ -25,6 +25,7 @@ DevOps ab.
 | Aufgaben | Aufgabe | Titel, Nummer, Team, Mandant |
 | Dokumentation | Dokument | Titel, Pfad, Schlagwörter, Nummer; ohne archivierte und fehlende. Den Text der Dokumente durchsucht die Suche der Anwendung ([dokumentation.md](dokumentation.md)) |
 | Git | Git-Repository | Name, Beschreibung, Team, Nummer; ohne archivierte |
+| Git | Git-Datei | Pfad, Repository, Nummer; Stand auf `main`, ohne gelöschte Dateien und archivierte Repositories. Der Inhalt wird nicht durchsucht |
 | Monitoring | Gemeldete Prüfung | Name, meldender Rechner, Team, Nummer; nicht der gemeldete Text |
 | AD-Gruppen-Wächter | Beobachtete Gruppe | Name, Domäne, Team, Nummer; die gespeicherte Zeile der Gruppe, nicht ihre Mitglieder und Änderungen |
 | AD-Berechtigungen | AD-Gruppe | Gruppe, Applikation, Mandant und Nummer aus der Auswahl der Anwendung; der Treffer öffnet das Auftragsformular mit dieser Auswahl |

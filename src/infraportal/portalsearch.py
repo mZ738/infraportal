@@ -438,6 +438,22 @@ def kinds(
                 ref=f"git/mr/{r['id']}",
             ),
         ),
+        # Dateien der Repositories nach Pfad und Repository, nicht nach Inhalt: der Stand auf main.
+        Kind(
+            GIT_APP,
+            "Git-Datei",
+            "git_files f JOIN git_repos r ON r.id = f.repo_id",
+            ("f.path", "r.name", "CAST(f.id AS TEXT)"),
+            "f.id AS id, f.path AS path, r.name AS repo, r.team AS team",
+            "f.path COLLATE NOCASE, r.name COLLATE NOCASE",
+            lambda r: Hit(
+                str(r["path"]),
+                _text(r, "repo", "team"),
+                f"/git/files/{r['id']}",
+                ref=f"git/files/{r['id']}",
+            ),
+            where="f.gone_at IS NULL AND r.archived_at IS NULL",
+        ),
         # Gemeldete Prüfungen des Monitorings: nach Name, meldendem Skript und Sachgebiet.
         # Der gemeldete Text wechselt mit jeder Meldung und wird nicht durchsucht.
         Kind(

@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from ... import teamscope
 from ...db import utc_now
 from ...repository import Session
-from ...tasklinks import RefNames
+from ...tasklinks import Ref, RefNames, Resolved
 from ...ui.kit import SessionDep
 from ..markdown import references, render
 from ..readability import LEVEL_PENDING
@@ -83,6 +83,12 @@ def create_router(ctx: DocsContext) -> APIRouter:
             "new_in": "/".join(parts if store.entry(parts).is_dir else parts[:-1]),
         }
 
+    def code_changed(session: Session, doc: Doc) -> list[tuple[Ref, Resolved | None]]:
+        """Seit der letzten Prüfung geänderte Dateien im Git; ohne Namen, wo der Zugriff fehlt."""
+        refs = ctx.code.changed(doc.id)
+        known = RefNames(ctx.database, ctx.allowed(session)).lookup(refs)
+        return [(ref, known.get(ref)) for ref in refs]
+
     def care_of(session: Session, doc: Doc | None) -> dict[str, Any]:
         """Was die Seite eines Dokuments zu Prüfung, Meldungen und Beobachten zeigt."""
         if doc is None:
@@ -103,6 +109,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
             "approval": bool(ctx.docs.folder_settings(doc.parts[:-1]).approval),
             "may_lead": session.user.leads(doc.team),
             "machine": rating_of(ctx.docs, doc),
+            "code_changed": code_changed(session, doc),
         }
 
     def found(parts: tuple[str, ...]) -> Entry:

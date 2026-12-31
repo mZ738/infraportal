@@ -189,6 +189,14 @@ Aufgaben der Anwendung [Aufgaben](aufgaben.md) übernehmen die Rolle von Issues:
 - **Merge Requests als Ziel:** `#git/mr/<Nummer>` verweist aus jeder Anwendung
   auf einen Merge Request; die Nummer ist die im Portal (Vorschläge beim Tippen finden sie),
   nicht die mit „!“. Die Seite des Merge Requests zeigt „Aufgaben, die hierauf verweisen“.
+- **Dateien als Ziel:** `#git/files/<Nummer>` verweist aus jeder Anwendung auf eine Datei. Die
+  Auswahl beim Tippen sucht nach Pfad und Repository; die Nummer steht auch auf der Seite der
+  Datei. Gezeigt wird der Stand auf `main`. Beim Umbenennen oder Verschieben ohne Änderung bleibt
+  die Nummer an der Datei. Wird eine Datei zugleich umbenannt und geändert, gilt sie als neu und die
+  alte als gelöscht. Der Verweis auf eine gelöschte Datei öffnet ihren Verlauf. Nummern bekommen
+  alle Dateien auf `main` außer symbolischen Links und Submodulen. Ändert sich eine Datei, auf die
+  ein Dokument verweist, ist das Dokument neu zu prüfen
+  ([dokumentation.md](dokumentation.md#dateien-im-git)).
 - **Rückverweise:** Beschreibung und Kommentare eines Merge Requests und Kommentare zu Ständen
   erscheinen auf dem Ziel unter „Weitere Einträge, die hierauf verweisen“. Bei Ständen zählen nur
   ausgeschriebene Verweise (`#tasks/12`), festgehalten beim Push und beim Speichern

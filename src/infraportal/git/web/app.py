@@ -41,6 +41,7 @@ from ...ui.kit import (
     posted,
     sees,
 )
+from ..files import FileIndex
 from ..notify import KIND_CHANGED, KIND_MERGE_REQUEST, Notice, Send, deliver
 from ..repository import (
     MAX_DESCRIPTION,
@@ -92,13 +93,16 @@ def create_app(
     account_ok: Callable[[User], bool] | None = None,
     task_backlinks: Callable[..., object] | None = None,
     followups: Followups | None = None,
+    files_changed: Callable[[], object] | None = None,
 ) -> FastAPI:
     """``send`` stellt einer Person eine Nachricht zu (nur mit Monitoring). ``user_of`` liefert
     den Benutzer zu einem Token, ``account_ok`` prüft ein AD-Konto nach; ohne ``user_of`` gibt
     es kein Klonen und Pushen (Tests einzelner Seiten). ``task_backlinks`` liefert den Reiter
-    „Aufgaben“ (seit 3.56.0, tasklinks.Backlinks); ohne gibt es ihn nicht."""
+    „Aufgaben“ (seit 3.56.0, tasklinks.Backlinks); ohne gibt es ihn nicht.
+    ``files_changed`` wird gerufen, sobald sich Dateien auf main geändert haben (Dokumentation)."""
     store = Store(settings.database_path.parent / "git")
     repos = GitRepository(database)
+    files = FileIndex(database, store)
     max_bytes = settings.git_max_push_mb * 1024 * 1024
     app = FastAPI(title="Git", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
@@ -150,10 +154,34 @@ def create_app(
         except (StoreError, OSError, ValueError, KeyError):
             logger.warning("Git: Verweise der Stände nicht gelesen (Repository %s)", repo_id)
 
+    def tell_files_changed() -> None:
+        if files_changed is None:
+            return
+        try:
+            files_changed()
+        except Exception:  # der Stand ist gespeichert; der stündliche Lauf holt es nach
+            logger.exception("Git: Geänderte Dateien nicht an die Dokumentation gemeldet")
+
+    def index_files(repo_id: int) -> None:
+        """Nach einem neuen Stand auf main: Nummern der Dateien nachziehen. Ein Fehler hier hält
+        keinen Push und kein Speichern auf; der nächste Stand oder Start holt ihn nach."""
+        try:
+            changed = files.sync(repo_id, utc_now())
+        except Exception:  # der Stand selbst ist gespeichert
+            logger.exception("Git: Dateien nicht abgeglichen (Repository %s)", repo_id)
+            return
+        if changed:
+            tell_files_changed()
+
     def index_all() -> None:
         """Beim Start (web/lifespan.py, nach der Migration) einmal je Repository den ganzen
         Verlauf aller Branches: Repositories von vor 3.57.0 und solche, die beim letzten Start
-        nicht lesbar waren."""
+        nicht lesbar waren. Dazu die Dateien jedes Repositorys, dessen main weiter ist."""
+        changed, failed = files.sync_all(utc_now())
+        for repo_id in failed:
+            logger.warning("Git: Dateien nicht abgeglichen (Repository %s)", repo_id)
+        if changed:
+            tell_files_changed()
         for repo_id in repos.unindexed_ids():
             try:
                 for _, sha in store.branches(repo_id) if store.exists(repo_id) else []:
@@ -303,6 +331,7 @@ def create_app(
             head=new,
         )
         index_range(repo.id, new, expected)
+        index_files(repo.id)
         note(request, session, "Git: Merge Request mergen", f"{repo.name}: {source} → main")
         announce(repo, session.user.id, session.user.label, new, message.splitlines()[0])
         return new, head
@@ -338,6 +367,7 @@ def create_app(
             head=new,
         )
         index_range(repo.id, new, expected)
+        index_files(repo.id)
         note(request, session, action, f"{repo.name}: {comment}")
         announce(repo, session.user.id, session.user.label, new, comment)
         return new
@@ -390,6 +420,8 @@ def create_app(
             logger.info("%s: %s von %s", action, target, user.username)
             if update.new:
                 index_range(repo.id, update.new, update.old)
+            if is_main:
+                index_files(repo.id)
             if audit is not None:
                 audit.record(user.username, ip, action, target=target)
             if is_main and update.new:
@@ -473,6 +505,7 @@ def create_app(
     ctx = GitContext(
         store=store,
         repos=repos,
+        files=files,
         render=render,
         note=note,
         load=load,

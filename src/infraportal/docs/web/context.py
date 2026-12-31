@@ -11,6 +11,7 @@ from starlette.background import BackgroundTask
 from ...db import Database
 from ...repository import Session
 from ...ui.kit import Note, Render
+from ..codewatch import CodeWatch
 from ..gaps import InventorySource
 from ..notify import Notice
 from ..ocr import ImageRepository
@@ -71,6 +72,8 @@ class DocsContext:
     neuesten Version vermerken (Benutzername, Pfad, Kommentar); liefert das Dokument."""
     flow: WorkflowRepository
     review: ReviewService
+    code: CodeWatch
+    """Dateien im Git, auf die Dokumente verweisen."""
     people: Callable[[str], list[Person]]
     """Wer in diesem Sachgebiet zuständig sein kann."""
     announce: Callable[[Sequence[int], Notice], BackgroundTask | None]

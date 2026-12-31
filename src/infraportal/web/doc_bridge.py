@@ -14,6 +14,7 @@ from __future__ import annotations
 from ..audit import AuditLog
 from ..config import Settings
 from ..db import utc_now
+from ..docs.codewatch import CodeTask
 from ..docs.notify import Send
 from ..docs.review import ReviewTask
 from ..notifications.digest import Sender
@@ -26,10 +27,12 @@ from .default_target import notice_sender
 AREA = "dokumentation"
 ACTOR = "Dokumentation"
 MAX_TITLE = 150
+MAX_FILES = 10
+"""So viele geänderte Dateien nennt die Aufgabe; alle stehen am Dokument."""
 
 
 class DocTaskBridge:
-    """Aufgabe „Dokument prüfen“ für die zuständige Person."""
+    """Aufgaben für die zuständige Person: Prüfung fällig, verlinkte Datei im Git geändert."""
 
     def __init__(self, tasks: TaskRepository, audit: AuditLog | None = None) -> None:
         self._tasks = tasks
@@ -56,6 +59,35 @@ class DocTaskBridge:
             origin=f"Dokument #docs/{wanted.doc_id} prüfen",
             audit=self._note,
         )
+
+    def create_for_code(self, wanted: CodeTask) -> int:
+        """Die Dateien stehen als Verweis im Text: Ihren Namen sieht nur, wer sie öffnen darf."""
+        files = "\n".join(f"- {ref.token}" for ref in wanted.files[:MAX_FILES])
+        more = len(wanted.files) - MAX_FILES
+        if more > 0:
+            files += f"\n- und {more} weitere, siehe Dokument"
+        return create_task(
+            self._tasks,
+            TaskInput(
+                title=f"Dokument prüfen, Git geändert: {wanted.title}"[:MAX_TITLE],
+                description=(
+                    f"#docs/{wanted.doc_id} verweist auf Dateien, die sich im Git geändert "
+                    f"haben:\n\n{files}\n\nStimmt der Inhalt noch? Auf der Seite des Dokuments "
+                    "„Als geprüft bestätigen“ wählen. Das erledigt diese Aufgabe."
+                ),
+                team=wanted.team,
+                assignee_id=wanted.owner_id,
+                due_on=wanted.due_on,
+            ),
+            actor=ACTOR,
+            now=utc_now(),
+            origin=f"Dokument #docs/{wanted.doc_id} prüfen, Datei im Git geändert",
+            audit=self._note,
+        )
+
+    def is_open(self, task_id: int) -> bool:
+        task = self._tasks.get(task_id)
+        return task is not None and not task.is_done
 
     def _note(self, action: str, target: str) -> None:
         if self._audit is not None:

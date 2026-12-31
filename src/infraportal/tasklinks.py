@@ -170,6 +170,17 @@ TARGETS: tuple[Target, ...] = (
         "/git/r/{parent}",
         extra_sql="r.name || '/merge_requests/' || m.number",
     ),
+    # Dateien auf main (git/files.py). Die Seite unter der Nummer leitet zur Datei weiter: Der Pfad
+    # ändert sich beim Umbenennen und müsste für eine Adresse maskiert werden.
+    Target(
+        "git/files",
+        GIT_APP,
+        "Git-Datei",
+        "git_files f JOIN git_repos r ON r.id = f.repo_id",
+        "f.id",
+        "r.name || '/' || f.path || CASE WHEN f.gone_at IS NULL THEN '' ELSE ' (gelöscht)' END",
+        "/git/files/{id}",
+    ),
     # Seit 3.57.0: SAP-Systeme über ihre Nummer, die Seite führt über die SID.
     Target(
         "sap",
