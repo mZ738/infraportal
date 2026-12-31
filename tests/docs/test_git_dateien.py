@@ -161,7 +161,7 @@ def test_equal_files_are_not_guessed(git: Git) -> None:
 def test_the_start_reads_repositories_that_were_never_listed(git: Git) -> None:
     with git.w.database.transaction() as conn:
         conn.execute("DELETE FROM git_files")
-        conn.execute("UPDATE git_repos SET files_head = ''")
+        conn.execute("DELETE FROM git_file_heads")
     assert git.files.sync_all(utc_now()) == (True, [])
     assert git.number() > 0
     assert git.files.sync_all(utc_now()) == (False, [])
