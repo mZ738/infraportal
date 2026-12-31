@@ -36,7 +36,7 @@ fertig im Paket und im Image.
 
 | Paket | Version | Lizenz | Zweck im Portal | Hinweise | Quelle |
 |---|---|---|---|---|---|
-| asyncssh | 2.25.0 | EPL-2.0 OR GPL-2.0-or-later | Abfrage der Linux-Server über SSH (Server / Systeme). |  | [github.com/ronf/asyncssh](https://github.com/ronf/asyncssh) |
+| asyncssh | 2.26.0 | EPL-2.0 OR GPL-2.0-or-later | Abfrage der Linux-Server über SSH (Server / Systeme). |  | [github.com/ronf/asyncssh](https://github.com/ronf/asyncssh) |
 | bcrypt | 5.1.0 | Apache-2.0 | bcrypt-Hash für die Anmeldung an Prometheus (Monitoring). |  | [github.com/pyca/bcrypt](https://github.com/pyca/bcrypt/) |
 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | Zertifikate lesen, Geheimnisse der Einstellungen verschlüsseln, TLS. | Enthält OpenSSL als fest eingebaute Bibliothek (Wheel von PyPI). | [github.com/pyca/cryptography](https://github.com/pyca/cryptography/) |
 | dulwich | 1.2.22 | Apache-2.0 OR GPL-2.0-or-later | Git-Repositories lesen, schreiben und per HTTP ausliefern, ohne git-Programm (Git). |  | [dulwich.io/code](https://www.dulwich.io/code/) |

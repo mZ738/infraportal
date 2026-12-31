@@ -24,7 +24,7 @@ dependencies = [
     # Seit 1.36.0: Abfrage der Server über WinRM/PowerShell-Remoting.
     "pypsrp==0.10.0",
     # Seit 2.16.0: Abfrage der Linux-Server über SSH (systems/linux.py, Auswahl im CHANGELOG).
-    "asyncssh==2.25.0",
+    "asyncssh==2.26.0",
     # Seit 1.39.0: Version aus Installern lesen (docs/software.md). pymsi ist eine
     # Vorabversion, deshalb fest gepinnt; pefile hat keine Abhängigkeiten.
     "pefile==2024.8.26",
