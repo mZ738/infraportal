@@ -21,7 +21,8 @@ KEY = ssh_client.generate_key()
 ED25519 = asyncssh.generate_private_key("ssh-ed25519")
 ECDSA = asyncssh.generate_private_key("ecdsa-sha2-nistp384")
 RSA = asyncssh.generate_private_key("ssh-rsa", key_size=2048)
-KINDS = {"ed25519": ED25519, "ecdsa": ECDSA, "rsa": RSA}
+MLDSA = asyncssh.generate_private_key("ssh-mldsa44-ed25519")
+KINDS = {"ed25519": ED25519, "ecdsa": ECDSA, "rsa": RSA, "mldsa": MLDSA}
 
 
 class _Server(asyncssh.SSHServer):
