@@ -6,6 +6,32 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 Ältere Hauptversionen stehen unverändert in [changelog-archiv/](changelog-archiv/); das Portal
 zeigt sie unter Info > Release-Notizen weiter mit an.
 
+## [6.8.0] - 2026-12-31
+
+Dokumente verweisen auf Dateien im Git und melden sich, wenn sich dort etwas ändert.
+
+### Hinweis zum Update
+
+- Das Schema der Datenbank steigt auf 152, Einstellungen sind nicht nötig.
+- Beim ersten Start bekommen die Dateien aller Repositories ihre Nummern.
+
+### Neu
+
+- **Dokumentation, Dateien im Git:** Die Auswahl für Verweise bietet „Git-Datei“ an, etwa für ein
+  Skript. Der Verweis führt zur Datei auf `main` und bleibt gültig, wenn sie ohne Änderung umbenannt
+  oder verschoben wird. Aufgaben und andere Texte mit Verweisen können das auch.
+- **Nur mit Zugriff:** Name und Link sieht, wer das Repository lesen darf. Ein neuer Verweis auf eine
+  Datei ohne Zugriff lässt sich nicht speichern.
+- **Geänderter Code:** Ändert sich eine verlinkte Datei oder wird sie gelöscht, gilt ein geprüftes
+  Dokument als ungeprüft, und die verantwortliche Person bekommt eine Aufgabe. Sie ist erledigt,
+  sobald das Dokument wieder bestätigt ist.
+- **Git:** Die Seite einer Datei zeigt ihren Verweis und die Dokumente, die auf sie verweisen.
+- **Suche:** Die Suche des Portals findet Dateien im Git über ihren Namen.
+
+### Geändert
+
+- FastAPI 0.170.8.
+
 ## [6.7.0] - 2026-12-30
 
 Ein Update unter Windows hält das Monitoring nur noch an, wenn es dort etwas zu ersetzen gibt.
