@@ -40,7 +40,7 @@ from ..integrations.remote import (
     clean,
     remote_text,
 )
-from ..integrations.ssh.client import SshQueryError
+from ..integrations.ssh.client import HostKeys, SshQueryError
 from ..integrations.winrm.client import ACCESS_WORDS, classify, execute_ps
 from ..integrations.winrm.powershell import ps_literal
 from ..jobs import JOB_INVENTORY, JOB_STATE, record_job, run_periodic
@@ -180,13 +180,11 @@ def winrm_query(host: str, settings: InventorySettings, *, state: bool = False) 
     return Outcome(payload=payload)
 
 
-SshQuery = Callable[[str, InventorySettings, Callable[[str, int, str], str]], Outcome]
+SshQuery = Callable[[str, InventorySettings, HostKeys], Outcome]
 Probe = Callable[[str, int], bool]
 
 
-def ssh_query(
-    host: str, settings: InventorySettings, check_host_key: Callable[[str, int, str], str]
-) -> Outcome:
+def ssh_query(host: str, settings: InventorySettings, host_keys: HostKeys) -> Outcome:
     """Linux-Server über SSH abfragen (seit 2.16.0, systems/linux.py)."""
     from .linux import ssh_query as run
 
@@ -197,7 +195,7 @@ def ssh_query(
             stored_key=settings.ssh_key,
             port=settings.ssh_port,
             timeout=settings.timeout_seconds,
-            check_host_key=check_host_key,
+            host_keys=host_keys,
         )
     except SshQueryError as exc:
         return Outcome(reason=_SSH_REASONS.get(exc.reason, REASON_QUERY), error=clean(str(exc)))
@@ -384,7 +382,7 @@ class InventoryService:
         if outcome is None:
             try:
                 if method == METHOD_SSH:
-                    outcome = self._ssh(name, self.settings, self.check_host_key)
+                    outcome = self._ssh(name, self.settings, self)
                 else:
                     outcome = self._state_query(name, self.settings)
             except Exception as exc:
@@ -549,6 +547,14 @@ class InventoryService:
             return METHOD_SSH
         return METHOD_WINRM
 
+    def known_host_key(self, host: str, port: int) -> str:
+        """Der gemerkte Hostschlüssel als Zeile, "" beim ersten Kontakt."""
+        with self._db.connect() as conn:
+            row = conn.execute(
+                "SELECT host_key FROM ssh_host_keys WHERE host = ? AND port = ?", (host, port)
+            ).fetchone()
+        return row["host_key"] if row else ""
+
     def check_host_key(self, host: str, port: int, line: str) -> str:
         """Hostschlüssel prüfen und beim ersten Mal merken; "" = vertraut, sonst der Grund."""
         if not line:
@@ -622,7 +628,7 @@ class InventoryService:
         if outcome is None:
             try:
                 if method == METHOD_SSH:
-                    outcome = self._ssh(name, self.settings, self.check_host_key)
+                    outcome = self._ssh(name, self.settings, self)
                 else:
                     outcome = self._query(name, self.settings)
             except Exception as exc:

@@ -298,7 +298,7 @@ def test_unreadable_key_is_a_setting_problem() -> None:
             stored_key="kein-schluessel!",
             port=22,
             timeout=5,
-            check_host_key=lambda *_: "",
+            host_keys=pytest.fail,
         )
     assert caught.value.reason == "no_account"
 
@@ -324,9 +324,9 @@ def database(tmp_path: Path) -> Database:
 def ssh_service(database: Database, settings: InventorySettings = SSH, **kwargs):
     calls: list[str] = []
 
-    def fake(host, settings, check_host_key):
+    def fake(host, settings, host_keys):
         calls.append(host)
-        problem = check_host_key(
+        problem = host_keys.check_host_key(
             host, settings.ssh_port, kwargs.get("host_key", "ssh-ed25519 AAAA eins")
         )
         if problem:

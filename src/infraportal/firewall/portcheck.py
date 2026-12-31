@@ -405,7 +405,7 @@ class PortCheckService:
                     stored_key=settings.ssh_key,
                     port=settings.ssh_port,
                     timeout=max(settings.timeout_seconds, wait),
-                    check_host_key=self._inventory.check_host_key,
+                    host_keys=self._inventory,
                     script=shell_script(plan.target, plan.ports, CONNECT_TIMEOUT_SECONDS),
                     end_marker=_END,
                 )
