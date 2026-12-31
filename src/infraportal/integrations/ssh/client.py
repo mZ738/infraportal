@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import Callable
+from typing import Protocol
 
 # --- Schlüssel des Portals ------------------------------------------------------------------
 # Gespeichert wird der private Schlüssel im OpenSSH-Format ohne Kopf- und Fußzeile und ohne
@@ -42,8 +42,39 @@ def public_key(stored: str) -> tuple[str, str]:
     return key.export_public_key().decode("ascii").strip(), key.get_fingerprint()
 
 
-HostKeyCheck = Callable[[str, int, str], str]
-"""(Host, Port, Hostschlüssel als Zeile) → "" wenn vertraut, sonst Grund."""
+class HostKeys(Protocol):
+    """Gemerkte Hostschlüssel, je Host und Port genau einer."""
+
+    def known_host_key(self, host: str, port: int) -> str:
+        """Der gemerkte Hostschlüssel als Zeile, "" beim ersten Kontakt."""
+        ...
+
+    def check_host_key(self, host: str, port: int, line: str) -> str:
+        """Gezeigten Hostschlüssel prüfen: "" wenn vertraut, sonst der Grund."""
+        ...
+
+
+# Ein RSA-Schlüssel heißt "ssh-rsa", ausgehandelt wird er mit SHA-2.
+_RSA_ALGORITHMS = "rsa-sha2-512,rsa-sha2-256"
+
+
+def host_key_order(known: str) -> str:
+    """Reihenfolge der Hostschlüssel-Arten: die gemerkte zuerst, dann die übrigen.
+
+    Ein Server hat meist mehrere Hostschlüssel und zeigt den, den der Client zuerst nennt. Ohne
+    diese Vorgabe entscheidet die Bibliothek, und eine neue Version mit anderer Reihenfolge ließe
+    jeden Server wie ausgetauscht aussehen. Die übrigen Arten bleiben erlaubt: Fehlt dem Server
+    die gemerkte, zeigt er einen anderen Schlüssel, und die Prüfung meldet ihn.
+    """
+    import asyncssh
+
+    try:
+        algorithm = asyncssh.import_public_key(known).get_algorithm() if known else ""
+    except (ValueError, asyncssh.KeyImportError):
+        algorithm = ""
+    if not algorithm:
+        return "default"
+    return "^" + (_RSA_ALGORITHMS if algorithm == "ssh-rsa" else algorithm)
 
 
 class SshQueryError(Exception):
@@ -61,7 +92,7 @@ def ssh_run(
     stored_key: str,
     port: int,
     timeout: int,
-    check_host_key: HostKeyCheck,
+    host_keys: HostKeys,
     script: str,
     end_marker: str,
 ) -> str:
@@ -84,6 +115,7 @@ def ssh_run(
             username=username,
             client_keys=[key],
             known_hosts=None,
+            server_host_key_algs=host_key_order(host_keys.known_host_key(host, port)),
             agent_path=None,
             config=[],
             preferred_auth="publickey",
@@ -92,7 +124,7 @@ def ssh_run(
         ) as conn:
             server_key = conn.get_server_host_key()
             line = server_key.export_public_key().decode("ascii").strip() if server_key else ""
-            problem = check_host_key(host, port, line)
+            problem = host_keys.check_host_key(host, port, line)
             if problem:
                 raise SshQueryError("hostkey", problem)
             done = await conn.run("sh -s", input=script, timeout=timeout)
