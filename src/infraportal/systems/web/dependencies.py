@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...config import SAP_APP
 from ...hostnames import short_name
 from ...repository import Session
@@ -36,6 +36,9 @@ STATUS_TITLES = {
     "Failed": "fehlgeschlagen",
     "": "nicht gemeldet",
 }
+
+
+TITLES = {"requires": "Abhängigkeiten"}
 
 
 def create_router(
@@ -140,15 +143,18 @@ def create_router(
             headers={"Cache-Control": "no-store"},
         )
 
+    def form_values(system: SystemRecord, service: Service) -> dict[str, str]:
+        """Die gepflegten Abhängigkeiten, wie das Formular sie zeigt: je Zeile eine."""
+        current = autostart.store.requirements_for(system.id).get(service.name, ())
+        return {"requires": "\n".join(item.entry(system.id) for item in current)}
+
     def form_page(
         request: Request,
         session: Session,
         system: SystemRecord,
         service: Service,
-        *,
-        requires: str | None = None,
+        values: dict[str, str],
         error: fielderrors.FormError | None = None,
-        status_code: int = 200,
     ) -> Response:
         current = autostart.store.requirements_for(system.id).get(service.name, ())
         graph = reader.graph()
@@ -161,17 +167,13 @@ def create_router(
             service=service,
             current=current,
             users=sorted(users, key=lambda node: (node.server.casefold(), node.name.casefold())),
-            requires=(
-                "\n".join(item.entry(system.id) for item in current)
-                if requires is None
-                else requires
-            ),
+            values=values,
             auto=autostart.store.for_system(system.id).get(service.name),
             max_requirements=MAX_REQUIREMENTS,
             status_titles=STATUS_TITLES,
             error=error,
-            titles={"requires": "Abhängigkeiten"},
-            status_code=status_code,
+            titles=TITLES,
+            status_code=error.status_code if error else 200,
         )
 
     @router.get("/systems/{system_id}/services/dependencies", response_class=HTMLResponse)
@@ -180,34 +182,41 @@ def create_router(
     ) -> Response:
         require_write(request)
         system = ctx.load(system_id)
-        return form_page(request, session, system, service_of(system, name))
+        service = service_of(system, name)
+        return form_page(
+            request, session, system, service, edits.marked(form_values(system, service))
+        )
 
     @router.post("/systems/{system_id}/services/dependencies", response_class=HTMLResponse)
     async def dependencies_save(request: Request, system_id: int, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, "name", "requires")
+        fields = await posted(request, session, "name", "requires", edits.SEEN)
 
         def handle() -> Response:
             system = ctx.load(system_id)
             service = service_of(system, fields["name"])
             raw = fields["requires"][:4000]
+            sent = {"requires": raw, edits.SEEN: fields[edits.SEEN]}
 
             def again(message: str) -> Response:
-                return form_page(
-                    request,
-                    session,
-                    system,
-                    service,
-                    requires=raw,
-                    error=fielderrors.FormError({"requires": message}),
-                    status_code=400,
-                )
+                error = fielderrors.FormError({"requires": message})
+                return form_page(request, session, system, service, sent, error)
 
             required, problem = required_services(system, service, raw)
             if problem:
                 return again(problem)
             try:
-                autostart.store.set_requirements(system.id, service.name, required)
+                with edits.guard(
+                    repository.database,
+                    f"systems/dependencies/{system.id}/{service.name}",
+                    lambda: form_values(system, service),
+                    sent,
+                    TITLES,
+                    session,
+                ):
+                    autostart.store.set_requirements(system.id, service.name, required)
+            except edits.EditConflictError as exc:
+                return form_page(request, session, system, service, exc.values, exc)
             except RequirementError as exc:
                 return again(str(exc))
             saved = autostart.store.requirements_for(system.id).get(service.name, ())

@@ -15,12 +15,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...db import utc_now
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, require_write
 from ..autostart import (
-    DEFAULT_WAIT_MINUTES,
     MAX_ATTEMPTS,
     MAX_WAIT_MINUTES,
     MIN_WAIT_MINUTES,
@@ -42,6 +41,7 @@ from ..models import INVENTORY_AUTO, Service, SystemRecord
 from ..watch import KIND_SERVICE, KIND_TASK, KIND_TITLES, MAX_NAME, WatchStore, watchable
 from .common import PREFIX, logger
 from .context import SystemsContext
+from .edit_values import AUTOSTART_TITLES, autostart_values
 
 FIELD_TITLES = {"reason": "Grund", "account": "Konto", "password": "Passwort"}
 START_DISABLED = "Disabled"
@@ -255,12 +255,9 @@ def create_router(
         system: SystemRecord,
         service: Service,
         *,
-        attempts: str,
-        wait: str,
+        values: dict[str, str],
         current: AutoStart | None,
-        mode: str | None = None,
         error: fielderrors.FormError | None = None,
-        status_code: int = 200,
     ) -> Response:
         return render(
             request,
@@ -268,26 +265,17 @@ def create_router(
             session,
             system=system,
             service=service,
-            attempts=attempts,
-            wait=wait,
+            values=values,
             current=current,
             # Seit 3.62.0 eine eigene Einstellung des Dienstes (web/dependencies.py).
             requirements=autostart.store.requirements_for(system.id).get(service.name, ()),
-            mode=mode
-            or (
-                "none"
-                if current and current.ignore_requirements
-                else "any"
-                if current and current.require_any
-                else "all"
-            ),
             error=error,
             titles={"attempts": "Versuche", "wait": "Wartezeit"},
             max_attempts=MAX_ATTEMPTS,
             min_wait=MIN_WAIT_MINUTES,
             max_wait=MAX_WAIT_MINUTES,
             wait_seconds=SERVICE_WAIT_SECONDS,
-            status_code=status_code,
+            status_code=error.status_code if error else 200,
         )
 
     @router.get("/systems/{system_id}/services/autostart", response_class=HTMLResponse)
@@ -303,15 +291,14 @@ def create_router(
             session,
             system,
             service,
-            attempts=str(current.attempts if current else 0),
-            wait=str(current.wait_minutes if current else DEFAULT_WAIT_MINUTES),
+            values=edits.marked(autostart_values(current)),
             current=current,
         )
 
     @router.post("/systems/{system_id}/services/autostart", response_class=HTMLResponse)
     async def autostart_save(request: Request, system_id: int, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, "name", "attempts", "wait", "mode")
+        fields = await posted(request, session, "name", "attempts", "wait", "mode", edits.SEEN)
 
         def handle() -> Response:
             system = queried(system_id)
@@ -332,32 +319,50 @@ def create_router(
             # "none" seit 3.62.0: Der Start wartet nicht auf die Abhängigkeiten.
             wanted_mode = fields["mode"] if fields["mode"] in ("any", "none") else "all"
 
-            def again(found: dict[str, str]) -> Response:
+            sent = {
+                "attempts": raw_attempts[:4],
+                "wait": raw_wait[:6],
+                "mode": wanted_mode,
+                edits.SEEN: fields[edits.SEEN],
+            }
+
+            def stored() -> AutoStart | None:
+                return autostart.store.for_system(system.id).get(service.name)
+
+            def again(values: dict[str, str], error: fielderrors.FormError) -> Response:
                 return autostart_page(
                     request,
                     session,
                     system,
                     service,
-                    attempts=raw_attempts[:4],
-                    wait=raw_wait[:6],
-                    current=autostart.store.for_system(system.id).get(service.name),
-                    mode=wanted_mode,
-                    error=fielderrors.FormError(found),
-                    status_code=400,
+                    values=values,
+                    current=stored(),
+                    error=error,
                 )
 
             if errors:
-                return again(errors)
-            autostart.store.save(
-                system.id,
-                service.name,
-                attempts,
-                wait,
-                require_any=wanted_mode == "any",
-                ignore_requirements=wanted_mode == "none",
-            )
+                return again(sent, fielderrors.FormError(errors))
+            try:
+                with edits.guard(
+                    repository.database,
+                    f"systems/autostart/{system.id}/{service.name}",
+                    lambda: autostart_values(stored()),
+                    sent,
+                    AUTOSTART_TITLES,
+                    session,
+                ):
+                    autostart.store.save(
+                        system.id,
+                        service.name,
+                        attempts,
+                        wait,
+                        require_any=wanted_mode == "any",
+                        ignore_requirements=wanted_mode == "none",
+                    )
+            except edits.EditConflictError as exc:
+                return again(exc.values, exc)
             setting = f"{attempts} Versuche, {wait} Minuten Abstand" if attempts else "keiner"
-            saved = autostart.store.for_system(system.id).get(service.name)
+            saved = stored()
             if saved is not None and saved.requirements:
                 setting += (
                     ", ohne auf die Abhängigkeiten zu warten"

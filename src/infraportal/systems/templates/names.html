@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_form.html" import edit_mark %}
 {% block title %}{% if result and result[0] == "error" %}Fehler: {% endif %}Namen bereinigen{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
 {% block content %}
@@ -21,7 +22,7 @@
   <table class="data"><caption class="visually-hidden">Server mit unvollständigem Namen</caption>
     <thead><tr><th>Bisheriger Name</th><th>Herkunft</th><th>Daten</th><th>Neuer Name</th></tr></thead>
     <tbody>
-    {% for system, proposal in rows %}
+    {% for system, proposal, shown in rows %}
       <tr>
         <td data-label="Bisheriger Name"><a href="{{ prefix }}/systems/{{ system.id }}">{{ system.name }}</a></td>
         <td data-label="Herkunft">{{ system.origin_title }}</td>
@@ -30,6 +31,7 @@
           <form method="post" action="{{ prefix }}/systems/{{ system.id }}/rename" class="toolbar">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="back" value="names">
+            {{ edit_mark(shown) }}
             <input type="text" name="name" value="{{ proposal }}" maxlength="253" required autocomplete="off" spellcheck="false" placeholder="server01.example.org" aria-label="Neuer Name für {{ system.name }}">
             <button type="submit" class="button">Übernehmen</button>
           </form>

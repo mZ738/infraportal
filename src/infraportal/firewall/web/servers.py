@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import followups
+from ... import edits, followups
 from ...config import CERTIFICATES_APP
 from ...crosslinks import match_reason
 from ...fielderrors import FormError
@@ -27,6 +27,16 @@ from .context import WebContext, server_gone
 from .listing import csv_response
 
 logger = logging.getLogger(__name__)
+
+NET_TITLES = {
+    "name": "Name",
+    "address": "IP oder Netz",
+    "net_type": "Art des Netzes",
+    "owner": "Verantwortlich",
+    "tenants": "Mandant",
+    "description": "Notizen",
+}
+"""Die Felder in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
 
 
 def create_router(ctx: WebContext) -> APIRouter:
@@ -49,6 +59,7 @@ def create_router(ctx: WebContext) -> APIRouter:
         values: ClientNetInput,
         *,
         error: ValueError | None = None,
+        seen: str = "",
         status_code: int = 200,
     ) -> Response:
         return render(
@@ -58,6 +69,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             server=server,
             values=values,
             error=error,
+            form_seen=seen,
             lists=ctx.suggestion_store.for_forms(),
             form_action=ctx.settings_prefix
             + (f"/networks/{server.id}/edit" if server else "/networks/new"),
@@ -106,11 +118,15 @@ def create_router(ctx: WebContext) -> APIRouter:
             raise StarletteHTTPException(status_code=404)
         return unlocked(server)
 
+    def net_values(values: ClientNetInput) -> dict[str, str]:
+        return {name: getattr(values, name) for name in ClientNetInput.FIELDS}
+
     @router.get("/networks/{server_id}/edit", response_class=HTMLResponse)
     def net_edit_form(request: Request, server_id: int, session: SessionDep) -> Response:
         require_write(request)
         server = load_net(server_id)
-        return net_form_page(request, session, server, server.as_net_input())
+        seen = edits.mark(net_values(server.as_net_input()))
+        return net_form_page(request, session, server, server.as_net_input(), seen=seen)
 
     @router.post("/networks/{server_id}/edit", response_class=HTMLResponse)
     async def net_edit(request: Request, server_id: int, session: SessionDep) -> Response:
@@ -118,16 +134,41 @@ def create_router(ctx: WebContext) -> APIRouter:
             values = ClientNetInput.from_form(
                 {name: str(form.get(name, "")) for name in ClientNetInput.FIELDS}
             )
+            seen = str(form.get(edits.SEEN, ""))
 
         def handle() -> Response:
             server = load_net(server_id)
             try:
                 valid = values.validated()
-                if not repository.update_client_net(server.id, valid):
-                    raise StarletteHTTPException(status_code=404)
+                with edits.guard(
+                    repository.database,
+                    f"firewall/networks/{server.id}",
+                    lambda: net_values(load_net(server_id).as_net_input()),
+                    {**net_values(values), edits.SEEN: seen},
+                    NET_TITLES,
+                    session,
+                ):
+                    if not repository.update_client_net(server.id, valid):
+                        raise StarletteHTTPException(status_code=404)
+            except edits.EditConflictError as exc:
+                return net_form_page(
+                    request,
+                    session,
+                    load_net(server_id),
+                    ClientNetInput.from_form(exc.values),
+                    error=exc,
+                    seen=exc.values[edits.SEEN],
+                    status_code=exc.status_code,
+                )
             except ValueError as exc:
                 return net_form_page(
-                    request, session, server, values, error=net_error(exc), status_code=400
+                    request,
+                    session,
+                    server,
+                    values,
+                    error=net_error(exc),
+                    seen=seen,
+                    status_code=400,
                 )
             logger.info("Client-Netz %s von %s geändert", server.id, session.user.username)
             ctx.note(request, session, "Client-Netz ändern", valid.name)

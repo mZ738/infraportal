@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% block title %}{% if error %}Fehler: {% endif %}Umbenennen{% endblock %}
 {% block content %}
 <section class="card narrow">
@@ -9,6 +9,7 @@
   {{ error_summary(error, titles={"name": "Neuer Name"}) }}
   <form method="post" action="{{ prefix }}/systems/{{ system.id }}/rename" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_seen}) }}
     <label for="field-name">Neuer Name</label>
     {{ field_error(error, "name") }}
     <input type="text" id="field-name" name="name" value="{{ value }}" maxlength="253" required autocomplete="off" spellcheck="false" placeholder="server01.example.org"{{ invalid(error, "name") }}>

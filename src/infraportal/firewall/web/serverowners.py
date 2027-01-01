@@ -82,6 +82,16 @@ class OwnerForm:
 
         return OwnerFields(number(raw[0]), number(raw[1]), raw[2][: MAX_NOTE + 50], candidates)
 
+    def people(self, system_id: int | None) -> dict[str, str]:
+        """Nummer → Name für die Meldung zu gleichzeitigem Bearbeiten; auch wer eingetragen
+        ist, aber nicht mehr zur Wahl steht."""
+        if not self._shown or system_id is None:
+            return {}
+        current = self._store.get(system_id)
+        names = {current.owner_id: current.owner, current.deputy_id: current.deputy}
+        names |= dict(self._store.candidates(system_id))
+        return {str(uid): name for uid, name in names.items() if uid is not None}
+
     def checked(self, raw: OwnerRaw, team: str) -> tuple[int | None, int | None, str] | None:
         """Prüft die Auswahl, bevor der Server gespeichert wird; Fehler am Feld. Die Person ist
         Pflicht. Maßgeblich ist das Sachgebiet aus dem Formular: Es kann im selben Zug geändert

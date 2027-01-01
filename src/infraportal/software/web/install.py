@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...dates import field_moment
 from ...repository import Session
 from ...security import tokens_equal
@@ -28,7 +28,7 @@ from ..deploy import (
 )
 from ..patchdeploy import KIND_UPDATE
 from ..repository import InstallerFile, Product
-from .common import PREFIX, standard_locked
+from .common import PREFIX, args_values, standard_locked
 from .context import SoftwareContext
 from .schedule import Scheduling
 from .selection import NextOrder, asked_filter, next_order, product_places, select
@@ -277,27 +277,43 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
     @router.post("/products/{product_id}/args")
     async def product_args(request: Request, product_id: int, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, "args")
-        product = await run_in_threadpool(load, product_id)
-        if standard_locked(product):
-            raise StarletteHTTPException(status_code=403)
-        try:
-            arguments = check_args(fields["args"])
-        except ValueError:
-            return RedirectResponse(
-                f"{PREFIX}/products/{product.id}?msg=args_invalid#installation", status_code=303
+        fields = await posted(request, session, "args", edits.SEEN)
+
+        def handle() -> Response:
+            product = load(product_id)
+            if standard_locked(product):
+                raise StarletteHTTPException(status_code=403)
+
+            def back(message: str) -> Response:
+                return RedirectResponse(
+                    f"{PREFIX}/products/{product.id}?msg={message}#installation", status_code=303
+                )
+
+            try:
+                arguments = check_args(fields["args"])
+            except ValueError:
+                return back("args_invalid")
+            try:
+                with edits.guard(
+                    ctx.repository.database,
+                    f"software/args/{product.id}",
+                    lambda: args_values(load(product_id)),
+                    {"args": arguments, edits.SEEN: fields[edits.SEEN]},
+                    {"args": "Parameter"},
+                    session,
+                ):
+                    ctx.repository.set_install_args(product.id, arguments)
+            except edits.EditConflictError:
+                return back("edit_conflict")
+            note(
+                request,
+                session,
+                "Software-Parameter ändern",
+                f"{product.name}: {arguments or 'Vorgabe der Art'}",
             )
-        await run_in_threadpool(ctx.repository.set_install_args, product.id, arguments)
-        await run_in_threadpool(
-            note,
-            request,
-            session,
-            "Software-Parameter ändern",
-            f"{product.name}: {arguments or 'Vorgabe der Art'}",
-        )
-        return RedirectResponse(
-            f"{PREFIX}/products/{product.id}?msg=args#installation", status_code=303
-        )
+            return back("args")
+
+        return await run_in_threadpool(handle)
 
     @router.get("/jobs", response_class=HTMLResponse)
     def job_list(request: Request, session: SessionDep, batch: str = "") -> Response:
