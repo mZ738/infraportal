@@ -13,13 +13,15 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...notifications.routing import Personal
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, recorded, require_write
 from ..alertmanager import BundleError
 from ..receivers import (
     KIND_EMAIL,
+    KIND_TITLES,
+    SEVERITY_TITLES,
     SEVERITY_WARNING,
     Receiver,
     ReceiverError,
@@ -31,6 +33,19 @@ from .silences import may_broad, require_broad
 
 # Name wie vor der Aufteilung (bis dahin stand dies in web.py), damit Filter im Log weiter greifen.
 logger = logging.getLogger("infraportal.monitoring.web")
+
+
+def form_titles() -> edits.Fields:
+    """Die geprüften Felder; Adresse und Token sind Secrets und fehlen deshalb."""
+    onoff = {"1": "an", "": "aus"}
+    return {
+        "name": FIELD_TITLES["name"],
+        "kind": edits.Field(FIELD_TITLES["kind"], KIND_TITLES),
+        "address": FIELD_TITLES["address"],
+        "min_severity": edits.Field(FIELD_TITLES["min_severity"], SEVERITY_TITLES),
+        "watchdog": edits.Field("Lebenszeichen", onoff),
+        "enabled": edits.Field("Aktiv", onoff),
+    }
 
 
 def create_router(ctx: MonitoringContext) -> APIRouter:
@@ -63,8 +78,10 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         receiver: Receiver | None,
         values: dict[str, str],
         error: object = None,
+        reenter: bool = False,
         status_code: int = 200,
     ) -> Response:
+        """``reenter``: Adresse oder Token waren eingegeben und müssen es noch einmal werden."""
         return render(
             request,
             "receiver_form.html",
@@ -72,6 +89,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
             receiver=receiver,
             values=values,
             error=error,
+            reenter=reenter,
             titles=FIELD_TITLES,
             smtp=settings.certificates.smtp is not None,
             status_code=status_code,
@@ -99,11 +117,25 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         "watchdog",
         "enabled",
         "drop_token",
+        edits.SEEN,
     )
 
     def _safe(fields: dict[str, str]) -> dict[str, str]:
         """Werte für das erneut gezeigte Formular: Secrets nie zurück in die Seite."""
         return {k: ("" if k in ("url", "token") else v) for k, v in fields.items()}
+
+    def _entered(fields: dict[str, str]) -> bool:
+        return any(fields[name].strip() for name in ("url", "token", "drop_token"))
+
+    def _values(receiver: Receiver) -> dict[str, str]:
+        return {
+            "name": receiver.name,
+            "kind": receiver.kind,
+            "address": receiver.address,
+            "min_severity": receiver.min_severity,
+            "watchdog": "1" if receiver.watchdog else "",
+            "enabled": "1" if receiver.enabled else "",
+        }
 
     def load_receiver(receiver_id: int) -> Receiver:
         receiver = receivers.get(receiver_id)
@@ -146,6 +178,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
                     session,
                     receiver=None,
                     values=_safe(fields),
+                    reenter=_entered(fields),
                     error=fielderrors.FormError.one(exc.field, str(exc)),
                     status_code=400,
                 )
@@ -160,14 +193,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         require_write(request)
         require_broad(may_broad(request))
         receiver = load_receiver(receiver_id)
-        values = {
-            "name": receiver.name,
-            "kind": receiver.kind,
-            "address": receiver.address,
-            "min_severity": receiver.min_severity,
-            "watchdog": "1" if receiver.watchdog else "",
-            "enabled": "1" if receiver.enabled else "",
-        }
+        values = edits.marked(_values(receiver))
         return receiver_form(request, session, receiver=receiver, values=values)
 
     @router.post("/receivers/{receiver_id}", response_class=HTMLResponse)
@@ -180,13 +206,32 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
             receiver = load_receiver(receiver_id)
             try:
                 forget = bool(fields["drop_token"])  # Ankreuzfeld: "1" oder leer
-                receivers.update(receiver_id, receiver_input(fields), drop_token=forget)
+                with edits.guard(
+                    ctx.database,
+                    f"monitoring/receivers/{receiver_id}",
+                    lambda: _values(load_receiver(receiver_id)),
+                    fields,
+                    form_titles(),
+                    session,
+                ):
+                    receivers.update(receiver_id, receiver_input(fields), drop_token=forget)
+            except edits.EditConflictError as exc:
+                return receiver_form(
+                    request,
+                    session,
+                    receiver=load_receiver(receiver_id),
+                    values=_safe(exc.values),
+                    error=exc,
+                    reenter=_entered(fields),
+                    status_code=exc.status_code,
+                )
             except ReceiverError as exc:
                 return receiver_form(
                     request,
                     session,
                     receiver=receiver,
                     values=_safe(fields),
+                    reenter=_entered(fields),
                     error=fielderrors.FormError.one(exc.field, str(exc)),
                     status_code=400,
                 )

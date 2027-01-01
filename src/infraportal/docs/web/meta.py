@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import teamscope
+from ... import edits, teamscope
 from ...db import utc_now
 from ...ui.kit import SessionDep, posted, require_write
 from ..repository import (
@@ -20,7 +20,7 @@ from ..repository import (
     clean_tags,
 )
 from ..store import StoreError
-from .common import href
+from .common import folder_values, href, tag_values
 from .context import DocsContext
 
 MAX_TERMS = 8
@@ -113,12 +113,23 @@ def create_router(ctx: DocsContext) -> APIRouter:
     @router.post("/tags/{doc_id:int}")
     async def tags(request: Request, session: SessionDep, doc_id: int) -> Response:
         require_write(request)
-        fields = await posted(request, session, "tags", max_fields=3)
+        fields = await posted(request, session, "tags", edits.SEEN, max_fields=3)
 
         def handle() -> Response:
             doc = own(doc_id)
             chosen = clean_tags(fields["tags"])
-            docs.set_tags(doc.id, chosen, utc_now())
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"docs/tags/{doc.id}",
+                    lambda: tag_values(own(doc_id)),
+                    fields,
+                    {"tags": "Schlagwörter"},
+                    session,
+                ):
+                    docs.set_tags(doc.id, chosen, utc_now())
+            except edits.EditConflictError:
+                return RedirectResponse(href(doc.parts) + "?msg=tags-changed", status_code=303)
             ctx.note(
                 request,
                 session,
@@ -170,7 +181,14 @@ def create_router(ctx: DocsContext) -> APIRouter:
     async def settings(request: Request, session: SessionDep) -> Response:
         """Einstellungen eines Ordners: nur die Leitung des Sachgebiets und Admins."""
         fields = await posted(
-            request, session, "path", "template", "review_months", "approval", max_fields=6
+            request,
+            session,
+            "path",
+            "template",
+            "review_months",
+            "approval",
+            edits.SEEN,
+            max_fields=6,
         )
 
         def handle() -> Response:
@@ -189,12 +207,23 @@ def create_router(ctx: DocsContext) -> APIRouter:
             if months_raw and not (months_raw.isdigit() and 1 <= int(months_raw) <= 60):
                 raise StarletteHTTPException(status_code=422)
             approval = {"1": True, "0": False}.get(fields["approval"])
-            docs.set_folder(
-                parts,
-                FolderSettings(template, int(months_raw) if months_raw else None, approval),
-                session.user.username,
-                utc_now(),
-            )
+            chosen = FolderSettings(template, int(months_raw) if months_raw else None, approval)
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"docs/folder/{'/'.join(parts)}",
+                    lambda: folder_values(docs.own_folder_settings(parts)),
+                    fields,
+                    {
+                        "template": "Vorlage für neue Dokumente",
+                        "review_months": "Prüfung alle … Monate",
+                        "approval": "Änderungen gibt die Leitung frei",
+                    },
+                    session,
+                ):
+                    docs.set_folder(parts, chosen, session.user.username, utc_now())
+            except edits.EditConflictError:
+                return RedirectResponse(href(parts) + "?msg=settings-changed", status_code=303)
             ctx.note(
                 request,
                 session,

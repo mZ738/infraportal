@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_tasks.html" as tx with context %}
 {% from "_refs.html" import ref_help with context %}
-{% from "_form.html" import day_input, error_summary, field_error, form_more, invalid %}
+{% from "_form.html" import day_input, edit_mark, error_summary, field_error, form_more, invalid %}
 {% from "_combo.html" import combo %}
 {#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
     „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
@@ -112,6 +112,7 @@
   {{ error_summary(error, titles=titles) }}
   <form method="post" action="{{ prefix }}/{% if task %}{{ task.id }}/edit{% else %}new{% endif %}" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     {% if not task %}<input type="hidden" name="template" value="{{ preset.id if preset else "" }}">{% endif %}
     <div class="form-grid">
       {% for name in form_top %}{{ cell(name) }}

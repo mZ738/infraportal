@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block main_class %} class="wide"{% endblock %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% from "_pager.html" import pager %}
 {% from "_icons.html" import app_icon, ui_icon %}
 {% block title %}Berechtigungen{% endblock %}
@@ -30,9 +31,11 @@
     {% if total == 0 %}{% if q or team or gap %}Kein Benutzer passt{% if q %} zu „{{ q }}“{% endif %}{% if team or gap %} {% if q %}und {% endif %}zum Filter{% endif %}.{% else %}Noch keine Benutzer.{% endif %}
     {% else %}{{ first_index }}–{{ last_index }} von {{ total }} Benutzer{% if total != 1 %}n{% endif %}{% if q %} für „{{ q }}“{% endif %}{% if team %}, {{ TERM.one }} {{ team }}{% endif %}{% if gap %}, {{ user_gaps[gap] }}{% endif %}{% if all_total != total %} (insgesamt {{ all_total }}){% endif %}{% endif %}
   </p>
+  {{ error_summary(error, "") }}
   {% if users %}
   <form method="post" action="/admin/permissions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_seen}) }}
     <input type="hidden" name="q" value="{{ q }}">
     <input type="hidden" name="page" value="{{ pager_page.number }}">
     <input type="hidden" name="group" value="{{ group }}">
@@ -68,8 +71,8 @@
           {% else %}
           {% set index = loop.index0 %}
           {% for group in groups %}{% for app in group.apps %}
-          <td{% if loop.first %} class="perm-first"{% endif %}>{% if loop.first and loop.index0 == 0 and group == groups[0] %}<input type="hidden" name="user:{{ index }}" value="{{ row.username }}">{% endif %}<select name="role:{{ index }}:{{ app.id }}" aria-label="{{ app.title }}: {{ row.display_name or row.username }}"{% if row.role_for(app.id) != "none" %} class="perm-set"{% endif %}>
-            {% for value, title in app_role_titles.items() %}<option value="{{ value }}"{% if value == row.role_for(app.id) %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          <td{% if loop.first %} class="perm-first"{% endif %}>{% if loop.first and loop.index0 == 0 and group == groups[0] %}<input type="hidden" name="user:{{ index }}" value="{{ row.username }}">{% endif %}<select name="role:{{ index }}:{{ app.id }}" id="role:{{ index }}:{{ app.id }}" aria-label="{{ app.title }}: {{ row.display_name or row.username }}"{% if row.role_for(app.id) != "none" %} class="perm-set"{% endif %}>
+            {% for value, title in app_role_titles.items() %}<option value="{{ value }}"{% if value == drafts.get((row.username, app.id), row.role_for(app.id)) %} selected{% endif %}>{{ title }}</option>{% endfor %}
           </select></td>
           {% endfor %}{% endfor %}
           {% endif %}

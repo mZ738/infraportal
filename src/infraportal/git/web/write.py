@@ -6,16 +6,17 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import followups
+from ... import edits, followups
 from ...db import utc_now
+from ...repository import Session
 from ...security import tokens_equal
 from ...ui.kit import SessionDep, posted, recorded
-from ..repository import MAX_DESCRIPTION
+from ..repository import MAX_DESCRIPTION, RepoRow
 from ..store import (
     MAX_DEPTH,
     ConflictError,
@@ -39,6 +40,17 @@ logger = logging.getLogger("infraportal.git.web")
 
 def _comment(raw: str) -> str:
     return " ".join(raw.split())[:MAX_COMMENT]
+
+
+def _settings(repo: RepoRow) -> dict[str, str]:
+    """Das Formular der Einstellungen mit dem gespeicherten Stand."""
+    return {"description": repo.description, "archived": "1" if repo.archived else ""}
+
+
+SETTINGS_TITLES: edits.Fields = {
+    "description": "Beschreibung",
+    "archived": edits.Field("Archiviert", {"1": "ja", "": "nein"}),
+}
 
 
 class TooDeepError(ValueError):
@@ -231,9 +243,41 @@ def create_router(ctx: GitContext) -> APIRouter:
 
         return await run_in_threadpool(handle)
 
+    def settings_page(
+        request: Request,
+        session: Session,
+        repo: RepoRow,
+        values: dict[str, str],
+        error: edits.EditConflictError | None = None,
+    ) -> Response:
+        context = ctx.repo_context(request, session, repo)
+        if not (context["may_lead"] or context["may_remove"]):
+            raise StarletteHTTPException(status_code=403)
+        followup = (
+            followups.preview(ctx.followups, request, ctx.gone(repo))
+            if context["may_remove"]
+            else None
+        )
+        return ctx.render(
+            request,
+            "settings.html",
+            session,
+            followup=followup,
+            values=values,
+            error=error,
+            status_code=error.status_code if error else 200,
+            **context,
+        )
+
+    @router.get("/r/{name}/settings", response_class=HTMLResponse)
+    def show_settings(request: Request, session: SessionDep, name: str) -> Response:
+        """Einstellungen und Löschen."""
+        repo = ctx.load(name)
+        return settings_page(request, session, repo, edits.marked(_settings(repo)))
+
     @router.post("/r/{name}/settings")
     async def repo_settings(request: Request, session: SessionDep, name: str) -> Response:
-        values = await posted(request, session, "description", "archived")
+        values = await posted(request, session, "description", "archived", edits.SEEN)
 
         def handle() -> Response:
             repo = ctx.load(name)
@@ -241,9 +285,22 @@ def create_router(ctx: GitContext) -> APIRouter:
                 raise StarletteHTTPException(status_code=403)
             description = " ".join(values["description"].split())[:MAX_DESCRIPTION]
             archived = values["archived"] == "1"
-            repos.set_description(repo.id, description)
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"git/{repo.id}",
+                    lambda: _settings(ctx.load(name)),
+                    values,
+                    SETTINGS_TITLES,
+                    session,
+                ):
+                    repo = ctx.load(name)
+                    repos.set_description(repo.id, description)
+                    if archived != repo.archived:
+                        repos.set_archived(repo.id, archived, utc_now())
+            except edits.EditConflictError as exc:
+                return settings_page(request, session, ctx.load(name), exc.values, exc)
             if archived != repo.archived:
-                repos.set_archived(repo.id, archived, utc_now())
                 action = "Git: Repository archivieren" if archived else "Git: Archivierung aufheben"
                 ctx.note(request, session, action, repo.name)
             else:

@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ...audit import AuditLog
 from ...config import TASKS_APP
+from ...db import Database
 from ...integrations.azuredevops.client import AzureDevOpsError
 from ...integrations.azuredevops.config import AzureDevOpsConfig
 from ...repository import Session
@@ -54,6 +55,7 @@ class TicketsContext:
     config: TicketAppSettings
     devops: AzureDevOpsConfig | None
     client: TicketClient | None
+    database: Database
     repository: TicketRepository
     epics: EpicRepository
     templates: TemplateRepository

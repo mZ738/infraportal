@@ -4,7 +4,7 @@
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% from "_bell.html" import bell with context %}
 {% from "_systems.html" import systems_field %}
-{% from "_form.html" import day_input, error_summary, field_error, form_more, invalid %}
+{% from "_form.html" import day_input, edit_mark, error_summary, field_error, form_more, invalid %}
 {% from "_deadlines.html" import deadlines %}
 {% from "_team.html" import team_field, team_select with context %}
 {% from "_usage.html" import usage_history with context %}
@@ -101,6 +101,7 @@
   {{ error_summary(error) }}
   <form method="post" action="{{ form_action }}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <div class="form-grid">
       {% for name in form_top %}{{ cell(name) }}
       {% endfor %}

@@ -94,6 +94,7 @@ def create_app(
         return {ref.id: resolved for ref, resolved in found.items() if ref.prefix == TASKS_PREFIX}
 
     ctx = WebContext(
+        database=database,
         repository=repository,
         render=render,
         note=note,

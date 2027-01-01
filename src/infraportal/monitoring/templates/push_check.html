@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_bell.html" import bell with context %}
 {% from "_combo.html" import combo %}
-{% from "_form.html" import error_summary %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
 {% block title %}{{ check.name }} – Gemeldete Prüfung{% endblock %}
 {% block content %}
@@ -23,7 +23,8 @@
 {{ error_summary(error, titles={"team": TERM.one}) }}
 <form method="post" action="{{ prefix }}/push/{{ check.id }}/team" class="stack" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ combo("team", TERM.one, team_value, team_choices(), hint="bestimmt, wer die Prüfung sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind", form_error=error, required=True) }}
+  {{ edit_mark(values) }}
+  {{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer die Prüfung sieht, wenn Benutzer auf " ~ TERM.many ~ " eingeschränkt sind", form_error=error, required=True) }}
   <div class="actions"><button type="submit" class="button">{{ TERM.one }} speichern</button></div>
 </form>
 {% endif %}

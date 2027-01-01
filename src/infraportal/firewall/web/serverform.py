@@ -27,7 +27,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import dnslookup, hostnames
+from ... import dnslookup, edits, hostnames
 from ...config import FIREWALL_APP, Settings
 from ...fielderrors import Collector, FormError
 from ...repository import Session
@@ -39,6 +39,8 @@ from ...ui.kit import Note, ReadForm, Render, current_session, require_write
 from ..models import DuplicateServerError, IpVersionConflictError, ServerRecord
 from ..repository import Repository as FirewallRepository
 from ..validation import AddressInput, ServerInput
+from . import serveredit
+from .serveredit import SystemFields
 from .serverowners import OwnerForm, OwnerRaw, owner_raw
 
 logger = logging.getLogger(__name__)
@@ -164,14 +166,6 @@ class FormPlace:
     """Satz über dem Formular je ``back``, etwa wie es nach dem Speichern weitergeht."""
 
 
-@dataclass(frozen=True)
-class SystemFields:
-    """Was das Formular vom System zeigt: Inventarisierung und „Extern erreichbar“."""
-
-    inventory: str
-    external: bool
-
-
 def create_router(
     *,
     settings: Settings,
@@ -244,6 +238,15 @@ def create_router(
     owners = OwnerForm(systems, note, shown=place.system_fields)
     owner_fields, checked_owners, apply_owners = owners.fields, owners.checked, owners.apply
 
+    def stored_values(server_id: int) -> dict[str, str]:
+        """Der gespeicherte Stand aller Felder des Formulars, frisch gelesen."""
+        system_id = systems.server_system_id(server_id)
+        return serveredit.stored_values(
+            load_server(server_id).as_input(),
+            system_fields(system_id),
+            owner_fields(system_id, None),
+        )
+
     def existing(name: str) -> tuple[str, str] | None:
         """(Name, Adresse) des Eintrags, den es mit diesem Namen schon gibt (seit 3.70.0);
         auch ein Server, den die Übersicht des Firewall-Managements gerade ausblendet."""
@@ -272,6 +275,7 @@ def create_router(
         status_code: int = 200,
         lookup: AddressLookup | None = None,
         duplicate: tuple[str, str] | None = None,
+        seen: str = "",
     ) -> Response:
         # Weitere Adressen (seit 1.27.0). Seit 1.28.0 ist nur eine leere Zeile sichtbar; die
         # übrigen sind ausgeblendet, und address-rows.js zeigt die nächste, sobald die letzte
@@ -303,6 +307,7 @@ def create_router(
             owner_fields=owner_fields(system_id, owners_raw),
             inventory_titles=INVENTORY_TITLES,
             duplicate=duplicate,
+            form_seen=seen,
             name_check_url=None if server else f"{place.prefix}/servers/new/name-check",
             status_code=status_code,
         )
@@ -484,6 +489,8 @@ def create_router(
     def server_edit_form(request: Request, server_id: int, back: str = "") -> Response:
         require_write(request)
         session = current_session(request)
+        # Vor den gezeigten Werten gelesen: Eine Änderung dazwischen fällt beim Speichern auf.
+        seen = edits.mark(stored_values(server_id))
         server = load_server(server_id)
         return form_page(
             request,
@@ -492,6 +499,7 @@ def create_router(
             system_id=systems.server_system_id(server.id),
             back=_back(back),
             values=server.as_input(),
+            seen=seen,
         )
 
     @router.post("/servers/{server_id}/edit", response_class=HTMLResponse)
@@ -504,15 +512,18 @@ def create_router(
             owners_raw = owner_raw(form)
             wants_lookup = "lookup" in form or "lookup_all" in form
             take_all = "lookup_all" in form
+            seen = _field(form, edits.SEEN)
 
         def handle() -> Response:
             server = load_server(server_id)
+            system_id = systems.server_system_id(server.id)
             common = {
                 "server": server,
-                "system_id": systems.server_system_id(server.id),
+                "system_id": system_id,
                 "back": back,
                 "system_raw": system_raw,
                 "owners_raw": owners_raw,
+                "seen": seen,
             }
             if wants_lookup:
                 filled, found = address_lookup(values, take_all=take_all)
@@ -520,7 +531,39 @@ def create_router(
             try:
                 valid = validated_with_fqdn(values, suffixes, stored=server.name)
                 owners_wanted = checked_owners(owners_raw, valid.team)
-                updated = repository.update_server(server.id, valid)
+                with edits.guard(
+                    systems.database,
+                    f"servers/{server.id}",
+                    lambda: stored_values(server.id),
+                    serveredit.sent_values(values, system_raw, owners_raw, seen),
+                    serveredit.titles(owners.people(system_id)),
+                    session,
+                ):
+                    if not repository.update_server(server.id, valid):
+                        raise StarletteHTTPException(status_code=404)
+                    note(request, session, "Server ändern", valid.name)
+                    # Umbenennen kann zwei Systeme zusammenführen; es gilt das des Servers.
+                    system_id = systems.server_system_id(server.id)
+                    apply_system_fields(request, session, system_id, system_raw)
+                    apply_owners(request, session, system_id, owners_wanted)
+            except edits.EditConflictError as exc:
+                current = load_server(server_id)
+                shown, system_shown, owners_shown = serveredit.after_conflict(
+                    exc, values, current.as_input(), owners_raw
+                )
+                return form_page(
+                    request,
+                    session,
+                    server=current,
+                    system_id=systems.server_system_id(server_id),
+                    back=back,
+                    values=shown,
+                    system_raw=system_shown,
+                    owners_raw=owners_shown,
+                    seen=exc.values[edits.SEEN],
+                    error=exc,
+                    status_code=exc.status_code,
+                )
             except ValueError as exc:  # inkl. DuplicateServerError, IpVersionConflictError
                 return form_page(
                     request,
@@ -531,12 +574,7 @@ def create_router(
                     duplicate=duplicate_of(exc),
                     **common,
                 )
-            if not updated:
-                raise StarletteHTTPException(status_code=404)
             logger.info("Server %s von %s geändert", server.id, session.user.username)
-            note(request, session, "Server ändern", valid.name)
-            apply_system_fields(request, session, systems.server_system_id(server.id), system_raw)
-            apply_owners(request, session, systems.server_system_id(server.id), owners_wanted)
             return saved(server.id, back, "server_saved", valid)
 
         return await run_in_threadpool(handle)

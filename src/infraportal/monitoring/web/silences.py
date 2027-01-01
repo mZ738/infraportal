@@ -25,7 +25,7 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors, teamscope
+from ... import edits, fielderrors, teamscope
 from ...dates import field_moment, parse_moment
 from ...monthrules import NTH, WEEKDAYS
 from ...repository import Session
@@ -123,7 +123,7 @@ def page_renderer(ctx: MonitoringContext) -> Callable[..., Response]:
             found = plans.get(int(request.query_params["plan"]))
             if found is not None and (can_broad or not found.target.broad):
                 editing = found.id
-                plan_values = found.form_values()
+                plan_values = edits.marked(found.form_values())
         edited = plans.get(editing) if editing is not None else None
         # Der Reiter, der ohne Sprungmarke vorn steht: nach einer Aktion an einem
         # Wartungsfenster (Fehler, Bearbeiten, ?tab= der Weiterleitung) dessen Bereich.

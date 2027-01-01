@@ -11,13 +11,14 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import audit as audit_entries
-from .. import teamdefaults
+from .. import edits, teamdefaults
 from ..config import group_apps
 from ..fielderrors import FormError
 from ..paging import page_url, paginate
 from ..repository import APP_ROLE_TITLES, ROLE_TITLES, Session
 from ..security import MIN_PASSWORD_LENGTH, PasswordPolicyError
 from ..team_term import TERM
+from . import form_edits
 from .common import (
     _AUDIT_PAGE_SIZE,
     _USERS_PAGE_SIZE,
@@ -30,8 +31,8 @@ from .common import (
 )
 from .context import PortalContext
 
-_MAX_TEAM_FIELDS = 442
-"""Benutzer, Listenzustand, CSRF und bis zu 200 Sachgebiete."""
+_MAX_TEAM_FIELDS = 443
+"""Benutzer, Listenzustand, CSRF, Prüfsummen und bis zu 200 Sachgebiete."""
 
 
 def create_router(ctx: PortalContext) -> APIRouter:
@@ -106,6 +107,9 @@ def create_router(ctx: PortalContext) -> APIRouter:
             first_index=start + 1,
             last_index=start + len(shown),
             open_user=open_user,
+            team_seen=lambda row: edits.mark(
+                form_edits.team_values(row.member_teams, row.lead_teams)
+            ),
             role_titles=ROLE_TITLES,
             app_role_titles=APP_ROLE_TITLES,
             all_apps=settings.apps,
@@ -286,7 +290,29 @@ def create_router(ctx: PortalContext) -> APIRouter:
                 if row.username == username
                 for team in row.member_teams
             }
-            repository.set_teams(username, teams or None, leads=chosen_leads(form))
+
+            def current() -> dict[str, str]:
+                row = next((r for r in repository.user_rows() if r.username == username), None)
+                return form_edits.team_values(row.member_teams, row.lead_teams) if row else {}
+
+            leads = chosen_leads(form)
+            sent = {
+                **form_edits.team_values(teams, leads),
+                edits.SEEN: form.get(edits.SEEN, ""),
+            }
+            titles = {"teams": TERM.many, "leads": "Leitung"}
+            if session is None:  # admin_action leitet dann schon um
+                return
+            try:
+                with edits.guard(
+                    ctx.database, f"user-teams/{username}", current, sent, titles, session
+                ):
+                    repository.set_teams(username, teams or None, leads=leads)
+            except edits.EditConflictError:
+                raise ValueError(
+                    f"Nicht gespeichert: {TERM.many} von {username} wurden inzwischen geändert."
+                    " Die Haken zeigen den aktuellen Stand."
+                ) from None
             # Für die Meldung: Sieht der Benutzer mit diesen Sachgebieten alles?
             sees_all.append(
                 all(row.teams is None for row in repository.user_rows() if row.username == username)

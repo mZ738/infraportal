@@ -2,7 +2,7 @@
 {% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
 {% from "_level.html" import pill with context %}
 {% from "_combo.html" import combo %}
-{% from "_form.html" import error_summary %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% from "_followups.html" import followups_notice %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {#- Kopf des Kastens einer Datenbank; die Stufe steht nur in der Übersicht. -#}
@@ -353,6 +353,7 @@
   {{ error_summary(error, titles={"team": TERM.one}) }}
   <form method="post" action="{{ prefix }}/systems/{{ system.sid }}/edit" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <div class="form-grid">
       <label for="field-description" class="form-full"><span>Beschreibung</span>
         <input type="text" id="field-description" name="description" value="{{ values.description }}" maxlength="{{ max_description }}" autocomplete="off">

@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import csvexport
+from ... import csvexport, edits
 from ...db import utc_now
 from ...fielderrors import FormError
 from ...followups import Gone
@@ -106,7 +106,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             ],
             choices=ctx.system_choices(),
             form_action=f"{PREFIX}/licenses/{item.id}" if item else f"{PREFIX}/licenses/new",
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
         )
 
     @router.get("/licenses/new", response_class=HTMLResponse)
@@ -140,12 +140,12 @@ def create_router(ctx: WebContext) -> APIRouter:
     @router.get("/licenses/{license_id}", response_class=HTMLResponse)
     def license_page(request: Request, session: SessionDep, license_id: int) -> Response:
         item = load_license(license_id)
-        return license_form(request, session, item, forms.license_values(item))
+        return license_form(request, session, item, edits.marked(forms.license_values(item)))
 
     @router.post("/licenses/{license_id}", response_class=HTMLResponse)
     async def license_update(request: Request, session: SessionDep, license_id: int) -> Response:
         require_write(request)
-        values = await posted(request, session, *forms.LICENSE_FIELDS, max_fields=24)
+        values = await posted(request, session, *forms.LICENSE_FIELDS, edits.SEEN, max_fields=24)
 
         def handle() -> Response:
             item = load_license(license_id)
@@ -154,7 +154,24 @@ def create_router(ctx: WebContext) -> APIRouter:
                 data = forms.parse_license(values, ctx.defaults, ctx.resolve_systems, pools, pools)
             except FormError as exc:
                 return license_form(request, session, item, values, exc)
-            repository.save_license(data, license_id)
+            # Was ein Skript meldet, ist im Formular gesperrt und ändert sich laufend.
+            titles = {
+                name: title
+                for name, title in forms.license_titles(repository.pools()).items()
+                if not item.locked(name)
+            }
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"licenses/{license_id}",
+                    lambda: forms.license_values(load_license(license_id)),
+                    values,
+                    titles,
+                    session,
+                ):
+                    repository.save_license(data, license_id)
+            except edits.EditConflictError as exc:
+                return license_form(request, session, item, exc.values, exc)
             ctx.note(request, session, "Lizenz ändern", f"{data.product} (#{license_id})", "ok")
             return RedirectResponse(f"{PREFIX}/licenses?msg=saved", status_code=303)
 

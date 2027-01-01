@@ -1,10 +1,11 @@
 {# Einstellungen eines Reiters der Verwaltung; braucht groups, drafts, tab. Feldfehler: Die
    Felder haben den Schlüssel als id (Präfix leer, siehe _form.html). #}
-{% from "_form.html" import field_error, invalid %}
+{% from "_form.html" import edit_mark, field_error, invalid %}
 {% set form_error = error|default(none) %}
 <form method="post" action="/admin/settings">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="app" value="{{ tab }}">
+  {{ edit_mark({"form_seen": form_seen}) }}
   {#- Seit 3.17.0 ist jede Gruppe ein- und ausklappbar (<details>, geht ohne JavaScript). Bis
       drei Gruppen sind alle offen, darüber alle zu; eine Gruppe mit Fehler ist immer offen.
       fold.js merkt sich je Reiter, was der Admin auf- oder zugeklappt hat. -#}
@@ -45,8 +46,8 @@
         {% if item.definition.kind == "bool" %}
         <select id="{{ key }}" name="{{ key }}"{% if item.locked %} disabled{% endif %}{{ invalid(form_error, key, "", help_id) }}>
           <option value="">Standard ({{ "an" if item.definition.default == "true" else "aus" }})</option>
-          <option value="true"{% if item.value == "true" %} selected{% endif %}>an</option>
-          <option value="false"{% if item.value == "false" %} selected{% endif %}>aus</option>
+          <option value="true"{% if drafts.get(key, item.value) == "true" %} selected{% endif %}>an</option>
+          <option value="false"{% if drafts.get(key, item.value) == "false" %} selected{% endif %}>aus</option>
         </select>
         {% elif item.definition.generated %}
         {#- Seit 2.16.0: vom Portal erzeugt (SSH-Schlüssel); gezeigt wird nur der öffentliche Teil. -#}
@@ -66,7 +67,7 @@
         {% elif item.definition.kind == "choice" %}
         <select id="{{ key }}" name="{{ key }}"{% if item.locked %} disabled{% endif %}{{ invalid(form_error, key, "", help_id) }}>
           <option value="">Standard ({{ dict(item.definition.choices)[item.definition.default] }})</option>
-          {% for value, title in item.definition.choices %}<option value="{{ value }}"{% if item.value == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          {% for value, title in item.definition.choices %}<option value="{{ value }}"{% if drafts.get(key, item.value) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
         </select>
         {% elif item.definition.kind == "list" %}
         {% set lines = drafts[key] if key in drafts else item.value | list_lines %}

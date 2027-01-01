@@ -11,6 +11,7 @@ from fastapi.responses import Response
 
 from ...audit import AuditLog
 from ...config import Settings
+from ...db import Database
 from ...integrations.azuredevops.client import WorkItemClient
 from ...integrations.ldap.directory import SearchDirectory
 from ...repository import Session
@@ -43,6 +44,7 @@ class AdcompareContext:
     render: Callable[..., Response]
     """(Anfrage, Sitzung, Vorlage, status_code=…, **Werte) → Seite der Sollvorlagen."""
     audit: AuditLog | None = None
+    database: Database | None = None
     store: TargetStore | None = None
     """Sollvorlagen (seit 3.69.0); None ohne Datenbank."""
     work_items: WorkItemClient | None = None

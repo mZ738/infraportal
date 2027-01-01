@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% block title %}{% if error %}Fehler: {% endif %}Automatischer Start: {{ service.display_name or service.name }}{% endblock %}
 {% block content %}
 <p><a href="{{ prefix }}/systems/{{ system.id }}#services">← Zum Server</a></p>
@@ -16,22 +16,23 @@
   {% if service.start_type == 'Disabled' %}<p class="flash warning" role="status">Der Dienst ist deaktiviert. Einen deaktivierten Dienst startet das Portal nicht, auch nicht automatisch.</p>{% endif %}
   <form method="post" action="{{ prefix }}/systems/{{ system.id }}/services/autostart" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <input type="hidden" name="name" value="{{ service.name }}">
     <label for="field-attempts">Versuche</label>
     {{ field_error(error, "attempts") }}
     <select id="field-attempts" name="attempts" class="short-select"{{ invalid(error, "attempts") }}>
-      <option value="0"{% if attempts == "0" %} selected{% endif %}>keiner (Vorgabe)</option>
-      {% for count in range(1, max_attempts + 1) %}<option value="{{ count }}"{% if attempts == count|string %} selected{% endif %}>{{ count }}</option>{% endfor %}
+      <option value="0"{% if values.attempts == "0" %} selected{% endif %}>keiner (Vorgabe)</option>
+      {% for count in range(1, max_attempts + 1) %}<option value="{{ count }}"{% if values.attempts == count|string %} selected{% endif %}>{{ count }}</option>{% endfor %}
     </select>
     <label for="field-wait">Wartezeit zwischen den Versuchen, in Minuten</label>
     <span class="muted small" id="field-wait-hint">Von {{ min_wait }} bis {{ max_wait }}. Zählt nur bei mehr als einem Versuch.</span>
     {{ field_error(error, "wait") }}
-    <input type="number" id="field-wait" name="wait" value="{{ wait }}" min="{{ min_wait }}" max="{{ max_wait }}" step="1" required inputmode="numeric" class="short-select" aria-describedby="field-wait-hint"{{ invalid(error, "wait") }}>
-    <fieldset class="choices">
+    <input type="number" id="field-wait" name="wait" value="{{ values.wait }}" min="{{ min_wait }}" max="{{ max_wait }}" step="1" required inputmode="numeric" class="short-select" aria-describedby="field-wait-hint"{{ invalid(error, "wait") }}>
+    <fieldset class="choices" id="field-mode">
       <legend>Abhängigkeiten beim Start</legend>
-      <label class="checkbox"><input type="radio" name="mode" value="all"{% if mode not in ("any", "none") %} checked{% endif %}> alle müssen laufen</label>
-      <label class="checkbox"><input type="radio" name="mode" value="any"{% if mode == "any" %} checked{% endif %}> eine genügt</label>
-      <label class="checkbox"><input type="radio" name="mode" value="none"{% if mode == "none" %} checked{% endif %}> nicht abwarten (sofort starten)</label>
+      <label class="checkbox"><input type="radio" name="mode" value="all"{% if values.mode not in ("any", "none") %} checked{% endif %}> alle müssen laufen</label>
+      <label class="checkbox"><input type="radio" name="mode" value="any"{% if values.mode == "any" %} checked{% endif %}> eine genügt</label>
+      <label class="checkbox"><input type="radio" name="mode" value="none"{% if values.mode == "none" %} checked{% endif %}> nicht abwarten (sofort starten)</label>
     </fieldset>
     <p class="muted small">Mit „nicht abwarten“ bleiben die Abhängigkeiten im Baum stehen, halten den Start aber nicht auf; das passt für Dienste, die auch ohne sie hochkommen. Sonst sind sie die Voraussetzung für den Start: Solange sie nicht laufen, startet das Portal den Dienst nicht und verbraucht keinen Versuch. Maßgeblich ist der Stand der letzten Abfrage des jeweiligen Servers. Hat eine Voraussetzung selbst einen automatischen Start, läuft der zuerst. Wartet der Dienst auf etwas, das das Portal nicht gerade selbst startet, kommt der Alarm „Dienst wartet auf Voraussetzung“.</p>
     <p class="muted small">Steht der Dienst bei einer Abfrage des Servers, startet ihn das Portal mit dem Konto der Inventarisierung und wartet bis zu {{ wait_seconds }} Sekunden, bis er läuft. Das Konto braucht dafür Administratorrechte auf dem Server. Solange Versuche offen sind, meldet die Prüfung „Dienst steht“ den Dienst nicht; der Alarm kommt erst, wenn alle Versuche gescheitert sind. Läuft der Dienst wieder, stehen beim nächsten Ausfall wieder alle Versuche bereit. Jeder Versuch steht im Änderungsprotokoll.</p>

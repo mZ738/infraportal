@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% from "_refs.html" import ref_help, ref_script with context %}
 {% block title %}{% if error or bad %}Fehler: {% endif %}Runbooks{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
@@ -25,7 +25,7 @@
 <section class="card">
   <h2>Je Alarmart <span class="muted">({{ defaults|length }} von {{ types|length }} mit Runbook)</span></h2>
   <p class="muted small">Ziel ist ein Dokument des Portals (<code>#docs/12</code>, auch mit Abschnitt: <code>#docs/12#neustart</code>) oder eine Adresse mit <code>https://</code>. Der Link steht in der Alarmliste, in jeder Benachrichtigung (E-Mail, Teams, Webhook) und als Annotation <code>runbook_url</code> am Alarm.</p>
-  {% if bad %}<p class="flash error" role="alert">{{ bad[0] }}: {{ bad[2] }}</p>{% endif %}
+  {% if bad %}{% if bad[2].taken is defined %}{{ error_summary(bad[2], prefix="rb-") }}{% else %}<p class="flash error" role="alert">{{ bad[0] }}: {{ bad[2] }}</p>{% endif %}{% endif %}
   <div class="table-wrap">
   <table class="data compact runbook-types"><caption class="visually-hidden">Runbook je Alarmart</caption>
     <thead><tr><th>Alarmart</th><th>Runbook</th><th class="num">Abweichende Server</th><th>{% if can_default %}Bearbeiten{% else %}Beschreibung{% endif %}</th></tr></thead>
@@ -47,8 +47,9 @@
             <form method="post" action="{{ prefix }}/runbooks/default" class="toolbar">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="alertname" value="{{ name }}">
+              {{ edit_mark(forms[name]) }}
               <label class="visually-hidden" for="rb-{{ name }}">Runbook für {{ name }}</label>
-              <input type="text" id="rb-{{ name }}" name="target" maxlength="500" placeholder="#docs/12 oder https://…" value="{% if is_bad %}{{ bad[1] }}{% elif current %}{{ current[0] }}{% endif %}" data-refs{% if is_bad %} aria-invalid="true"{% endif %}>
+              <input type="text" id="rb-{{ name }}" name="target" maxlength="500" placeholder="#docs/12 oder https://…" value="{{ forms[name][name] }}" data-refs{% if is_bad %} aria-invalid="true"{% endif %}>
               <button type="submit" class="button">Speichern</button>
             </form>
             {% if current %}<p class="muted small">Leer speichern entfernt die Vorgabe.</p>{% endif %}

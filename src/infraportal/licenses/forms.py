@@ -11,6 +11,7 @@ from datetime import date
 
 from .. import teamscope
 from ..dates import format_day, parse_day
+from ..edits import Field
 from ..fielderrors import FormError
 from ..lists import normalize_list
 from ..team_term import TERM
@@ -158,6 +159,30 @@ def license_values(item: License | None) -> dict[str, str]:
     }
 
 
+def license_titles(pools: Sequence[Pool]) -> dict[str, Field | str]:
+    """Die Felder einer Lizenz in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
+    return {
+        "product": "Produkt",
+        "vendor": "Hersteller",
+        "kind": Field("Art", LICENSE_KINDS),
+        "purchased": "Anzahl gekauft",
+        "used": "Anzahl genutzt",
+        "starts_on": "Beginn",
+        "ends_on": "Ablauf bzw. Ende der Wartung",
+        "contract": "Vertragsnummer",
+        "notice": "Kündigungsfrist",
+        "responsible": "Zuständig",
+        "note": "Bemerkung",
+        "warn_days": "Warnung",
+        "critical_days": "Kritisch",
+        "systems": "Server/Systeme",
+        "pool": Field("Lizenzpool", {str(pool.id): pool.name for pool in pools}),
+        "team": TERM.one,
+        "tenants": "Mandant",
+        "license_number": "Lizenznummer",
+    }
+
+
 def _pool_id(
     values: dict[str, str], errors: dict[str, str], pool_ids: Collection[int]
 ) -> int | None:
@@ -248,6 +273,32 @@ def pool_values(item: Pool | None) -> dict[str, str]:
     }
 
 
+class MembersField(Field):
+    """Mehrere Lizenzen in einem Feld: aus „3 7“ werden ihre Namen."""
+
+    def show(self, value: str) -> str:
+        labels = self.choices or {}
+        return ", ".join(sorted(filter(None, map(labels.get, value.split())), key=str.casefold))
+
+
+def members_value(ids: Collection[int]) -> str:
+    return " ".join(str(number) for number in sorted(ids))
+
+
+def pool_titles(licenses: Sequence[License]) -> dict[str, Field | str]:
+    """Die Felder eines Pools in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
+    return {
+        "name": "Name",
+        "usage_warn_percent": "Warnschwelle in %",
+        "responsible": "Zuständig",
+        "team": TERM.one,
+        "members": MembersField(
+            "Lizenzen im Pool", {str(item.id): item.label for item in licenses}
+        ),
+        "note": "Bemerkung",
+    }
+
+
 def parse_pool(
     values: dict[str, str],
     members: Sequence[str],
@@ -317,6 +368,26 @@ def credential_values(item: Credential | None) -> dict[str, str]:
         "systems": ", ".join(ref.name for ref in item.systems),
         "team": item.team,
     }
+
+
+def credential_titles(item: Credential, *, expiry_editable: bool) -> dict[str, Field | str]:
+    """Wie ``pool_titles``, für einen Zugang; ohne die Felder, die seine Quelle liefert."""
+    titles: dict[str, Field | str] = {
+        "name": "Name",
+        "kind": Field("Art", CREDENTIAL_KINDS),
+        "service": "System bzw. Dienst",
+        "expires_on": "Ablauf",
+        "owner": "Besitzer",
+        "team": TERM.one,
+        "note": "Bemerkung",
+        "systems": "Server/Systeme",
+        "warn_days": "Warnung",
+        "critical_days": "Kritisch",
+    }
+    if item.automatic:
+        for name in ("name", "kind", "service", *(() if expiry_editable else ("expires_on",))):
+            del titles[name]
+    return titles
 
 
 def parse_credential(

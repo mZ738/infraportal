@@ -246,6 +246,9 @@ Admins) sieht den Vergleich und nimmt an oder lehnt mit Begründung ab. Annehmen
 Text als Version der Person, die ihn vorgeschlagen hat, und gilt als Prüfung. Wer den Antrag
 gestellt hat, kann ihn zurückziehen. Die Leitung selbst speichert direkt.
 
+Angenommen wird nur auf den Stand, den die Seite gezeigt hat. Wurde das Dokument seitdem geändert,
+bleibt der Antrag offen, und die Seite zeigt den Vergleich mit dem neuen Stand.
+
 ## Rückmeldung und Beobachten
 
 - **Fehler melden** und **„War das hilfreich?“**: für alle, die das Dokument lesen dürfen,

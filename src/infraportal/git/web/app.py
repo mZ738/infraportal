@@ -503,6 +503,7 @@ def create_app(
         return await run_in_threadpool(handle)
 
     ctx = GitContext(
+        database=database,
         store=store,
         repos=repos,
         files=files,

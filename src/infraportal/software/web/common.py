@@ -48,6 +48,10 @@ _FLASH = {
     "scan_failed": ("error", "Der Ordner ließ sich nicht lesen. Der Grund steht beim Produkt."),
     "run_started": ("success", "Alle Ordner werden im Hintergrund eingelesen."),
     "run_busy": ("info", "Es läuft schon ein Einlesen."),
+    "edit_conflict": (
+        "error",
+        "Nicht gespeichert: inzwischen geändert. Die Seite zeigt den aktuellen Stand.",
+    ),
     "args": ("success", "Die Parameter der Installation wurden gespeichert."),
     "required": ("success", "Das Soll wurde gespeichert."),
     "required_invalid": ("error", "Das Soll wurde nicht gespeichert. Der Grund steht am Formular."),
@@ -56,6 +60,29 @@ _FLASH = {
         "Die Parameter wurden nicht gespeichert: höchstens 500 Zeichen in einer Zeile.",
     ),
 }
+
+
+def rule_values(product: Product) -> dict[str, str]:
+    """Die Zuordnungsregel, wie ihr Formular sie zeigt."""
+    return {
+        "key": product.match_key,
+        "name": product.match_name,
+        "publisher": product.match_publisher,
+    }
+
+
+def args_values(product: Product) -> dict[str, str]:
+    """Die Parameter der Installation, wie ihr Formular sie zeigt."""
+    return {"args": product.install_args}
+
+
+def required_values(product: Product) -> dict[str, str]:
+    """Das Soll, wie sein Formular es zeigt."""
+    return {
+        "every": "1" if product.required_all else "",
+        "teams": ", ".join(product.required_teams),
+        "products": ", ".join(product.required_products),
+    }
 
 
 FIELD_TITLES = Titles({"name": "Name", "folder": "Ordner", "team": "{TERM.one}"})

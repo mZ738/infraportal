@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, form_more, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, form_more, invalid %}
 {#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
     „Weitere Angaben“. Ein Feld wechselt den Bereich, indem sein Name die Liste wechselt. -#}
 {% set form_top = ["name", "kind", "address", "url", "min_severity", "enabled", "note"] %}
@@ -52,9 +52,9 @@
   </select>
 </div>
 {%- elif name == "watchdog" %}
-<label class="checkbox wrap form-full"><input type="checkbox" name="watchdog" value="1"{% if values.watchdog %} checked{% endif %}> Lebenszeichen „Überwachung läuft“ einmal am Tag</label>
+<label class="checkbox wrap form-full"><input type="checkbox" id="field-watchdog" name="watchdog" value="1"{% if values.watchdog %} checked{% endif %}> Lebenszeichen „Überwachung läuft“ einmal am Tag</label>
 {%- elif name == "enabled" %}
-<label class="checkbox form-full"><input type="checkbox" name="enabled" value="1"{% if values.enabled %} checked{% endif %}> Aktiv</label>
+<label class="checkbox form-full"><input type="checkbox" id="field-enabled" name="enabled" value="1"{% if values.enabled %} checked{% endif %}> Aktiv</label>
 {%- elif name == "note" %}
 <p class="muted small">Adresse und Token werden verschlüsselt gespeichert und nie wieder angezeigt. Der Alertmanager liest sie aus einer Datei im Ordner des Bündels.</p>
 {%- endif %}
@@ -64,8 +64,10 @@
 <section class="card form-wide">
   <h1>{% if receiver %}Ziel bearbeiten{% else %}Ziel anlegen{% endif %}</h1>
   {{ error_summary(error, titles=titles) }}
+  {% if reenter %}<p class="flash info" role="status">Eingaben zu Adresse und Token stehen nicht mehr im Formular. Bitte noch einmal eingeben.</p>{% endif %}
   <form method="post" action="{{ prefix }}/receivers/{% if receiver %}{{ receiver.id }}{% else %}new{% endif %}" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <div class="form-grid">
       {% for name in form_top %}{{ cell(name) }}
       {% endfor %}

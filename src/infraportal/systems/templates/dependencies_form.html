@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {#- Aufbau: breite Karte, Hinweis und Fehlermeldung über
     dem Feld, Speichern-Leiste. Ein Feld mit Suchhilfe, nichts unter „Weitere Angaben“. -#}
 {% block title %}{% if error %}Fehler: {% endif %}Abhängigkeiten: {{ service.display_name or service.name }}{% endblock %}
@@ -18,6 +18,7 @@
   </dl>
   <form method="post" action="{{ prefix }}/systems/{{ system.id }}/services/dependencies" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <input type="hidden" name="name" value="{{ service.name }}">
     <div class="form-grid">
       <div class="form-full" data-suggest-block hidden>
@@ -26,7 +27,7 @@
         <span class="muted small" id="field-find-status" role="status"></span>
       </div>
       <label for="field-requires" class="form-full"><span>Dieser Dienst braucht<span class="hint">Je Zeile ein Dienst dieses Servers (<span class="mono">Dienstname</span>) oder eines anderen Servers aus dem Portal (<span class="mono">Server/Dienstname</span>). Höchstens {{ max_requirements }}. Ein leeres Feld löscht die Abhängigkeiten.</span>{{ field_error(error, "requires") }}</span>
-        <textarea id="field-requires" name="requires" rows="5" spellcheck="false" class="mono"{{ invalid(error, "requires") }}>{{ requires }}</textarea>
+        <textarea id="field-requires" name="requires" rows="5" spellcheck="false" class="mono"{{ invalid(error, "requires") }}>{{ values.requires }}</textarea>
       </label>
       <p class="muted small">Die Abhängigkeiten sind eine Angabe zum Dienst und gelten unabhängig vom automatischen Start. Sie stehen im <a href="{{ prefix }}/dependencies?system={{ system.id }}&amp;name={{ service.name|urlencode }}">Abhängigkeitsbaum</a> und beim Neustart eines Servers als Hinweis. Ist für den Dienst ein automatischer Start eingestellt, wartet der, bis die Abhängigkeiten laufen. Maßgeblich ist der Stand der letzten Abfrage des jeweiligen Servers. Abhängigkeiten, die in Windows selbst am Dienst eingetragen sind, liest das Portal nicht aus; sie müssen hier nicht wiederholt werden.</p>
     </div>

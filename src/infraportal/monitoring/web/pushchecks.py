@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...db import utc_now
 from ...fielderrors import FormError
 from ...repository import Session
@@ -56,46 +57,58 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         session: Session,
         check: PushCheck,
         *,
-        team: str | None = None,
+        values: dict[str, str] | None = None,
         error: FormError | None = None,
     ) -> Response:
         return render(
             request,
             "push_check.html",
             session,
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
             check=check,
             state=check.state(utc_now(), default_minutes),
             state_titles=STATE_TITLES,
             default_minutes=default_minutes,
-            team_value=check.team if team is None else team,
+            values=values or edits.marked({"team": check.team}),
             error=error,
         )
 
-    @router.get("/push/{check_id}", response_class=HTMLResponse)
-    def push_check(request: Request, check_id: int, session: SessionDep) -> Response:
+    def load(check_id: int) -> PushCheck:
         check = repository.get(check_id)
         if check is None:
             raise StarletteHTTPException(status_code=404)
-        return check_page(request, session, check)
+        return check
+
+    @router.get("/push/{check_id}", response_class=HTMLResponse)
+    def push_check(request: Request, check_id: int, session: SessionDep) -> Response:
+        return check_page(request, session, load(check_id))
 
     @router.post("/push/{check_id}/team", response_class=HTMLResponse)
     async def push_team(request: Request, check_id: int, session: SessionDep) -> Response:
         """Sachgebiet der Prüfung (seit 3.45.0, Pflicht). Meldet das Skript ein anderes per
         ``team``, gilt mit der nächsten Meldung wieder das."""
         require_write(request)
-        fields = await posted(request, session, "team")
+        fields = await posted(request, session, "team", edits.SEEN)
 
         def handle() -> Response:
-            check = repository.get(check_id)
-            if check is None:
-                raise StarletteHTTPException(status_code=404)
+            check = load(check_id)
             try:
                 team = check_team(fields["team"])
             except ValueError as exc:
                 error = FormError.one("team", str(exc))
-                return check_page(request, session, check, team=fields["team"], error=error)
-            repository.set_team(check.id, team)
+                return check_page(request, session, check, values=fields, error=error)
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"monitoring/push/{check_id}",
+                    lambda: {"team": load(check_id).team},
+                    fields,
+                    {"team": TERM.one},
+                    session,
+                ):
+                    repository.set_team(check.id, team)
+            except edits.EditConflictError as exc:
+                return check_page(request, session, load(check_id), values=exc.values, error=exc)
             note(request, session, f"Gemeldete Prüfung: {TERM.one} setzen", f"{check.name}: {team}")
             return RedirectResponse(f"{prefix}/push/{check.id}?msg=team_saved", status_code=303)
 
@@ -107,9 +120,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         await posted(request, session)
 
         def handle() -> Response:
-            check = repository.get(check_id)
-            if check is None:
-                raise StarletteHTTPException(status_code=404)
+            check = load(check_id)
             action = "Gemeldete Prüfung löschen"
             # Seit 3.71.0: der Eintrag in der Transaktion der Löschung.
             with recorded(note, request, session, action, check.name) as entry:

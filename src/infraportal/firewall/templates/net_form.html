@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_combo.html" import combo %}
 {% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {#- Seit 3.37.0: Client-Netz anlegen oder bearbeiten. Ein Netz, für das Freischaltungen gelten,
     dessen Bereich aber oft niemand kennt; es steht nur im Firewall-Management.
     Sechs Felder: zweispaltig und mit Speichern-Leiste, aber ohne „Weitere Angaben“. -#}
@@ -14,6 +14,7 @@
   {{ error_summary(error) }}
   <form method="post" action="{{ form_action }}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_seen}) }}
     <div class="form-grid">
       <label for="field-name"><span>Name<span class="hint">frei, z. B. „Clients Standort Nord“</span>{{ field_error(error, "name") }}</span>
         <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="253" required autofocus{{ invalid(error, "name") }}>

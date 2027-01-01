@@ -196,6 +196,10 @@ class SoftwareRepository:
     def __init__(self, database: Database) -> None:
         self._db = database
 
+    @property
+    def database(self) -> Database:
+        return self._db
+
     # --- Produkte ----------------------------------------------------------------------
 
     def _files(self, conn: sqlite3.Connection, product_ids: list[int]) -> dict[int, list]:

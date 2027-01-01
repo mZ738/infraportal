@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid, moment_input %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid, moment_input %}
 {% set heading = "Eintrag bearbeiten" if entry else "Änderung eintragen" %}
 {% set back = prefix ~ "/systems/" ~ system.id ~ "#changes" %}
 {% set action = prefix ~ "/systems/" ~ system.id ~ "/journal/" ~ (entry.id if entry else "new") %}
@@ -12,6 +12,7 @@
   {{ error_summary(error, titles={"at": "Zeitpunkt", "text": "Änderung", "details": "Einzelheiten", "ticket_reference": "Ticket-Nr."}) }}
   <form method="post" action="{{ action }}{% if entry %}/edit{% endif %}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <label for="field-at"><span>Zeitpunkt <span class="hint">TT.MM.JJJJ HH:MM, auch rückwirkend</span>{{ field_error(error, "at") }}</span>
       {{ moment_input("field-at", "at", values.at, error, required=True) }}
     </label>

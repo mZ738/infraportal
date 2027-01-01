@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import FormData
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import bulkedit, hostnames, saphosts
+from ... import bulkedit, edits, hostnames, saphosts
 from ...alertnotes import AlertNotes
 from ...audit import AuditLog
 from ...audit import note as audit_note
@@ -247,13 +247,16 @@ def create_app(
         result: tuple[str, str] | None = None,
         status_code: int = 200,
     ) -> Response:
-        rows = [(system, proposal(system, use_dns)) for system in repository.incomplete_systems()]
+        rows = [
+            (system, proposal(system, use_dns), edits.marked({"name": system.name}))
+            for system in repository.incomplete_systems()
+        ]
         return render(
             request,
             "names.html",
             session,
             rows=rows,
-            proposals=sum(1 for _, name in rows if name),
+            proposals=sum(1 for _, name, _ in rows if name),
             dns=use_dns,
             result=result,
             status_code=status_code,

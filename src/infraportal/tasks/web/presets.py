@@ -6,6 +6,7 @@ Leitung des Sachgebiets. Ansehen und nutzen kann jeder, der das Sachgebiet sieht
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from urllib.parse import quote
 
 from fastapi import APIRouter, Request
@@ -13,9 +14,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...repository import Session
-from ...team_term import TERM, Titles
+from ...team_term import TERM
 from ...teams import check_team
 from ...ui.kit import SessionDep, posted
 from ..models import (
@@ -36,24 +37,12 @@ from ..presets import (
     TaskPresetInput,
 )
 from ..recurrence import RULE_FIELDS, recurrence_fields, recurrence_from, sets_day
-from .common import PREFIX, digits, recorded
+from .common import PREFIX, PRESET_TITLES, digits, recorded
 from .context import TasksContext
+from .edit_titles import checklist_preset_titles, task_preset_titles
 
 HOME = f"{PREFIX}/templates"
 MAX_TENANTS = 2000
-PRESET_TITLES = Titles(
-    {
-        "name": "Name der Vorlage",
-        "team": "{TERM.one}",
-        "title": "Titel",
-        "description": "Beschreibung",
-        "tenants": "Mandant",
-        "recurrence": "Wiederholung",
-        "due_days": "Fällig in Tagen",
-        "checklist": "Checkliste",
-        "items": "Punkte",
-    }
-)
 _TASK_FIELDS = (
     "name",
     "team",
@@ -262,18 +251,37 @@ def create_router(ctx: TasksContext) -> APIRouter:
     ) -> Response:
         try:
             data = task_input(request, session, fields)
-            try:
-                preset_id = presets.save_task(
-                    preset.id if preset else None,
-                    data,
-                    actor=session.user.username,
-                    now=ctx.now(),
+            guarded = (
+                edits.guard(
+                    ctx.database,
+                    f"tasks/preset/{preset.id}",
+                    lambda: task_values(load_task(preset.id)),
+                    fields,
+                    task_preset_titles(presets.checklists()),
+                    session,
                 )
+                if preset
+                else nullcontext()
+            )
+            try:
+                with guarded:
+                    preset_id = presets.save_task(
+                        preset.id if preset else None,
+                        data,
+                        actor=session.user.username,
+                        now=ctx.now(),
+                    )
             except (DuplicateNameError, PresetLimitError) as exc:
                 raise fielderrors.FormError({"name": str(exc)}) from exc
         except fielderrors.FormError as exc:
+            values = exc.values if isinstance(exc, edits.EditConflictError) else fields
             return task_page(
-                request, session, preset=preset, values=fields, error=exc, status_code=400
+                request,
+                session,
+                preset=preset,
+                values=values,
+                error=exc,
+                status_code=exc.status_code,
             )
         action = "ändern" if preset else "anlegen"
         note(
@@ -301,12 +309,13 @@ def create_router(ctx: TasksContext) -> APIRouter:
         require_lead(request, session)
         preset = load_task(preset_id)
         require_team(request, session, preset.team)
-        return task_page(request, session, preset=preset, values=task_values(preset))
+        values = edits.marked(task_values(preset))
+        return task_page(request, session, preset=preset, values=values)
 
     @router.post("/templates/tasks/{preset_id}/edit", response_class=HTMLResponse)
     async def task_edit(request: Request, preset_id: int, session: SessionDep) -> Response:
         require_lead(request, session)
-        fields = await posted(request, session, *_TASK_FIELDS, max_fields=16)
+        fields = await posted(request, session, *_TASK_FIELDS, edits.SEEN, max_fields=16)
 
         def handle() -> Response:
             preset = load_task(preset_id)
@@ -370,6 +379,9 @@ def create_router(ctx: TasksContext) -> APIRouter:
             status_code=status_code,
         )
 
+    def checklist_values(preset: ChecklistPreset) -> dict[str, str]:
+        return {"name": preset.name, "team": preset.team, "items": "\n".join(preset.items)}
+
     def save_checklist(
         request: Request,
         session: Session,
@@ -387,20 +399,39 @@ def create_router(ctx: TasksContext) -> APIRouter:
             items = parse_items(fields["items"])
         try:
             collector.raise_if_any()
-            try:
-                preset_id = presets.save_checklist(
-                    preset.id if preset else None,
-                    team=team,
-                    name=name,
-                    items=items,
-                    actor=session.user.username,
-                    now=ctx.now(),
+            guarded = (
+                edits.guard(
+                    ctx.database,
+                    f"tasks/checklist-preset/{preset.id}",
+                    lambda: checklist_values(load_checklist(preset.id)),
+                    fields,
+                    checklist_preset_titles(),
+                    session,
                 )
+                if preset
+                else nullcontext()
+            )
+            try:
+                with guarded:
+                    preset_id = presets.save_checklist(
+                        preset.id if preset else None,
+                        team=team,
+                        name=name,
+                        items=items,
+                        actor=session.user.username,
+                        now=ctx.now(),
+                    )
             except (DuplicateNameError, PresetLimitError) as exc:
                 raise fielderrors.FormError({"name": str(exc)}) from exc
         except fielderrors.FormError as exc:
+            values = exc.values if isinstance(exc, edits.EditConflictError) else fields
             return checklist_page(
-                request, session, preset=preset, values=fields, error=exc, status_code=400
+                request,
+                session,
+                preset=preset,
+                values=values,
+                error=exc,
+                status_code=exc.status_code,
             )
         action = "ändern" if preset else "anlegen"
         note(request, session, f"Checklisten-Vorlage {action}", f"#{preset_id} {name} ({team})")
@@ -426,13 +457,13 @@ def create_router(ctx: TasksContext) -> APIRouter:
         require_lead(request, session)
         preset = load_checklist(preset_id)
         require_team(request, session, preset.team)
-        values = {"name": preset.name, "team": preset.team, "items": "\n".join(preset.items)}
+        values = edits.marked(checklist_values(preset))
         return checklist_page(request, session, preset=preset, values=values)
 
     @router.post("/templates/checklists/{preset_id}/edit", response_class=HTMLResponse)
     async def checklist_edit(request: Request, preset_id: int, session: SessionDep) -> Response:
         require_lead(request, session)
-        fields = await posted(request, session, *_CHECKLIST_FIELDS)
+        fields = await posted(request, session, *_CHECKLIST_FIELDS, edits.SEEN)
 
         def handle() -> Response:
             preset = load_checklist(preset_id)

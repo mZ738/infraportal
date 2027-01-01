@@ -9,28 +9,20 @@ durch (``web/common.py``, ``_ASSIGNEE_POSTS``); geprüft wird hier mit ``ctx.may
 
 from __future__ import annotations
 
-import re
-
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
-from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ...integrations.azuredevops.config import parse_work_item_id
 from ...repository import Session
 from ...tasklinks import after_choice
 from ...ui.kit import SessionDep, posted
 from .. import mentions
 from ..models import (
     AFTER_TITLES,
-    MAX_BLOCKERS,
     MAX_COMMENT,
     MAX_ITEM,
-    MAX_WAITING,
     PROGRESS_CHOICES,
-    STATUS_TITLES,
-    BlockError,
     LimitError,
     Task,
     percent_text,
@@ -41,10 +33,8 @@ from .common import (
     TAB_LINKS,
     back_target,
     digits,
+    done,
     recorded,
-    shortened,
-    task_page,
-    with_message,
 )
 from .context import TasksContext
 
@@ -54,10 +44,6 @@ def create_router(ctx: TasksContext) -> APIRouter:
     repository = ctx.repository
     note = ctx.note
     load = ctx.load
-
-    def require_status(request: Request, session: Session, task: Task) -> None:
-        if not ctx.may_status(request, session, task):
-            raise StarletteHTTPException(status_code=403)
 
     def require_lead(request: Request, session: Session) -> None:
         """Rolle „Benutzer“ oder Leitung eines Sachgebiets; welches, prüft ``require_edit``."""
@@ -71,56 +57,6 @@ def create_router(ctx: TasksContext) -> APIRouter:
     def require_work(request: Request, session: Session, task: Task) -> None:
         if not ctx.may_work(request, session, task):
             raise StarletteHTTPException(status_code=403)
-
-    def done(
-        task: Task,
-        raw_back: str,
-        message: str,
-        tab: str = "",
-        background: BackgroundTask | None = None,
-    ) -> Response:
-        """Zurück zur Aufgabe, mit Meldung und dem Reiter des Formulars vorn (kein Sprungziel)."""
-        target = back_target(raw_back, task_page(task.id, tab))
-        return RedirectResponse(
-            with_message(target, message), status_code=303, background=background
-        )
-
-    @router.post("/{task_id}/status")
-    async def status(request: Request, task_id: int, session: SessionDep) -> Response:
-        fields = await posted(request, session, "status", "waiting_for", "back")
-
-        def handle() -> Response:
-            task = load(task_id)
-            require_status(request, session, task)
-            new = fields["status"]
-            if new not in STATUS_TITLES:
-                raise StarletteHTTPException(status_code=400)
-            waiting = " ".join(fields["waiting_for"].split())[:MAX_WAITING]
-            if not waiting and new == task.status:
-                waiting = task.waiting_for
-            successor = repository.set_status(
-                task,
-                new,
-                waiting,
-                actor=session.user.username,
-                now=ctx.now(),
-                actor_id=session.user.id,
-                today=ctx.today(),
-            )
-            note(
-                request,
-                session,
-                "Aufgabe: Status ändern",
-                f"#{task.id}: {STATUS_TITLES[task.status]} → {STATUS_TITLES[new]}",
-            )
-            if successor is None:
-                return done(task, fields["back"], "status")
-            # Wiederkehrende Aufgabe (Stufe 4): Die Folgeaufgabe entstand in derselben
-            # Transaktion. Keine Sofortnachricht, sie steht in der Tagesübersicht.
-            note(request, session, "Aufgabe: Folgeaufgabe anlegen", f"#{task.id} → #{successor}")
-            return done(task, fields["back"], "recurred")
-
-        return await run_in_threadpool(handle)
 
     @router.post("/{task_id}/assign")
     async def assign(request: Request, task_id: int, session: SessionDep) -> Response:
@@ -156,46 +92,6 @@ def create_router(ctx: TasksContext) -> APIRouter:
             )
             background = ctx.announce(task.id, task.assignee_id, session, ())
             return done(task, fields["back"], "assigned", background=background)
-
-        return await run_in_threadpool(handle)
-
-    # --- Blockiert (seit 3.65.0) -------------------------------------------------------------
-
-    @router.post("/{task_id}/blocked")
-    async def blocked(request: Request, task_id: int, session: SessionDep) -> Response:
-        """Blockieren, ändern oder aufheben (``action=unblock``); wer den Status ändern darf.
-        Abhängige Aufgaben als Nummern („12, #15, #tasks/16“), nur sichtbare. Seit 3.70.0
-        dazu ``ticket``: die Nummer eines Tickets in Azure DevOps, auf das sie wartet."""
-        fields = await posted(request, session, "reason", "blockers", "ticket", "action", "back")
-
-        def handle() -> Response:
-            task = load(task_id)
-            require_status(request, session, task)
-            lifting = fields["action"] == "unblock"
-            reason = "" if lifting else fields["reason"]
-            if not lifting and not " ".join(reason.split()):
-                return done(task, fields["back"], "blocked_reason", TAB_DETAILS)
-            numbers = [] if lifting else re.findall(r"\d+", fields["blockers"])
-            if len(numbers) > MAX_BLOCKERS:
-                return done(task, fields["back"], "blocked_many", TAB_DETAILS)
-            ids = sorted({int(number) for number in numbers if len(number) <= 9})
-            try:
-                ticket = None if lifting else parse_work_item_id(fields["ticket"])
-            except ValueError:
-                return done(task, fields["back"], "blocked_ticket", TAB_DETAILS)
-            if any(repository.get(number) is None for number in ids if number != task.id):
-                return done(task, fields["back"], "blocked_missing", TAB_DETAILS)
-            try:
-                repository.set_blocked(
-                    task, reason, ids, actor=session.user.username, now=ctx.now(), ticket=ticket
-                )
-            except BlockError as error:
-                return done(task, fields["back"], error.code, TAB_DETAILS)
-            if lifting:
-                note(request, session, "Aufgabe: Blockade aufheben", f"#{task.id}")
-                return done(task, fields["back"], "unblocked", TAB_DETAILS)
-            note(request, session, "Aufgabe: blockieren", f"#{task.id}")
-            return done(task, fields["back"], "blocked", TAB_DETAILS)
 
         return await run_in_threadpool(handle)
 
@@ -333,40 +229,6 @@ def create_router(ctx: TasksContext) -> APIRouter:
                 return done(task, "", "limit")
             note(request, session, "Aufgabe: Checkliste ergänzen", f"#{task.id}")
             return done(task, "", "item_added")
-
-        return await run_in_threadpool(handle)
-
-    @router.post("/{task_id}/checklist/{item_id}/edit")
-    async def item_edit(
-        request: Request, task_id: int, item_id: int, session: SessionDep
-    ) -> Response:
-        """Seit 4.14.0: den Text eines Punkts ändern; Haken, Platz und Ticket bleiben."""
-        require_lead(request, session)
-        fields = await posted(request, session, "text")
-
-        def handle() -> Response:
-            task = load(task_id)
-            require_edit(request, session, task)
-            text = " ".join(fields["text"].split())
-            if not text or len(text) > MAX_ITEM:
-                if not any(item.id == item_id for item in repository.checklist(task.id)):
-                    raise StarletteHTTPException(status_code=404)
-                # Das Feld bleibt offen: zurück in den Bearbeitungszustand des Punkts.
-                return RedirectResponse(
-                    with_message(f"{task_page(task.id)}?edit={item_id}", "empty"), status_code=303
-                )
-            old = repository.rename_item(task.id, item_id, text, now=ctx.now())
-            if old is None:
-                raise StarletteHTTPException(status_code=404)
-            if old == text:
-                return done(task, "", "item_same")
-            note(
-                request,
-                session,
-                "Aufgabe: Punkt ändern",
-                f"#{task.id}: „{shortened(old)}“ → „{shortened(text)}“",
-            )
-            return done(task, "", "item_saved")
 
         return await run_in_threadpool(handle)
 

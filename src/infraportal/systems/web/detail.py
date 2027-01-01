@@ -8,7 +8,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from ... import teamscope
+from ... import edits, teamscope
 from ...config import (
     CERTIFICATES_APP,
     FIREWALL_APP,
@@ -40,6 +40,7 @@ from ..watch import Unwatched, watchable
 from .common import DISK_FULL_PERCENT
 from .connections import network_for, view_context
 from .context import SystemsContext
+from .edit_values import load_values, owner_values
 from .rating import server_rating
 from .server_form_return import DNS_HINTS
 
@@ -160,6 +161,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         ]
         server_certificates = repository.certificates(system.id)
         system_load = LoadStore(repository.database).for_system(system.id)
+        owners = OwnerStore(repository.database).get(system.id)
         load_defaults = Limits(
             settings.monitoring.cpu_warn_percent,
             settings.monitoring.cpu_critical_percent,
@@ -255,8 +257,10 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             load_fresh=system_load.fresh(now),
             load_limits=system_load.limits(load_defaults),
             load_defaults=load_defaults,
+            load_form=edits.marked(load_values(system_load)),
             # Seit 3.66.0: Person, Vertretung und Freitext; zur Auswahl, wer den Server sieht.
-            owners=OwnerStore(repository.database).get(system.id),
+            owners=owners,
+            owners_form=edits.marked(owner_values(owners)),
             owner_candidates=(
                 OwnerStore(repository.database).candidates(system.id) if can_write(request) else []
             ),

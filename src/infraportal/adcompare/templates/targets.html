@@ -2,6 +2,7 @@
 {% block title %}Sollvorlagen{% endblock %}
 {% from "_fields.html" import tabs with context %}
 {% from "_create.html" import create_fold %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% block content %}
 <section class="card">
   <h1>Sollvorlagen</h1>
@@ -16,9 +17,10 @@
       Liste. Offen ohne Vorlage, nach einem Fehler und beim Bearbeiten; die Sprungmarke
       #bearbeiten bleibt. -#}
   {% call create_fold(("Vorlage „" ~ editing.name ~ "“ bearbeiten") if editing else "Neue Vorlage", open=not targets or error or editing, id="bearbeiten") %}
-  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {{ error_summary(error, prefix="target-") }}
   <form method="post" action="{{ prefix }}/vorlagen/{{ editing.id if editing else 'new' }}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <label for="target-name">Name</label>
     <input type="text" id="target-name" name="name" value="{{ values.get('name', '') }}" maxlength="100" required>
     <label for="target-description">Beschreibung <span class="muted">– optional, z. B. für welche Aufgabe</span></label>

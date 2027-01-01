@@ -240,6 +240,7 @@ def create_app(
         page=page,
         render=render_target,
         audit=audit,
+        database=database,
         store=store,
         work_items=work_items,
         ticket_client=ticket_client,

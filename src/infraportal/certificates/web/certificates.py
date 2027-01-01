@@ -10,15 +10,20 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from ... import csvexport, followups
+from ... import csvexport, edits, followups
 from ...config import SYSTEMS_APP
 from ...fielderrors import Collector, FormError
 from ...integrations.azuredevops.config import parse_work_item_id
 from ...paging import page_url, paginate, sort_url
+from ...repository import Session
 from ...ui.kit import SessionDep, recorded, sees
 from ..monitoring import TargetView, common_name_suggestion
 from ..repository import (
+    BOOLEAN_COLUMNS,
     DEFAULT_SORT,
+    FIELD_TITLES,
+    METADATA_COLUMNS,
+    RENEWAL_LABELS,
     SORT_KEYS,
     CertificateMetadata,
     CertificateRecord,
@@ -43,6 +48,31 @@ def gone(cert: CertificateRecord) -> followups.Gone:
     return followups.Gone(
         "certmanager/certificates", cert.id, cert.display_name, cert.metadata.team
     )
+
+
+def form_values(cert: CertificateRecord) -> dict[str, str]:
+    """Die Angaben, wie das Formular sie zeigt und abschickt."""
+    shown = {name: getattr(cert.metadata, name) for name in METADATA_COLUMNS}
+    return {
+        **{
+            name: ("1" if value else "") if name in BOOLEAN_COLUMNS else value
+            for name, value in shown.items()
+        },
+        "ticket_id": str(cert.ticket_id or ""),
+    }
+
+
+def form_titles() -> dict[str, edits.Field | str]:
+    """Die Felder in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
+    yes_no = {
+        name: edits.Field(FIELD_TITLES[name], {"1": "ja", "": "nein"}) for name in BOOLEAN_COLUMNS
+    }
+    return {
+        **FIELD_TITLES,
+        **yes_no,
+        "renewal": edits.Field(FIELD_TITLES["renewal"], RENEWAL_LABELS),
+        "ticket_id": "Ticket",
+    }
 
 
 def create_router(ctx: WebContext) -> APIRouter:
@@ -249,18 +279,29 @@ def create_router(ctx: WebContext) -> APIRouter:
             cn_suggestion=common_name_suggestion(cert.subject_alt_names, cert.common_name),
         )
 
-    @router.get("/certificates/{certificate_id}/edit", response_class=HTMLResponse)
-    def edit_form(request: Request, certificate_id: int, session: SessionDep) -> Response:
-        cert = load_certificate(certificate_id)
+    def edit_page(
+        request: Request,
+        session: Session,
+        cert: CertificateRecord,
+        values: dict[str, str],
+        error: FormError | None = None,
+    ) -> Response:
         return render(
             request,
             "edit.html",
             session,
             cert=cert,
-            values=cert.metadata,
-            ticket_value=str(cert.ticket_id or ""),
-            error=None,
+            values=CertificateMetadata.unvalidated(values),
+            ticket_value=values.get("ticket_id", ""),
+            form_seen=values.get(edits.SEEN, ""),
+            error=error,
+            status_code=error.status_code if error else 200,
         )
+
+    @router.get("/certificates/{certificate_id}/edit", response_class=HTMLResponse)
+    def edit_form(request: Request, certificate_id: int, session: SessionDep) -> Response:
+        cert = load_certificate(certificate_id)
+        return edit_page(request, session, cert, edits.marked(form_values(cert)))
 
     @router.post("/certificates/{certificate_id}/edit", response_class=HTMLResponse)
     async def edit(request: Request, certificate_id: int, session: SessionDep) -> Response:
@@ -271,8 +312,11 @@ def create_router(ctx: WebContext) -> APIRouter:
             max_part_size=128 * 1024,
         ) as form:
             raw = _metadata_from_form(form)
+            raw[edits.SEEN] = _form_str(form.get(edits.SEEN))
             # Fehlt das Feld (anderes Formular), bleibt die Verknüpfung, wie sie ist.
             ticket_raw = _form_str(form.get("ticket_id")) if "ticket_id" in form else None
+            if ticket_raw is not None:
+                raw["ticket_id"] = ticket_raw
 
         def handle() -> Response:
             cert = load_certificate(certificate_id)
@@ -290,21 +334,26 @@ def create_router(ctx: WebContext) -> APIRouter:
             try:
                 errors.raise_if_any()
             except FormError as exc:
-                return render(
-                    request,
-                    "edit.html",
-                    session,
-                    cert=cert,
-                    values=CertificateMetadata.unvalidated(raw),
-                    ticket_value=ticket_raw or "",
-                    error=exc,
-                    status_code=400,
-                )
+                return edit_page(request, session, cert, raw, exc)
             if metadata is None:  # nach raise_if_any nicht möglich
                 raise RuntimeError("Angaben fehlen")
-            repository.update_metadata(cert.id, metadata)
+            try:
+                with edits.guard(
+                    repository.database,
+                    f"certificates/{cert.id}",
+                    lambda: form_values(load_certificate(certificate_id)),
+                    raw,
+                    form_titles(),
+                    session,
+                ):
+                    repository.update_metadata(cert.id, metadata)
+                    if ticket_raw is not None:
+                        repository.set_ticket(cert.id, ticket_id)
+            except edits.EditConflictError as exc:
+                return edit_page(
+                    request, session, load_certificate(certificate_id), exc.values, exc
+                )
             if ticket_raw is not None and ticket_id != cert.ticket_id:
-                repository.set_ticket(cert.id, ticket_id)
                 logger.info(
                     "Ticket an Zertifikat %s von %s auf %s gesetzt",
                     cert.id,

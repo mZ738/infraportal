@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import followups, hostnames
+from ... import edits, followups, hostnames
 from ...fielderrors import FormError
 from ...security import tokens_equal
 from ...ui.kit import SessionDep, posted, recorded, require_write
@@ -18,6 +18,7 @@ from ..models import INVENTORY_TITLES, SystemConflictError, SystemInUseError, Sy
 from ..owners import OwnerStore, chosen, describe
 from .common import PREFIX, logger
 from .context import SystemsContext
+from .edit_values import LIMIT_TITLES, LOAD_TITLES, OWNER_TITLES, load_values, owner_values
 
 
 def gone(system: SystemRecord, parts: Sequence[followups.Gone]) -> list[followups.Gone]:
@@ -85,19 +86,59 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         require_write(request)
         system = load(system_id)
         return render(
-            request, "rename.html", session, system=system, value=proposal(system, False), error=""
+            request,
+            "rename.html",
+            session,
+            system=system,
+            value=proposal(system, False),
+            form_seen=edits.mark({"name": system.name}),
+            error="",
         )
 
     @router.post("/systems/{system_id}/rename", response_class=HTMLResponse)
     async def system_rename(request: Request, system_id: int, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, "name", "back")
+        fields = await posted(request, session, "name", "back", edits.SEEN)
 
         def handle() -> Response:
             system = load(system_id)
+
+            def current() -> dict[str, str]:
+                # Nach dem Umbenennen kann der Server in einem anderen aufgegangen sein.
+                found = repository.get_system(system_id)
+                return {"name": found.name if found else ""}
+
             try:
                 name = hostnames.complete(fields["name"], settings.dns_search_suffixes)
-                kept = repository.rename_system(system.id, name)
+                with edits.guard(
+                    repository.database,
+                    f"systems/rename/{system_id}",
+                    current,
+                    {"name": name, edits.SEEN: fields[edits.SEEN]},
+                    {"name": "Name"},
+                    session,
+                ):
+                    kept = repository.rename_system(system.id, name)
+            except edits.EditConflictError as exc:
+                system = load(system_id)
+                if fields["back"] == "names":
+                    return names_page(
+                        request,
+                        session,
+                        use_dns=False,
+                        result=("error", f"{exc} Der Server heißt jetzt {system.name}."),
+                        status_code=exc.status_code,
+                    )
+                return render(
+                    request,
+                    "rename.html",
+                    session,
+                    system=system,
+                    value=exc.values["name"],
+                    form_seen=exc.values[edits.SEEN],
+                    error=exc,
+                    status_code=exc.status_code,
+                )
             except (hostnames.HostnameError, SystemConflictError) as exc:
                 if fields["back"] == "names":
                     return names_page(
@@ -109,6 +150,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
                     session,
                     system=system,
                     value=fields["name"],
+                    form_seen=fields[edits.SEEN],
                     error=FormError.one("name", str(exc)),
                     status_code=400,
                 )
@@ -165,24 +207,38 @@ def create_router(ctx: SystemsContext) -> APIRouter:
         """Eigene Schwellen der Auslastung eines Servers (seit 3.60.0); leer = Vorgabe."""
         require_write(request)
         form = await posted(
-            request, session, "off", "cpu_warn", "cpu_critical", "memory_warn", "memory_critical"
+            request,
+            session,
+            "off",
+            "cpu_warn",
+            "cpu_critical",
+            "memory_warn",
+            "memory_critical",
+            edits.SEEN,
         )
 
         def handle() -> Response:
             system = load(system_id)
+            store = LoadStore(repository.database)
             try:
                 values = {
-                    "cpu_warn": parse_limit(form["cpu_warn"], "CPU, Warnung", 50, 100),
-                    "cpu_critical": parse_limit(form["cpu_critical"], "CPU, kritisch", 50, 100),
-                    "memory_warn": parse_limit(
-                        form["memory_warn"], "Arbeitsspeicher, Warnung", 1, 50
-                    ),
-                    "memory_critical": parse_limit(
-                        form["memory_critical"], "Arbeitsspeicher, kritisch", 1, 50
-                    ),
+                    name: parse_limit(
+                        form[name], title, *((50, 100) if name.startswith("cpu") else (1, 50))
+                    )
+                    for name, title in LIMIT_TITLES.items()
                 }
-                LoadStore(repository.database).set_limits(
-                    system.id, off=form["off"] == "1", **values
+                with edits.guard(
+                    repository.database,
+                    f"systems/load/{system.id}",
+                    lambda: load_values(store.for_system(system.id)),
+                    form,
+                    LOAD_TITLES,
+                    session,
+                ):
+                    store.set_limits(system.id, off=form["off"] == "1", **values)
+            except edits.EditConflictError:
+                return RedirectResponse(
+                    f"{PREFIX}/systems/{system.id}?msg=edit_conflict#auslastung", status_code=303
                 )
             except LimitError:
                 return RedirectResponse(
@@ -213,7 +269,7 @@ def create_router(ctx: SystemsContext) -> APIRouter:
     async def system_owners(request: Request, system_id: int, session: SessionDep) -> Response:
         """Person, Vertretung und Freitext (seit 3.66.0); leer = keine."""
         require_write(request)
-        form = await posted(request, session, "owner", "deputy", "note")
+        form = await posted(request, session, "owner", "deputy", "note", edits.SEEN)
 
         def handle() -> Response:
             system = load(system_id)
@@ -221,13 +277,23 @@ def create_router(ctx: SystemsContext) -> APIRouter:
             store = OwnerStore(repository.database)
             try:
                 owner_id, deputy_id, text = chosen(form["owner"], form["deputy"], form["note"])
-                store.save(
-                    system.id,
-                    owner_id=owner_id,
-                    deputy_id=deputy_id,
-                    note=text,
-                    by=session.user.username,
-                )
+                with edits.guard(
+                    repository.database,
+                    f"systems/owners/{system.id}",
+                    lambda: owner_values(store.get(system.id)),
+                    form,
+                    OWNER_TITLES,
+                    session,
+                ):
+                    store.save(
+                        system.id,
+                        owner_id=owner_id,
+                        deputy_id=deputy_id,
+                        note=text,
+                        by=session.user.username,
+                    )
+            except edits.EditConflictError:
+                return RedirectResponse(f"{back}?msg=edit_conflict#angaben", status_code=303)
             except ValueError:
                 return RedirectResponse(f"{back}?msg=owners_invalid#angaben", status_code=303)
             text = describe(store.get(system.id))

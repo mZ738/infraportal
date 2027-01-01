@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...db import utc_now
 from ...fielderrors import FormError
 from ...repository import Session
@@ -17,6 +18,13 @@ from .common import PREFIX
 from .context import SystemsContext
 
 FIELDS = ("at", "text", "details", "ticket_reference")
+TITLES = {
+    "at": "Zeitpunkt",
+    "text": "Änderung",
+    "details": "Einzelheiten",
+    "ticket_reference": "Ticket-Nr.",
+}
+"""Die Felder in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
 
 
 def create_router(ctx: SystemsContext, store: JournalStore) -> APIRouter:
@@ -66,8 +74,17 @@ def create_router(ctx: SystemsContext, store: JournalStore) -> APIRouter:
             entry=entry,
             values=values,
             error=error,
-            status_code=400 if error else 200,
+            status_code=error.status_code if error else 200,
         )
+
+    def form_values(entry: JournalEntry) -> dict[str, str]:
+        """Der gespeicherte Eintrag, wie das Formular ihn zeigt."""
+        return {
+            "at": ctx.local_datetime(entry.changed_at),
+            "text": entry.text,
+            "details": entry.details,
+            "ticket_reference": entry.ticket_reference,
+        }
 
     def back(system: SystemRecord, message: str) -> Response:
         return RedirectResponse(
@@ -103,20 +120,14 @@ def create_router(ctx: SystemsContext, store: JournalStore) -> APIRouter:
         require_write(request)
         system = load(system_id)
         entry = own_entry(system, entry_id, session)
-        values = {
-            "at": ctx.local_datetime(entry.changed_at),
-            "text": entry.text,
-            "details": entry.details,
-            "ticket_reference": entry.ticket_reference,
-        }
-        return form(request, session, system, values, entry)
+        return form(request, session, system, edits.marked(form_values(entry)), entry)
 
     @router.post("/systems/{system_id}/journal/{entry_id}/edit", response_class=HTMLResponse)
     async def journal_save(
         request: Request, system_id: int, entry_id: int, session: SessionDep
     ) -> Response:
         require_write(request)
-        fields = await posted(request, session, *FIELDS)
+        fields = await posted(request, session, *FIELDS, edits.SEEN)
 
         def handle() -> Response:
             system = load(system_id)
@@ -129,8 +140,22 @@ def create_router(ctx: SystemsContext, store: JournalStore) -> APIRouter:
             text = new if old == new else f"{old} → {new.removeprefix(f'{system.name}: ')}"
             if entry.details != before.details:
                 text += ", Einzelheiten geändert"
-            with recorded(note, request, session, "Eingetragene Änderung bearbeiten", text):
-                store.update(before.id, entry)
+            try:
+                with (
+                    edits.guard(
+                        ctx.repository.database,
+                        f"systems/journal/{entry_id}",
+                        lambda: form_values(own_entry(system, entry_id, session)),
+                        fields,
+                        TITLES,
+                        session,
+                    ),
+                    recorded(note, request, session, "Eingetragene Änderung bearbeiten", text),
+                ):
+                    store.update(before.id, entry)
+            except edits.EditConflictError as exc:
+                current = own_entry(system, entry_id, session)
+                return form(request, session, system, exc.values, current, exc)
             return back(system, "journal_saved")
 
         return await run_in_threadpool(handle)

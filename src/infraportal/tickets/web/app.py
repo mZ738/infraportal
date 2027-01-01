@@ -122,6 +122,7 @@ def create_app(
         devops=devops,
         client=client,
         repository=repository,
+        database=database,
         epics=EpicRepository(database),
         templates=TemplateRepository(database),
         cache=cache,
