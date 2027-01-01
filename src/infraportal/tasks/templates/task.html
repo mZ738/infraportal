@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_tasks.html" as tx with context %}
 {% from "_refs.html" import ref_help with context %}
+{% from "_form.html" import edit_mark %}
 {% from "_icons.html" import ui_icon %}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
@@ -142,6 +143,7 @@
       <span class="box" aria-hidden="true">{{ "✓" if item.done else "" }}</span><span class="visually-hidden">{{ "Erledigt" if item.done else "Offen" }}: </span>
       <form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/edit" class="add-row item-edit">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ edit_mark({"form_seen": item_seen}) }}
         <label for="field-item-edit" class="visually-hidden">Text des Punkts</label>
         <input type="text" id="field-item-edit" name="text" value="{{ item.text }}" maxlength="200" required autocomplete="off" autofocus>
         <button type="submit" class="button">Speichern</button>

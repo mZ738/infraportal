@@ -75,6 +75,10 @@ _FLASH = {
     "item_deleted": ("success", "Der Punkt wurde gelöscht."),
     # Seit 4.14.0: Text eines Punkts ändern.
     "item_saved": ("success", "Der Punkt wurde geändert."),
+    "item_changed": (
+        "error",
+        "Nicht gespeichert: Der Punkt wurde inzwischen geändert. Im Feld steht der aktuelle Text.",
+    ),
     "item_same": ("info", "Der Punkt ist unverändert."),
     "comment_added": ("success", "Der Kommentar wurde gespeichert."),
     "comment_silent": (
@@ -156,6 +160,20 @@ FIELD_TITLES = Titles(
         "priority": "Priorität",
         "tenants": "Mandant",
         "recurrence": "Wiederholung",
+    }
+)
+
+PRESET_TITLES = Titles(
+    {
+        "name": "Name der Vorlage",
+        "team": "{TERM.one}",
+        "title": "Titel",
+        "description": "Beschreibung",
+        "tenants": "Mandant",
+        "recurrence": "Wiederholung",
+        "due_days": "Fällig in Tagen",
+        "checklist": "Checkliste",
+        "items": "Punkte",
     }
 )
 

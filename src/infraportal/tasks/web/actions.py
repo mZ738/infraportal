@@ -17,6 +17,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...integrations.azuredevops.config import parse_work_item_id
 from ...repository import Session
 from ...tasklinks import after_choice
@@ -342,20 +343,32 @@ def create_router(ctx: TasksContext) -> APIRouter:
     ) -> Response:
         """Seit 4.14.0: den Text eines Punkts ändern; Haken, Platz und Ticket bleiben."""
         require_lead(request, session)
-        fields = await posted(request, session, "text")
+        fields = await posted(request, session, "text", edits.SEEN)
+
+        def stored() -> dict[str, str]:
+            for item in repository.checklist(task_id):
+                if item.id == item_id:
+                    return {"text": item.text}
+            raise StarletteHTTPException(status_code=404)
+
+        def again(message: str) -> Response:
+            """Das Feld bleibt offen: zurück in den Bearbeitungszustand des Punkts."""
+            target = f"{task_page(task_id)}?edit={item_id}"
+            return RedirectResponse(with_message(target, message), status_code=303)
 
         def handle() -> Response:
             task = load(task_id)
             require_edit(request, session, task)
             text = " ".join(fields["text"].split())
             if not text or len(text) > MAX_ITEM:
-                if not any(item.id == item_id for item in repository.checklist(task.id)):
-                    raise StarletteHTTPException(status_code=404)
-                # Das Feld bleibt offen: zurück in den Bearbeitungszustand des Punkts.
-                return RedirectResponse(
-                    with_message(f"{task_page(task.id)}?edit={item_id}", "empty"), status_code=303
-                )
-            old = repository.rename_item(task.id, item_id, text, now=ctx.now())
+                stored()
+                return again("empty")
+            item = f"tasks/item/{item_id}"
+            try:
+                with edits.guard(ctx.database, item, stored, fields, {"text": "Text"}, session):
+                    old = repository.rename_item(task.id, item_id, text, now=ctx.now())
+            except edits.EditConflictError:
+                return again("item_changed")
             if old is None:
                 raise StarletteHTTPException(status_code=404)
             if old == text:

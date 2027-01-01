@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors, teamscope
+from ... import edits, fielderrors, teamscope
 from ...dates import field_day, format_day, parse_day
 from ...repository import Session
 from ...tasklinks import AFTER_FORM_CHOICES, ref_from
@@ -35,6 +35,7 @@ from ..models import (
 from ..recurrence import RULE_FIELDS, first_due, recurrence_fields, recurrence_from, sets_day
 from .common import FIELD_TITLES, PREFIX, digits, recorded
 from .context import TasksContext
+from .edit_titles import people_value, task_titles
 
 _FIELDS = (
     "title",
@@ -154,6 +155,7 @@ def create_router(ctx: TasksContext) -> APIRouter:
             "description": task.description,
             "team": task.team,
             "assignee": str(task.assignee_id or ""),
+            "contributors": people_value(task.contributor_ids),
             "status": task.status,
             "waiting_for": task.waiting_for,
             "due_on": format_day(task.due_on),
@@ -398,6 +400,10 @@ def create_router(ctx: TasksContext) -> APIRouter:
                 closed.get(task.blocked_ticket)
             ):
                 task = load(task_id)
+        checklist = repository.checklist(task.id)
+        # Seit 4.14.0: der Punkt, dessen Text gerade im Feld steht (?edit=<Punkt>).
+        editing = digits(request.query_params.get("edit", ""))
+        seen = (edits.mark({"text": item.text}) for item in checklist if item.id == editing)
         # Seit 3.65.0: Aufgaben, von denen die Blockade abhängt, soweit die Person sie sieht.
         blockers = [b for b in map(repository.get, task.blocker_ids) if b is not None]
         return render(
@@ -407,9 +413,9 @@ def create_router(ctx: TasksContext) -> APIRouter:
             task=task,
             blockers=blockers,
             hidden_blockers=len(task.blocker_ids) - len(blockers),
-            checklist=repository.checklist(task.id),
-            # Seit 4.14.0: der Punkt, dessen Text gerade im Feld steht (?edit=<Punkt>).
-            editing=digits(request.query_params.get("edit", "")),
+            checklist=checklist,
+            editing=editing,
+            item_seen=next(seen, ""),
             comments=repository.comments(task.id),
             events=repository.events(task.id),
             people=people,
@@ -443,12 +449,13 @@ def create_router(ctx: TasksContext) -> APIRouter:
         task = load(task_id)
         require_edit(request, session, task)
         picked = [str(uid) for uid in task.contributor_ids]
-        return form_page(request, session, task=task, values=values_of(task), picked=picked)
+        values = edits.marked(values_of(task))
+        return form_page(request, session, task=task, values=values, picked=picked)
 
     @router.post("/{task_id}/edit", response_class=HTMLResponse)
     async def edit(request: Request, task_id: int, session: SessionDep) -> Response:
         require_create(request, session)
-        fields = await posted(request, session, *_FIELDS, max_fields=MAX_FORM_FIELDS)
+        fields = await posted(request, session, *_FIELDS, edits.SEEN, max_fields=MAX_FORM_FIELDS)
         picked = await picked_contributors(request)
 
         def handle() -> Response:
@@ -468,15 +475,39 @@ def create_router(ctx: TasksContext) -> APIRouter:
                     error=exc,
                     status_code=400,
                 )
-            successor = repository.update(
-                task,
-                data,
-                actor=session.user.username,
-                now=ctx.now(),
-                labels=ctx.labels(),
-                actor_id=session.user.id,
-                today=ctx.today(),
-            )
+            labels = ctx.labels()
+            sent = {**redisplay(fields), "contributors": people_value(data.contributor_ids or ())}
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"tasks/task/{task_id}",
+                    lambda: values_of(load(task_id)),
+                    sent,
+                    task_titles(labels),
+                    session,
+                ):
+                    # Neu laden: update schreibt Status, Personen und Fälligkeit als Unterschied
+                    # zu diesem Stand in den Verlauf.
+                    task = load(task_id)
+                    successor = repository.update(
+                        task,
+                        data,
+                        actor=session.user.username,
+                        now=ctx.now(),
+                        labels=labels,
+                        actor_id=session.user.id,
+                        today=ctx.today(),
+                    )
+            except edits.EditConflictError as exc:
+                return form_page(
+                    request,
+                    session,
+                    task=load(task_id),
+                    values=exc.values,
+                    picked=exc.values["contributors"].split(),
+                    error=exc,
+                    status_code=exc.status_code,
+                )
             note(request, session, "Aufgabe bearbeiten", f"#{task.id} ({data.team})")
             if successor is not None:
                 note(
