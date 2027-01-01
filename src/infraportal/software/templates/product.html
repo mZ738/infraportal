@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
+{% from "_form.html" import edit_mark %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% block title %}{{ product.name }}{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
@@ -89,6 +90,7 @@
     <summary>Soll ändern</summary>
     <form method="post" action="{{ prefix }}/products/{{ product.id }}/required" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ edit_mark(required_form) }}
       <label class="check"><input type="checkbox" name="every" value="1"{% if product.required_all %} checked{% endif %}> auf allen Windows-Servern</label>
       <label for="required-teams">Pflicht im {{ TERM.one }} <span class="muted">– mehrere mit Komma</span></label>
       <input type="text" id="required-teams" name="teams" value="{{ product.required_teams|join(", ") }}" maxlength="2000" autocomplete="off">
@@ -128,6 +130,7 @@
           <td data-label="Aktion">
             <form method="post" action="{{ prefix }}/products/{{ product.id }}/rule">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              {{ edit_mark(rule_form) }}
               <input type="hidden" name="key" value="{{ p.uninstall_key }}">
               <input type="hidden" name="name" value="{{ p.name }}">
               <input type="hidden" name="publisher" value="{{ p.publisher }}">
@@ -147,6 +150,7 @@
       <summary>Regel von Hand</summary>
       <form method="post" action="{{ prefix }}/products/{{ product.id }}/rule" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ edit_mark(rule_form) }}
         <label for="rule-key">Uninstall-Schlüssel <span class="muted">– z. B. Notepad++, Git_is1</span></label>
         <input type="text" id="rule-key" name="key" value="{{ product.match_key }}" maxlength="{{ max_rule }}" autocomplete="off" spellcheck="false">
         <label for="rule-name">oder Name beginnt mit</label>
@@ -213,6 +217,7 @@
     <summary>Eigene Parameter</summary>
     <form method="post" action="{{ prefix }}/products/{{ product.id }}/args" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ edit_mark(args_form) }}
       <label for="install-args">Parameter für die stille Installation <span class="muted">– leer = Vorgabe der Art</span></label>
       <input type="text" id="install-args" name="args" value="{{ product.install_args }}" maxlength="{{ max_install_args }}" autocomplete="off" spellcheck="false" class="mono">
       <p class="muted small">Bei MSI ergänzt das Portal <span class="mono">/i &lt;Datei&gt;</span> und ein Log; bitte <span class="mono">/norestart</span> beibehalten. Bei anderen Arten gehen die Parameter unverändert an die Datei.</p>

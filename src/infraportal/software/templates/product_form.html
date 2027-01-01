@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% from "_combo.html" import combo %}
 {% block title %}{% if error %}Fehler: {% endif %}{% if product %}Produkt bearbeiten{% else %}Produkt anlegen{% endif %}{% endblock %}
 {% block content %}
@@ -8,6 +8,7 @@
   {{ error_summary(error, titles=titles) }}
   <form method="post" action="{{ prefix }}/products/{% if product %}{{ product.id }}/edit{% else %}new{% endif %}" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <label for="field-name">Name</label>
     {{ field_error(error, "name") }}
     <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="120" required autocomplete="off"{{ invalid(error, "name") }}>

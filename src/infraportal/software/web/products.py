@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import fielderrors, followups, teamscope
+from ... import edits, fielderrors, followups, teamscope
 from ...db import utc_now
 from ...repository import Session
 from ...teams import check_team
@@ -17,9 +17,12 @@ from ..repository import MAX_RULE, ORIGIN_ROOT, Product, ProductConflictError
 from .common import (
     FIELD_TITLES,
     PREFIX,
+    args_values,
     check_folder,
     check_name,
     logger,
+    required_values,
+    rule_values,
     standard_locked,
     team_required,
 )
@@ -44,8 +47,7 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
         *,
         product: Product | None,
         values: dict[str, str],
-        error: object = None,
-        status_code: int = 200,
+        error: fielderrors.FormError | None = None,
     ) -> Response:
         return render(
             request,
@@ -57,7 +59,7 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             titles=FIELD_TITLES,
             folder_editable=session.user.is_admin,
             team_required=team_required(),
-            status_code=status_code,
+            status_code=error.status_code if error else 200,
         )
 
     def require_folder_admin(session: Session) -> None:
@@ -108,9 +110,7 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
                 name, folder, team = validated(fields)
                 product_id = repository.add_product(name, folder, now=utc_now(), team=team)
             except fielderrors.FormError as exc:
-                return form_page(
-                    request, session, product=None, values=fields, error=exc, status_code=400
-                )
+                return form_page(request, session, product=None, values=fields, error=exc)
             except ProductConflictError as exc:
                 return form_page(
                     request,
@@ -118,7 +118,6 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
                     product=None,
                     values=fields,
                     error=fielderrors.FormError.one("folder", str(exc)),
-                    status_code=400,
                 )
             note(request, session, "Software-Produkt anlegen", f"{name} ({folder})")
             product = scanner.run_one(product_id)
@@ -148,6 +147,9 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             ),
             from_root=product.origin == ORIGIN_ROOT,
             max_rule=MAX_RULE,
+            rule_form=edits.marked(rule_values(product)),
+            args_form=edits.marked(args_values(product)),
+            required_form=edits.marked(required_values(product)),
             locked=standard_locked(product),
             required_state=next(
                 iter(
@@ -162,22 +164,21 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             ),
         )
 
+    def product_values(product: Product) -> dict[str, str]:
+        return {"name": product.name, "folder": product.folder, "team": product.team}
+
     @router.get("/products/{product_id}/edit", response_class=HTMLResponse)
     def product_edit_form(request: Request, product_id: int, session: SessionDep) -> Response:
         require_write(request)
         product = load(product_id)
         require_unlocked(product)
-        return form_page(
-            request,
-            session,
-            product=product,
-            values={"name": product.name, "folder": product.folder, "team": product.team},
-        )
+        values = edits.marked(product_values(product))
+        return form_page(request, session, product=product, values=values)
 
     @router.post("/products/{product_id}/edit", response_class=HTMLResponse)
     async def product_edit(request: Request, product_id: int, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, "name", "folder", "team")
+        fields = await posted(request, session, "name", "folder", "team", edits.SEEN)
 
         def handle() -> Response:
             product = load(product_id)
@@ -187,11 +188,21 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
                 fields["folder"] = product.folder
             try:
                 name, folder, team = validated(fields)
-                repository.update_product(product.id, name, folder, team)
-            except fielderrors.FormError as exc:
+                with edits.guard(
+                    repository.database,
+                    f"software/products/{product.id}",
+                    lambda: product_values(load(product_id)),
+                    fields,
+                    FIELD_TITLES,
+                    session,
+                ):
+                    repository.update_product(product.id, name, folder, team)
+            except edits.EditConflictError as exc:
                 return form_page(
-                    request, session, product=product, values=fields, error=exc, status_code=400
+                    request, session, product=load(product_id), values=exc.values, error=exc
                 )
+            except fielderrors.FormError as exc:
+                return form_page(request, session, product=product, values=fields, error=exc)
             except ProductConflictError as exc:
                 return form_page(
                     request,
@@ -199,7 +210,6 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
                     product=product,
                     values=fields,
                     error=fielderrors.FormError.one("folder", str(exc)),
-                    status_code=400,
                 )
             note(request, session, "Software-Produkt bearbeiten", f"{name} ({folder})")
             return RedirectResponse(f"{PREFIX}/products/{product.id}?msg=saved", status_code=303)
@@ -236,7 +246,7 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
     async def product_rule(request: Request, product_id: int, session: SessionDep) -> Response:
         """Regel bestätigen: aus einem Vorschlag oder von Hand (Schlüssel, Name, Hersteller)."""
         require_write(request)
-        fields = await posted(request, session, "key", "name", "publisher", "reset")
+        fields = await posted(request, session, "key", "name", "publisher", "reset", edits.SEEN)
 
         def handle() -> Response:
             product = load(product_id)
@@ -252,7 +262,25 @@ def create_router(ctx: SoftwareContext) -> APIRouter:
             publisher = " ".join(fields["publisher"].split())[:MAX_RULE]
             if not key and not name:
                 raise StarletteHTTPException(status_code=400)
-            repository.set_rule(product.id, key=key, name=name, publisher=publisher)
+            try:
+                with edits.guard(
+                    repository.database,
+                    f"software/rules/{product.id}",
+                    lambda: rule_values(load(product_id)),
+                    {
+                        "key": key,
+                        "name": name,
+                        "publisher": publisher,
+                        edits.SEEN: fields[edits.SEEN],
+                    },
+                    {"key": "Uninstall-Schlüssel", "name": "Name", "publisher": "Hersteller"},
+                    session,
+                ):
+                    repository.set_rule(product.id, key=key, name=name, publisher=publisher)
+            except edits.EditConflictError:
+                return RedirectResponse(
+                    f"{PREFIX}/products/{product.id}?msg=edit_conflict#zuordnung", status_code=303
+                )
             note(
                 request,
                 session,
