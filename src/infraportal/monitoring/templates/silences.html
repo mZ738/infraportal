@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import day_input, error_summary, field_error, invalid, moment_input, time_input %}
+{% from "_form.html" import day_input, edit_mark, error_summary, field_error, invalid, moment_input, time_input %}
 {% from "_refs.html" import ref_help, ref_script with context %}
 {% block title %}{% if error %}Fehler: {% endif %}Wartung{% endblock %}
 {% block main_class %} class="wide"{% endblock %}
@@ -93,6 +93,7 @@
     {{ error_summary(plan_error, prefix="plan-", titles=titles) }}
     <form method="post" action="{{ prefix }}/silences/plans{% if editing %}/{{ editing }}{% endif %}" class="stack plan-form" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ edit_mark(pv) }}
       <label for="plan-server">Server</label>
       {{ field_error(plan_error, "server", "plan-") }}
       {% if editing %}<input type="hidden" name="server" value="{{ pv.server }}"><p id="plan-server"><strong>{{ editing_title or pv.server }}</strong></p>{% else %}

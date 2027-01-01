@@ -76,6 +76,11 @@ _FLASH = {
         " außerhalb der erlaubten Netze.",
     ),
     "parent_saved": ("success", "Die Abhängigkeit wurde gespeichert."),
+    "parent_changed": (
+        "error",
+        "Nicht gespeichert: Die Abhängigkeit wurde inzwischen geändert. Die Seite zeigt den"
+        " aktuellen Stand.",
+    ),
     "parent_invalid": (
         "error",
         "Die Abhängigkeit wurde nicht gespeichert: Sie ergäbe einen Kreis.",

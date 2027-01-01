@@ -19,14 +19,16 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...dates import field_clock, field_day
+from ...monthrules import NTH, WEEKDAYS
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, recorded, require_write
 from ..alertmanager import BundleError
 from ..maintenance_scope import Scope, distinct_teams, resolve, wants_broad
 from ..plans import (
     MAX_PLANS_PER_SERVER,
+    RHYTHMS,
     Plan,
     PlanInput,
     PlanLimitError,
@@ -35,6 +37,7 @@ from ..plans import (
     schedule,
     withdraw,
 )
+from ..texts import FIELD_TITLES
 from .context import MonitoringContext
 from .silences import PLANS_PAGE, may_broad, page_renderer, require_broad
 
@@ -53,6 +56,26 @@ FIELDS = (
     "valid_until",
     "comment",
 )
+
+
+def form_titles(plan: Plan) -> edits.Fields:
+    """Die Felder des Formulars; wofür ein Plan gilt, lässt sich nicht ändern."""
+    titles = {name: FIELD_TITLES[name] for name in ("offset_days", "start_time", "duration")}
+    days = ", ".join(WEEKDAYS[day][:2] for day in plan.weekdays)
+    return {
+        "rhythm": edits.Field(FIELD_TITLES["rhythm"], RHYTHMS),
+        "weekdays": edits.Field(
+            FIELD_TITLES["weekdays"], {plan.form_values()["weekdays"]: days or "keine"}
+        ),
+        "nth": edits.Field(FIELD_TITLES["nth"], {str(n): title for n, title in NTH.items()}),
+        "weekday": edits.Field(
+            "Wochentag im Monat", {str(n): name for n, name in enumerate(WEEKDAYS)}
+        ),
+        **titles,
+        "valid_from": FIELD_TITLES["valid_from"],
+        "valid_until": FIELD_TITLES["valid_until"],
+        "comment": FIELD_TITLES["comment"],
+    }
 
 
 def create_router(ctx: MonitoringContext) -> APIRouter:
@@ -82,7 +105,7 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         return plan
 
     async def read_form(request: Request, session: Session) -> tuple[dict[str, str], list[str]]:
-        fields = await posted(request, session, *FIELDS, max_fields=30)
+        fields = await posted(request, session, *FIELDS, edits.SEEN, max_fields=30)
         # posted() hat das CSRF-Token geprüft; Starlette liefert dasselbe Formular erneut.
         form = await request.form()
         weekdays = [v for v in form.getlist("weekdays") if isinstance(v, str)]
@@ -180,8 +203,26 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
                     editing=plan_id,
                     status_code=400,
                 )
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"monitoring/plans/{plan_id}",
+                    lambda: known(plan_id, broad_ok=broad_ok).form_values(),
+                    fields,
+                    form_titles(plan),
+                    session,
+                ):
+                    plans.update(plan_id, data)
+            except edits.EditConflictError as exc:
+                return page(
+                    request,
+                    session,
+                    plan_values=exc.values,
+                    plan_error=exc,
+                    editing=plan_id,
+                    status_code=exc.status_code,
+                )
             withdraw(plans, client, plan_id)
-            plans.update(plan_id, data)
             refresh()
             changed = known(plan_id)
             note(

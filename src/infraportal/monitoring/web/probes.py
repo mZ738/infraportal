@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...config import SYSTEMS_APP
 from ...db import utc_now
 from ...repository import Session
@@ -34,6 +35,7 @@ from ..probes import (
     clean_options,
     host_allowed,
 )
+from ..reachability import parent_values
 from .context import MonitoringContext
 
 # Derselbe Logger wie für ``note`` in app.py, damit die Zeile gleich bleibt.
@@ -277,14 +279,25 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
     @router.post("/checks/{system_id}/parent")
     async def check_parent(request: Request, system_id: int, session: SessionDep) -> Response:
         require_write(request)
-        raw = (await posted(request, session, "parent"))["parent"]
+        fields = await posted(request, session, "parent", edits.SEEN)
+        raw = fields["parent"]
 
         def handle() -> Response:
             system = load_system(system_id)
             parent_id = int(raw) if raw.isascii() and raw.isdigit() and len(raw) < 12 else None
             parent = load_system(parent_id) if parent_id is not None else None
             try:
-                probe_repository.set_parent(system_id, parent_id)
+                with edits.guard(
+                    database,
+                    f"monitoring/parent/{system_id}",
+                    lambda: parent_values(probe_repository.parents().get(system_id)),
+                    fields,
+                    {"parent": "Hängt ab von"},
+                    session,
+                ):
+                    probe_repository.set_parent(system_id, parent_id)
+            except edits.EditConflictError:
+                return back_to_server(system_id, "parent_changed")
             except CheckError:
                 return back_to_server(system_id, "parent_invalid")
             note(
