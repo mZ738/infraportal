@@ -8,13 +8,15 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import Request
+from fastapi.responses import RedirectResponse, Response
+from starlette.background import BackgroundTask
 
 from ...audit import Pending
 from ...config import TASKS_APP
 from ...repository import Session
 from ...team_term import Titles
 from ...ui import kit
-from ..models import TicketDigits
+from ..models import Task, TicketDigits
 
 logger = logging.getLogger("infraportal.tasks.web")
 
@@ -159,6 +161,20 @@ FIELD_TITLES = Titles(
     }
 )
 
+PRESET_TITLES = Titles(
+    {
+        "name": "Name der Vorlage",
+        "team": "{TERM.one}",
+        "title": "Titel",
+        "description": "Beschreibung",
+        "tenants": "Mandant",
+        "recurrence": "Wiederholung",
+        "due_days": "Fällig in Tagen",
+        "checklist": "Checkliste",
+        "items": "Punkte",
+    }
+)
+
 
 def initials(label: str) -> str:
     """Kürzel einer Person für die Karte: „Anna Beispiel“ → AB, ein Wort → die ersten zwei
@@ -217,3 +233,15 @@ def with_message(target: str, message: str) -> str:
     path, hash_sign, fragment = target.partition("#")
     joiner = "&" if "?" in path else "?"
     return f"{path}{joiner}msg={message}{hash_sign}{fragment}"
+
+
+def done(
+    task: Task,
+    raw_back: str,
+    message: str,
+    tab: str = "",
+    background: BackgroundTask | None = None,
+) -> Response:
+    """Zurück zur Aufgabe, mit Meldung und dem Reiter des Formulars vorn (kein Sprungziel)."""
+    target = back_target(raw_back, task_page(task.id, tab))
+    return RedirectResponse(with_message(target, message), status_code=303, background=background)

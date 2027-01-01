@@ -2,7 +2,7 @@
 {% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
 {% from "_task_backlinks.html" import task_backlinks_section, backlink_count with context %}
 {% from "_bell.html" import bell with context %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% from "_usage.html" import usage_history with context %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {% import "_level.html" as lx with context %}
@@ -19,6 +19,7 @@
   {{ error_summary(error) }}
   <form method="post" action="{{ form_action }}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <div class="form-grid">
       <label for="field-name"><span>Name{{ field_error(error, "name") }}</span>
         <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="200" required{% if not item %} autofocus{% endif %}{% if readonly %} readonly{% endif %}{{ invalid(error, "name") }}>

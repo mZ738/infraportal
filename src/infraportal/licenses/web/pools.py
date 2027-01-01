@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import csvexport, followups
+from ... import csvexport, edits, followups
 from ...db import utc_now
 from ...fielderrors import FormError
 from ...repository import Session
@@ -37,7 +37,7 @@ async def _read(request: Request, session: Session) -> tuple[dict[str, str], lis
         token = form.get("csrf_token")
         if not tokens_equal(token if isinstance(token, str) else "", session.csrf_token):
             raise StarletteHTTPException(status_code=403)
-        values = {name: form_str(form.get(name)) for name in forms.POOL_FIELDS}
+        values = {name: form_str(form.get(name)) for name in (*forms.POOL_FIELDS, edits.SEEN)}
         members = [value for value in form.getlist("member") if isinstance(value, str)]
     return values, members
 
@@ -86,8 +86,11 @@ def create_router(ctx: WebContext) -> APIRouter:
                 usage_chart(history, now, NARROW, 3, day),
             ],
             form_action=f"{prefix}/pools/{item.id}" if item else f"{prefix}/pools/new",
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
         )
+
+    def stored_values(item: Pool) -> dict[str, str]:
+        return {**forms.pool_values(item), "members": forms.members_value(item.member_ids)}
 
     def license_teams() -> dict[int, tuple[str, str]]:
         return {item.id: (item.product, item.team) for item in repository.licenses()}
@@ -138,7 +141,8 @@ def create_router(ctx: WebContext) -> APIRouter:
         pool_id: int,
     ) -> Response:
         item = load(pool_id)
-        return form_page(request, session, item, forms.pool_values(item), set(item.member_ids))
+        values = edits.marked(stored_values(item))
+        return form_page(request, session, item, values, set(item.member_ids))
 
     @router.post("/pools/{pool_id}", response_class=HTMLResponse)
     async def pool_update(
@@ -157,7 +161,19 @@ def create_router(ctx: WebContext) -> APIRouter:
             except FormError as exc:
                 chosen = {int(m) for m in members if m.isascii() and m.isdigit() and len(m) < 10}
                 return form_page(request, session, item, values, chosen, exc)
-            repository.save_pool(data, pool_id)
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"licenses/pool/{pool_id}",
+                    lambda: stored_values(load(pool_id)),
+                    {**values, "members": forms.members_value(data.member_ids)},
+                    forms.pool_titles(repository.licenses()),
+                    session,
+                ):
+                    repository.save_pool(data, pool_id)
+            except edits.EditConflictError as exc:
+                chosen = {int(number) for number in exc.values["members"].split()}
+                return form_page(request, session, load(pool_id), exc.values, chosen, exc)
             ctx.note(request, session, "Lizenzpool ändern", f"{data.name} (#{pool_id})", "ok")
             return RedirectResponse(f"{prefix}/pools/{pool_id}?msg=saved", status_code=303)
 

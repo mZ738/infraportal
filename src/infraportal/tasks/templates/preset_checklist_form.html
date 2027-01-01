@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% from "_combo.html" import combo %}
 {% block title %}{% if error %}Fehler: {% endif %}{% if preset %}Checklisten-Vorlage bearbeiten{% else %}Checklisten-Vorlage anlegen{% endif %}{% endblock %}
 {% block content %}
@@ -10,6 +10,7 @@
   {{ error_summary(error, titles=titles) }}
   <form method="post" action="{{ prefix }}/templates/checklists/{% if preset %}{{ preset.id }}/edit{% else %}new{% endif %}" class="stack" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <label for="field-name"><span>Name der Vorlage<span class="hint">je {{ TERM.one }} eindeutig</span>{{ field_error(error, "name") }}</span></label>
     <input type="text" id="field-name" name="name" value="{{ values.name }}" maxlength="{{ max_name }}" required autocomplete="off"{% if not preset %} autofocus{% endif %}{{ invalid(error, "name") }}>
     {{ combo("team", TERM.one, values.team, team_choices(), hint="bestimmt, wer die Vorlage sieht und pflegt", form_error=error, required=True) }}
