@@ -46,6 +46,10 @@ _FLASH = {
     "external": ("success", "Das Kennzeichen „extern erreichbar“ wurde geändert."),
     # Seit 3.60.0: eigene Schwellen der Auslastung je Server.
     "load_saved": ("success", "Die Schwellen der Auslastung wurden gespeichert."),
+    "edit_conflict": (
+        "error",
+        "Nicht gespeichert: inzwischen geändert. Die Seite zeigt den aktuellen Stand.",
+    ),
     "load_invalid": (
         "error",
         "Die Schwellen wurden nicht gespeichert: CPU 50 bis 100, Arbeitsspeicher 1 bis 50,"

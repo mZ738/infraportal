@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...config import FIREWALL_APP
 from ...fielderrors import Collector, FormError
 from ...hostnames import short_name
@@ -33,6 +34,15 @@ from .common import PREFIX
 from .context import SystemsContext
 
 FIELDS = ("source", "target", "foreign", "protocol", "ports", "purpose")
+TITLES = {
+    "source": "Von",
+    "target": "Nach",
+    "foreign": edits.Field("Ein Ende ist ein Fremdsystem", {"1": "ja", "": "nein"}),
+    "purpose": "Zweck",
+    "protocol": edits.Field("Protokoll", PROTOCOLS),
+    "ports": "Ports",
+}
+"""Die Felder in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
 
 
 @dataclass(frozen=True)
@@ -154,7 +164,7 @@ def create_router(ctx: SystemsContext, store: ConnectionStore) -> APIRouter:
             origin=system,
             back=_page(system),
             error=error,
-            status_code=400 if error else 200,
+            status_code=error.status_code if error else 200,
         )
 
     def _page(system: int | None, message: str = "") -> str:
@@ -171,6 +181,19 @@ def create_router(ctx: SystemsContext, store: ConnectionStore) -> APIRouter:
         if entry is None:
             raise StarletteHTTPException(status_code=404)
         return entry
+
+    def form_values(request: Request, entry_id: int) -> dict[str, str]:
+        """Der gespeicherte Eintrag, wie das Formular ihn zeigt."""
+        entry = own_entry(entry_id)
+        source, destination = ends(entry, names(request, entry))
+        return {
+            "source": source,
+            "target": destination,
+            "foreign": "1" if entry.peer_name else "",
+            "protocol": entry.protocol,
+            "ports": entry.ports,
+            "purpose": entry.purpose,
+        }
 
     @router.get("/connections/new", response_class=HTMLResponse)
     def connection_new(request: Request, session: SessionDep) -> Response:
@@ -201,22 +224,13 @@ def create_router(ctx: SystemsContext, store: ConnectionStore) -> APIRouter:
     def connection_edit(request: Request, entry_id: int, session: SessionDep) -> Response:
         require_write(request)
         entry = own_entry(entry_id)
-        known = names(request, entry)
-        source, destination = ends(entry, known)
-        values = {
-            "source": source,
-            "target": destination,
-            "foreign": "1" if entry.peer_name else "",
-            "protocol": entry.protocol,
-            "ports": entry.ports,
-            "purpose": entry.purpose,
-        }
-        return form(request, session, values, known, entry)
+        values = edits.marked(form_values(request, entry_id))
+        return form(request, session, values, names(request, entry), entry)
 
     @router.post("/connections/{entry_id}/edit", response_class=HTMLResponse)
     async def connection_save(request: Request, entry_id: int, session: SessionDep) -> Response:
         require_write(request)
-        fields = await posted(request, session, *FIELDS)
+        fields = await posted(request, session, *FIELDS, edits.SEEN)
 
         def handle() -> Response:
             before = own_entry(entry_id)
@@ -226,8 +240,22 @@ def create_router(ctx: SystemsContext, store: ConnectionStore) -> APIRouter:
                 entry = checked(fields, known)
                 new = target(entry, known)
                 text = new if old == new else f"{old} → jetzt {new}"
-                with recorded(note, request, session, "Eingetragene Verbindung bearbeiten", text):
+                action = "Eingetragene Verbindung bearbeiten"
+                with (
+                    edits.guard(
+                        ctx.repository.database,
+                        f"systems/connections/{entry_id}",
+                        lambda: form_values(request, entry_id),
+                        fields,
+                        TITLES,
+                        session,
+                    ),
+                    recorded(note, request, session, action, text),
+                ):
                     store.update(before.id, entry)
+            except edits.EditConflictError as exc:
+                current = own_entry(entry_id)
+                return form(request, session, exc.values, names(request, current), current, exc)
             except FormError as exc:
                 return form(request, session, fields, known, before, exc)
             return back(request, "connection_saved")

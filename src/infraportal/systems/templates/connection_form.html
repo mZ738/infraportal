@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% from "_combo.html" import combo %}
 {% set heading = "Verbindung bearbeiten" if entry else "Verbindung eintragen" %}
 {% set action = prefix ~ "/connections/" ~ (entry.id if entry else "new") %}
@@ -12,9 +12,10 @@
   {{ error_summary(error, titles={"source": "Von", "target": "Nach", "protocol": "Protokoll", "ports": "Ports", "purpose": "Zweck"}) }}
   <form method="post" action="{{ action }}{% if entry %}/edit{% endif %}{{ suffix }}" class="stack conn-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     {{ combo("source", "Von", values.source or "", choices, hint="Server oder Client-Netz, das die Verbindung aufbaut", form_error=error, required=True) }}
     {{ combo("target", "Nach", values.target or "", choices, hint="Server oder Client-Netz", form_error=error, required=True) }}
-    <label class="checkbox"><input type="checkbox" name="foreign" value="1"{% if values.foreign == "1" %} checked{% endif %}> Ein Ende ist ein Fremdsystem, das nicht im Portal steht</label>
+    <label class="checkbox"><input type="checkbox" id="field-foreign" name="foreign" value="1"{% if values.foreign == "1" %} checked{% endif %}> Ein Ende ist ein Fremdsystem, das nicht im Portal steht</label>
     <label for="field-purpose"><span>Zweck{{ field_error(error, "purpose") }}</span>
       <input type="text" id="field-purpose" name="purpose" value="{{ values.purpose or '' }}" maxlength="200" required autocomplete="off" placeholder="z. B. Monatlicher Datenabgleich"{{ invalid(error, "purpose") }}>
     </label>

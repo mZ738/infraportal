@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
 {% from "_bell.html" import bell with context %}
+{% from "_form.html" import edit_mark %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 {#- Seit 3.51.0: Stand der Überwachung eines Dienstes oder einer Aufgabe, mit Schalter für alle,
     die schreiben dürfen (systems/watch.py). -#}
@@ -129,6 +130,7 @@
         <summary>Verantwortliche ändern</summary>
         <form method="post" action="{{ prefix }}/systems/{{ system.id }}/owners" class="load-limits owners-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {{ edit_mark(owners_form) }}
           <label for="owner-person">Person</label>
           <select id="owner-person" name="owner" required><option value="">bitte wählen</option>{% for uid, name in owner_candidates %}<option value="{{ uid }}"{% if uid == owners.owner_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
           <label for="owner-deputy">Vertretung</label>
@@ -172,6 +174,7 @@
         <summary>Schwellen dieses Servers ändern</summary>
         <form method="post" action="{{ prefix }}/systems/{{ system.id }}/load-limits" class="load-limits">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {{ edit_mark(load_form) }}
           <label for="load-cpu-warn">CPU: Warnung über (Prozent)</label><input id="load-cpu-warn" type="number" name="cpu_warn" min="50" max="100" value="{{ load.cpu_warn if load.cpu_warn is not none else '' }}" placeholder="{{ load_defaults.cpu_warn }}">
           <label for="load-cpu-critical">CPU: kritisch über (Prozent)</label><input id="load-cpu-critical" type="number" name="cpu_critical" min="50" max="100" value="{{ load.cpu_critical if load.cpu_critical is not none else '' }}" placeholder="{{ load_defaults.cpu_critical }}">
           <label for="load-memory-warn">Arbeitsspeicher: Warnung unter (Prozent verfügbar)</label><input id="load-memory-warn" type="number" name="memory_warn" min="1" max="50" value="{{ load.memory_warn if load.memory_warn is not none else '' }}" placeholder="{{ load_defaults.memory_warn }}">
