@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import csvexport, teamscope
+from ... import csvexport, edits, teamscope
 from ...config import SYSTEMS_APP
 from ...dates import format_day
 from ...fielderrors import FormError
@@ -126,7 +126,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             form_action=(
                 f"{PREFIX}/credentials/{item.id}" if item else f"{PREFIX}/credentials/new"
             ),
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
         )
 
     @router.get("/credentials/new", response_class=HTMLResponse)
@@ -165,29 +165,45 @@ def create_router(ctx: WebContext) -> APIRouter:
     @router.get("/credentials/{credential_id}", response_class=HTMLResponse)
     def credential_page(request: Request, session: SessionDep, credential_id: int) -> Response:
         item = load_credential(credential_id)
-        return credential_form(request, session, item, forms.credential_values(item))
+        values = edits.marked(forms.credential_values(item))
+        return credential_form(request, session, item, values)
 
     @router.post("/credentials/{credential_id}", response_class=HTMLResponse)
     async def credential_update(
         request: Request, session: SessionDep, credential_id: int
     ) -> Response:
         require_write(request)
-        values = await posted(request, session, *forms.CREDENTIAL_FIELDS, max_fields=16)
+        sent = await posted(request, session, *forms.CREDENTIAL_FIELDS, edits.SEEN, max_fields=16)
 
         def handle() -> Response:
             item = load_credential(credential_id)
             editable = sync.expiry_editable(item)
+            titles = forms.credential_titles(item, expiry_editable=editable)
+            # Was die Quelle liefert, ist gesperrt; die Auswahl „Art“ schickt der Browser dann
+            # gar nicht mit.
+            supplied = {k: v for k, v in forms.credential_values(item).items() if k not in titles}
+            values = {**sent, **supplied}
             try:
                 data = forms.parse_credential(
                     values, item, ctx.defaults, ctx.resolve_systems, expiry_editable=editable
                 )
             except FormError as exc:
-                return credential_form(
-                    request, session, item, {**forms.credential_values(item), **values}, exc
-                )
-            repository.save_credential(data, credential_id)
-            if editable and data.expires_on != item.expires_on:
-                store_expiry(request, session, item, data.expires_on)
+                return credential_form(request, session, item, values, exc)
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"licenses/credential/{credential_id}",
+                    lambda: forms.credential_values(load_credential(credential_id)),
+                    values,
+                    titles,
+                    session,
+                ):
+                    item = load_credential(credential_id)
+                    repository.save_credential(data, credential_id)
+                    if editable and data.expires_on != item.expires_on:
+                        store_expiry(request, session, item, data.expires_on)
+            except edits.EditConflictError as exc:
+                return credential_form(request, session, item, exc.values, exc)
             ctx.note(request, session, "Zugang ändern", f"{item.name} (#{credential_id})", "ok")
             return RedirectResponse(f"{PREFIX}/credentials?msg=saved", status_code=303)
 
