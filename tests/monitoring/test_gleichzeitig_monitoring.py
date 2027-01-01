@@ -13,12 +13,15 @@ from infraportal.monitoring.plans import PlanRepository
 from infraportal.monitoring.probes import ProbeRepository
 from infraportal.monitoring.receivers import KIND_WEBHOOK
 from infraportal.monitoring.runbooks import RunbookRepository
+from infraportal.repository import ROLE_USER, Repository
 
 from ..conftest import csrf_from, login
 from ..formulare import conflicting_saves, page_form
 from .test_erreichbarkeit import _system
 from .test_erreichbarkeit import portal as portal
 from .test_push_pruefungen import AUTH, api_client, payload  # noqa: F401
+from .test_sachgebiet_stummschaltungen import OTHER
+from .test_sachgebiet_stummschaltungen import _system as _team_system
 
 SERVER = "web01.example.test"
 
@@ -191,3 +194,22 @@ def test_dependency_is_not_overwritten(portal) -> None:
     assert again["parent"] == str(one)
     assert "msg=parent_saved" in _parent(client, system_id, {**again, "parent": str(two)})
     assert ProbeRepository(database).parents() == {system_id: two}
+
+
+def test_a_hidden_parent_server_is_kept(portal) -> None:
+    client, _settings, database, _system_id = portal
+    own = _team_system(database, "app01.example.test", "Team A")
+    hidden = _team_system(database, "host01.example.test", "Netz")
+    seen = _team_system(database, "host02.example.test", "Team A")
+    ProbeRepository(database).set_parent(own, hidden)
+    repository = Repository(database)
+    repository.create_user("erika", OTHER, ROLE_USER, apps=["monitoring", "systems"])
+    repository.set_teams("erika", ("Team A",), restricted=True)
+    assert login(client, "erika", OTHER).status_code == 303
+    page = client.get(f"/systems/systems/{own}").text
+    assert "(Server, den du nicht sehen darfst)" in page
+    form = page_form(page, "parent")
+    assert "msg=parent_saved" in _parent(client, own, form)
+    assert ProbeRepository(Database(database.path)).parents() == {own: hidden}
+    assert "msg=parent_saved" in _parent(client, own, {**form, "parent": str(seen)})
+    assert ProbeRepository(Database(database.path)).parents() == {own: seen}

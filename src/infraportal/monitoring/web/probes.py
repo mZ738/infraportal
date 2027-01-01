@@ -285,6 +285,9 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         def handle() -> Response:
             system = load_system(system_id)
             parent_id = int(raw) if raw.isascii() and raw.isdigit() and len(raw) < 12 else None
+            if parent_id is not None and parent_id == probe_repository.parents().get(system_id):
+                # Unverändert; den Server muss die Person dafür nicht sehen dürfen.
+                return back_to_server(system_id, "parent_saved")
             parent = load_system(parent_id) if parent_id is not None else None
             try:
                 with edits.guard(

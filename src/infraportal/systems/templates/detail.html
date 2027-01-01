@@ -633,6 +633,7 @@
     <label for="check-parent">Hängt ab von</label>
     <select id="check-parent" name="parent" aria-describedby="parent-hint">
       <option value="">— keinem Server —</option>
+      {% if reachability.parent_hidden %}<option value="{{ reachability.parent_id }}" selected>(Server, den du nicht sehen darfst)</option>{% endif %}
       {% for id, name in reachability.choices %}<option value="{{ id }}"{% if id == reachability.parent_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
     <button type="submit" class="button">Speichern</button>

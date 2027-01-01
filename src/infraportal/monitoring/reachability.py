@@ -47,6 +47,11 @@ class Reachability:
     """Seit 3.66.0: Wartungsfenster (wiederkehrende Wartung) mit den nächsten Terminen. Seit
     4.6.0 auch die für alle Server und für das Sachgebiet des Servers (``plan.target``)."""
 
+    @property
+    def parent_hidden(self) -> bool:
+        """Hängt ab von einem Server, den die Person nicht sieht."""
+        return self.parent_id is not None and all(i != self.parent_id for i, _ in self.choices)
+
 
 def for_system(database: Database, settings: Settings, system_id: int) -> Reachability:
     """Liest aus der Datenbank; der Aufrufer läuft im Threadpool, nicht im Event-Loop."""
