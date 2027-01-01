@@ -6,16 +6,19 @@ Teams und die für alle, ändert aber nur die der eigenen (teamscope.SHARED_WHEN
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import teamscope
+from ... import edits, teamscope
 from ...audit import note as audit_note
 from ...repository import Session
 from ...security import tokens_equal
+from ...team_term import TERM
 from ...ui.kit import SessionDep, form_str, posted, recorded, require_write
 from ..form import MAX_TENANTS, FormError
 from ..formtemplates import (
@@ -35,6 +38,23 @@ from .context import TicketsContext, chosen_from
 from .tree import index_page
 
 HOME = f"{PREFIX}/templates"
+
+
+def edit_titles() -> dict[str, str]:
+    """Die Felder in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
+    return {
+        "name": "Name der Vorlage",
+        "team": TERM.one,
+        "title": "Titel des Tickets",
+        "due_days": "Fällig in Tagen",
+        "description": "Beschreibung",
+        "tenants": "Mandant",
+    }
+
+
+def ticked(names: list[str]) -> str:
+    """Die Haken bei „Mandant“ als ein Wert; ein Name enthält kein Komma."""
+    return ", ".join(sorted(set(names)))
 
 
 async def read_fields(
@@ -76,6 +96,16 @@ def create_router(ctx: TicketsContext) -> APIRouter:
     def note(request: Request, session: Session, action: str, target: str) -> None:
         audit_note(request, ctx.audit, session.user.username, action, target=target)
 
+    def stored_values(template: FormTemplate) -> dict[str, str]:
+        """Die gespeicherte Vorlage, wie das Formular sie zeigt: Ein Mandant, der nicht mehr in
+        der Liste steht, hat dort keinen Haken."""
+        listed = set(tenant_names())
+        return {
+            **{name: str(getattr(template, name)) for name in FIELDS},
+            "due_days": "" if template.due_days is None else str(template.due_days),
+            "tenants": ticked([name for name in template.tenants if name in listed]),
+        }
+
     def page(
         request: Request,
         session: Session,
@@ -83,18 +113,14 @@ def create_router(ctx: TicketsContext) -> APIRouter:
         template: FormTemplate | None = None,
         values: dict[str, str] | None = None,
         picked: list[str] | None = None,
-        error: FormError | None = None,
+        error: FormError | edits.EditConflictError | None = None,
         status_code: int = 200,
     ) -> Response:
         """Die Liste mit dem Formular zum Anlegen, oder mit ``template`` das Bearbeiten."""
         if values is None:
             values = dict.fromkeys(FIELDS, "")
             if template is not None:
-                due = "" if template.due_days is None else str(template.due_days)
-                values = {
-                    **{name: str(getattr(template, name)) for name in FIELDS},
-                    "due_days": due,
-                }
+                values = edits.marked(stored_values(template))
                 picked = list(template.tenants)
         return ctx.render(
             request,
@@ -126,7 +152,19 @@ def create_router(ctx: TicketsContext) -> APIRouter:
             data = read_template(values, picked, tenant_names())
             action = "Formularvorlage ändern" if template else "Formularvorlage anlegen"
             target = f"{data.name} ({data.team or 'für alle'})"
-            with recorded(note, request, session, action, target):
+            guarded = (
+                edits.guard(
+                    ctx.database,
+                    f"tickets/template/{template.id}",
+                    lambda: stored_values(load_own(template.id)),
+                    {**values, "tenants": ticked(picked)},
+                    edit_titles(),
+                    session,
+                )
+                if template
+                else nullcontext()
+            )
+            with guarded, recorded(note, request, session, action, target):
                 try:
                     templates.save(
                         template.id if template else None, data, actor=session.user.username
@@ -142,6 +180,16 @@ def create_router(ctx: TicketsContext) -> APIRouter:
                 picked=picked,
                 error=exc,
                 status_code=400,
+            )
+        except edits.EditConflictError as exc:
+            return page(
+                request,
+                session,
+                template=template,
+                values=exc.values,
+                picked=exc.values["tenants"].split(", "),
+                error=exc,
+                status_code=exc.status_code,
             )
         return RedirectResponse(f"{HOME}?msg=template_saved", status_code=303)
 
@@ -163,7 +211,7 @@ def create_router(ctx: TicketsContext) -> APIRouter:
     @router.post("/templates/{template_id}", response_class=HTMLResponse)
     async def edit(request: Request, template_id: int, session: SessionDep) -> Response:
         require_write(request)
-        values, picked, _ = await read_fields(request, session, FIELDS)
+        values, picked, _ = await read_fields(request, session, (*FIELDS, edits.SEEN))
 
         def handle() -> Response:
             return save(request, session, load_own(template_id), values, picked)

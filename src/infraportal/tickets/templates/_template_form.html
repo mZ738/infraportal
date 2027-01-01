@@ -1,8 +1,9 @@
 {#- Felder einer Formularvorlage, zum Anlegen und Bearbeiten. Aufruf mit Kontext. -#}
-{% from "_form.html" import field_error, invalid %}
+{% from "_form.html" import edit_mark, field_error, invalid %}
 {% from "_combo.html" import combo %}
 <form method="post" action="{{ prefix }}/templates{% if template %}/{{ template.id }}{% endif %}" class="stack" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ edit_mark(values) }}
   <div class="form-grid">
     <div class="field">
       <label for="field-name">Name der Vorlage<span class="hint">steht in der Auswahl; je {{ TERM.one }} eindeutig</span>{{ field_error(error, "name") }}</label>
