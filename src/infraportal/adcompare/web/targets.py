@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
@@ -18,6 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...audit import note as audit_note
 from ...db import utc_now
 from ...devopstickets import (
@@ -58,6 +60,9 @@ FLASH = {
         "Kein Ticket angelegt: Dafür brauchst du ein eigenes Zugriffstoken für Azure DevOps.",
     ),
 }
+
+EDIT_TITLES = {"name": "Name", "description": "Beschreibung", "groups": "Gruppen"}
+"""Die Felder in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
 
 TICKET_FAILED = frozenset({"ticket_failed"})
 """Meldungen, an die die Seite den Grund aus Azure DevOps hängt (``devopstickets.explain``)."""
@@ -111,7 +116,8 @@ def create_router(ctx: AdcompareContext) -> APIRouter:
     client = ctx.work_items if ctx.settings.azure_devops is not None else None
     base_url, audit = ctx.settings.base_url or "", ctx.audit
     zone = ctx.settings.display_timezone
-    if store is None:
+    database = ctx.database
+    if store is None or database is None:
         raise ValueError("Sollvorlagen brauchen die Datenbank.")
     router = APIRouter()
     tickets = client is not None and bool(settings.project)
@@ -143,54 +149,72 @@ def create_router(ctx: AdcompareContext) -> APIRouter:
 
     @router.get("/vorlagen/{target_id}", response_class=HTMLResponse)
     def target_edit(request: Request, target_id: int, session: SessionDep) -> Response:
+        values = edits.marked(stored_values(target_id))
+        return target_page(request, session, editing=load(target_id), values=values)
+
+    def load(target_id: int) -> Target:
         target = store.get(target_id)
         if target is None:
             raise StarletteHTTPException(status_code=404)
-        return target_page(
-            request,
-            session,
-            editing=target,
-            values={
-                "name": target.name,
-                "description": target.description,
-                "groups": "\n".join(target.groups),
-            },
-        )
+        return target
+
+    def stored_values(target_id: int) -> dict[str, str]:
+        target = load(target_id)
+        return {
+            "name": target.name,
+            "description": target.description,
+            "groups": "\n".join(target.groups),
+        }
 
     async def save(request: Request, session: Session, target_id: int | None) -> Response:
         require_write(request)
-        fields = await posted(request, session, "name", "description", "groups")
-        editing = None
-        if target_id is not None:
-            editing = await run_in_threadpool(store.get, target_id)
-            if editing is None:
-                raise StarletteHTTPException(status_code=404)
-        try:
-            groups = parse_groups(fields["groups"])
-            number = await run_in_threadpool(
-                lambda: store.save(
-                    target_id, fields["name"], fields["description"], groups, now=utc_now()
+        fields = await posted(request, session, *EDIT_TITLES, edits.SEEN)
+
+        def handle() -> Response:
+            editing = None if target_id is None else load(target_id)
+            guarded = (
+                nullcontext()
+                if editing is None
+                else edits.guard(
+                    database,
+                    f"adcompare/target/{editing.id}",
+                    lambda: stored_values(editing.id),
+                    fields,
+                    EDIT_TITLES,
+                    session,
                 )
             )
-        except TargetError as exc:
-            problem = str(exc)
-            return await run_in_threadpool(
-                lambda: target_page(
+            try:
+                groups = parse_groups(fields["groups"])
+                with guarded:
+                    number = store.save(
+                        target_id, fields["name"], fields["description"], groups, now=utc_now()
+                    )
+            except TargetError as exc:
+                return target_page(
                     request,
                     session,
                     editing=editing,
                     values=fields,
-                    error=problem,
+                    error=str(exc),
                     status_code=400,
                 )
+            except edits.EditConflictError as exc:
+                return target_page(
+                    request,
+                    session,
+                    editing=editing,
+                    values=exc.values,
+                    error=exc,
+                    status_code=exc.status_code,
+                )
+            action = "AD-Sollvorlage anlegen" if target_id is None else "AD-Sollvorlage ändern"
+            note(request, session, action, f"{' '.join(fields['name'].split())} ({len(groups)})")
+            return RedirectResponse(
+                f"{prefix}/vorlagen?msg=target_saved#vorlage-{number}", status_code=303
             )
-        action = "AD-Sollvorlage anlegen" if target_id is None else "AD-Sollvorlage ändern"
-        await run_in_threadpool(
-            note, request, session, action, f"{' '.join(fields['name'].split())} ({len(groups)})"
-        )
-        return RedirectResponse(
-            f"{prefix}/vorlagen?msg=target_saved#vorlage-{number}", status_code=303
-        )
+
+        return await run_in_threadpool(handle)
 
     @router.post("/vorlagen/new", response_class=HTMLResponse)
     async def target_new(request: Request, session: SessionDep) -> Response:
