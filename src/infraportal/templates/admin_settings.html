@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% block title %}{% if error %}Fehler: {% endif %}Einstellungen{% endblock %}
 {% block content %}
 <h1>Verwaltung</h1>
@@ -113,7 +113,9 @@
   <form method="post" action="/admin/settings/ticket-template">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="app" value="{{ tab }}">
+    {{ edit_mark(template) }}
     <textarea id="template-text" name="template" aria-label="Ticket-Vorlage {{ template.title }}" class="code" rows="24" maxlength="{{ template.max_length }}" spellcheck="false">{{ template.text }}</textarea>
+    {% if template.stored %}<details open><summary>Gespeicherte Vorlage</summary><textarea class="code" rows="24" readonly aria-label="Gespeicherte Vorlage">{{ template.stored }}</textarea></details>{% endif %}
     <p>
       <button type="submit" name="action" value="save" class="button primary">Vorlage speichern</button>
       {% if template.custom %}<button type="submit" name="action" value="reset" class="button">Mitgelieferte Vorlage wiederherstellen</button>{% endif %}

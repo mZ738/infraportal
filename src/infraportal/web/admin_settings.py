@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import people
+from .. import edits, people
 from ..backgrounds import BACKGROUND_THEMES, MAX_BACKGROUND_BYTES, SOURCES, updated_label
 from ..config import (
     AD_APP,
@@ -35,14 +35,12 @@ from ..runtime_settings import (
     PAGE_GENERAL,
     PORTAL_PAGES,
     SECRET_KEYS,
-    SECRET_TARGETS,
     SETTING_TITLES,
-    check_secret,
+    SettingDefinition,
     decrypt_values,
     group_order,
     ignored_env_keys,
     merged_settings,
-    normalize_value,
     page_title,
     secret_box,
     setting_states,
@@ -51,23 +49,13 @@ from ..runtime_settings import (
 )
 from ..secretstore import SecretError
 from ..security import tokens_equal
-from . import auto_update
+from . import auto_update, form_edits, settings_changes
 from .common import _SETTINGS_PART_BYTES, _client_ip, logger
 from .context import PortalContext
 from .settings_notes import ad_tls_warning, group_notes, setting_url
 from .ticket_templates import default_template, validate_template
 
 _DEFINITION_BY_KEY = {definition.key: definition for definition in DEFINITIONS}
-
-
-def _elsewhere(key: str, tab: str) -> str:
-    """Wo ein Secret steht, wenn nicht auf dieser Seite (seit 3.54.0: Das Konto der
-    Dokumentation steht unter „Anbindungen“, ihre Ordner im Reiter der Anwendung)."""
-    definition = _DEFINITION_BY_KEY.get(key)
-    if definition is None or tab_of(definition) == tab:
-        return ""
-    page = page_title(tab_of(definition)) or tab_of(definition)
-    return f" (Seite „{page}“, Abschnitt „{definition.group}“)"
 
 
 _SETTING_KEY = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
@@ -136,6 +124,16 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
             return ad_admin_page(request, session, **context)
         return settings_page(request, session, tab=tab, **context)
 
+    def tab_definitions(tab: str) -> list[SettingDefinition]:
+        """Die Einstellungen, die der Reiter zeigt."""
+        return [
+            d
+            for d in visible_definitions(settings.enabled_apps)
+            if tab_of(d) == tab
+            # Ohne eingerichtetes automatisches Update (Docker) fehlt dessen Gruppe.
+            and (d.group != GROUP_AUTO_UPDATE or settings.auto_update.available)
+        ]
+
     # Reiter → Ticket-Vorlage. Sie wird nur im Portal bearbeitet.
     template_tabs = {
         CERTIFICATES_APP: CERT_TEMPLATE_KEY,
@@ -156,7 +154,7 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
         )
 
     def ticket_template_views(
-        tab: str, draft: str | None = None, error: str | None = None
+        tab: str, draft: str | None = None, error: str | None = None, seen: str = ""
     ) -> list[dict[str, object]]:
         """Die Vorlage des Reiters zum Bearbeiten: gespeichert oder mitgeliefert."""
         if not template_tab_enabled(tab):
@@ -173,6 +171,8 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
                 "text": text if draft is None else draft,
                 "custom": stored is not None,
                 "error": error,
+                "form_seen": seen or edits.mark({"template": text}),
+                "stored": text if error == form_edits.STALE_TEMPLATE else "",
                 "max_length": MAX_TEMPLATE_LENGTH,
             }
         ]
@@ -201,6 +201,7 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
         env_check: Any = None,
         template_draft: str | None = None,
         template_error: str | None = None,
+        template_seen: str = "",
         status_code: int = 200,
         tab: str = "",
     ) -> Response:
@@ -218,10 +219,9 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
             except Exception:
                 logger.warning("SSH-Schlüssel der Inventarisierung nicht lesbar")
         groups: dict[str, list[object]] = {}
+        shown_keys = {d.key for d in tab_definitions(tab)}
         for state in states:
-            if state.definition.group == GROUP_AUTO_UPDATE and not settings.auto_update.available:
-                continue  # hier nicht eingerichtet (Docker)
-            if tab_of(state.definition) == tab:
+            if state.definition.key in shown_keys:
                 groups.setdefault(state.definition.group, []).append(state)
         # Seiten des Portals nennen ihre Gruppen in fester Reihenfolge.
         wanted = [name for name in group_order(tab) if name in groups]
@@ -238,6 +238,8 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
             notes=group_notes(settings),
             focus=request.query_params.get("focus", ""),
             drafts=drafts or {},
+            form_seen=(drafts or {}).get(edits.SEEN, "")
+            or edits.mark(form_edits.setting_values(settings_store, tab_definitions(tab))),
             error=error,
             problem=host.problem,
             # Auf Allgemein und Anbindungen (dort steht der Schalter).
@@ -251,7 +253,9 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
             env_file=str(host.env_file) if host.env_file is not None and not tab else None,
             devops_configured=settings.azure_devops is not None
             and (tab == PAGE_CONNECTIONS or tab in devops_targets()),
-            ticket_templates=ticket_template_views(tab, template_draft, template_error),
+            ticket_templates=ticket_template_views(
+                tab, template_draft, template_error, template_seen
+            ),
             ssh_key_form=ssh_here,
             ssh_public_key=ssh_public,
             ssh_fingerprint=ssh_fingerprint,
@@ -282,7 +286,7 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
             if session is None:
                 return login_redirect("/admin/settings")
             # Je Secret kommt ein Häkchen "entfernen" dazu.
-            limit = 2 * len(visible_definitions(settings.enabled_apps)) + 5
+            limit = 2 * len(visible_definitions(settings.enabled_apps)) + 6
             async with request.form(
                 max_files=0, max_fields=limit, max_part_size=_SETTINGS_PART_BYTES
             ) as form:
@@ -294,52 +298,42 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
 
             def apply() -> tuple[Response | None, dict[str, str]]:
                 box = secret_box(host.env, settings_store)
-                raw_stored = settings_store.values()
-                stored, _ = decrypt_values(raw_stored, box)
-                changes: dict[str, str] = {}  # Klartext, nur für die Prüfung
-                to_store: dict[str, str] = {}  # Secrets verschlüsselt
-                current_key = ""  # für den Fehler am Feld
+                changes: dict[str, str] = {}
                 try:
-                    for definition in visible_definitions(settings.enabled_apps):
-                        key = current_key = definition.key
-                        if tab_of(definition) != tab or definition.generated:
-                            continue  # nur die Seite, aus der das Formular kommt
-                        if definition.kind == "secret":
-                            # Leeres Feld: unverändert. Häkchen: entfernen. Sonst neu setzen.
-                            if values.get(f"clear__{key}") == "1" and key in raw_stored:
-                                changes[key] = to_store[key] = ""
-                            elif values.get(key, "").strip():
-                                secret = check_secret(values[key])
-                                changes[key] = secret
-                                to_store[key] = box.encrypt(secret)
-                            continue
-                        if key not in values:
-                            continue
-                        value = normalize_value(values[key], definition.kind)
-                        if value != stored.get(key, ""):
-                            changes[key] = to_store[key] = value
-                    for secret_key, targets in SECRET_TARGETS.items():
-                        # Neue Adresse, Port oder Verschlüsselung: Das gespeicherte Secret geht
-                        # nicht mit, es wird neu eingegeben oder entfernt (seit 2.10.0).
-                        moved = [
-                            t for t in targets if changes.get(t) and changes[t] != stored.get(t, "")
-                        ]
-                        if moved and raw_stored.get(secret_key) and secret_key not in changes:
-                            current_key = secret_key
-                            raise ConfigError(
-                                f"{SETTING_TITLES[moved[0]]} ändert sich: Bitte "
-                                f"„{SETTING_TITLES[secret_key]}“{_elsewhere(secret_key, tab)} neu "
-                                "eingeben oder entfernen. Ein gespeichertes Passwort oder Token "
-                                "geht nicht an ein neues Ziel."
-                            )
-                    current_key = ""
-                    candidate = {**stored, **changes}
-                    merged_settings(host.env, {k: v for k, v in candidate.items() if v})
+                    with edits.guard(
+                        ctx.database,
+                        f"settings/{tab}",
+                        lambda: form_edits.setting_values(settings_store, tab_definitions(tab)),
+                        values,
+                        form_edits.setting_titles(tab_definitions(tab)),
+                        session,
+                        merge=True,
+                    ) as guarded:
+                        raw_stored = settings_store.values()
+                        stored, _ = decrypt_values(raw_stored, box)
+                        changes, to_store = settings_changes.collect(
+                            tab_definitions(tab), values, guarded.mine, raw_stored, stored, box
+                        )
+                        candidate = {**stored, **changes}
+                        merged_settings(host.env, {k: v for k, v in candidate.items() if v})
+                        if to_store:
+                            settings_store.replace(to_store, actor)
+                except edits.EditConflictError as exc:
+                    drafts = {k: v for k, v in exc.values.items() if k not in SECRET_KEYS}
+                    page = tab_page(
+                        request,
+                        session,
+                        tab,
+                        error=exc,
+                        drafts=drafts,
+                        status_code=exc.status_code,
+                    )
+                    return page, {}
                 except (ConfigError, SecretError) as exc:
                     audit.record(actor, ip, "Einstellungen ändern", outcome="abgelehnt")
                     # Eingetippte Secrets gehen nie zurück auf die Seite.
                     drafts = {k: v for k, v in values.items() if k not in SECRET_KEYS}
-                    field = "" if isinstance(exc, SecretError) else current_key
+                    field = getattr(exc, "setting", "")
                     if not field and isinstance(exc, ConfigError):
                         # Fehler der Gesamtprüfung nennen die Einstellung am Anfang der Meldung.
                         named = re.match(r"([A-Z][A-Z0-9_]{2,})\b", str(exc))
@@ -351,14 +345,11 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
                         request, session, tab, error=problem, drafts=drafts, status_code=400
                     )
                     return page, {}
-                if to_store:
-                    settings_store.replace(to_store, actor)
-                    for key, value in changes.items():
-                        if key in SECRET_KEYS:
-                            shown = "(geändert)" if value else "(entfernt)"
-                        else:
-                            shown = value
-                        audit.record(actor, ip, "Einstellung ändern", target=f"{key}={shown}")
+                for key, value in changes.items():
+                    shown = value
+                    if key in SECRET_KEYS:
+                        shown = "(geändert)" if value else "(entfernt)"
+                    audit.record(actor, ip, "Einstellung ändern", target=f"{key}={shown}")
                 return None, changes
 
             page, changes = await run_in_threadpool(apply)
@@ -441,16 +432,42 @@ def create_router(ctx: PortalContext, ad_admin_page: Callable[..., Response]) ->
                             tab=tab,
                             template_draft=text,
                             template_error=problem,
+                            template_seen=str(form.get(edits.SEEN, "")),
                             status_code=400,
                         )
                     )
             is_default = not reset and await run_in_threadpool(
                 lambda: validate_template(key, text) == validate_template(key, None)
             )
-            if reset or is_default:
-                await run_in_threadpool(settings_store.replace, {key: ""}, actor)
-            else:
-                await run_in_threadpool(settings_store.replace, {key: text}, actor)
+
+            def store_template() -> Response | None:
+                sent = {"template": text, edits.SEEN: str(form.get(edits.SEEN, ""))}
+                if reset:
+                    sent[edits.SEEN] = ""
+                try:
+                    with edits.guard(
+                        ctx.database,
+                        f"ticket-template/{tab}",
+                        lambda: {"template": str(ticket_template_views(tab)[0]["text"])},
+                        sent,
+                        {"template": "Vorlage"},
+                        session,
+                    ):
+                        settings_store.replace({key: "" if reset or is_default else text}, actor)
+                except edits.EditConflictError as exc:
+                    return settings_page(
+                        request,
+                        session,
+                        tab=tab,
+                        template_draft=text,
+                        template_error=form_edits.STALE_TEMPLATE,
+                        status_code=exc.status_code,
+                    )
+                return None
+
+            refused = await run_in_threadpool(store_template)
+            if refused is not None:
+                return refused
             action = "Ticket-Vorlage zurücksetzen" if reset else "Ticket-Vorlage ändern"
             await run_in_threadpool(audit.record, actor, ip, action, target=tab)
             logger.info("%s durch %s: %s", action, actor, tab)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary, field_error, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, invalid %}
 {% block title %}{% if error %}Fehler: {% endif %}{% if post %}Beitrag bearbeiten{% else %}Neuer Beitrag{% endif %}{% endblock %}
 {% block content %}
 <h1>{% if post %}Beitrag bearbeiten{% else %}Neuer Beitrag{% endif %}</h1>
@@ -7,6 +7,7 @@
 <section class="card">
   <form method="post" action="{% if post %}/admin/news/{{ post.id }}/edit{% else %}/admin/news/new{% endif %}" class="stack news-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <label for="field-topic">Thema<span class="hint" id="field-topic-hint">Einen Beitrag zu einer Anwendung sieht nur, wer sie öffnen darf. „Portal allgemein“ sehen alle.</span>
       {{ field_error(error, "topic") }}
       <select id="field-topic" name="topic" aria-describedby="field-topic-hint"{{ invalid(error, "topic") }}>

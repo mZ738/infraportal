@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import news
+from .. import edits, news
 from ..fielderrors import FormError
 from ..paging import paginate
 from ..repository import Session, User
@@ -135,6 +135,9 @@ def install(app: FastAPI, ctx: PortalContext) -> Callable[[User], int]:
             raise StarletteHTTPException(status_code=404)
         return post
 
+    def post_values(post: news.Post) -> dict[str, str]:
+        return {"topic": post.topic, "title": post.title, "body": post.body}
+
     def form_page(
         request: Request,
         session: Session,
@@ -158,7 +161,7 @@ def install(app: FastAPI, ctx: PortalContext) -> Callable[[User], int]:
             error=error,
             max_title=news.MAX_TITLE,
             max_body=news.MAX_BODY,
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
         )
 
     @router.get("/admin/news/new", response_class=HTMLResponse)
@@ -174,8 +177,7 @@ def install(app: FastAPI, ctx: PortalContext) -> Callable[[User], int]:
         if session is None:
             return ctx.login_redirect("/news")
         post = post_or_404(post_id)
-        values = {"topic": post.topic, "title": post.title, "body": post.body}
-        return form_page(request, session, post, values)
+        return form_page(request, session, post, edits.marked(post_values(post)))
 
     async def save(request: Request, post_id: str | None) -> Response:
         session = await run_in_threadpool(admin_session, request)
@@ -184,7 +186,7 @@ def install(app: FastAPI, ctx: PortalContext) -> Callable[[User], int]:
         form = await ctx.read_form(
             request, session.csrf_token, max_fields=_FORM_FIELDS, max_part_size=_FORM_PART_SIZE
         )
-        values = {key: form.get(key, "") for key in ("topic", "title", "body")}
+        values = {key: form.get(key, "") for key in ("topic", "title", "body", edits.SEEN)}
         publish = form.get("action", "") != "draft"
         actor, ip = session.user.username, _client_ip(request)
 
@@ -202,8 +204,28 @@ def install(app: FastAPI, ctx: PortalContext) -> Callable[[User], int]:
                 return form_page(request, session, post, values, error=exc)
             if post is None:
                 store.create(topic, title, body, publish=publish, actor=actor, ip=ip)
-            elif not store.update(post.id, topic, title, body, publish=publish, actor=actor, ip=ip):
-                raise StarletteHTTPException(status_code=404)
+            else:
+                fields = {
+                    "topic": edits.Field(
+                        "Thema", {known.key: known.title for known in news.topics(settings.apps)}
+                    ),
+                    "title": "Titel",
+                    "body": "Text",
+                }
+                try:
+                    with edits.guard(
+                        ctx.database,
+                        f"news/{post.id}",
+                        lambda: post_values(post_or_404(str(post.id))),
+                        values,
+                        fields,
+                        session,
+                    ):
+                        store.update(
+                            post.id, topic, title, body, publish=publish, actor=actor, ip=ip
+                        )
+                except edits.EditConflictError as exc:
+                    return form_page(request, session, post, exc.values, error=exc)
             return ctx.redirect("/news?msg=" + ("news_published" if publish else "news_draft"))
 
         return await run_in_threadpool(run)

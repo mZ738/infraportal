@@ -72,7 +72,7 @@ class Difference:
 @dataclass(frozen=True)
 class Guarded:
     mine: frozenset[str]
-    """Felder, die in diesem Formular geändert wurden."""
+    """Felder, die in diesem Formular geändert wurden; alle, wenn die Prüfsummen fehlen."""
 
 
 class EditConflictError(FormError):
@@ -151,8 +151,9 @@ def guard(
     with keep(database.path, "edits.lock", threading.RLock):
         stored = dict(current())
         seen = _read(sent.get(SEEN, ""))
-        names = [name for name in fields if name in seen and name in stored and name in sent]
-        mine = {name for name in names if _sum(sent[name]) != seen[name]}
+        given = [name for name in fields if name in stored and name in sent]
+        names = [name for name in given if name in seen]
+        mine = {name for name in given if _sum(sent[name]) != seen.get(name)}
         other = {
             name
             for name in names
@@ -177,7 +178,9 @@ def guard(
                 at,
             )
         yield Guarded(frozenset(mine))
-        _remember(database, item, current(), session.user.username)
+        now = dict(current())
+        if _state(now) != _state(stored):
+            _remember(database, item, now, session.user.username)
 
 
 def _state(values: Mapping[str, str]) -> str:

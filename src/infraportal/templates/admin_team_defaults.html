@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block main_class %} class="wide"{% endblock %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% from "_icons.html" import app_icon %}
 {% block title %}Standard-Berechtigungen{% endblock %}
 {% block content %}
@@ -11,9 +12,11 @@
   <h2>Standard-Berechtigungen</h2>
   <p class="muted small">Welche Rolle die Mitglieder eines {{ TERM.genitive }} in welcher Anwendung bekommen. Bekommt ein Benutzer das {{ TERM.one }} unter <a href="/admin/users">Benutzer</a>, trägt das Portal diese Rollen bei ihm ein. Es hebt nur an: Eine gleiche oder höhere Rolle bleibt, und nichts wird weggenommen, auch nicht, wenn das {{ TERM.one }} später entfällt. Danach sind es gewöhnliche Rollen, die sich unter <a href="/admin/permissions">Berechtigungen</a> einzeln ändern lassen.</p>
   <p class="muted small">Speichern ändert bei bestehenden Mitgliedern nichts. Dafür steht am {{ TERM.one }} „Auf Mitglieder anwenden“ mit einer Vorschau. In der Tabelle: <strong>–</strong> keine Vorgabe · <strong>Lesen</strong> nur lesen · <strong>Benutzer</strong> lesen und ändern.</p>
+  {{ error_summary(error, "") }}
   {% if lines %}
   <form method="post" action="/admin/team/standard">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_seen}) }}
     <div class="table-wrap">
     <table class="data permissions"><caption class="visually-hidden">Standard-Rollen je {{ TERM.one }} und Anwendung</caption>
       <thead>
@@ -32,8 +35,8 @@
           <th scope="row"><input type="hidden" name="team:{{ index }}" value="{{ line.team }}">{{ line.team }}
             <span class="team-default-members muted small">{% if line.members == 0 %}keine Mitglieder{% elif line.pending %}<a href="{{ apply_path }}?team={{ line.team|urlencode }}">Auf Mitglieder anwenden</a> ({{ line.pending }} von {{ line.members }}){% else %}{{ line.members }} Mitglied{% if line.members != 1 %}er{% endif %}, auf Stand{% endif %}</span></th>
           {% for group in groups %}{% for app in group.apps %}
-          <td{% if loop.first %} class="perm-first"{% endif %}><select name="role:{{ index }}:{{ app.id }}" aria-label="{{ app.title }}: {{ line.team }}"{% if line.role_for(app.id) != "none" %} class="perm-set"{% endif %}>
-            {% for value, title in role_titles.items() %}<option value="{{ value }}"{% if value == line.role_for(app.id) %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          <td{% if loop.first %} class="perm-first"{% endif %}><select name="role:{{ index }}:{{ app.id }}" id="role:{{ index }}:{{ app.id }}" aria-label="{{ app.title }}: {{ line.team }}"{% if line.role_for(app.id) != "none" %} class="perm-set"{% endif %}>
+            {% for value, title in role_titles.items() %}<option value="{{ value }}"{% if value == drafts.get((line.team, app.id), line.role_for(app.id)) %} selected{% endif %}>{{ title }}</option>{% endfor %}
           </select></td>
           {% endfor %}{% endfor %}
         </tr>

@@ -306,6 +306,7 @@ source_modules = [
     "infraportal.devopstickets",
     "infraportal.dnslookup",
     "infraportal.drawio",
+    "infraportal.edits",
     "infraportal.env",
     "infraportal.expirytasks",
     "infraportal.fielderrors",

@@ -10,12 +10,14 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .. import edits
 from ..adperm.admin import KINDS as AD_ADMIN_KINDS
 from ..adperm.admin import open_item as ad_open_item
 from ..config import AD_APP
 from ..repository import Session
-from ..runtime_settings import setting_states
+from ..runtime_settings import setting_states, visible_definitions
 from ..security import tokens_equal
+from . import form_edits
 from .common import _client_ip
 from .context import PortalContext
 from .settings_notes import group_notes
@@ -64,6 +66,13 @@ def create_router(ctx: PortalContext) -> tuple[APIRouter, Callable[..., Response
             groups=list(groups.items()),
             notes=group_notes(settings),
             drafts=drafts or {},
+            form_seen=(drafts or {}).get(edits.SEEN, "")
+            or edits.mark(
+                form_edits.setting_values(
+                    settings_store,
+                    [d for d in visible_definitions(settings.enabled_apps) if d.app == AD_APP],
+                )
+            ),
             tenants=admin.repository.tenants(),
             tenant_suggestions=admin.tenant_suggestions(),
             team_suggestions=admin.team_suggestions(),

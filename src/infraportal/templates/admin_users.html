@@ -103,6 +103,7 @@
             <h3>{{ TERM.many }}</h3>
             <form method="post" action="/admin/users/teams" class="stack user-teams">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="form_seen" value="{{ team_seen(row) }}">
               <input type="hidden" name="username" value="{{ row.username }}">
 {% include "_user_list_state.html" %}
               <fieldset><legend class="muted small">Gehört zu diesen {{ TERM.dative }}</legend>

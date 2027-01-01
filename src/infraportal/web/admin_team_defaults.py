@@ -7,6 +7,7 @@ Vorschau. Neue Mitglieder bekommen die Rollen beim Zuordnen (Verwaltung → Benu
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
@@ -15,11 +16,12 @@ from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import teamdefaults
+from .. import edits, teamdefaults
 from ..config import group_apps
 from ..repository import APP_ROLE_NONE, APP_ROLE_TITLES, Session, UserRow
 from ..security import tokens_equal
 from ..team_term import TERM
+from . import form_edits
 from .admin_permissions import SHORT_TITLES
 from .common import _client_ip, logger
 from .context import PortalContext
@@ -92,20 +94,40 @@ def create_router(ctx: PortalContext) -> APIRouter:
         ]
         return name, len(members), found
 
-    def page(request: Request, session: Session) -> Response:
+    def role_of(found: list[Line]) -> Callable[[str, str], str]:
+        known = {line.team: line for line in found}
+        return lambda team, app: known[team].role_for(app)
+
+    def page(
+        request: Request,
+        session: Session,
+        error: edits.EditConflictError | None = None,
+        drafts: Mapping[tuple[str, str], str] | None = None,
+    ) -> Response:
         groups = group_apps(settings.apps)
+        found = lines()
         return render(
             request,
             "admin_team_defaults.html",
             session,
             active="admin",
             admin_tab="team-defaults",
-            lines=lines(),
+            lines=found,
             groups=groups,
             role_titles={
                 key: SHORT_TITLES.get(key, title) for key, title in APP_ROLE_TITLES.items()
             },
             apply_path=APPLY_PATH,
+            error=error,
+            drafts=drafts or {},
+            form_seen=edits.mark(
+                form_edits.role_cells(
+                    {index: line.team for index, line in enumerate(found)},
+                    [app.id for app in settings.apps],
+                    role_of(found),
+                )
+            ),
+            status_code=error.status_code if error else 200,
         )
 
     @router.get(PATH, response_class=HTMLResponse)
@@ -122,8 +144,10 @@ def create_router(ctx: PortalContext) -> APIRouter:
         if session is None:
             return login_redirect(PATH)
         apps = [app.id for app in settings.apps]
-        limit = teamdefaults.MAX_TEAMS * (len(apps) + 1) + 8
-        async with request.form(max_files=0, max_fields=limit, max_part_size=300) as form:
+        limit = teamdefaults.MAX_TEAMS * (len(apps) + 1) + 9
+        # Die Prüfsummen aller Felder stehen in einem Feld.
+        part = 300 + 64 * teamdefaults.MAX_TEAMS * len(apps)
+        async with request.form(max_files=0, max_fields=limit, max_part_size=part) as form:
             values = {key: value for key, value in form.items() if isinstance(value, str)}
         if not tokens_equal(values.get("csrf_token", ""), session.csrf_token):
             raise StarletteHTTPException(status_code=403)
@@ -139,10 +163,34 @@ def create_router(ctx: PortalContext) -> APIRouter:
         actor, ip = session.user.username, _client_ip(request)
 
         def save() -> int:
-            known = {line.team.casefold() for line in lines()}
-            changed = defaults.save(
-                {team: roles for team, roles in wanted.items() if team.casefold() in known}, apps
-            )
+            known = {line.team for line in lines()}
+            shown = {index: team for index, team in enumerate(wanted) if team in known}
+            sent = {
+                form_edits.cell(index, app): role
+                for index, team in shown.items()
+                for app, role in wanted[team].items()
+            }
+
+            def current() -> dict[str, str]:
+                return form_edits.role_cells(shown, apps, role_of(lines()))
+
+            with edits.guard(
+                ctx.database,
+                "team-defaults",
+                current,
+                {**sent, edits.SEEN: values.get(edits.SEEN, "")},
+                form_edits.role_titles(shown, {app.id: app.title for app in settings.apps}),
+                session,
+                merge=True,
+            ) as guarded:
+                merged = {**current(), **{name: sent[name] for name in guarded.mine}}
+                changed = defaults.save(
+                    {
+                        team: {app: merged[form_edits.cell(index, app)] for app in apps}
+                        for index, team in shown.items()
+                    },
+                    apps,
+                )
             for target in changed:
                 audit.record(
                     actor,
@@ -152,7 +200,17 @@ def create_router(ctx: PortalContext) -> APIRouter:
                 )
             return len(changed)
 
-        changed = await run_in_threadpool(save)
+        try:
+            changed = await run_in_threadpool(save)
+        except edits.EditConflictError as exc:
+            drafts = {
+                (team, app): exc.values[name]
+                for index, team in enumerate(wanted)
+                for app in apps
+                if (name := form_edits.cell(index, app)) in exc.values
+            }
+            conflict = exc
+            return await run_in_threadpool(lambda: page(request, session, conflict, drafts))
         logger.info(f"Standard-Berechtigungen durch %s geändert: %d {TERM.many}", actor, changed)
         message = "team_defaults_saved" if changed else "team_defaults_unchanged"
         return redirect(PATH + "?" + urlencode({"msg": message}))
