@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_combo.html" import combo %}
 {% from "_refs.html" import ref_help, ref_script, ref_mentions with context %}
-{% from "_form.html" import error_summary, field_error, form_more, invalid %}
+{% from "_form.html" import edit_mark, error_summary, field_error, form_more, invalid %}
 {#- Bearbeiten heißt es auch bei einem Server, den es nur in Server / Systeme gibt (seit 2.6.0). -#}
 {% set editing = server or system_id %}
 {#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
@@ -21,7 +21,7 @@
   "ref_help": false,
 } %}
 {#- Fehler der weiteren Adressen heißen addr-<Zeile>-<Feld>. -#}
-{% set form_groups = {"address": ["ip_address", "network", "vlan"], "addresses": ["addr"]} %}
+{% set form_groups = {"address": ["ip_address", "network", "vlan"], "addresses": ["addr", "addresses"]} %}
 {% macro cell(name) -%}
 {%- if name == "name" %}
 <div class="field form-full">
@@ -80,8 +80,8 @@
 {%- elif name == "addresses" %}
 {#- Weitere Adressen (seit 1.27.0), je mit eigenem Netz und VLAN. Leere neue Zeilen zählen
     nicht; eine vorhandene leeren entfernt sie (nicht, solange Regeln sie nutzen). -#}
-<fieldset class="more-addresses">
-  <legend>Weitere Adressen <span class="optional">(optional)</span></legend>
+<fieldset class="more-addresses" id="field-addresses">
+  <legend>Weitere Adressen <span class="optional">(optional)</span>{{ field_error(error, "addresses") }}</legend>
   <p class="hint">Z. B. weitere Netzwerkkarten in anderen VLANs. Eine Zeile leeren entfernt die Adresse. Ist die letzte Zeile ausgefüllt, kommt eine neue dazu (ohne JavaScript nach dem Speichern).</p>
   {% for a in address_rows %}
   {% set ap = "addr-" ~ loop.index0 ~ "-" %}
@@ -156,6 +156,7 @@
   {% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
   <form method="post" action="{{ form_action }}" class="stack server-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_seen}) }}
     {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
     {% if system_id and not server %}<input type="hidden" name="system" value="{{ system_id }}">{% endif %}
     <div class="form-grid">
