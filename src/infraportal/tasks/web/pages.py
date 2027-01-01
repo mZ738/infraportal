@@ -33,6 +33,7 @@ from ..models import (
     TaskInput,
 )
 from ..recurrence import RULE_FIELDS, first_due, recurrence_fields, recurrence_from, sets_day
+from . import quick_forms
 from .common import FIELD_TITLES, PREFIX, digits, recorded
 from .context import TasksContext
 from .edit_titles import people_value, task_titles
@@ -373,6 +374,21 @@ def create_router(ctx: TasksContext) -> APIRouter:
 
     @router.get("/{task_id}", response_class=HTMLResponse)
     def detail(request: Request, task_id: int, session: SessionDep) -> Response:
+        # ?edit=<Punkt>: der Punkt der Checkliste, dessen Text gerade im Feld steht.
+        return task_view(
+            request, session, task_id, editing=digits(request.query_params.get("edit", ""))
+        )
+
+    def task_view(
+        request: Request,
+        session: Session,
+        task_id: int,
+        *,
+        error: edits.EditConflictError | None = None,
+        tab: str = "",
+        editing: int | None = None,
+    ) -> Response:
+        """Die Seite der Aufgabe; ``error``: Eines ihrer Formulare wurde nicht gespeichert."""
         task = load(task_id)
         people = ctx.candidates(task.team)
         # Wiederkehrende Aufgaben (Stufe 4): Vorgängerin und Folgeaufgabe, soweit sichtbar.
@@ -401,9 +417,6 @@ def create_router(ctx: TasksContext) -> APIRouter:
             ):
                 task = load(task_id)
         checklist = repository.checklist(task.id)
-        # Seit 4.14.0: der Punkt, dessen Text gerade im Feld steht (?edit=<Punkt>).
-        editing = digits(request.query_params.get("edit", ""))
-        seen = (edits.mark({"text": item.text}) for item in checklist if item.id == editing)
         # Seit 3.65.0: Aufgaben, von denen die Blockade abhängt, soweit die Person sie sieht.
         blockers = [b for b in map(repository.get, task.blocker_ids) if b is not None]
         return render(
@@ -415,7 +428,10 @@ def create_router(ctx: TasksContext) -> APIRouter:
             hidden_blockers=len(task.blocker_ids) - len(blockers),
             checklist=checklist,
             editing=editing,
-            item_seen=next(seen, ""),
+            form_marks=quick_forms.form_marks(task, checklist, editing),
+            error=error,
+            drafts=error.values if error else {},
+            front=tab or request.query_params.get("tab", ""),
             comments=repository.comments(task.id),
             events=repository.events(task.id),
             people=people,
@@ -441,7 +457,10 @@ def create_router(ctx: TasksContext) -> APIRouter:
             after_choices=AFTER_FORM_CHOICES,
             facts_on=ctx.ticket_facts is not None,
             facts_failed=facts is None,
+            status_code=error.status_code if error else 200,
         )
+
+    router.include_router(quick_forms.create_router(ctx, task_view))
 
     @router.get("/{task_id}/edit", response_class=HTMLResponse)
     def edit_form(request: Request, task_id: int, session: SessionDep) -> Response:

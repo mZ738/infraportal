@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_tasks.html" as tx with context %}
 {% from "_refs.html" import ref_help with context %}
-{% from "_form.html" import edit_mark %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% from "_icons.html" import ui_icon %}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
@@ -26,8 +26,8 @@
 {#- Nach dem Speichern nennt die Weiterleitung den Reiter des Formulars (?tab=, ohne
     Sprungziel: die Seite bleibt oben bei der Meldung). tab_nav nimmt nur Kennungen aus
     tabs an; alles andere lässt den ersten Reiter vorn. -#}
-{%- set front = request.query_params.get("tab", "") -%}
 <p><a href="{{ prefix }}/board?team={{ task.team|urlencode }}">← Zum {{ TERM.one }} {{ task.team }}</a></p>
+{{ error_summary(error) }}
 <section class="card task-head">
   <div class="page-head">
     <h1>{{ ref_html(task.title) }} {{ tx.number(task.id) }}{{ tx.auto_mark(task) }}</h1>
@@ -82,16 +82,17 @@
     {% if may_status %}
     <form method="post" action="{{ prefix }}/{{ task.id }}/status" class="quick-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ edit_mark({"form_seen": form_marks.status}) }}
       <input type="hidden" name="back" value="{{ prefix }}/{{ task.id }}">
       <div class="field">
         <label for="field-status">Status</label>
         <select id="field-status" name="status" aria-describedby="status-hint">
-          {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if key == task.status %} selected{% endif %}>{{ title }}</option>{% endfor %}
+          {% for key, title in status_titles.items() %}<option value="{{ key }}"{% if key == drafts.get("status", task.status) %} selected{% endif %}>{{ title }}</option>{% endfor %}
         </select>
       </div>
       <div class="field quick-wide">
         <label for="field-waiting_for">Wartet auf <span class="optional">(nur bei „Wartet“)</span></label>
-        <input type="text" id="field-waiting_for" name="waiting_for" value="{{ task.waiting_for }}" maxlength="200" autocomplete="off">
+        <input type="text" id="field-waiting_for" name="waiting_for" value="{{ drafts.get("waiting_for", task.waiting_for) }}" maxlength="200" autocomplete="off">
       </div>
       <button type="submit" class="button primary">Status speichern</button>
     </form>
@@ -143,9 +144,9 @@
       <span class="box" aria-hidden="true">{{ "✓" if item.done else "" }}</span><span class="visually-hidden">{{ "Erledigt" if item.done else "Offen" }}: </span>
       <form method="post" action="{{ prefix }}/{{ task.id }}/checklist/{{ item.id }}/edit" class="add-row item-edit">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {{ edit_mark({"form_seen": item_seen}) }}
+        {{ edit_mark({"form_seen": form_marks.item}) }}
         <label for="field-item-edit" class="visually-hidden">Text des Punkts</label>
-        <input type="text" id="field-item-edit" name="text" value="{{ item.text }}" maxlength="200" required autocomplete="off" autofocus>
+        <input type="text" id="field-item-edit" name="text" value="{{ drafts.get("item-edit", item.text) }}" maxlength="200" required autocomplete="off" autofocus>
         <button type="submit" class="button">Speichern</button>
         <a class="button" href="{{ prefix }}/{{ task.id }}#checkliste">Abbrechen</a>
       </form>
@@ -305,18 +306,19 @@
   {% if task.status in blockable %}
   <form method="post" action="{{ prefix }}/{{ task.id }}/blocked" class="stack narrow-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_marks.blocked}) }}
     <input type="hidden" name="back" value="{{ prefix }}/{{ task.id }}">
     {#- Ist die Aufgabe blockiert, steht im Kopf schon, wann sich die Blockade aufhebt. -#}
     <p id="blocked-hint" class="hint">{% if task.blocked %}Grund und Abhängigkeiten ändern oder die Blockade aufheben; „Erledigt“ hebt sie ebenfalls auf.{% else %}Die Karte wird gelb und zeigt den Grund. Sind alle genannten Aufgaben erledigt{% if facts_on %} und ist das Ticket in Azure DevOps erledigt oder geschlossen (Abgleich alle fünf Minuten){% endif %}, hebt das Portal die Blockade auf; „Erledigt“ ebenfalls.{% endif %}</p>
     <label for="field-blocked-reason">Grund <span class="optional">(Pflicht zum Blockieren)</span></label>
-    <textarea id="field-blocked-reason" name="reason" rows="2" maxlength="{{ max_blocked_reason }}" aria-describedby="blocked-hint">{{ task.blocked_reason }}</textarea>
+    <textarea id="field-blocked-reason" name="reason" rows="2" maxlength="{{ max_blocked_reason }}" aria-describedby="blocked-hint">{{ drafts.get("blocked-reason", task.blocked_reason) }}</textarea>
     <label for="field-blockers">Abhängig von Aufgaben <span class="optional">(optional, Nummern, höchstens {{ max_blockers }})</span></label>
     {#- Seit 3.70.0 mit Suche und Vorschau (blockers.js); ohne JavaScript bleiben die Nummern. -#}
-    <input type="text" id="field-blockers" name="blockers" value="{{ task.blocker_ids|join(", ") }}" maxlength="200" autocomplete="off" inputmode="numeric" placeholder="z. B. 12, 15" aria-describedby="blocked-hint" data-blocker-picker="/refs?target=tasks" data-self="{{ task.id }}" data-max="{{ max_blockers }}">
+    <input type="text" id="field-blockers" name="blockers" value="{{ drafts.get("blockers", task.blocker_ids|join(", ")) }}" maxlength="200" autocomplete="off" inputmode="numeric" placeholder="z. B. 12, 15" aria-describedby="blocked-hint" data-blocker-picker="/refs?target=tasks" data-self="{{ task.id }}" data-max="{{ max_blockers }}">
     <ul hidden data-blocker-known>{% for blocker in blockers %}<li data-id="{{ blocker.id }}" data-detail="{{ blocker.status_title }}{% if blocker.assignee_name %}, {{ blocker.assignee_name }}{% endif %}">{{ ref_plain(blocker.title) }}</li>{% endfor %}</ul>
     {% if facts_on or task.blocked_ticket %}
     <label for="field-blocked-ticket">Wartet auf Ticket <span class="optional">(optional, nur die Nummer aus Azure DevOps)</span></label>
-    <input type="text" id="field-blocked-ticket" name="ticket" class="short-input" value="{{ task.blocked_ticket or "" }}" maxlength="11" autocomplete="off" inputmode="numeric" placeholder="z. B. 123456" aria-describedby="blocked-hint">
+    <input type="text" id="field-blocked-ticket" name="ticket" class="short-input" value="{{ drafts.get("blocked-ticket", task.blocked_ticket or "") }}" maxlength="11" autocomplete="off" inputmode="numeric" placeholder="z. B. 123456" aria-describedby="blocked-hint">
     {% endif %}
     <div class="actions">
       <button type="submit" class="button primary">{% if task.blocked %}Blockade speichern{% else %}Blockieren{% endif %}</button>

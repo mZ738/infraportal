@@ -116,6 +116,55 @@ def test_an_input_error_keeps_the_state_of_the_first_visit(world) -> None:
     assert w.tasks.get(task_id).tenants == "Mandant A"
 
 
+def item_form(html: str) -> dict[str, str]:
+    return page_form(html[html.index('class="add-row item-edit"') - 200 :], "text")
+
+
+def test_waiting_for_is_not_overwritten(world) -> None:
+    client, w = world
+    task_id = add_task(w, "Umzug", assignee_id=int(ANNA))
+    as_user(client, "anna")
+    page, url = f"/tasks/{task_id}", f"/tasks/{task_id}/status"
+    old = page_form(client.get(page).text, "waiting_for")
+    theirs = {**old, "status": "wartet", "waiting_for": "Lieferung"}
+    assert client.post(url, data=theirs, follow_redirects=False).status_code == 303
+    refused = client.post(
+        url, data={**old, "status": "wartet", "waiting_for": "Freigabe"}, follow_redirects=False
+    )
+    assert refused.status_code == 409
+    assert w.tasks.get(task_id).waiting_for == "Lieferung"
+    again = page_form(refused.text, "waiting_for")
+    assert (again["status"], again["waiting_for"]) == ("wartet", "Freigabe")
+    assert client.post(url, data=again, follow_redirects=False).status_code == 303
+    assert w.tasks.get(task_id).waiting_for == "Freigabe"
+
+
+def test_blocked_reason_is_neither_overwritten_nor_lifted(world) -> None:
+    client, w = world
+    task_id = add_task(w, "Umzug", assignee_id=int(ANNA))
+    other = add_task(w, "Strom", assignee_id=int(ANNA))
+    as_user(client, "anna")
+    page, url = f"/tasks/{task_id}", f"/tasks/{task_id}/blocked"
+    old = page_form(client.get(page).text, "reason")
+    theirs = {**old, "reason": "Strom fehlt", "blockers": str(other)}
+    assert client.post(url, data=theirs, follow_redirects=False).status_code == 303
+    refused = client.post(url, data={**old, "reason": "Halle zu"}, follow_redirects=False)
+    assert refused.status_code == 409
+    assert 'id="tab-angaben" href="#angaben" data-tab-selected' in refused.text
+    again = page_form(refused.text, "reason")
+    assert (again["reason"], again["blockers"]) == ("Halle zu", str(other))
+    lifted = client.post(url, data={**old, "action": "unblock"}, follow_redirects=False)
+    assert lifted.status_code == 409
+    assert w.tasks.get(task_id).blocked_reason == "Strom fehlt"
+    assert client.post(url, data=again, follow_redirects=False).status_code == 303
+    task = w.tasks.get(task_id)
+    assert (task.blocked_reason, tuple(task.blocker_ids)) == ("Halle zu", (other,))
+    fresh = page_form(client.get(page).text, "reason")
+    data = {**fresh, "action": "unblock"}
+    assert client.post(url, data=data, follow_redirects=False).status_code == 303
+    assert not w.tasks.get(task_id).blocked
+
+
 def test_checklist_item_shows_the_stored_text_instead_of_overwriting(world) -> None:
     client, w = world
     task_id = add_task(w, "Umzug", assignee_id=int(ANNA))
@@ -124,17 +173,16 @@ def test_checklist_item_shows_the_stored_text_instead_of_overwriting(world) -> N
     as_user(client, "anna")
     page = f"/tasks/{task_id}?edit={item.id}"
     url = f"/tasks/{task_id}/checklist/{item.id}/edit"
-    form = page_form(client.get(page).text, "form_seen")
+    form = item_form(client.get(page).text)
     assert client.post(url, data={**form, "text": "Kabel rot"}).status_code == 200
     answer = client.post(url, data={**form, "text": "Kabel blau"}, follow_redirects=False)
-    assert answer.headers["location"] == f"{page}&msg=item_changed"
+    assert answer.status_code == 409
     assert w.tasks.checklist(task_id)[0].text == "Kabel rot"
     assert _count(w, "Aufgabe: Punkt ändern") == 1
-    shown = client.get(answer.headers["location"]).text
-    assert "Nicht gespeichert: Der Punkt wurde inzwischen geändert." in shown
-    again = page_form(shown, "form_seen")
-    assert again["text"] == "Kabel rot"
-    client.post(url, data={**again, "text": "Kabel blau"})
+    assert 'gespeichert ist: <span class="stored-value">Kabel rot</span>' in answer.text
+    again = item_form(answer.text)
+    assert again["text"] == "Kabel blau"
+    client.post(url, data=again)
     assert w.tasks.checklist(task_id)[0].text == "Kabel blau"
 
 
