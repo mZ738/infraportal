@@ -18,6 +18,9 @@ from jinja2 import Undefined
 class FormError(ValueError):
     """Ein oder mehrere Fehler, je Feldname eine Meldung (Reihenfolge wie im Formular)."""
 
+    status_code = 400
+    """Status der Seite, die das Formular mit dem Fehler wieder zeigt."""
+
     def __init__(self, errors: Mapping[str, str]) -> None:
         self.errors = dict(errors)
         super().__init__(" ".join(self.errors.values()))

@@ -41,6 +41,7 @@ from ..ui.kit import (
     BusyDatabaseMiddleware,
     SecurityHeadersMiddleware,
     database_busy,
+    datetime_formatter,
     flash_message,
 )
 from . import (
@@ -198,6 +199,7 @@ def create_app(
     templates.env.filters["list_lines"] = list_lines
     fielderrors.install(templates.env)
     people.install(templates.env, database)
+    templates.env.filters["localdt"] = datetime_formatter(settings.display_timezone)
     templates.env.globals["TERM"] = team_term.TERM
 
     def team_gaps_total() -> int:

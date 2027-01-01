@@ -11,6 +11,7 @@ from datetime import date
 
 from .. import teamscope
 from ..dates import format_day, parse_day
+from ..edits import Field
 from ..fielderrors import FormError
 from ..lists import normalize_list
 from ..team_term import TERM
@@ -155,6 +156,30 @@ def license_values(item: License | None) -> dict[str, str]:
         "team": item.team,
         "tenants": item.tenants,
         "license_number": item.license_number,
+    }
+
+
+def license_titles(pools: Sequence[Pool]) -> dict[str, Field | str]:
+    """Die Felder einer Lizenz in der Meldung zu gleichzeitigem Bearbeiten (``edits.guard``)."""
+    return {
+        "product": "Produkt",
+        "vendor": "Hersteller",
+        "kind": Field("Art", LICENSE_KINDS),
+        "purchased": "Anzahl gekauft",
+        "used": "Anzahl genutzt",
+        "starts_on": "Beginn",
+        "ends_on": "Ablauf bzw. Ende der Wartung",
+        "contract": "Vertragsnummer",
+        "notice": "Kündigungsfrist",
+        "responsible": "Zuständig",
+        "note": "Bemerkung",
+        "warn_days": "Warnung",
+        "critical_days": "Kritisch",
+        "systems": "Server/Systeme",
+        "pool": Field("Lizenzpool", {str(pool.id): pool.name for pool in pools}),
+        "team": TERM.one,
+        "tenants": "Mandant",
+        "license_number": "Lizenznummer",
     }
 
 
