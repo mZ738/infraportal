@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...repository import Session
 from ...security import tokens_equal
 from ...ui.kit import SessionDep, form_str, recorded, require_write
@@ -28,6 +29,26 @@ class Row:
     position: str
     count: int = 0
     remove: bool = False
+
+
+def _values(rows: list[Row]) -> dict[str, str]:
+    """Name und Reihenfolge je Checkliste; die Schlüssel sind die Kennungen der Felder."""
+    return {
+        name: value
+        for row in rows
+        for name, value in ((f"name-{row.key}", row.name), (f"position-{row.key}", row.position))
+    }
+
+
+def _titles(known: dict[str, str]) -> dict[str, str]:
+    return {
+        name: title
+        for key, label in known.items()
+        for name, title in (
+            (f"name-{key}", f"Name von „{label}“"),
+            (f"position-{key}", f"Reihenfolge von „{label}“"),
+        )
+    }
 
 
 def _name(raw: str) -> str:
@@ -89,29 +110,54 @@ def create_router(ctx: WebContext) -> APIRouter:
         request: Request,
         session: Session,
         rows: list[Row],
+        seen: str,
         new: str = "",
-        error: str = "",
+        error: str | edits.EditConflictError = "",
     ) -> Response:
         return ctx.render(
             request,
             "lists.html",
             session,
             rows=rows,
+            form_seen=seen,
             new=new,
             error=error,
             max_name=MAX_LIST_NAME,
             max_position=MAX_POSITION,
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
         )
 
     @router.get("/lists", response_class=HTMLResponse)
     def show(request: Request, session: SessionDep) -> Response:
-        return page(request, session, shown())
+        rows = shown()
+        return page(request, session, rows, edits.mark(_values(rows)))
+
+    def write(request: Request, session: Session, rows: list[Row], new: str) -> Response:
+        """Speichert die geprüfte Seite; ``ValueError``, wenn sich die Listen geändert haben."""
+        known = repository.lists()
+        kept, added = check(rows, new, known)
+        gone = [key for key in known if key not in kept]
+        changes = [
+            *(f"{known[key]} → {name}" for key, name in kept.items() if known[key] != name),
+            *(f"neu: {name}" for name in added),
+            *(f"gelöscht: {known[key]}" for key in gone),
+        ]
+        if list(kept) != [key for key in known if key in kept]:
+            changes.append("Reihenfolge: " + ", ".join(kept.values()))
+        if changes:
+            target = "; ".join(changes)
+            audited = target if len(target) <= 500 else target[:499] + "…"
+            try:
+                with recorded(ctx.note, request, session, "SAP-Package-Listen ändern", audited):
+                    repository.save_lists(kept, added, gone)
+            except ValueError:  # inzwischen hat eine zu löschende Liste Punkte bekommen
+                return RedirectResponse(f"{PREFIX}/lists?msg=in_use", status_code=303)
+        return RedirectResponse(f"{PREFIX}/lists?msg=saved", status_code=303)
 
     @router.post("/lists")
     async def save(request: Request, session: SessionDep) -> Response:
         require_write(request)
-        async with request.form(max_files=0, max_fields=4 * MAX_LISTS + 4) as form:
+        async with request.form(max_files=0, max_fields=4 * MAX_LISTS + 5) as form:
             if not tokens_equal(form_str(form.get("csrf_token")), session.csrf_token):
                 raise StarletteHTTPException(status_code=403)
             keys = [form_str(value) for value in form.getlist("key")]
@@ -119,6 +165,7 @@ def create_router(ctx: WebContext) -> APIRouter:
             positions = [form_str(value) for value in form.getlist("position")]
             removed = {form_str(value) for value in form.getlist("remove")}
             new = form_str(form.get("new"))
+            seen = form_str(form.get(edits.SEEN))
 
         def handle() -> Response:
             if not (len(keys) == len(names) == len(positions)) or len(keys) > MAX_LISTS:
@@ -130,26 +177,31 @@ def create_router(ctx: WebContext) -> APIRouter:
                 for key, name, position in zip(keys, names, positions, strict=True)
             ]
             try:
-                kept, added = check(rows, new, known)
+                check(rows, new, known)
             except ValueError as exc:
-                return page(request, session, rows, new, str(exc))
-            gone = [key for key in known if key not in kept]
-            changes = [
-                *(f"{known[key]} → {name}" for key, name in kept.items() if known[key] != name),
-                *(f"neu: {name}" for name in added),
-                *(f"gelöscht: {known[key]}" for key in gone),
-            ]
-            if list(kept) != [key for key in known if key in kept]:
-                changes.append("Reihenfolge: " + ", ".join(kept.values()))
-            if changes:
-                target = "; ".join(changes)
-                audited = target if len(target) <= 500 else target[:499] + "…"
-                try:
-                    with recorded(ctx.note, request, session, "SAP-Package-Listen ändern", audited):
-                        repository.save_lists(kept, added, gone)
-                except ValueError:  # inzwischen hat eine zu löschende Liste Punkte bekommen
-                    return RedirectResponse(f"{PREFIX}/lists?msg=in_use", status_code=303)
-            return RedirectResponse(f"{PREFIX}/lists?msg=saved", status_code=303)
+                return page(request, session, rows, seen, new, str(exc))
+            try:
+                with edits.guard(
+                    ctx.database,
+                    "sappackages/lists",
+                    lambda: _values(shown()),
+                    {**_values(rows), edits.SEEN: seen},
+                    _titles(known),
+                    session,
+                ):
+                    return write(request, session, rows, new)
+            except edits.EditConflictError as exc:
+                merged = [
+                    replace(
+                        row,
+                        name=exc.values[f"name-{row.key}"],
+                        position=exc.values[f"position-{row.key}"],
+                    )
+                    for row in rows
+                ]
+                return page(request, session, merged, exc.values[edits.SEEN], new, exc)
+            except ValueError as exc:  # inzwischen kam eine Checkliste dazu oder fiel weg
+                return page(request, session, rows, seen, new, str(exc))
 
         return await run_in_threadpool(handle)
 

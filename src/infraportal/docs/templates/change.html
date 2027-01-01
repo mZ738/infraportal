@@ -10,14 +10,16 @@
   {% if not change.is_open %}
   <p class="muted">{{ change.status_title|capitalize }} von {{ change.decided_by|person }}{% if change.decided_at %} am {{ change.decided_at|localdt }}{% endif %}{% if change.decision_note %}: {{ change.decision_note }}{% endif %}</p>
   {% else %}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
   {% if outdated %}<p class="flash warning">Das Dokument wurde geändert, seit dieser Antrag gestellt wurde. Der Vergleich unten zeigt den Antrag gegen den heutigen Stand: Annehmen ersetzt den ganzen Text durch den vorgeschlagenen.</p>{% endif %}
   <h2>Vorgeschlagene Änderungen gegenüber dem aktuellen Stand</h2>
   {% if lines %}{{ dx.difflines(lines) }}{% else %}<p class="muted">Kein Unterschied zum aktuellen Stand.</p>{% endif %}
   {% if may_decide %}
   <form method="post" action="{{ prefix }}/change/{{ change.id }}" class="stack change-decide">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="digest" value="{{ digest }}">
     <label for="field-note"><span>Anmerkung <span class="muted">(optional, beim Ablehnen die Begründung)</span></span></label>
-    <input type="text" id="field-note" name="note" maxlength="300" autocomplete="off">
+    <input type="text" id="field-note" name="note" value="{{ note }}" maxlength="300" autocomplete="off">
     <div class="actions">
       <button type="submit" class="button primary" name="action" value="accept">Annehmen</button>
       <button type="submit" class="button danger" name="action" value="reject">Ablehnen</button>

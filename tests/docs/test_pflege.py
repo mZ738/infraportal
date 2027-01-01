@@ -626,7 +626,9 @@ def test_with_approval_an_edit_becomes_a_request_the_lead_accepts(
     name_person(w.database.path, "anna", "Albers, Anna")
     assert ">Annehmen</button>" in client.get(f"/docs/change/{change.id}").text
     done = client.post(
-        f"/docs/change/{change.id}", data={**accept, "csrf_token": token}, follow_redirects=False
+        f"/docs/change/{change.id}",
+        data={**accept, "csrf_token": token, "digest": w.store.read(PARTS).digest},
+        follow_redirects=False,
     )
     assert done.headers["location"].endswith("msg=accepted")
     assert w.store.read(PARTS).text == "# Wiederanlauf\n\nErst die USV.\n"
@@ -780,7 +782,12 @@ def test_a_lead_with_read_only_role_decides_and_configures(
     assert ">Annehmen</button>" in client.get(f"/docs/change/{change.id}").text
     done = client.post(
         f"/docs/change/{change.id}",
-        data={"csrf_token": token, "action": "accept", "note": ""},
+        data={
+            "csrf_token": token,
+            "action": "accept",
+            "note": "",
+            "digest": w.store.read(PARTS).digest,
+        },
         follow_redirects=False,
     )
     assert done.headers["location"].endswith("msg=accepted")

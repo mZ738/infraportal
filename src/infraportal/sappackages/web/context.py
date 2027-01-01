@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from fastapi import Request
 
+from ...db import Database
 from ...tasklinks import Resolved
 from ...ui.kit import Note, Render
 from ..repository import PackageRepository
@@ -14,6 +15,7 @@ from ..repository import PackageRepository
 
 @dataclass(frozen=True, slots=True)
 class WebContext:
+    database: Database
     repository: PackageRepository
     render: Render
     note: Note

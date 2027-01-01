@@ -11,7 +11,6 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import followups
 from ...repository import Session
 from ...ui.kit import SessionDep
 from ..repository import RepoRow
@@ -345,20 +344,6 @@ def create_router(ctx: GitContext) -> APIRouter:
         if not context["tasks_tab"]:
             raise StarletteHTTPException(status_code=404)
         return ctx.render(request, "tasks.html", session, **context)
-
-    @router.get("/r/{name}/settings", response_class=HTMLResponse)
-    def settings_page(request: Request, session: SessionDep, name: str) -> Response:
-        """Einstellungen und Löschen (seit 3.56.0 eigene Seite, vorher unter der Dateiliste)."""
-        repo = ctx.load(name)
-        context = ctx.repo_context(request, session, repo)
-        if not (context["may_lead"] or context["may_remove"]):
-            raise StarletteHTTPException(status_code=403)
-        followup = (
-            followups.preview(ctx.followups, request, ctx.gone(repo))
-            if context["may_remove"]
-            else None
-        )
-        return ctx.render(request, "settings.html", session, followup=followup, **context)
 
     @router.get("/r/{name}/compare", response_class=HTMLResponse)
     def compare(

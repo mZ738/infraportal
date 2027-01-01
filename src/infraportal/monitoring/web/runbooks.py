@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from ... import fielderrors
+from ... import edits, fielderrors
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, require_write
 from ..rules import alert_types
@@ -36,16 +36,20 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
     render, redirect, note, titles = ctx.render, ctx.redirect, ctx.note, FIELD_TITLES
     runbooks = RunbookRepository(system_repository.database)
 
+    def default_values(name: str, defaults: dict[str, tuple[str, str]]) -> dict[str, str]:
+        """Das Formular einer Alarmart; das Feld heißt wie sie, denn jede hat ihr eigenes."""
+        return {name: defaults.get(name, ("", ""))[0]}
+
     def page(
         request: Request,
         session: Session,
         *,
         values: dict[str, str] | None = None,
         error: object = None,
-        bad: tuple[str, str, str] | None = None,
+        bad: tuple[str, dict[str, str], Exception] | None = None,
         status_code: int = 200,
     ) -> Response:
-        """``bad``: (Alarmart, eingegebenes Ziel, Fehler) einer abgelehnten Vorgabe."""
+        """``bad``: (Alarmart, Werte ihres Formulars, Fehler) einer abgelehnten Vorgabe."""
         # Beschreibungen enthalten Vorlagen von Prometheus ({{ $labels.server }}); hier nur „…“.
         types = [(n, _TEMPLATE.sub("…", s)) for n, s in alert_types(service.rule_inputs())]
         defaults = runbooks.defaults()
@@ -65,6 +69,8 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
             session,
             types=types,
             defaults=defaults,
+            forms={name: edits.marked(default_values(name, defaults)) for name, _ in types}
+            | ({bad[0]: bad[1]} if bad else {}),
             servers=servers,
             counts=counts,
             can_default=may_broad(request),
@@ -92,22 +98,33 @@ def create_router(ctx: MonitoringContext) -> APIRouter:
         require_write(request)
         # Seit 4.7.0: Die Vorgabe gilt für alle Sachgebiete; ein Eingeschränkter ändert sie nicht.
         require_broad(may_broad(request))
-        fields = await posted(request, session, "alertname", "target")
+        fields = await posted(request, session, "alertname", "target", edits.SEEN)
 
         def handle() -> Response:
             known = {name for name, _ in alert_types(service.rule_inputs())}
             name = fields["alertname"]
             if name not in known:
                 raise HTTPException(status_code=404)
+            sent = {name: fields["target"], edits.SEEN: fields[edits.SEEN]}
             target = ""
             if fields["target"].strip():
                 try:
                     target = check_target(fields["target"])
                 except ValueError as exc:
-                    return page(
-                        request, session, bad=(name, fields["target"], str(exc)), status_code=400
-                    )
-            runbooks.set_default(name, target, by=session.user.username)
+                    return page(request, session, bad=(name, sent, exc), status_code=400)
+            try:
+                with edits.guard(
+                    ctx.database,
+                    f"monitoring/runbooks/{name}",
+                    lambda: default_values(name, runbooks.defaults()),
+                    sent,
+                    {name: f"Runbook für {name}"},
+                    session,
+                ):
+                    runbooks.set_default(name, target, by=session.user.username)
+            except edits.EditConflictError as exc:
+                bad = (name, exc.values, exc)
+                return page(request, session, bad=bad, status_code=exc.status_code)
             note(
                 request,
                 session,

@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ... import edits
 from ...fielderrors import FormError
 from ...repository import Session
 from ...ui.kit import SessionDep, posted, recorded, require_write
@@ -87,8 +88,25 @@ def create_router(ctx: WebContext) -> APIRouter:
                 repository.assignments(),
                 repository.counts(),
             ),
-            status_code=400 if error else 200,
+            status_code=getattr(error, "status_code", 400) if error else 200,
         )
+
+    def form_titles(item: Item, lists: Mapping[str, str]) -> edits.Fields:
+        people = {str(person.id): person.label for person in repository.people()}
+        if item.assignee_id is not None:
+            people.setdefault(str(item.assignee_id), item.assignee_name)
+        return {
+            "checklist": edits.Field("Checkliste", lists),
+            "system": "System",
+            "title": "Punkt",
+            "status": edits.Field("Status", STATUS_TITLES),
+            "assignee": edits.Field("Verantwortlich", {"": "niemand", **people}),
+            "due_on": "Finales Datum",
+            "ticket": "Ticket",
+            "description": "Beschreibung",
+            "tenants": "Mandant",
+            "task": "Aufgabe",
+        }
 
     @router.get("/new", response_class=HTMLResponse)
     def new(request: Request, session: SessionDep) -> Response:
@@ -97,9 +115,13 @@ def create_router(ctx: WebContext) -> APIRouter:
         system = known_system(request.query_params.get("system", ""), ctx.system_choices())
         return form(request, session, None, forms.values_of(None, checklist, system))
 
+    def stored(item_id: int) -> dict[str, str]:
+        item = load(item_id)
+        return forms.values_of(item, item.checklist)
+
     async def save(request: Request, session: Session, item_id: int | None) -> Response:
         require_write(request)
-        values = await posted(request, session, *forms.FIELDS, max_fields=12)
+        values = await posted(request, session, *forms.FIELDS, edits.SEEN, max_fields=12)
 
         def handle() -> Response:
             item = load(item_id) if item_id is not None else None
@@ -118,11 +140,26 @@ def create_router(ctx: WebContext) -> APIRouter:
                 return form(request, session, item, forms.shown(values), exc)
             target = f"{lists[data.checklist]}, {data.system}: {data.title}"
             action = "SAP-Package-Punkt ändern" if item else "SAP-Package-Punkt anlegen"
-            with recorded(ctx.note, request, session, action, target):
-                if item is None:
+            if item is None:
+                with recorded(ctx.note, request, session, action, target):
                     repository.create(data)
-                else:
-                    repository.update(item.id, data)
+            else:
+                number = item.id
+                try:
+                    with (
+                        edits.guard(
+                            ctx.database,
+                            f"sappackages/{number}",
+                            lambda: stored(number),
+                            forms.shown(values),
+                            form_titles(load(number), lists),
+                            session,
+                        ),
+                        recorded(ctx.note, request, session, action, target),
+                    ):
+                        repository.update(number, data)
+                except edits.EditConflictError as exc:
+                    return form(request, session, load(number), exc.values, exc)
             return RedirectResponse(
                 list_url(data.checklist, data.system, msg="saved"), status_code=303
             )
@@ -137,7 +174,7 @@ def create_router(ctx: WebContext) -> APIRouter:
     def edit(request: Request, session: SessionDep, item_id: int) -> Response:
         require_write(request)
         item = load(item_id)
-        return form(request, session, item, forms.values_of(item, item.checklist))
+        return form(request, session, item, edits.marked(stored(item_id)))
 
     @router.post("/{item_id}", response_class=HTMLResponse)
     async def update(request: Request, session: SessionDep, item_id: int) -> Response:
