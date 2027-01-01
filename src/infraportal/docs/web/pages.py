@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ... import teamscope
+from ... import edits, teamscope
 from ...db import utc_now
 from ...repository import Session
 from ...tasklinks import Ref, RefNames, Resolved
@@ -29,10 +29,12 @@ from .common import (
     PDF_MAGIC,
     PDF_SUFFIX,
     flagged,
+    folder_values,
     href,
     rating_of,
     ratings,
     resolver,
+    tag_values,
 )
 from .context import DocsContext
 
@@ -72,6 +74,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
         hidden = ctx.docs.archived_paths(team)
         return {
             "doc": doc,
+            "tags_form": edits.marked(tag_values(doc)) if doc else {},
             "hidden": hidden,
             "teams": ctx.teams(),
             "team": team,
@@ -161,6 +164,7 @@ def create_router(ctx: DocsContext) -> APIRouter:
             children = store.children(parts)
             shown = [c for c in children if c.rel.casefold() not in shared["hidden"]]
             effective = ctx.docs.folder_settings(parts)
+            own_settings = ctx.docs.own_folder_settings(parts)
             return ctx.render(
                 request,
                 "folder.html",
@@ -169,7 +173,8 @@ def create_router(ctx: DocsContext) -> APIRouter:
                 children=shown,
                 archived_here=len(children) - len(shown),
                 templates=store.templates(parts[0]),
-                own_settings=ctx.docs.own_folder_settings(parts),
+                own_settings=own_settings,
+                settings_form=edits.marked(folder_values(own_settings)),
                 effective=effective,
                 may_lead=session.user.leads(parts[0]),
                 states={doc.path.lower(): doc for doc in ctx.docs.of_team(parts[0])},

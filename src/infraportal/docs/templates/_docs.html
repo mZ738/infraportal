@@ -1,6 +1,6 @@
 {#- Dokumentation: gemeinsame Bausteine der Seiten. -#}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
-{% from "_form.html" import day_input %}
+{% from "_form.html" import day_input, edit_mark %}
 {% from "_tabs.html" import tab_nav, tab_panel %}
 
 {% macro kind(entry) -%}
@@ -249,8 +249,9 @@
     <summary>Ändern</summary>
     <form method="post" action="{{ prefix }}/tags/{{ doc.id }}" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ edit_mark(tags_form) }}
       <label for="field-tags"><span>Schlagwörter, mit Komma getrennt</span></label>
-      <input type="text" id="field-tags" name="tags" value="{{ doc.tags|join(", ") }}" maxlength="400" autocomplete="off">
+      <input type="text" id="field-tags" name="tags" value="{{ tags_form.tags }}" maxlength="400" autocomplete="off">
       <span class="hint">Höchstens 10. Sie verbinden Dokumente quer zu den Ordnern.</span>
       <div class="actions"><button type="submit" class="button">Speichern</button></div>
     </form>

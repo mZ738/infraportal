@@ -11,7 +11,7 @@ from ...config import DOCS_APP
 from ...ui.kit import APP_CSP
 from ..markdown import Resolve
 from ..readability import LEVEL_UNREADABLE, RULES_VERSION, Rating, load, rate
-from ..repository import Doc, DocRepository
+from ..repository import Doc, DocRepository, FolderSettings
 from ..store import MAX_UPLOAD_BYTES, NotFoundError, Store, clean
 
 logger = logging.getLogger("infraportal.docs.web")
@@ -72,6 +72,11 @@ _FLASH = {
     "saved": ("success", "Gespeichert. Der Stand liegt als Version im Verlauf."),
     "same": ("info", "Nichts geändert: Der Text entspricht dem gespeicherten Stand."),
     "tags": ("success", "Die Schlagwörter sind gespeichert."),
+    "tags-changed": (
+        "error",
+        "Nicht gespeichert: Die Schlagwörter wurden inzwischen geändert. Die Seite zeigt den"
+        " aktuellen Stand.",
+    ),
     "archived": (
         "success",
         "Das Dokument ist archiviert: Es fehlt in Ordnerbaum, Suche und Listen; die Datei bleibt.",
@@ -101,6 +106,11 @@ _FLASH = {
         "Zeichen oder ist hier schon vergeben.",
     ),
     "settings": ("success", "Die Einstellungen des Ordners sind gespeichert."),
+    "settings-changed": (
+        "error",
+        "Nicht gespeichert: Die Einstellungen des Ordners wurden inzwischen geändert. Die Seite"
+        " zeigt den aktuellen Stand.",
+    ),
     "review": ("success", "Zuständige Person, Datum und Status sind gespeichert."),
     "confirmed": ("success", "Als geprüft bestätigt. Die nächste Prüfung ist eingetragen."),
     "review-bad": (
@@ -129,6 +139,20 @@ _FLASH = {
         "Der frühere Stand ist wieder der aktuelle; er steht als neue Version im Verlauf.",
     ),
 }
+
+
+def tag_values(doc: Doc) -> dict[str, str]:
+    """Das Formular „Schlagwörter“ mit dem gespeicherten Stand."""
+    return {"tags": ", ".join(doc.tags)}
+
+
+def folder_values(settings: FolderSettings) -> dict[str, str]:
+    """Das Formular „Einstellungen des Ordners“ mit dem gespeicherten Stand."""
+    return {
+        "template": settings.template,
+        "review_months": str(settings.review_months or ""),
+        "approval": {True: "1", False: "0", None: ""}[settings.approval],
+    }
 
 
 def href(parts: tuple[str, ...], page: str = "view") -> str:

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_docs.html" as dx with context %}
 {% from "_create.html" import create_fold %}
+{% from "_form.html" import edit_mark %}
 {% block title %}{{ entry.name }}{% endblock %}
 {% block content %}
 <div class="docs-layout two">
@@ -36,6 +37,7 @@
       {% call create_fold("Einstellungen des Ordners", id="einstellungen", primary=false) %}
       <form method="post" action="{{ prefix }}/settings" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ edit_mark(settings_form) }}
         <input type="hidden" name="path" value="{{ entry.rel }}">
         <label for="field-folder-template"><span>Vorlage für neue Dokumente</span></label>
         <select id="field-folder-template" name="template">
