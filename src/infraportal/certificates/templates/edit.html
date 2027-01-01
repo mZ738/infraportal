@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import error_summary %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% block title %}{% if error %}Fehler: {% endif %}Angaben bearbeiten – {{ cert.display_name }}{% endblock %}
 {% block content %}
 <p><a href="{{ prefix }}/certificates/{{ cert.id }}">← {{ cert.display_name }}</a></p>
@@ -13,6 +13,7 @@
   {{ error_summary(error) }}
   <form method="post" action="{{ prefix }}/certificates/{{ cert.id }}/edit" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark({"form_seen": form_seen}) }}
     {% with values=values, placeholder_label=cert.common_name, with_ticket=true %}{% include "_metadata_fields.html" %}{% endwith %}
     <div class="actions form-bar">
       <button type="submit" class="button primary">Speichern</button>
