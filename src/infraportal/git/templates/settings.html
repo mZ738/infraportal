@@ -1,18 +1,21 @@
 {% extends "base.html" %}
 {% import "_git.html" as gx with context %}
 {% from "_followups.html" import followups_notice %}
+{% from "_form.html" import edit_mark, error_summary %}
 {% block title %}Einstellungen · {{ repo.name }}{% endblock %}
 {% block content %}
 <section class="card">
   {{ gx.head(repo, "settings") }}
   {% if may_lead %}
   <h2>Allgemein</h2>
+  {{ error_summary(error, prefix="field-repo-") }}
   <form method="post" action="{{ repo_href(repo, "settings") }}" class="stack form-narrow">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <label for="field-repo-description">Beschreibung
-      <input type="text" id="field-repo-description" name="description" value="{{ repo.description }}" maxlength="300" autocomplete="off">
+      <input type="text" id="field-repo-description" name="description" value="{{ values.description }}" maxlength="300" autocomplete="off">
     </label>
-    <label class="checkbox wrap" for="field-repo-archived"><input type="checkbox" id="field-repo-archived" name="archived" value="1"{% if repo.archived %} checked{% endif %}> Archiviert: nur noch lesbar, kein Hochladen und kein Push; steht unter Archiv</label>
+    <label class="checkbox wrap" for="field-repo-archived"><input type="checkbox" id="field-repo-archived" name="archived" value="1"{% if values.archived %} checked{% endif %}> Archiviert: nur noch lesbar, kein Hochladen und kein Push; steht unter Archiv</label>
     <div class="actions"><button type="submit" class="button">Speichern</button></div>
   </form>
   {% endif %}

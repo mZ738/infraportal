@@ -8,6 +8,7 @@ from typing import Any, Protocol
 
 from fastapi import Request
 
+from ...db import Database
 from ...followups import Followups, Gone
 from ...repository import Session
 from ...ui.kit import Note, Render
@@ -54,6 +55,7 @@ class Merge(Protocol):
 class GitContext:
     """Dienste und Helfer aus create_app; jedes Modul nimmt sich, was es braucht."""
 
+    database: Database
     store: Store
     repos: GitRepository
     files: FileIndex
