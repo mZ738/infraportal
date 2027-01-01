@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_form.html" import day_input, error_summary, field_error, form_more, invalid %}
+{% from "_form.html" import day_input, edit_mark, error_summary, field_error, form_more, invalid %}
 {% from "_combo.html" import combo %}
 {% from "_task_backlinks.html" import task_backlinks_section with context %}
 {#- Aufbau des Formulars (_form.html, „Lange Formulare“): form_top steht oben, form_rare unter
@@ -68,6 +68,7 @@
   {{ error_summary(error) }}
   <form method="post" action="{{ prefix }}/{{ item.id if item else 'new' }}" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ edit_mark(values) }}
     <div class="form-grid">
       {% for name in form_top %}{{ cell(name) }}
       {% endfor %}
