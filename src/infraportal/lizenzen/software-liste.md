@@ -129,7 +129,7 @@ des Images und werden nicht ausgeliefert.
 | Paket | Version | Lizenz | Zweck im Portal | Hinweise | Quelle |
 |---|---|---|---|---|---|
 | fpdf2 | 2.9.0 | LGPL-3.0-only | Setzt das Betriebshandbuch als PDF (deploy/handbuch.py). |  | [github.com/py-pdf/fpdf2](https://github.com/py-pdf/fpdf2) |
-| pillow | 13.0.0 | MIT-CMU | Bildverarbeitung; von fpdf2 gebraucht. |  | [github.com/python-pillow/Pillow](https://github.com/python-pillow/Pillow) |
+| pillow | 13.1.0 | MIT-CMU | Bildverarbeitung; von fpdf2 gebraucht. |  | [github.com/python-pillow/Pillow](https://github.com/python-pillow/Pillow) |
 | fonttools | 4.69.1 | MIT | Liest die Schriftdateien und bettet nur die benutzten Zeichen ins PDF ein; von fpdf2 gebraucht. |  | [github.com/fonttools/fonttools](https://github.com/fonttools/fonttools) |
 
 ## Lizenzen im Einsatz
